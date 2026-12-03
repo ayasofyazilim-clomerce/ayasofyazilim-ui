@@ -106,9 +106,13 @@ export function CustomStringArrayWidget(config: StringArrayWidgetConfig = {}) {
     const [error, setError] = useState<string>("");
 
     const currentValues = useMemo(() => props.value || [], [props.value]);
+    // readonly locks the field like disabled; declared before the handlers so
+    // Enter cannot add a value to a locked field either.
+    const isDisabled = disabled || props.disabled || props.readonly;
 
     const handleValue = useCallback(
       (value: string) => {
+        if (isDisabled) return;
         const processedValue = trimValues ? value.trim() : value;
 
         if (!processedValue) {
@@ -149,7 +153,7 @@ export function CustomStringArrayWidget(config: StringArrayWidgetConfig = {}) {
           onAdd(finalValue);
         }
       },
-      [currentValues, props]
+      [currentValues, props, isDisabled]
     );
 
     const handleRemove = useCallback(
@@ -166,7 +170,6 @@ export function CustomStringArrayWidget(config: StringArrayWidgetConfig = {}) {
       [currentValues, props]
     );
 
-    const isDisabled = disabled || props.disabled;
     const isMaxReached = !!(maxItems && currentValues.length >= maxItems);
 
     return (
@@ -243,6 +246,9 @@ export function CustomStringArrayWidget(config: StringArrayWidgetConfig = {}) {
                     error && "text-destructive",
                     classNames.input || ""
                   )}
+                  id={props.id}
+                  disabled={isDisabled}
+                  aria-invalid={(props.rawErrors ?? []).length > 0 || undefined}
                   placeholder={placeholder || props.options.placeholder}
                   value={inputValue}
                   onChange={(e) => {

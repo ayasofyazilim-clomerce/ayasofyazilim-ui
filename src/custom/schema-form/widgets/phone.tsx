@@ -15,6 +15,7 @@ export function CustomPhoneFieldWithParse<T>(
     <PhoneInput
       {...props}
       id={props.id || ""}
+      disabled={props.disabled || props.readonly}
       required={required}
       defaultValue={undefined}
     />
@@ -30,6 +31,7 @@ export const PhoneWithValueWidget = function CustomPhoneFieldWithValue(
   return (
     <PhoneInput
       {...props}
+      disabled={props.disabled || props.readonly}
       required={required}
       defaultValue={undefined}
       onChange={(values) => {

@@ -22,6 +22,7 @@ import {
 import { Selectable } from "@ayasofyazilim-clomerce/ui/custom/selectable";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Input } from "@ayasofyazilim-clomerce/ui/components/input";
+import { useExternalValueKey } from "./use-external-value-key";
 
 interface MappedItem {
   /** The value Radix / Selectable work with (always a string). */
@@ -80,6 +81,7 @@ export function SelectWidget<
     placeholder ||
     (typeof optEmptyValue === "string" ? optEmptyValue : undefined);
   const hasErrors = rawErrors.length > 0;
+  const { key: selectableKey, markEmitted } = useExternalValueKey(value);
   const cnClassName = cn("w-full", { "border-destructive": hasErrors });
 
   const selected = enumOptionSelectedValue<S>(
@@ -144,15 +146,20 @@ export function SelectWidget<
   return (
     <Selectable<MappedItem>
       // Selectable keeps its selection in state seeded from defaultValue, so a
-      // new value (another record, a reset) needs a fresh instance.
-      key={selectedKeys.join("\u0000")}
+      // value changed from outside (another record, a reset) needs a fresh
+      // instance - but not the user's own pick, which would close it.
+      key={selectableKey}
       id={id}
       getKey={(opt) => opt.value}
       getLabel={(opt) => opt.label}
       getDisabled={(opt) => opt.disabled}
       options={items}
       defaultValue={items.filter((item) => selectedKeys.includes(item.value))}
-      onChange={(val) => onChange(decode(val.map((item) => item.value)))}
+      onChange={(val) => {
+        const next = decode(val.map((item) => item.value));
+        markEmitted(next);
+        onChange(next);
+      }}
       disabled={disabled || readonly}
       makeAChoiceText={placeholderText}
     />

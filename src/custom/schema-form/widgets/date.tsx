@@ -1,6 +1,6 @@
 import { LazyDatePicker as DatePicker } from "@ayasofyazilim-clomerce/ui/custom/date-picker/lazy";
 import { WidgetProps } from "@rjsf/utils";
-import { useRef } from "react";
+import { useExternalValueKey } from "./use-external-value-key";
 
 function toDate(value: unknown): Date | undefined {
   if (typeof value !== "string" && typeof value !== "number") return undefined;
@@ -29,21 +29,15 @@ function SchemaDatePicker({
     props;
   const locale = registry.formContext?.locale;
 
-  const lastEmittedRef = useRef<unknown>(value);
-  const generationRef = useRef(0);
-  if (value !== lastEmittedRef.current) {
-    lastEmittedRef.current = value;
-    generationRef.current += 1;
-  }
-
+  const { key, markEmitted } = useExternalValueKey(value);
   const emit = (next: unknown) => {
-    lastEmittedRef.current = next;
+    markEmitted(next);
     onChange(next);
   };
 
   return (
     <DatePicker
-      key={generationRef.current}
+      key={key}
       id={id}
       locale={locale}
       defaultValue={toDate(value)}
