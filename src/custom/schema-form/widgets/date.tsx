@@ -2,9 +2,19 @@ import { LazyDatePicker as DatePicker } from "@ayasofyazilim-clomerce/ui/custom/
 import { WidgetProps } from "@rjsf/utils";
 import { useExternalValueKey } from "./use-external-value-key";
 
+const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * A "YYYY-MM-DD" value is a calendar day, not an instant: read it as local
+ * midnight, which the picker shows as that same day in any zone. (`new Date`
+ * reads it as UTC midnight, the day before in zones behind UTC.)
+ */
 function toDate(value: unknown): Date | undefined {
   if (typeof value !== "string" && typeof value !== "number") return undefined;
-  const date = new Date(value);
+  const day = typeof value === "string" ? CALENDAR_DATE.exec(value) : null;
+  const date = day
+    ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]))
+    : new Date(value);
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
@@ -16,7 +26,8 @@ function toDate(value: unknown): Date | undefined {
  * setFieldValue) - but not for the value the user just entered, which would
  * steal focus mid-typing. It reports only the user's changes (not the seed on
  * mount), a cleared date as the field's emptyValue, and takes
- * `formatMinimum` / `formatMaximum` as the selectable range.
+ * `formatMinimum` / `formatMaximum` as the selectable range. A
+ * `format: "date"` field stores the picked calendar day as it is.
  *
  * `ui:options.labels.date` names the picker (the field's label by default)
  * and `ui:options.labels.time` the time field ("Time" by default);
@@ -72,14 +83,14 @@ function SchemaDatePicker({
         dateInput: "shadow-xs date-input",
       }}
       onClear={() => emit(options.emptyValue)}
-      onChange={(selectedDate) => {
-        if (!selectedDate) return;
-        emit(
-          schema.format === "date"
-            ? selectedDate.toISOString().split("T").at(0)
-            : selectedDate.toISOString()
-        );
-      }}
+      {...(schema.format === "date"
+        ? { onCalendarDateChange: emit }
+        : {
+            onChange: (selectedDate: Date) => {
+              if (!selectedDate) return;
+              emit(selectedDate.toISOString());
+            },
+          })}
     />
   );
 }

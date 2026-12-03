@@ -31,7 +31,20 @@ import {
 } from "@ayasofyazilim-clomerce/ui/components/popover";
 
 // const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; DO NOT DELETE
-const offset = new Date().getTimezoneOffset() * 60 * 1000;
+/**
+ * The zone offset at `date` itself, not today's: across a daylight-saving
+ * change the two differ by an hour, which moved a midnight to the day before.
+ */
+const offsetAt = (date: Date | undefined) =>
+  (date ?? new Date()).getTimezoneOffset() * 60 * 1000;
+const pad = (n: number, length: number) => String(n).padStart(length, "0");
+function toCalendarDateString(date: {
+  year: number;
+  month: number;
+  day: number;
+}) {
+  return `${pad(date.year, 4)}-${pad(date.month, 2)}-${pad(date.day, 2)}`;
+}
 const defaultTranslations = {
   "DatePicker.from": "From",
   "DatePicker.to": "To",
@@ -70,6 +83,7 @@ export function DatePicker({
   translations: translationsProp,
   onClear,
   emitOnMount = true,
+  onCalendarDateChange,
 }: {
   id: string;
   label?: string;
@@ -95,18 +109,26 @@ export function DatePicker({
    * user's changes.
    */
   emitOnMount?: boolean;
+  /**
+   * Called with the picked calendar day as "YYYY-MM-DD", with no time-zone
+   * conversion - for date-only values, where `onChange`'s Date (midnight in
+   * the tenant's zone) can fall on another day in UTC.
+   */
+  onCalendarDateChange?: (date: string) => void;
 }) {
   const translations = withDefaultTranslations(translationsProp);
   const inheritedLocale = useLocale().locale;
   const effectiveLocale = locale ?? inheritedLocale;
   const [dateValue, setDateValue] = useState(
-    createDate({ date: defaultValue, offset })
+    createDate({ date: defaultValue, offset: offsetAt(defaultValue) })
   );
   const [timeValue, setTimeValue] = useState(
-    createTime({ date: defaultValue, offset })
+    createTime({ date: defaultValue, offset: offsetAt(defaultValue) })
   );
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onCalendarDateChangeRef = useRef(onCalendarDateChange);
+  onCalendarDateChangeRef.current = onCalendarDateChange;
   const skipNextEmitRef = useRef(!emitOnMount);
   useEffect(() => {
     if (skipNextEmitRef.current) {
@@ -114,6 +136,7 @@ export function DatePicker({
       return;
     }
     if (!dateValue) return;
+    onCalendarDateChangeRef.current?.(toCalendarDateString(dateValue));
     if (onChangeRef.current) {
       if (useTime && timeValue) {
         onChangeRef.current(
@@ -139,8 +162,8 @@ export function DatePicker({
     <I18nProvider locale={effectiveLocale}>
       <DefaultDatePicker
         aria-label={translations["DatePicker.label"]}
-        minValue={createDate({ date: minDate, offset })}
-        maxValue={createDate({ date: maxDate, offset })}
+        minValue={createDate({ date: minDate, offset: offsetAt(minDate) })}
+        maxValue={createDate({ date: maxDate, offset: offsetAt(maxDate) })}
         className="space-y-2"
         isDisabled={disabled}
         shouldForceLeadingZeros
@@ -266,8 +289,8 @@ export function DateRangePicker({
   const inheritedLocale = useLocale().locale;
   const effectiveLocale = locale ?? inheritedLocale;
   const [dateValue, setDateValue] = useState({
-    start: createDate({ date: defaultValues?.start, offset }),
-    end: createDate({ date: defaultValues?.end, offset }),
+    start: createDate({ date: defaultValues?.start, offset: offsetAt(defaultValues?.start) }),
+    end: createDate({ date: defaultValues?.end, offset: offsetAt(defaultValues?.end) }),
   });
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
