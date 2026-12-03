@@ -10,6 +10,10 @@
 - SchemaForm: an optional single select with a value has a clear button that reports the field's `emptyValue` (aria-label from `ui:options.labels.clear`, "Clear selection" by default).
 - MasterDataGrid `windowedRows` (`WindowedRowsConfig`: `estimateSize`, `overscan`, `scrollElement`, `keepMountedIds`): opt-in, draws only the body rows on screen inside the normal table markup, for a large table scrolled by an ancestor. Rows are measured, the focused row and `keepMountedIds` stay drawn, and the table carries `aria-rowcount` and `aria-rowindex`. Without it, normal and virtual grids render exactly as before. New subpath `custom/master-data-grid/components/table/windowed-body`.
 
+### Changed
+
+- SchemaForm's platform-free behaviour (`useSchemaForm`, `SchemaFormCoreProps`, `LEGACY_STRIP_SCHEMA_KEYS`, the schema helpers) now lives in a second package in this repository, `@ayasofyazilim-clomerce/schema-form-core` (`packages/schema-form-core`), which `@ayasofyazilim-clomerce/ui` depends on; every existing import path keeps working. It is the base the React Native SchemaForm will share. Consumers of the published package get it as a normal dependency. Apps that use this repository as source (a submodule in a pnpm workspace) must add `<submodule>/packages/*` to their workspace, and `@ayasofyazilim-clomerce/schema-form-core` to Next's `transpilePackages`. The default validator is now built with `customizeValidator()` from `@rjsf/validator-ajv8` (the same configuration as its default export).
+
 ### Fixed
 
 - SchemaForm `phone-with-parse` stores the number as a string. It stored `{ value, parsed }`, which failed `type: "string"`; the parsed number now goes to an optional `ui:options.onParsedChange`. `CustomPhoneFieldWithParse` used on its own keeps its `{ value, parsed }` onChange.

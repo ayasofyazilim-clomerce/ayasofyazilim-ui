@@ -29,6 +29,7 @@ Every non-trivial task runs **Research → Plan → Implement → Verify → Exp
 | `src/styles/` | `globals.css`, the theme tokens consumers import |
 | `src/test/` | most of the Jest tests (a few sit next to their component) |
 | `docs/components/` | per-component docs, linked from the README |
+| `packages/schema-form-core/` | `@ayasofyazilim-clomerce/schema-form-core`: SchemaForm's platform-free behaviour, a separate package this library depends on (`workspace:^`) |
 | `scripts/exports.mjs` | generates and checks the `exports` and `publishConfig.exports` maps |
 | `CHANGELOG.md` | written by hand in the release PR |
 
@@ -73,7 +74,9 @@ gitleaks git --redact --no-banner .
 
 ## Releases
 
-- **Never publish by hand.** The `Publish` workflow publishes when a `ui-v<version>` tag is pushed; always through pnpm,
+- **Never publish by hand.** The `Publish` workflow publishes when a `ui-v<version>` tag is pushed, and `Publish
+  schema-form-core` when a `schema-form-core-v<version>` tag is pushed (publish the core first when ui needs a new
+  core version); always through pnpm,
   which applies `publishConfig.exports`.
 - A release is a `chore(release): x.y.z` PR that bumps `version` in `package.json` and adds the `CHANGELOG.md` entry.
   After it is merged, an owner pushes the tag `ui-v<version>` on that commit.

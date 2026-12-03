@@ -1,0 +1,57 @@
+{
+  "name": "@ayasofyazilim-clomerce/schema-form-core",
+  "version": "0.1.0",
+  "description": "SchemaForm behaviour on top of react-jsonschema-form, shared by the web and React Native SchemaForm: no DOM, no React Native, no styling.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayasofyazilim-clomerce/ayasofyazilim-ui.git",
+    "directory": "packages/schema-form-core"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsup && tsc -p tsconfig.build.json && node scripts/check-dist.mjs"
+  },
+  "dependencies": {
+    "@rjsf/core": "6.11.1",
+    "@rjsf/utils": "6.11.1",
+    "@rjsf/validator-ajv8": "6.11.1",
+    "lodash": "^4.17.21"
+  },
+  "peerDependencies": {
+    "react": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/lodash": "^4.17.20",
+    "@types/react": "^19.1.9",
+    "tsup": "^8.5.0",
+    "typescript": "6.0.2"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "main": "./dist/index.cjs",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "require": "./dist/index.cjs"
+      }
+    }
+  }
+}

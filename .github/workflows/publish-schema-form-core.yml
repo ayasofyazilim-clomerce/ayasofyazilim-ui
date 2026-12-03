@@ -1,0 +1,97 @@
+# Publishes @ayasofyazilim-clomerce/schema-form-core (packages/schema-form-core)
+# to GitHub Packages (npm.pkg.github.com) when a tag like
+# `schema-form-core-v0.1.0` is pushed. The tag must match the version in
+# packages/schema-form-core/package.json. Running the workflow by hand
+# (workflow_dispatch) does every step except the publish, as a dry run.
+#
+# Release order: @ayasofyazilim-clomerce/ui depends on this package
+# (`workspace:^`, packed as a version range), so a ui release that needs a new
+# core version is published after that core version.
+#
+# Same safeguards as publish.yml: GITHUB_TOKEN with packages: write, no
+# dependency cache, publishing through pnpm so `publishConfig` (the dist entry
+# points) is applied.
+name: Publish schema-form-core
+
+on:
+  push:
+    tags:
+      - "schema-form-core-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-schema-form-core-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      # Publishing needs no git credentials, so the token is not left in .git/config.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      # No dependency cache in the release job: a cache written by another
+      # workflow run could change what gets published (cache poisoning).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+          registry-url: https://npm.pkg.github.com
+          scope: "@ayasofyazilim-clomerce"
+
+      - name: Check the tag matches package.json
+        if: github.event_name == 'push'
+        run: |
+          version="$(node -p "require('./packages/schema-form-core/package.json').version")"
+          if [ "${GITHUB_REF_NAME}" != "schema-form-core-v${version}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${version} (expected schema-form-core-v${version})." >&2
+            exit 1
+          fi
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm type-check
+      - run: pnpm test
+      - run: pnpm build
+
+      - name: Pack
+        working-directory: packages/schema-form-core
+        run: |
+          pnpm pack --pack-destination "$RUNNER_TEMP/pack"
+          tarball="$(ls "$RUNNER_TEMP"/pack/*.tgz)"
+          echo "TARBALL=${tarball}" >> "$GITHUB_ENV"
+          tar -tzf "$tarball" > "$RUNNER_TEMP/packed-files.txt"
+          tar -xOzf "$tarball" package/package.json > "$RUNNER_TEMP/packed-package.json"
+          node -e '
+            const fs = require("fs");
+            const p = require(process.argv[1]);
+            const files = fs.readFileSync(process.argv[2], "utf8");
+            const fail = (msg) => { console.error(msg); process.exit(1); };
+            if (p.name !== "@ayasofyazilim-clomerce/schema-form-core") fail(`Packed name is ${p.name}`);
+            if (p.publishConfig?.registry !== "https://npm.pkg.github.com") fail(`Packed publishConfig.registry is ${p.publishConfig?.registry}`);
+            const root = p.exports?.["."];
+            if (!root || !String(root.import).startsWith("./dist/") || !String(root.types).startsWith("./dist/")) fail(`Packed exports do not point at dist: ${JSON.stringify(root)}`);
+            for (const f of ["package/dist/index.js", "package/dist/index.cjs", "package/dist/index.d.ts"]) {
+              if (!files.includes(f)) fail(`Packed tarball lacks ${f}`);
+            }
+            if (files.includes("package/src/")) fail("Packed tarball contains src/");
+            if (JSON.stringify(p).includes("workspace:")) fail("Packed package.json still has workspace: specs");
+          ' "$RUNNER_TEMP/packed-package.json" "$RUNNER_TEMP/packed-files.txt"
+
+      # GitHub Packages has no trusted publishing (OIDC); the job's GITHUB_TOKEN
+      # is the documented way, scoped to packages: write.
+      - name: Publish
+        if: github.event_name == 'push'
+        run: pnpm publish "$TARBALL" --no-git-checks # zizmor: ignore[use-trusted-publishing]
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
