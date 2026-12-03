@@ -1066,6 +1066,14 @@
         "types": "./dist/custom/schema-form/index.d.ts",
         "default": "./dist/custom/schema-form/index.js"
       },
+      "./custom/schema-form/core": {
+        "types": "./dist/custom/schema-form/core/index.d.ts",
+        "default": "./dist/custom/schema-form/core/index.js"
+      },
+      "./custom/schema-form/core/use-schema-form": {
+        "types": "./dist/custom/schema-form/core/use-schema-form.d.ts",
+        "default": "./dist/custom/schema-form/core/use-schema-form.js"
+      },
       "./custom/schema-form/custom": {
         "types": "./dist/custom/schema-form/custom/index.d.ts",
         "default": "./dist/custom/schema-form/custom/index.js"
@@ -1618,6 +1626,8 @@
     "./custom/password-input": "./src/custom/password-input.tsx",
     "./custom/phone-input": "./src/custom/phone-input.tsx",
     "./custom/schema-form": "./src/custom/schema-form/index.tsx",
+    "./custom/schema-form/core": "./src/custom/schema-form/core/index.ts",
+    "./custom/schema-form/core/use-schema-form": "./src/custom/schema-form/core/use-schema-form.ts",
     "./custom/schema-form/custom": "./src/custom/schema-form/custom/index.tsx",
     "./custom/schema-form/custom/label": "./src/custom/schema-form/custom/label.tsx",
     "./custom/schema-form/fields": "./src/custom/schema-form/fields/index.tsx",

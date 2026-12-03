@@ -18,7 +18,12 @@ export type {
   StrictRJSFSchema,
 } from "@rjsf/utils";
 
-export type SchemaFormProps<T = unknown> = Omit<
+/**
+ * The props SchemaForm's platform-free core understands: RJSF's Form props plus
+ * SchemaForm's own (filter, dependency configs, stripSchemaKeys). Every
+ * platform's SchemaForm accepts these.
+ */
+export type SchemaFormCoreProps<T = unknown> = Omit<
   FormProps<T>,
   "validator" | "schema" | "uiSchema" | "formData"
 > & {
@@ -27,7 +32,6 @@ export type SchemaFormProps<T = unknown> = Omit<
   validator?: FormProps<T>["validator"];
   uiSchema?: UiSchema | UiSchema<T>;
   filter?: FilterType<T>;
-  useTableForArrayFields?: boolean;
   runtimeDependencyConfig?: RuntimeDependencyConfig;
   fieldDependencies?: DependencyConfig;
   /**
@@ -36,6 +40,12 @@ export type SchemaFormProps<T = unknown> = Omit<
    * the pre-0.5.0 behaviour (`extraProperties`, `additionalProperties`).
    */
   stripSchemaKeys?: readonly string[];
+};
+
+/** The web SchemaForm's props: the core's plus web-only options. */
+export type SchemaFormProps<T = unknown> = SchemaFormCoreProps<T> & {
+  /** Render arrays of objects as a table (web only). */
+  useTableForArrayFields?: boolean;
 };
 export type RJSFChangeEvent<T = unknown> = IChangeEvent<T>;
 
