@@ -1,6 +1,11 @@
 import { TableCell } from "@ayasofyazilim-clomerce/ui/components/table";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
-import { FieldTemplateProps } from "@rjsf/utils";
+import {
+  ADDITIONAL_PROPERTY_FLAG,
+  FieldTemplateProps,
+  getTemplate,
+  getUiOptions,
+} from "@rjsf/utils";
 import { FieldLabel } from "../custom";
 
 export const FieldTemplate = (props: FieldTemplateProps) => {
@@ -19,6 +24,13 @@ export const FieldTemplate = (props: FieldTemplateProps) => {
     schema,
     registry,
     fieldPathId,
+    uiSchema,
+    disabled,
+    readonly,
+    rawDescription,
+    onKeyRename,
+    onKeyRenameBlur,
+    onRemoveProperty,
   } = props;
 
   const shouldRenderLabel = label && displayLabel && schema.type !== "boolean";
@@ -52,19 +64,22 @@ export const FieldTemplate = (props: FieldTemplateProps) => {
         {errors}
       </TableCell>
     );
-  return (
+  // classNames and style go on the wrapper for an additional property, so they
+  // are not applied twice.
+  const isAdditional = ADDITIONAL_PROPERTY_FLAG in schema;
+  const field = (
     <div
       className={cn(
         "flex flex-col gap-1.5 h-max",
         props.schema.type === "object" && "gap-3",
-        classNames
+        !isAdditional && classNames
         // `label` used to be spread in here, which turned a field's own
         // human-readable title into class names. Any label containing a
         // Tailwind utility word silently applied it - "Fallback fixed fee"
         // became `fixed`, giving the field position: fixed and lifting it out
         // of the form onto the field above.
       )}
-      style={style}
+      style={isAdditional ? undefined : style}
     >
       {shouldRenderLabel && (
         <FieldLabel
@@ -79,4 +94,36 @@ export const FieldTemplate = (props: FieldTemplateProps) => {
       {help}
     </div>
   );
+
+  // A key of an `additionalProperties` object: RJSF's WrapIfAdditionalTemplate
+  // adds the key input (rename on blur) and the remove button around the field.
+  if (isAdditional) {
+    const WrapIfAdditionalTemplate = getTemplate(
+      "WrapIfAdditionalTemplate",
+      registry,
+      getUiOptions(uiSchema)
+    );
+    return (
+      <WrapIfAdditionalTemplate
+        classNames={classNames}
+        style={style}
+        disabled={disabled}
+        id={id}
+        label={label}
+        displayLabel={displayLabel}
+        onKeyRename={onKeyRename}
+        onKeyRenameBlur={onKeyRenameBlur}
+        onRemoveProperty={onRemoveProperty}
+        rawDescription={rawDescription}
+        readonly={readonly}
+        required={required}
+        schema={schema}
+        uiSchema={uiSchema}
+        registry={registry}
+      >
+        {field}
+      </WrapIfAdditionalTemplate>
+    );
+  }
+  return field;
 };

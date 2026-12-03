@@ -13,6 +13,9 @@ import {
   buttonId,
   getTemplate,
   getUiOptions,
+  orderProperties,
+  RJSFSchema,
+  UiSchema,
 } from "@rjsf/utils";
 import { PlusCircle } from "lucide-react";
 import { type RowClassName, RowClassNameContext } from "./row-class-name";
@@ -47,6 +50,7 @@ export function ArrayFieldTemplate(props: ArrayFieldTemplateProps) {
   const showOptionalDataControlInTitle = !readonly && !disabled;
   const rowClassName = uiOptions.rowClassName as RowClassName | undefined;
   const rows: unknown[] = Array.isArray(formData) ? formData : [];
+  const columns = tableColumns(schema, uiSchema, registry);
 
   return (
     <div className="border rounded-md overflow-hidden">
@@ -74,27 +78,14 @@ export function ArrayFieldTemplate(props: ArrayFieldTemplateProps) {
         </TableCaption>
         <TableHeader>
           <TableRow className="divide-x">
-            {Object.keys(
-              (schema?.items as { properties: Record<string, string> })
-                ?.properties || {}
-            ).map((item) => {
-              const itemsUiSchema =
-                typeof uiSchema?.items === "function"
-                  ? undefined
-                  : (uiSchema?.items as
-                      | Record<string, { "ui:title": string }>
-                      | undefined);
-              const title =
-                itemsUiSchema?.[item as string]?.["ui:title"] || item;
-              return (
-                <TableHead
-                  key={item}
-                  className={cn("h-9", !canAdd && "nth-last-2:border-0!")}
-                >
-                  {title}
-                </TableHead>
-              );
-            })}
+            {columns.map(({ key, title }) => (
+              <TableHead
+                key={key}
+                className={cn("h-9", !canAdd && "nth-last-2:border-0!")}
+              >
+                {title}
+              </TableHead>
+            ))}
             <TableHead className={cn("p-0 size-9")}>
               {canAdd && (
                 <Button
@@ -124,4 +115,49 @@ export function ArrayFieldTemplate(props: ArrayFieldTemplateProps) {
       </Table>
     </div>
   );
+}
+
+/**
+ * The header columns, in the order RJSF renders the item's cells: `$ref`
+ * items resolved, `ui:order` applied, hidden fields (which render no cell)
+ * left out, and each heading from `ui:title`, then the schema `title`, then
+ * the key.
+ */
+function tableColumns(
+  schema: ArrayFieldTemplateProps["schema"],
+  uiSchema: ArrayFieldTemplateProps["uiSchema"],
+  registry: ArrayFieldTemplateProps["registry"]
+): { key: string; title: string }[] {
+  const rawItems = schema.items;
+  if (!rawItems || typeof rawItems !== "object" || Array.isArray(rawItems)) {
+    return [];
+  }
+  const itemSchema = registry.schemaUtils.retrieveSchema(
+    rawItems as RJSFSchema
+  );
+  const properties = (itemSchema.properties ?? {}) as Record<
+    string,
+    RJSFSchema
+  >;
+  const itemsUiSchema = (
+    typeof uiSchema?.items === "function" ? undefined : uiSchema?.items
+  ) as UiSchema | undefined;
+  const order = getUiOptions(itemsUiSchema).order as string[] | undefined;
+  return orderProperties(Object.keys(properties), order)
+    .filter(
+      (key) => getUiOptions(itemsUiSchema?.[key] as UiSchema).widget !== "hidden"
+    )
+    .map((key) => {
+      const propertySchema =
+        typeof properties[key] === "object"
+          ? registry.schemaUtils.retrieveSchema(properties[key])
+          : undefined;
+      const title =
+        (getUiOptions(itemsUiSchema?.[key] as UiSchema).title as
+          | string
+          | undefined) ||
+        propertySchema?.title ||
+        key;
+      return { key, title };
+    });
 }

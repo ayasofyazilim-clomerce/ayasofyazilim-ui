@@ -30,6 +30,12 @@ export type SchemaFormProps<T = unknown> = Omit<
   useTableForArrayFields?: boolean;
   runtimeDependencyConfig?: RuntimeDependencyConfig;
   fieldDependencies?: DependencyConfig;
+  /**
+   * Keys removed from the schema, at any depth, before it is rendered and
+   * validated. Default: none, as in RJSF. `LEGACY_STRIP_SCHEMA_KEYS` restores
+   * the pre-0.5.0 behaviour (`extraProperties`, `additionalProperties`).
+   */
+  stripSchemaKeys?: readonly string[];
 };
 export type RJSFChangeEvent<T = unknown> = IChangeEvent<T>;
 
