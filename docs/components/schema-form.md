@@ -1,0 +1,145 @@
+# SchemaForm
+
+`SchemaForm` from `@ayasofyazilim-clomerce/ui/custom/schema-form` renders a form from a JSON Schema. It is
+[react-jsonschema-form](https://rjsf-team.github.io/react-jsonschema-form/docs/) (RJSF) 6.11 with the shadcn theme,
+plus this library's widgets, templates and a few extras. Every RJSF `Form` prop, uiSchema key, template, widget and
+ref method works as the RJSF docs describe, except where this page says otherwise.
+
+## When to use
+
+- Create and edit forms whose shape comes from an API schema (for example generated from OpenAPI).
+- Not for a handful of hand-built fields with custom layout: use the form primitives directly.
+
+## Minimal example
+
+```tsx
+import { SchemaForm } from "@ayasofyazilim-clomerce/ui/custom/schema-form";
+
+const schema = {
+  type: "object",
+  required: ["name"],
+  properties: {
+    name: { type: "string", title: "Name" },
+    email: { type: "string", format: "email", title: "Email" },
+    active: { type: "boolean", title: "Active" },
+  },
+} as const;
+
+<SchemaForm
+  schema={schema}
+  formData={customer}
+  uiSchema={{ "ui:submitButtonOptions": { submitText: t("Save") } }}
+  onSubmit={({ formData }) => save(formData)}
+/>;
+```
+
+No `validator` is needed: SchemaForm uses RJSF's ajv8 validator unless you pass one.
+
+## Where SchemaForm differs from plain RJSF
+
+| | RJSF | SchemaForm |
+| --- | --- | --- |
+| `validator` | required | optional, RJSF's ajv8 validator |
+| `showErrorList` | `"top"` | `false`: errors show under each field |
+| `noHtml5Validate` | `false` | `true` |
+| `transformErrors` | yours only | first drops `format`, `minLength` and `pattern` errors on empty values (an empty optional email is not "invalid"), then calls yours with `(errors, uiSchema)` |
+| `experimental_defaultFormStateBehavior.requiredBooleanDefault` | `"populateFalse"` (a required boolean starts as `false`) | `"skip"` (left unset, so `required` means "must be answered"); pass `"populateFalse"` for RJSF's behaviour |
+| `formData` | re-read whenever any prop changes | a seed: the user's edits survive unrelated prop changes (such as `disabled` flipping during a save); the form resets only when `formData` changes by value |
+| `widgets`, `templates` | registry for this form | merged over SchemaForm's own, per form; your templates win |
+
+## SchemaForm's extra props
+
+| Prop | Default | Purpose |
+| --- | --- | --- |
+| `filter` | none | `{ type: "include" \| "exclude" \| "fullExclude", keys }`: keep or drop properties by dotted path (`"address.city"`). With `include`, list nested paths too: `"address"` alone keeps an empty object. `required` follows. `fullExclude` currently behaves like `exclude` |
+| `useTableForArrayFields` | `false` | Renders arrays of objects as a table: one column per item property in `ui:order`, hidden fields left out, headings from `ui:title`, then the schema `title`, then the key. `ui:options.rowClassName(row, index)` styles rows |
+| `stripSchemaKeys` | none | Keys removed from the schema at any depth before rendering and validation. `LEGACY_STRIP_SCHEMA_KEYS` (`extraProperties`, `additionalProperties`) restores the behaviour before 0.5.0 |
+| `fieldDependencies` | none | `{ [field]: { HIDES?: Rule[], REQUIRES?: Rule[] } }` with `Rule = { when(value), targets, fieldCondition? }`: hide or require other fields from one field's value. Hidden fields are removed from the submitted data |
+| `runtimeDependencyConfig` | none | `{ [objectPath]: { triggerFields, requiredFields, minFilledCount = 2, errorMessage = "Required", emptyChecks?, removeFromSubmit? } }`: a nested object stays optional until `minFilledCount` trigger fields are filled, then all `requiredFields` are required. Follows the live value. With `removeFromSubmit`, an untriggered object is dropped from the submitted data |
+
+## Widgets
+
+SchemaForm registers these under `ui:widget` names. RJSF picks some of them on its own: `checkbox` for booleans,
+`select` for enums and multi-select arrays, `date` / `date-time` / `email` for those string formats.
+
+| `ui:widget` | Notes |
+| --- | --- |
+| `checkbox`, `switch` | Description shown next to the label. `ui:required` adds the HTML attribute and the asterisk only |
+| `select` | Single (Radix select) or multiple (Selectable). `ui:placeholder`, `enumDisabled`, `ui:enumNames`, `optionValueFormat` (default `"realValue"`: number and boolean enums come back typed) |
+| `date`, `date-time` | `format: "date"` stores `YYYY-MM-DD`, otherwise an ISO string. `formatMinimum` / `formatMaximum` set the range. `formContext.locale` sets the display locale |
+| `email` | Domain suggestions from `ui:baseList` |
+| `password` | `ui:showGenerator`, `ui:passwordLength` (default 10), `ui:autocomplete` |
+| `url` | `ui:options.prefix` (or `ui:placeholder`) for the prefix addon, `ui:options.inputPlaceholder` (default "example.com"), `ui:inputType` |
+| `phone` | Stores the number as a string |
+| `phone-with-parse` | Reports `{ value, parsed }` to RJSF, not a string; use `phone` for a string field |
+
+Factory widgets, registered by you under any name:
+
+```tsx
+import {
+  CustomComboboxWidget,
+  AsyncComboboxWidget,
+  CustomSelectableWidget,
+  CustomStringArrayWidget,
+} from "@ayasofyazilim-clomerce/ui/custom/schema-form/widgets";
+
+<SchemaForm
+  schema={schema}
+  uiSchema={{ countryId: { "ui:widget": "country" } }}
+  widgets={{
+    country: CustomComboboxWidget<Country>({
+      list: countries,
+      selectIdentifier: "id",
+      selectLabel: "name",
+      languageData: {
+        "Select.Placeholder": t("Search"),
+        "Select.ResultLabel": t("Results"),
+        "Select.EmptyValue": t("Choose a country"),
+      },
+    }),
+  }}
+/>;
+```
+
+All of these follow RJSF's widget contract: `readonly` locks them, they follow the form value (a new seed, `reset()`,
+`setFieldValue`), a cleared field reports the field's `emptyValue`, and the field id is on the element the label points
+at. RJSF's own widgets (`textarea`, `radio`, `checkboxes`, `range`, `updown`, `hidden`, `file`, `color`, …) come from the
+shadcn theme or RJSF core.
+
+## Templates
+
+| Template | SchemaForm's version |
+| --- | --- |
+| `FieldTemplate` | Label with the description as a tooltip, then the field, errors and help. Additional properties are wrapped in RJSF's `WrapIfAdditionalTemplate` (key input, rename on blur, remove button) |
+| `ObjectFieldTemplate` | Title (`ui:label: false` hides it), description, optional-data control, the properties, and the add button for `additionalProperties`. Properties are direct children, so `ui:classNames: "grid grid-cols-2"` on the object lays them out; the title row and add button span the full row |
+| `BaseInputTemplate` | shadcn input; `allowClearTextInputs` shows a clear button |
+| `DescriptionFieldTemplate` | Info icon with a tooltip; the text is also in the DOM for screen readers |
+| `ButtonTemplates.SubmitButton` | Full-width button driven by `ui:submitButtonOptions` (`submitText`, `norender`, `props.className`, `props.disabled`); default text "Submit" |
+| `ArrayFieldTemplate`, `ArrayFieldItemTemplate` | The shadcn theme's, or the table versions with `useTableForArrayFields` |
+
+Every other template (error list, field errors, help, title, multi-schema, optional-data controls, the other buttons) is
+the shadcn theme's. Pass `templates` to replace any of them for one form.
+
+## Helpers
+
+- `createUiSchemaWithResource({ schema, resources, name, extend })`: a uiSchema with `ui:title`, `ui:placeholder` and enum names from a flat resource map keyed `<name>.<path>` (`Form.address.city`, `Form.address.city.ui:placeholder`, `Form.status.ACTIVE`). Objects get a `ui:title` too, which renders as a heading.
+- `createSchemaWithFilters`, `bulkCreateUiSchema`, `mergeUISchemaObjects`.
+- `applyFieldDependencies`, `createDynamicSchema`, `getActiveRuntimeRequirements`, `applyRuntimeRequirements`, `createRuntimeValidator` for using the dependency rules outside the component.
+- `customPasswordValidate` for "the two passwords match".
+- `EMPTY_GUID`, and `isValueEmpty` (treats `""`, whitespace, `null`, `undefined` and the empty GUID as empty).
+
+## Upgrading to 0.5.0
+
+- **Schema stripping is opt-in.** Before 0.5.0 every `additionalProperties` and `extraProperties` key was deleted from the schema. Schemas generated by ABP use both: `additionalProperties: false` now rejects extra keys in `formData` (a detail DTO passed into an update form), `extraProperties` renders as a field, and a `ui:order` without `"*"` throws when it meets one. To keep the old behaviour, pass `stripSchemaKeys={LEGACY_STRIP_SCHEMA_KEYS}`, or set it once in an app-level wrapper.
+- **Nested object titles render.** An object with a `title` or `ui:title` (including the ones `createUiSchemaWithResource` adds) gets a heading. Hide one with `ui:label: false`.
+- **Read-only forms are read-only** for every SchemaForm widget, and forms with a date no longer call `onChange` when they load.
+- **RJSF 6.11** (from 6.1): number fields in comma-decimal locales such as `tr-TR` are text inputs that accept a comma; `customValidate` and `transformErrors` must be pure and may run more than once.
+
+## Common mistakes
+
+- `ui:className` (singular) does nothing; RJSF reads `ui:classNames`.
+- `ui:field` / `ui:widget` naming something you did not register: RJSF ignores an unknown field and throws for an unknown widget.
+- Expecting `ui:required` to validate. It only marks the field; put the field in the schema's `required`.
+- Side effects in `customValidate` or `transformErrors` (setting state, calling APIs). RJSF 6.11 may call them several times per change.
+- A `ui:order` list that misses a property and has no `"*"`: RJSF throws.
+- Hard-coded English in a localized app: pass `ui:submitButtonOptions.submitText`, `languageData` for the comboboxes, and `ui:placeholder`s.
