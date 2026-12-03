@@ -39,12 +39,19 @@ export function CustomComboboxWidget<T>({
     const uiList = (uiSchema?.["ui:optionList"] as T[] | undefined) ?? list;
     const allowEmpty = uiSchema?.["ui:options"]?.allowEmpty !== false;
     const currentValue = props.value ?? props.defaultValue;
+    // Loose match: a saved id may come back as "1" for an item whose id is 1.
     const selectedItem =
-      uiList.find((item) => item[selectIdentifier] === currentValue) ?? null;
+      uiList.find(
+        (item) =>
+          currentValue !== undefined &&
+          currentValue !== null &&
+          String(item[selectIdentifier]) === String(currentValue)
+      ) ?? null;
     return (
       <Combobox<T>
         id={props.id}
-        disabled={props.disabled}
+        disabled={props.disabled || props.readonly}
+        required={props.required}
         list={uiList}
         value={selectedItem}
         selectIdentifier={selectIdentifier}
@@ -60,7 +67,9 @@ export function CustomComboboxWidget<T>({
         onValueChange={(item) => {
           const clickedId = item?.[selectIdentifier];
           const newValue =
-            allowEmpty && clickedId === currentValue ? undefined : clickedId;
+            allowEmpty && String(clickedId) === String(currentValue)
+              ? props.options.emptyValue
+              : clickedId;
           props.onChange(newValue);
           onChange?.(
             newValue === undefined
@@ -130,6 +139,7 @@ export function AsyncComboboxWidget<T extends SearchItem>({
     return (
       <AsyncSelect<T>
         id={props.id}
+        disabled={props.disabled || props.readonly}
         fetchAction={fetchAction}
         value={selectedItems}
         onChange={(items) => {
@@ -149,7 +159,6 @@ export function AsyncComboboxWidget<T extends SearchItem>({
             }
           }
         }}
-        disabled={props.disabled}
         multiple={multiple}
         closeOnSelect={!multiple}
         identifierKey={selectIdentifier}

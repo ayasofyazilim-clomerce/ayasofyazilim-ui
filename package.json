@@ -1178,6 +1178,10 @@
         "types": "./dist/custom/schema-form/widgets/url.d.ts",
         "default": "./dist/custom/schema-form/widgets/url.js"
       },
+      "./custom/schema-form/widgets/use-external-value-key": {
+        "types": "./dist/custom/schema-form/widgets/use-external-value-key.d.ts",
+        "default": "./dist/custom/schema-form/widgets/use-external-value-key.js"
+      },
       "./custom/section-layout-v2": {
         "types": "./dist/custom/section-layout-v2.d.ts",
         "default": "./dist/custom/section-layout-v2.js"
@@ -1642,6 +1646,7 @@
     "./custom/schema-form/widgets/selectable": "./src/custom/schema-form/widgets/selectable.tsx",
     "./custom/schema-form/widgets/string-array": "./src/custom/schema-form/widgets/string-array.tsx",
     "./custom/schema-form/widgets/url": "./src/custom/schema-form/widgets/url.tsx",
+    "./custom/schema-form/widgets/use-external-value-key": "./src/custom/schema-form/widgets/use-external-value-key.ts",
     "./custom/section-layout-v2": "./src/custom/section-layout-v2.tsx",
     "./custom/select-tabs": "./src/custom/select-tabs.tsx",
     "./custom/selectable": "./src/custom/selectable.tsx",
