@@ -83,11 +83,20 @@ export function CustomComboboxWidget<T>({
   return Widget;
 }
 
+/**
+ * A searchable select over `fetchAction(search)`. The form stores the
+ * selected item's `selectIdentifier` (an array of them with `multiple`).
+ *
+ * To show a saved value, the widget needs the item behind each id: it asks
+ * `resolveAction(ids)` when given, and otherwise looks in the first page of
+ * results, `fetchAction("")` - where an id outside that page is not found.
+ */
 export function AsyncComboboxWidget<T extends SearchItem>({
   languageData,
   selectIdentifier,
   selectLabel,
   fetchAction,
+  resolveAction,
   onChange,
   badges,
   multiple = false,
@@ -100,6 +109,8 @@ export function AsyncComboboxWidget<T extends SearchItem>({
   selectIdentifier: keyof T & string;
   selectLabel: keyof T & string;
   fetchAction: (search: string) => Promise<T[]>;
+  /** Looks up the items behind saved ids; see the description above. */
+  resolveAction?: (ids: Array<T[keyof T & string]>) => Promise<T[]>;
   onChange?: (value: T | T[] | null | undefined) => void;
   badges?: BadgeConfig<T>[];
   multiple?: boolean;
@@ -126,7 +137,12 @@ export function AsyncComboboxWidget<T extends SearchItem>({
         current.some((item) => String(item[selectIdentifier]) === String(id))
       );
       if (alreadyResolved && current.length === ids.length) return;
-      fetchAction("").then((results) => {
+      let stale = false;
+      const lookup = resolveAction
+        ? resolveAction(ids as Array<T[keyof T & string]>)
+        : fetchAction("");
+      lookup.then((results) => {
+        if (stale) return;
         const matched = ids
           .map((id) =>
             results.find((r) => String(r[selectIdentifier]) === String(id))
@@ -134,6 +150,9 @@ export function AsyncComboboxWidget<T extends SearchItem>({
           .filter(Boolean) as T[];
         setSelectedItems(matched);
       });
+      return () => {
+        stale = true;
+      };
     }, [props.value]);
 
     return (
