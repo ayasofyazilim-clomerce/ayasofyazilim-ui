@@ -2,6 +2,7 @@
 
 import {
   PhoneInput,
+  PhoneInputLabels,
   PhoneInputProps,
 } from "@ayasofyazilim-clomerce/ui/custom/phone-input";
 import { WidgetProps } from "@rjsf/utils";
@@ -18,6 +19,10 @@ export function CustomPhoneFieldWithParse<T>(
       disabled={props.disabled || props.readonly}
       required={required}
       defaultValue={undefined}
+      labels={
+        props.labels ??
+        (props.options?.labels as PhoneInputLabels | undefined)
+      }
     />
   );
 }
@@ -34,6 +39,7 @@ export const PhoneWithValueWidget = function CustomPhoneFieldWithValue(
       disabled={props.disabled || props.readonly}
       required={required}
       defaultValue={undefined}
+      labels={props.options?.labels as PhoneInputLabels | undefined}
       onChange={(values) => {
         onChange(values.value);
       }}

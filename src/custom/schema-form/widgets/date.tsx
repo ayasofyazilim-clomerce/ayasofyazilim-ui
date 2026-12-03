@@ -17,6 +17,10 @@ function toDate(value: unknown): Date | undefined {
  * steal focus mid-typing. It reports only the user's changes (not the seed on
  * mount), a cleared date as the field's emptyValue, and takes
  * `formatMinimum` / `formatMaximum` as the selectable range.
+ *
+ * `ui:options.labels.date` names the picker (the field's label by default)
+ * and `ui:options.labels.time` the time field ("Time" by default);
+ * `labels.from` / `labels.to` word the range tooltip ("From" / "To").
  */
 function SchemaDatePicker({
   props,
@@ -25,9 +29,21 @@ function SchemaDatePicker({
   props: WidgetProps;
   useTime: boolean;
 }) {
-  const { id, value, onChange, disabled, readonly, registry, schema, options } =
-    props;
+  const {
+    id,
+    value,
+    onChange,
+    disabled,
+    readonly,
+    registry,
+    schema,
+    options,
+    label,
+  } = props;
   const locale = registry.formContext?.locale;
+  const labels = options.labels as
+    | { date?: string; time?: string; from?: string; to?: string }
+    | undefined;
 
   const { key, markEmitted } = useExternalValueKey(value);
   const emit = (next: unknown) => {
@@ -46,6 +62,12 @@ function SchemaDatePicker({
       minDate={toDate(schema.formatMinimum)}
       maxDate={toDate(schema.formatMaximum)}
       emitOnMount={false}
+      translations={{
+        "DatePicker.label": labels?.date || label || undefined,
+        "DatePicker.time": labels?.time,
+        "DatePicker.from": labels?.from,
+        "DatePicker.to": labels?.to,
+      }}
       classNames={{
         dateInput: "shadow-xs date-input",
       }}

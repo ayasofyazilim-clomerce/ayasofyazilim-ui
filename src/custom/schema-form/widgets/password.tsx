@@ -1,10 +1,14 @@
 import { ariaDescribedByIds, WidgetProps } from "@rjsf/utils";
-import { PasswordInput } from "@ayasofyazilim-clomerce/ui/custom/password-input";
+import {
+  PasswordInput,
+  PasswordInputLabels,
+} from "@ayasofyazilim-clomerce/ui/custom/password-input";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
 /**
  * Password input with a show / hide toggle and an optional generator
- * (`ui:showGenerator`, `ui:passwordLength`).
+ * (`ui:showGenerator`, `ui:passwordLength`). The buttons' text comes from
+ * `ui:options.labels` (`show`, `hide`, `generate`), English by default.
  *
  * Controlled by the form value; a cleared input reports the field's
  * emptyValue. `ui:autocomplete` works from `ui:options` and global options as
@@ -56,6 +60,7 @@ export const PasswordInputWidget = (props: WidgetProps) => {
       }
       showGenerator={uiSchema?.["ui:showGenerator"]}
       passwordLength={uiSchema?.["ui:passwordLength"] || 10}
+      labels={options.labels as PasswordInputLabels | undefined}
     />
   );
 };

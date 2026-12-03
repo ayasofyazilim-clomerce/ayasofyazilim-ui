@@ -18,16 +18,44 @@ import {
   InputGroupInput,
 } from "../components/input-group";
 
+interface PasswordInputLabels {
+  /** aria-label of the toggle while the password is hidden. */
+  show?: string;
+  /** aria-label of the toggle while the password is shown. */
+  hide?: string;
+  /** Screen-reader text of the generator button. */
+  generate?: string;
+}
+
+const defaultPasswordInputLabels: Required<PasswordInputLabels> = {
+  show: "Show password",
+  hide: "Hide password",
+  generate: "Generate password",
+};
+
 interface PasswordInputProps extends InputProps {
   passwordLength?: number;
   showGenerator?: boolean;
+  /** Text for the buttons; each one falls back to its English default. */
+  labels?: PasswordInputLabels;
 }
 
 const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
   (
-    { className, showGenerator = false, passwordLength = 10, ...props },
+    {
+      className,
+      showGenerator = false,
+      passwordLength = 10,
+      labels: labelsProp,
+      ...props
+    },
     ref
   ) => {
+    const labels = {
+      show: labelsProp?.show ?? defaultPasswordInputLabels.show,
+      hide: labelsProp?.hide ?? defaultPasswordInputLabels.hide,
+      generate: labelsProp?.generate ?? defaultPasswordInputLabels.generate,
+    };
     const [showPassword, setShowPassword] = useState(false);
     const internalRef = useRef<HTMLInputElement>(null);
     const { disabled } = props;
@@ -161,7 +189,7 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           <InputGroupButton
             id="toggle-password-visibility-button"
             variant="ghost"
-            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-label={showPassword ? labels.hide : labels.show}
             size="icon-xs"
             onClick={togglePasswordVisibility}
             disabled={disabled}
@@ -179,7 +207,7 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
               disabled={disabled}
             >
               <RotateCcwKey />
-              <span className="sr-only">Generate password</span>
+              <span className="sr-only">{labels.generate}</span>
             </InputGroupButton>
           </InputGroupAddon>
         )}
@@ -191,4 +219,4 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
 PasswordInput.displayName = "PasswordInput";
 
 export { PasswordInput };
-export type { PasswordInputProps };
+export type { PasswordInputLabels, PasswordInputProps };

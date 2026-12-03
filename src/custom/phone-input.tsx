@@ -34,6 +34,15 @@ export type PhoneInputProps = {
   className?: string;
   required?: boolean;
   defaultCountry?: string;
+  /** Text for the controls; each one falls back to its English default. */
+  labels?: PhoneInputLabels;
+};
+export type PhoneInputLabels = {
+  /** aria-label of the country select. */
+  selectCountry?: string;
+};
+const defaultPhoneInputLabels: Required<PhoneInputLabels> = {
+  selectCountry: "Select country",
 };
 export function PhoneInput({
   id,
@@ -46,7 +55,10 @@ export function PhoneInput({
   required,
   className,
   defaultCountry = "US",
+  labels,
 }: PhoneInputProps) {
+  const selectCountryLabel =
+    labels?.selectCountry ?? defaultPhoneInputLabels.selectCountry;
   const [value, setValue] = useState(initialValue || defaultValue || "");
   return (
     <>
@@ -55,7 +67,9 @@ export function PhoneInput({
         international
         flagComponent={FlagComponent}
         defaultCountry={defaultCountry as Country}
-        countrySelectComponent={(props) => CountrySelect({ ...props, id })}
+        countrySelectComponent={(props) =>
+          CountrySelect({ ...props, id, ariaLabel: selectCountryLabel })
+        }
         inputComponent={_PhoneInput}
         id={id}
         required={required}
@@ -99,6 +113,7 @@ _PhoneInput.displayName = "_PhoneInput";
 
 type CountrySelectProps = {
   id: string;
+  ariaLabel: string;
   disabled?: boolean;
   value: Country;
   onChange?: (value: Country) => void;
@@ -107,6 +122,7 @@ type CountrySelectProps = {
 
 const CountrySelect = ({
   id,
+  ariaLabel,
   disabled,
   value,
   onChange,
@@ -122,9 +138,11 @@ const CountrySelect = ({
       value={value}
       data-testid={`${id}_select`}
       onValueChange={handleSelect}
-      aria-label="Select country"
     >
-      <SelectTrigger className="border-r-0 rounded-r-none shadow-none">
+      <SelectTrigger
+        aria-label={ariaLabel}
+        className="border-r-0 rounded-r-none shadow-none"
+      >
         <FlagComponent country={value} countryName={value} aria-hidden="true" />
       </SelectTrigger>
       <SelectContent>

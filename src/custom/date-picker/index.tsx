@@ -35,7 +35,26 @@ const offset = new Date().getTimezoneOffset() * 60 * 1000;
 const defaultTranslations = {
   "DatePicker.from": "From",
   "DatePicker.to": "To",
+  /** aria-label of the picker. */
+  "DatePicker.label": "x",
+  /** aria-label of the time field (with `useTime`). */
+  "DatePicker.time": "Time",
 };
+export type DatePickerTranslations = {
+  "DatePicker.from"?: string;
+  "DatePicker.to"?: string;
+  "DatePicker.label"?: string;
+  "DatePicker.time"?: string;
+};
+/** The defaults with every key the caller gave (and did not leave undefined). */
+function withDefaultTranslations(translations?: DatePickerTranslations) {
+  const merged = { ...defaultTranslations };
+  for (const key of Object.keys(merged) as (keyof typeof merged)[]) {
+    const given = translations?.[key];
+    if (given !== undefined) merged[key] = given;
+  }
+  return merged;
+}
 export function DatePicker({
   id,
   label,
@@ -48,7 +67,7 @@ export function DatePicker({
   locale,
   minDate,
   maxDate,
-  translations = defaultTranslations,
+  translations: translationsProp,
   onClear,
   emitOnMount = true,
 }: {
@@ -66,10 +85,8 @@ export function DatePicker({
   locale?: string;
   minDate?: Date;
   maxDate?: Date;
-  translations?: {
-    "DatePicker.from": string;
-    "DatePicker.to": string;
-  };
+  /** Text for the picker; a key left out keeps its English default. */
+  translations?: DatePickerTranslations;
   /** Called when the user clears the date. Without it, clearing is ignored. */
   onClear?: () => void;
   /**
@@ -79,6 +96,7 @@ export function DatePicker({
    */
   emitOnMount?: boolean;
 }) {
+  const translations = withDefaultTranslations(translationsProp);
   const inheritedLocale = useLocale().locale;
   const effectiveLocale = locale ?? inheritedLocale;
   const [dateValue, setDateValue] = useState(
@@ -120,7 +138,7 @@ export function DatePicker({
   return (
     <I18nProvider locale={effectiveLocale}>
       <DefaultDatePicker
-        aria-label="x"
+        aria-label={translations["DatePicker.label"]}
         minValue={createDate({ date: minDate, offset })}
         maxValue={createDate({ date: maxDate, offset })}
         className="space-y-2"
@@ -175,7 +193,7 @@ export function DatePicker({
               <>
                 <Separator orientation="vertical" />
                 <TimeField
-                  aria-label="Time"
+                  aria-label={translations["DatePicker.time"]}
                   value={timeValue}
                   shouldForceLeadingZeros
                   className="h-max *:m-0 text-nowrap"
@@ -229,6 +247,7 @@ export function DateRangePicker({
   disabled = false,
   showIcon = true,
   locale,
+  translations,
 }: {
   id: string;
   label?: string;
@@ -241,6 +260,8 @@ export function DateRangePicker({
   onChange?: (date: DateRange) => void;
   /** Formatting locale. Omit to inherit the nearest react-aria I18nProvider. */
   locale?: string;
+  /** Text for the picker; a key left out keeps its default. */
+  translations?: Pick<DatePickerTranslations, "DatePicker.label">;
 }) {
   const inheritedLocale = useLocale().locale;
   const effectiveLocale = locale ?? inheritedLocale;
@@ -276,7 +297,7 @@ export function DateRangePicker({
   return (
     <I18nProvider locale={effectiveLocale}>
       <DefaultDateRangePicker
-        aria-label="x"
+        aria-label={withDefaultTranslations(translations)["DatePicker.label"]}
         startName="start"
         endName="end"
         className="space-y-2"
