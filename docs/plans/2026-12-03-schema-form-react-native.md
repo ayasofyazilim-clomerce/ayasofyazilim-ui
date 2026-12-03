@@ -2,14 +2,14 @@
 
 Research: [docs/research/2026-12-03-schema-form-react-native.md](../research/2026-12-03-schema-form-react-native.md)
 
-Status: **approved 2026-12-03** with the recommended decisions D1–D4 (below). Nothing is built yet; step 0 comes first.
+Status: **approved 2026-12-03** with the recommended decisions D1–D4 (below). Step 0 (the spike) is done on Android; steps 1–4 are not started.
 
 | # | Decided |
 |---|---|
 | D1 | The native registry is a new published package (working name `@ayasofyazilim-clomerce/ui-native`) in its own repository |
 | D2 | The shared core is a small package (working name `@ayasofyazilim-clomerce/schema-form-core`) |
 | D3 | The portable uiSchema subset is the table below (first version) |
-| D4 | The validator on Hermes is chosen after the spike has tested ajv |
+| D4 | `@rjsf/validator-ajv8`, as on the web: the spike (step 0, done on Android) ran ajv on Hermes with results identical to Node. See the research note's "Spike results" |
 
 ## Goal
 
