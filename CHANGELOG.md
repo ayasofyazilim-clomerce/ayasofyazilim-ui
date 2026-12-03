@@ -4,10 +4,19 @@
 
 ### Added
 
+- `PasswordInput` `labels` (`show`, `hide`, `generate`), `PhoneInput` `labels` (`selectCountry`), `DatePicker` `translations` keys `DatePicker.label` and `DatePicker.time`, and `DateRangePicker` `translations` (`DatePicker.label`): the aria text these had hard-coded, with the old text as the default. SchemaForm's password, phone and date widgets take them from `ui:options.labels`; the date widget names the picker after the field's label by default.
+- `DatePicker` `onCalendarDateChange`: the picked day as `"YYYY-MM-DD"`, with no time-zone conversion.
+- `AsyncComboboxWidget` `resolveAction(ids)`: looks up the items behind saved ids. Without it the widget searches the first page of `fetchAction("")`, as before.
+- SchemaForm: an optional single select with a value has a clear button that reports the field's `emptyValue` (aria-label from `ui:options.labels.clear`, "Clear selection" by default).
 - MasterDataGrid `windowedRows` (`WindowedRowsConfig`: `estimateSize`, `overscan`, `scrollElement`, `keepMountedIds`): opt-in, draws only the body rows on screen inside the normal table markup, for a large table scrolled by an ancestor. Rows are measured, the focused row and `keepMountedIds` stay drawn, and the table carries `aria-rowcount` and `aria-rowindex`. Without it, normal and virtual grids render exactly as before. New subpath `custom/master-data-grid/components/table/windowed-body`.
 
 ### Fixed
 
+- SchemaForm `phone-with-parse` stores the number as a string. It stored `{ value, parsed }`, which failed `type: "string"`; the parsed number now goes to an optional `ui:options.onParsedChange`. `CustomPhoneFieldWithParse` used on its own keeps its `{ value, parsed }` onChange.
+- `PhoneInput` follows its `value` prop when it changes from outside (a new record, a reset); it was read once.
+- `PhoneInput`: the country select's aria-label was on the Radix root, which renders nothing; it is on the trigger now.
+- SchemaForm `format: "date"` fields store the calendar day that was picked. A saved day showed as the day before in zones behind UTC, and a picked day was stored as the day before for tenant zones ahead of UTC.
+- `DatePicker` places each date with its own zone offset instead of today's, so across a daylight-saving change a date no longer shows as the day before (or a time an hour off).
 - The repository's own install resolves one `canvas` (3.1.2) for `pdfjs-dist` through a scoped pnpm override. `pdfjs-dist` listed `canvas` 2.11.2 as an optional dependency, which pulled in `@mapbox/node-pre-gyp` and `tar` 6.2.1 (CVE-2026-59873, fixed in `tar` 7.5.19). The lockfile no longer contains either. The published package and its dependency ranges are unchanged; overrides apply to this repository's install only, so this affects the repo's own security scan and nothing a consumer installs.
 - `AnnotatedDocumentViewer`: a page with hundreds of boxes is much cheaper to repaint on each hover. Boxes are faded with `stroke-opacity` instead of `opacity`: an element's `opacity` on a shape with both a fill and a stroke is drawn as an offscreen group, one per box. On a page of 668 boxes a hover went from about 97 ms to the 33 ms frame floor. The look is the same to within a percent.
 - `AnnotatedDocumentViewer`: choosing a field with hundreds of boxes (a table named in `activeIds`) no longer freezes the page. A glow on every lit box and a fade on every box made one hover take seconds to draw. The glow is now drawn only while 24 or fewer boxes are active, and the fade only on a page of 150 boxes or fewer; past that, boxes keep the heavier outline and fill. A smaller page looks exactly as before.

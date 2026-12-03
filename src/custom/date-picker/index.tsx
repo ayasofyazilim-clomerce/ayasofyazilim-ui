@@ -31,11 +31,43 @@ import {
 } from "@ayasofyazilim-clomerce/ui/components/popover";
 
 // const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; DO NOT DELETE
-const offset = new Date().getTimezoneOffset() * 60 * 1000;
+/**
+ * The zone offset at `date` itself, not today's: across a daylight-saving
+ * change the two differ by an hour, which moved a midnight to the day before.
+ */
+const offsetAt = (date: Date | undefined) =>
+  (date ?? new Date()).getTimezoneOffset() * 60 * 1000;
+const pad = (n: number, length: number) => String(n).padStart(length, "0");
+function toCalendarDateString(date: {
+  year: number;
+  month: number;
+  day: number;
+}) {
+  return `${pad(date.year, 4)}-${pad(date.month, 2)}-${pad(date.day, 2)}`;
+}
 const defaultTranslations = {
   "DatePicker.from": "From",
   "DatePicker.to": "To",
+  /** aria-label of the picker. */
+  "DatePicker.label": "x",
+  /** aria-label of the time field (with `useTime`). */
+  "DatePicker.time": "Time",
 };
+export type DatePickerTranslations = {
+  "DatePicker.from"?: string;
+  "DatePicker.to"?: string;
+  "DatePicker.label"?: string;
+  "DatePicker.time"?: string;
+};
+/** The defaults with every key the caller gave (and did not leave undefined). */
+function withDefaultTranslations(translations?: DatePickerTranslations) {
+  const merged = { ...defaultTranslations };
+  for (const key of Object.keys(merged) as (keyof typeof merged)[]) {
+    const given = translations?.[key];
+    if (given !== undefined) merged[key] = given;
+  }
+  return merged;
+}
 export function DatePicker({
   id,
   label,
@@ -48,9 +80,10 @@ export function DatePicker({
   locale,
   minDate,
   maxDate,
-  translations = defaultTranslations,
+  translations: translationsProp,
   onClear,
   emitOnMount = true,
+  onCalendarDateChange,
 }: {
   id: string;
   label?: string;
@@ -66,10 +99,8 @@ export function DatePicker({
   locale?: string;
   minDate?: Date;
   maxDate?: Date;
-  translations?: {
-    "DatePicker.from": string;
-    "DatePicker.to": string;
-  };
+  /** Text for the picker; a key left out keeps its English default. */
+  translations?: DatePickerTranslations;
   /** Called when the user clears the date. Without it, clearing is ignored. */
   onClear?: () => void;
   /**
@@ -78,17 +109,26 @@ export function DatePicker({
    * user's changes.
    */
   emitOnMount?: boolean;
+  /**
+   * Called with the picked calendar day as "YYYY-MM-DD", with no time-zone
+   * conversion - for date-only values, where `onChange`'s Date (midnight in
+   * the tenant's zone) can fall on another day in UTC.
+   */
+  onCalendarDateChange?: (date: string) => void;
 }) {
+  const translations = withDefaultTranslations(translationsProp);
   const inheritedLocale = useLocale().locale;
   const effectiveLocale = locale ?? inheritedLocale;
   const [dateValue, setDateValue] = useState(
-    createDate({ date: defaultValue, offset })
+    createDate({ date: defaultValue, offset: offsetAt(defaultValue) })
   );
   const [timeValue, setTimeValue] = useState(
-    createTime({ date: defaultValue, offset })
+    createTime({ date: defaultValue, offset: offsetAt(defaultValue) })
   );
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onCalendarDateChangeRef = useRef(onCalendarDateChange);
+  onCalendarDateChangeRef.current = onCalendarDateChange;
   const skipNextEmitRef = useRef(!emitOnMount);
   useEffect(() => {
     if (skipNextEmitRef.current) {
@@ -96,6 +136,7 @@ export function DatePicker({
       return;
     }
     if (!dateValue) return;
+    onCalendarDateChangeRef.current?.(toCalendarDateString(dateValue));
     if (onChangeRef.current) {
       if (useTime && timeValue) {
         onChangeRef.current(
@@ -120,9 +161,9 @@ export function DatePicker({
   return (
     <I18nProvider locale={effectiveLocale}>
       <DefaultDatePicker
-        aria-label="x"
-        minValue={createDate({ date: minDate, offset })}
-        maxValue={createDate({ date: maxDate, offset })}
+        aria-label={translations["DatePicker.label"]}
+        minValue={createDate({ date: minDate, offset: offsetAt(minDate) })}
+        maxValue={createDate({ date: maxDate, offset: offsetAt(maxDate) })}
         className="space-y-2"
         isDisabled={disabled}
         shouldForceLeadingZeros
@@ -175,7 +216,7 @@ export function DatePicker({
               <>
                 <Separator orientation="vertical" />
                 <TimeField
-                  aria-label="Time"
+                  aria-label={translations["DatePicker.time"]}
                   value={timeValue}
                   shouldForceLeadingZeros
                   className="h-max *:m-0 text-nowrap"
@@ -229,6 +270,7 @@ export function DateRangePicker({
   disabled = false,
   showIcon = true,
   locale,
+  translations,
 }: {
   id: string;
   label?: string;
@@ -241,12 +283,14 @@ export function DateRangePicker({
   onChange?: (date: DateRange) => void;
   /** Formatting locale. Omit to inherit the nearest react-aria I18nProvider. */
   locale?: string;
+  /** Text for the picker; a key left out keeps its default. */
+  translations?: Pick<DatePickerTranslations, "DatePicker.label">;
 }) {
   const inheritedLocale = useLocale().locale;
   const effectiveLocale = locale ?? inheritedLocale;
   const [dateValue, setDateValue] = useState({
-    start: createDate({ date: defaultValues?.start, offset }),
-    end: createDate({ date: defaultValues?.end, offset }),
+    start: createDate({ date: defaultValues?.start, offset: offsetAt(defaultValues?.start) }),
+    end: createDate({ date: defaultValues?.end, offset: offsetAt(defaultValues?.end) }),
   });
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -276,7 +320,7 @@ export function DateRangePicker({
   return (
     <I18nProvider locale={effectiveLocale}>
       <DefaultDateRangePicker
-        aria-label="x"
+        aria-label={withDefaultTranslations(translations)["DatePicker.label"]}
         startName="start"
         endName="end"
         className="space-y-2"

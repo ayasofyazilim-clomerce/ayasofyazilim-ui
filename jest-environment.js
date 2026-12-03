@@ -40,9 +40,18 @@ module.exports = class CustomJSDOMEnvironment extends JSDOMEnvironment {
     }
 
     super(config, context);
+    // A test file can run in another time zone with a `@time-zone <IANA name>`
+    // docblock pragma. Node picks up a change of TZ at once; teardown puts the
+    // worker's zone back for the next file.
+    const timeZone = context?.docblockPragmas?.["time-zone"];
+    this.timeZone = Array.isArray(timeZone) ? timeZone[0] : timeZone;
   }
 
   async setup() {
+    if (this.timeZone) {
+      this.previousTimeZone = process.env.TZ;
+      process.env.TZ = this.timeZone;
+    }
     await super.setup();
     // jsdom's global leaves out Node's structuredClone, which browsers and Node
     // both have. RJSF 6.11 clones form data with it on every change; without it
@@ -53,6 +62,10 @@ module.exports = class CustomJSDOMEnvironment extends JSDOMEnvironment {
   }
 
   async teardown() {
+    if (this.timeZone) {
+      if (this.previousTimeZone === undefined) delete process.env.TZ;
+      else process.env.TZ = this.previousTimeZone;
+    }
     await super.teardown();
   }
 };
