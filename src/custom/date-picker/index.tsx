@@ -49,6 +49,8 @@ export function DatePicker({
   minDate,
   maxDate,
   translations = defaultTranslations,
+  onClear,
+  emitOnMount = true,
 }: {
   id: string;
   label?: string;
@@ -68,6 +70,14 @@ export function DatePicker({
     "DatePicker.from": string;
     "DatePicker.to": string;
   };
+  /** Called when the user clears the date. Without it, clearing is ignored. */
+  onClear?: () => void;
+  /**
+   * Report the initial `defaultValue` through `onChange` when the picker
+   * mounts (the long-standing behaviour). Pass `false` to report only the
+   * user's changes.
+   */
+  emitOnMount?: boolean;
 }) {
   const inheritedLocale = useLocale().locale;
   const effectiveLocale = locale ?? inheritedLocale;
@@ -79,7 +89,12 @@ export function DatePicker({
   );
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const skipNextEmitRef = useRef(!emitOnMount);
   useEffect(() => {
+    if (skipNextEmitRef.current) {
+      skipNextEmitRef.current = false;
+      return;
+    }
     if (!dateValue) return;
     if (onChangeRef.current) {
       if (useTime && timeValue) {
@@ -115,6 +130,9 @@ export function DatePicker({
         onChange={(date) => {
           if (date) {
             setDateValue(date);
+          } else if (onClear) {
+            setDateValue(undefined);
+            onClear();
           }
         }}
       >
@@ -124,6 +142,7 @@ export function DatePicker({
 
         <div className="flex">
           <Group
+            id={id}
             className={cn(
               "w-full flex border rounded-md h-9 pl-3 py-2 items-center gap-2 peer bg-transparent dark:bg-input/30",
               showIcon ? "pr-9" : "pr-3",
