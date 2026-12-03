@@ -5,7 +5,9 @@ import {
   FilterType,
   UiSchema,
 } from "../types";
-import { lodash } from "@ayasofyazilim-clomerce/ui/lib/utils";
+// lodash directly, not through lib/utils (which also brings clsx and
+// tailwind-merge): this module is part of the platform-free core.
+import lodash from "lodash";
 
 /**
  *
