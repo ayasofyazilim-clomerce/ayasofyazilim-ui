@@ -9,6 +9,19 @@
 - `AsyncComboboxWidget` `resolveAction(ids)`: looks up the items behind saved ids. Without it the widget searches the first page of `fetchAction("")`, as before.
 - SchemaForm: an optional single select with a value has a clear button that reports the field's `emptyValue` (aria-label from `ui:options.labels.clear`, "Clear selection" by default).
 - MasterDataGrid `windowedRows` (`WindowedRowsConfig`: `estimateSize`, `overscan`, `scrollElement`, `keepMountedIds`): opt-in, draws only the body rows on screen inside the normal table markup, for a large table scrolled by an ancestor. Rows are measured, the focused row and `keepMountedIds` stay drawn, and the table carries `aria-rowcount` and `aria-rowindex`. Without it, normal and virtual grids render exactly as before. New subpath `custom/master-data-grid/components/table/windowed-body`.
+- SchemaForm `stripSchemaKeys` and `LEGACY_STRIP_SCHEMA_KEYS`: keys removed from the schema at any depth before it is rendered; `LEGACY_STRIP_SCHEMA_KEYS` restores the stripping from before this release. (#1122)
+- SchemaForm `additionalProperties` objects: key input, rename on blur, add and remove buttons (`WrapIfAdditionalTemplate`). (#1122)
+- SchemaForm nested objects render their title (`ui:label: false` hides it), description and optional-data control. The properties stay direct children, so a `ui:classNames` grid on the object still lays them out. (#1122)
+- SchemaForm text inputs show a clear button with RJSF's `allowClearTextInputs`. (#1122)
+- SchemaForm helpers `getActiveRuntimeRequirements` and `applyRuntimeRequirements`. (#1121)
+- `custom/schema-form/widgets/use-external-value-key`: remounts a component seeded once from `defaultValue` only when the value changes from outside. (#1123)
+- `DatePicker` `onClear` and `emitOnMount` (default `true`). (#1123)
+
+### Changed
+
+- **SchemaForm no longer strips `additionalProperties` and `extraProperties` from the schema.** The schema reaches RJSF as given, so `additionalProperties: false` rejects extra keys in `formData`, `extraProperties` renders as a field, and a `ui:order` without `"*"` throws when it meets one. Pass `stripSchemaKeys={LEGACY_STRIP_SCHEMA_KEYS}` to keep the old behaviour. The validator is RJSF's ajv8 validator; the old `removeAdditional: true` never acted, because the keyword it acts on was always stripped first. (#1122)
+- SchemaForm: nested objects with a `title` or `ui:title` (including those `createUiSchemaWithResource` adds) now show it as a heading. (#1122)
+- `@rjsf/core`, `@rjsf/shadcn`, `@rjsf/utils` and `@rjsf/validator-ajv8` 6.1.1 → 6.11.1. In comma-decimal locales such as `tr-TR` number fields are text inputs that accept a comma, and `customValidate` / `transformErrors` must be pure: RJSF may call them more than once per change. SchemaForm keeps a required boolean unset (`requiredBooleanDefault: "skip"`); pass `"populateFalse"` for RJSF's new default. (#1121)
 
 ### Changed
 
@@ -24,6 +37,11 @@
 - The repository's own install resolves one `canvas` (3.1.2) for `pdfjs-dist` through a scoped pnpm override. `pdfjs-dist` listed `canvas` 2.11.2 as an optional dependency, which pulled in `@mapbox/node-pre-gyp` and `tar` 6.2.1 (CVE-2026-59873, fixed in `tar` 7.5.19). The lockfile no longer contains either. The published package and its dependency ranges are unchanged; overrides apply to this repository's install only, so this affects the repo's own security scan and nothing a consumer installs.
 - `AnnotatedDocumentViewer`: a page with hundreds of boxes is much cheaper to repaint on each hover. Boxes are faded with `stroke-opacity` instead of `opacity`: an element's `opacity` on a shape with both a fill and a stroke is drawn as an offscreen group, one per box. On a page of 668 boxes a hover went from about 97 ms to the 33 ms frame floor. The look is the same to within a percent.
 - `AnnotatedDocumentViewer`: choosing a field with hundreds of boxes (a table named in `activeIds`) no longer freezes the page. A glow on every lit box and a fade on every box made one hover take seconds to draw. The glow is now drawn only while 24 or fewer boxes are active, and the fade only on a page of 150 boxes or fewer; past that, boxes keep the heavier outline and fill. A smaller page looks exactly as before.
+- SchemaForm: one form's `widgets`, `templates` and table-array templates no longer leak into every form rendered after it. (#1121)
+- SchemaForm passes `transformErrors` the uiSchema and `customValidate` its `uiSchema` and `errorSchema`. (#1121)
+- SchemaForm `runtimeDependencyConfig` follows the live value: an unseeded form relaxes the schema, the required markers appear as triggers are filled, and validation honours `minFilledCount`. (#1121)
+- SchemaForm table-mode arrays work with a custom `idPrefix`, and the header follows `ui:order`, skips hidden fields, resolves `$ref` items and uses the schema `title`. (#1121, #1122)
+- SchemaForm widgets follow RJSF's widget contract: `readonly` locks email, password, url, switch, checkbox, date, select, selectable, combobox, string array and phone; they follow the form value (a new seed, `reset()`, `setFieldValue`); a cleared field reports its `emptyValue`; a multi-select shows its saved values; dates no longer call `onChange` on load and carry the field id; booleans show their description and honour `ui:label: false`; select honours `ui:placeholder`, `enumDisabled` and `optionValueFormat` (default `"realValue"`). No existing DOM id or `data-testid` changed. (#1123)
 
 ## 0.4.0 (2026-11-24)
 
