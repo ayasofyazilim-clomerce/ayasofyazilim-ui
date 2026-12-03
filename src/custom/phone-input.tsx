@@ -60,6 +60,13 @@ export function PhoneInput({
   const selectCountryLabel =
     labels?.selectCountry ?? defaultPhoneInputLabels.selectCountry;
   const [value, setValue] = useState(initialValue || defaultValue || "");
+  // Follow `value` when it changes from outside (a new record, a reset). The
+  // value the user just typed comes back equal to the state, so nothing moves.
+  const [seenValue, setSeenValue] = useState(initialValue);
+  if (initialValue !== seenValue) {
+    setSeenValue(initialValue);
+    setValue(initialValue || "");
+  }
   return (
     <>
       <PhoneInputWithCountrySelect
