@@ -1,6 +1,12 @@
 import {
+  ariaDescribedByIds,
+  enumOptionSelectedValue,
+  enumOptionValueDecoder,
+  enumOptionValueEncoder,
+  EnumOptionsType,
   FormContextType,
   GenericObjectType,
+  OptionValueFormat,
   RJSFSchema,
   StrictRJSFSchema,
   WidgetProps,
@@ -17,84 +23,110 @@ import { Selectable } from "@ayasofyazilim-clomerce/ui/custom/selectable";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Input } from "@ayasofyazilim-clomerce/ui/components/input";
 
-/** The `SelectWidget` is a widget for rendering dropdowns.
- *  It is typically used with string properties constrained with enum options.
- *
- * @param props - The `WidgetProps` for this component
- */
-
-interface EnumOption {
-  value: string;
-  label: string;
-  // Add other properties if your options have them (e.g., key, rawData)
-}
-
-// 2. Define the shape of the transformed item (optional, but good for clarity)
 interface MappedItem {
+  /** The value Radix / Selectable work with (always a string). */
   value: string;
   label: string;
   disabled: boolean;
 }
 
+/** The `SelectWidget` renders enum options as a single select or, for arrays,
+ * a multi-select, following RJSF's widget contract: `ui:placeholder`,
+ * `enumDisabled`, `optionValueFormat`, readonly, onFocus / onBlur and
+ * aria-describedby.
+ *
+ * `optionValueFormat` defaults to "realValue" (RJSF's own default is
+ * "indexed"): the option values in the DOM stay the enum values themselves, as
+ * they always were here, while non-string enums (numbers, booleans) now come
+ * back as their real type instead of a string.
+ */
 export function SelectWidget<
   T = unknown,
   S extends StrictRJSFSchema = RJSFSchema,
   F extends FormContextType = GenericObjectType,
 >({
   id,
+  htmlName,
   options,
   required,
   disabled,
   value,
   multiple,
   onChange,
+  onBlur,
+  onFocus,
+  autofocus,
+  placeholder,
   readonly,
   rawErrors = [],
-  className,
 }: WidgetProps<T, S, F>) {
-  const { enumOptions, enumDisabled, emptyValue: optEmptyValue } = options;
-  const items: MappedItem[] = (enumOptions as EnumOption[])?.map(
-    ({ value, label }: EnumOption) => {
-      return {
-        value,
-        label,
-        disabled: Array.isArray(enumDisabled) && enumDisabled.includes(value),
-      };
-    }
+  const { enumDisabled, emptyValue: optEmptyValue } = options;
+  const enumOptions = options.enumOptions as EnumOptionsType<S>[] | undefined;
+  const format: OptionValueFormat =
+    (options.optionValueFormat as OptionValueFormat | undefined) ??
+    "realValue";
+  const items: MappedItem[] = (enumOptions ?? []).map(
+    ({ value: enumValue, label }, index) => ({
+      value: enumOptionValueEncoder(enumValue, index, format),
+      label,
+      disabled: Array.isArray(enumDisabled) && enumDisabled.includes(enumValue),
+    })
   );
-  const cnClassName = cn(
-    "w-full",
-    { "border-destructive": rawErrors.length > 0 },
-    className
+  const decode = (selected: string | string[]) =>
+    enumOptionValueDecoder(selected, enumOptions, format, optEmptyValue);
+  // Older callers used `ui:emptyValue` as the placeholder text; keep that as
+  // the fallback when it is a string.
+  const placeholderText =
+    placeholder ||
+    (typeof optEmptyValue === "string" ? optEmptyValue : undefined);
+  const hasErrors = rawErrors.length > 0;
+  const cnClassName = cn("w-full", { "border-destructive": hasErrors });
+
+  const selected = enumOptionSelectedValue<S>(
+    value,
+    enumOptions,
+    Boolean(multiple),
+    format,
+    multiple ? [] : ""
   );
-  if (readonly && items.find((item) => item.value === value)) {
+
+  if (readonly && !multiple) {
+    const label = items.find((item) => item.value === selected)?.label ?? "";
     return (
       <Input
+        id={id}
+        name={htmlName || id}
         readOnly
         className={cnClassName}
-        value={items.find((item) => item.value === value)?.label || ""}
+        value={label}
+        aria-describedby={ariaDescribedByIds(id)}
       />
     );
   }
-  return !multiple ? (
-    <Select
-      required={required}
-      disabled={disabled || readonly}
-      value={value}
-      onValueChange={(val) => {
-        onChange(val);
-      }}
-    >
-      <SelectTrigger
+
+  if (!multiple) {
+    return (
+      <Select
+        name={htmlName || id}
+        required={required}
         disabled={disabled || readonly}
-        className={cnClassName}
-        id={id}
+        value={selected as string}
+        onValueChange={(val) => onChange(decode(val))}
       >
-        <SelectValue placeholder={optEmptyValue} />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((item) => {
-          return (
+        <SelectTrigger
+          id={id}
+          disabled={disabled || readonly}
+          className={cnClassName}
+          autoFocus={autofocus}
+          aria-invalid={hasErrors || undefined}
+          aria-describedby={ariaDescribedByIds(id)}
+          onFocus={() => onFocus(id, value)}
+          onBlur={() => onBlur(id, value)}
+        >
+          <SelectValue placeholder={placeholderText} />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
             <SelectItem
               disabled={item.disabled}
               key={item.value}
@@ -102,21 +134,27 @@ export function SelectWidget<
             >
               {item.label}
             </SelectItem>
-          );
-        })}
-      </SelectContent>
-    </Select>
-  ) : (
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  }
+
+  const selectedKeys = (selected as string[]) ?? [];
+  return (
     <Selectable<MappedItem>
+      // Selectable keeps its selection in state seeded from defaultValue, so a
+      // new value (another record, a reset) needs a fresh instance.
+      key={selectedKeys.join("\u0000")}
       id={id}
       getKey={(opt) => opt.value}
       getLabel={(opt) => opt.label}
+      getDisabled={(opt) => opt.disabled}
       options={items}
-      onChange={(val) => {
-        onChange(val.map((item) => item.value));
-      }}
+      defaultValue={items.filter((item) => selectedKeys.includes(item.value))}
+      onChange={(val) => onChange(decode(val.map((item) => item.value)))}
       disabled={disabled || readonly}
-      makeAChoiceText={optEmptyValue}
+      makeAChoiceText={placeholderText}
     />
   );
 }

@@ -1,16 +1,30 @@
-import { WidgetProps } from "@rjsf/utils";
+import { ariaDescribedByIds, WidgetProps } from "@rjsf/utils";
 import { PasswordInput } from "@ayasofyazilim-clomerce/ui/custom/password-input";
+import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
+/**
+ * Password input with a show / hide toggle and an optional generator
+ * (`ui:showGenerator`, `ui:passwordLength`).
+ *
+ * Controlled by the form value; a cleared input reports the field's
+ * emptyValue. `ui:autocomplete` works from `ui:options` and global options as
+ * well as from the top-level key.
+ */
 export const PasswordInputWidget = (props: WidgetProps) => {
   const {
     uiSchema,
     id,
-    className,
+    htmlName,
+    options,
     onChange,
+    onBlur,
+    onFocus,
     value,
-    defaultValue,
     disabled,
-    readOnly,
+    readonly,
+    autofocus,
+    placeholder,
+    rawErrors = [],
   } = props;
 
   const required = uiSchema?.["ui:required"] || props.required;
@@ -19,20 +33,27 @@ export const PasswordInputWidget = (props: WidgetProps) => {
     <PasswordInput
       id={id}
       data-testid={id}
-      onBlur={props.onBlur && ((event) => props.onBlur(id, event.target.value))}
-      className={className}
+      name={htmlName || id}
+      className={cn({ "border-destructive": rawErrors.length > 0 })}
       required={required}
-      onChange={(event) => {
-        if (event.target.value === "") {
-          onChange(undefined);
-        } else {
-          onChange(event.target.value);
-        }
-      }}
-      defaultValue={value || defaultValue}
-      readOnly={readOnly}
+      placeholder={placeholder}
+      autoFocus={autofocus}
+      value={typeof value === "string" ? value : ""}
+      onChange={(event) =>
+        onChange(
+          event.target.value === "" ? options.emptyValue : event.target.value
+        )
+      }
+      onBlur={(event) => onBlur(id, event.target.value)}
+      onFocus={(event) => onFocus(id, event.target.value)}
+      readOnly={readonly}
       disabled={disabled}
-      autoComplete={uiSchema?.["ui:autocomplete"]}
+      aria-invalid={rawErrors.length > 0 || undefined}
+      aria-describedby={ariaDescribedByIds(id)}
+      autoComplete={
+        (options.autocomplete as string | undefined) ??
+        uiSchema?.["ui:autocomplete"]
+      }
       showGenerator={uiSchema?.["ui:showGenerator"]}
       passwordLength={uiSchema?.["ui:passwordLength"] || 10}
     />
