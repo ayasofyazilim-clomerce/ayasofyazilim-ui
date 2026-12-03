@@ -6,7 +6,7 @@ import {
   examplesId,
   getInputProps,
 } from "@rjsf/utils";
-import { ChangeEvent, FocusEvent } from "react";
+import { ChangeEvent, FocusEvent, MouseEvent, useCallback } from "react";
 
 export function BaseInputTemplate({
   id,
@@ -28,7 +28,9 @@ export function BaseInputTemplate({
   children,
   extraProps,
   className,
+  registry,
 }: BaseInputTemplateProps) {
+  const { ClearButton } = registry.templates.ButtonTemplates;
   const inputProps = {
     ...extraProps,
     ...getInputProps(schema, type, options),
@@ -39,6 +41,14 @@ export function BaseInputTemplate({
     onBlur(id, target && target.value);
   const _onFocus = ({ target }: FocusEvent<HTMLInputElement>) =>
     onFocus(id, target && target.value);
+  const handleClear = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+      event.stopPropagation();
+      onChange(options.emptyValue);
+    },
+    [onChange, options.emptyValue]
+  );
 
   return (
     <>
@@ -63,6 +73,9 @@ export function BaseInputTemplate({
         onFocus={_onFocus}
         aria-describedby={ariaDescribedByIds(id, !!schema.examples)}
       />
+      {options.allowClearTextInputs && !readonly && !disabled && value ? (
+        <ClearButton onClick={handleClear} registry={registry} />
+      ) : null}
       {children}
       {Array.isArray(schema.examples) ? (
         <datalist id={examplesId(id)}>
