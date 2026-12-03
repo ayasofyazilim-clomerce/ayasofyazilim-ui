@@ -22,6 +22,8 @@ import {
 import { Selectable } from "@ayasofyazilim-clomerce/ui/custom/selectable";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Input } from "@ayasofyazilim-clomerce/ui/components/input";
+import { XIcon } from "lucide-react";
+import { useRef } from "react";
 import { useExternalValueKey } from "./use-external-value-key";
 
 interface MappedItem {
@@ -35,6 +37,10 @@ interface MappedItem {
  * a multi-select, following RJSF's widget contract: `ui:placeholder`,
  * `enumDisabled`, `optionValueFormat`, readonly, onFocus / onBlur and
  * aria-describedby.
+ *
+ * An optional single select with a value shows a clear button that reports
+ * the field's emptyValue; its aria-label is `ui:options.labels.clear`
+ * ("Clear selection" by default).
  *
  * `optionValueFormat` defaults to "realValue" (RJSF's own default is
  * "indexed"): the option values in the DOM stay the enum values themselves, as
@@ -62,6 +68,10 @@ export function SelectWidget<
   rawErrors = [],
 }: WidgetProps<T, S, F>) {
   const { enumDisabled, emptyValue: optEmptyValue } = options;
+  const clearLabel =
+    (options.labels as { clear?: string } | undefined)?.clear ??
+    "Clear selection";
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const enumOptions = options.enumOptions as EnumOptionsType<S>[] | undefined;
   const format: OptionValueFormat =
     (options.optionValueFormat as OptionValueFormat | undefined) ??
@@ -107,38 +117,57 @@ export function SelectWidget<
   }
 
   if (!multiple) {
+    const clearable = !required && !disabled && selected !== "";
     return (
-      <Select
-        name={htmlName || id}
-        required={required}
-        disabled={disabled || readonly}
-        value={selected as string}
-        onValueChange={(val) => onChange(decode(val))}
-      >
-        <SelectTrigger
-          id={id}
+      <div className="relative w-full">
+        <Select
+          name={htmlName || id}
+          required={required}
           disabled={disabled || readonly}
-          className={cnClassName}
-          autoFocus={autofocus}
-          aria-invalid={hasErrors || undefined}
-          aria-describedby={ariaDescribedByIds(id)}
-          onFocus={() => onFocus(id, value)}
-          onBlur={() => onBlur(id, value)}
+          value={selected as string}
+          onValueChange={(val) => onChange(decode(val))}
         >
-          <SelectValue placeholder={placeholderText} />
-        </SelectTrigger>
-        <SelectContent>
-          {items.map((item) => (
-            <SelectItem
-              disabled={item.disabled}
-              key={item.value}
-              value={item.value}
-            >
-              {item.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+          <SelectTrigger
+            ref={triggerRef}
+            id={id}
+            disabled={disabled || readonly}
+            className={cn(cnClassName, {
+              "*:data-[slot=select-value]:pr-6": clearable,
+            })}
+            autoFocus={autofocus}
+            aria-invalid={hasErrors || undefined}
+            aria-describedby={ariaDescribedByIds(id)}
+            onFocus={() => onFocus(id, value)}
+            onBlur={() => onBlur(id, value)}
+          >
+            <SelectValue placeholder={placeholderText} />
+          </SelectTrigger>
+          <SelectContent>
+            {items.map((item) => (
+              <SelectItem
+                disabled={item.disabled}
+                key={item.value}
+                value={item.value}
+              >
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {clearable && (
+          <button
+            type="button"
+            aria-label={clearLabel}
+            className="absolute top-1/2 right-8 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none"
+            onClick={() => {
+              onChange(optEmptyValue);
+              triggerRef.current?.focus();
+            }}
+          >
+            <XIcon className="size-4" aria-hidden />
+          </button>
+        )}
+      </div>
     );
   }
 
