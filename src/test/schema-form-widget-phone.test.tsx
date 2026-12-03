@@ -33,7 +33,8 @@ describe("SchemaForm phone-with-parse widget", () => {
     );
     const input = telInput(container);
     await userEvent.clear(input);
-    await userEvent.type(input, "+442071838750");
+    // one paste rather than 13 keystrokes, each re-rendering the form
+    await userEvent.paste("+442071838750");
     await userEvent.click(screen.getByRole("button", { name: /submit/i }));
 
     expect(onSubmit).toHaveBeenCalled();
@@ -86,7 +87,7 @@ describe("PhoneInput", () => {
     const { container } = render(<PhoneInput id="tel" />);
     const input = container.querySelector<HTMLInputElement>("input#tel")!;
     await userEvent.clear(input);
-    await userEvent.type(input, "+442071838750");
+    await userEvent.paste("+442071838750");
     expect(input.value.replace(/\s/g, "")).toBe("+442071838750");
   });
 });
