@@ -7,7 +7,15 @@
     "declarationMap": false,
     "emitDeclarationOnly": true,
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    "paths": {
+      "@ayasofyazilim-clomerce/ui/*": [
+        "./src/*"
+      ],
+      "@ayasofyazilim-clomerce/schema-form-core": [
+        "./packages/schema-form-core/dist/index.d.ts"
+      ]
+    }
   },
   "include": [
     "src/aria",

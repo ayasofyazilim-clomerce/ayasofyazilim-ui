@@ -36,7 +36,7 @@
     "node": ">=20.9"
   },
   "scripts": {
-    "build": "tsup && tsc -p tsconfig.build.json && node scripts/exports.mjs --dist",
+    "build": "pnpm --filter @ayasofyazilim-clomerce/schema-form-core build && tsup && tsc -p tsconfig.build.json && node scripts/exports.mjs --dist",
     "exports": "node scripts/exports.mjs",
     "exports:check": "node scripts/exports.mjs --check",
     "lint": "eslint .",
@@ -47,6 +47,7 @@
     "prepack": "node scripts/exports.mjs --dist"
   },
   "dependencies": {
+    "@ayasofyazilim-clomerce/schema-form-core": "workspace:^",
     "@headless-tree/core": "^1.5.1",
     "@headless-tree/react": "^1.5.1",
     "@hookform/resolvers": "5.2.2",

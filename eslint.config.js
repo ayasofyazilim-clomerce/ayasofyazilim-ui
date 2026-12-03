@@ -45,6 +45,6 @@ export default [
     },
   },
   {
-    ignores: ["dist/**", "coverage/**", "*.tgz"],
+    ignores: ["**/dist/**", "coverage/**", "**/*.tgz"],
   },
 ];

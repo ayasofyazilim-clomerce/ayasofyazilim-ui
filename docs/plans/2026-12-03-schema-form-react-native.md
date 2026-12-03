@@ -7,7 +7,7 @@ Status: **approved 2026-12-03** with the recommended decisions D1–D4 (below). 
 | # | Decided |
 |---|---|
 | D1 | The native registry is a new published package (working name `@ayasofyazilim-clomerce/ui-native`) in its own repository |
-| D2 | The shared core is a small package (working name `@ayasofyazilim-clomerce/schema-form-core`) |
+| D2 | The shared core is a small package, `@ayasofyazilim-clomerce/schema-form-core`, kept **in this repository** (`packages/schema-form-core`, revised 2026-12-03): GitHub Packages needs a token even to install a public package, so a separate repository would have made this library's own install and CI need one |
 | D3 | The portable uiSchema subset is the table below (first version) |
 | D4 | `@rjsf/validator-ajv8`, as on the web: the spike (step 0, done on Android) ran ajv on Hermes with results identical to Node. See the research note's "Spike results" |
 

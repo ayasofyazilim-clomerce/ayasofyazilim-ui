@@ -120,6 +120,13 @@ shadcn theme or RJSF core.
 Every other template (error list, field errors, help, title, multi-schema, optional-data controls, the other buttons) is
 the shadcn theme's. Pass `templates` to replace any of them for one form.
 
+## The shared core
+
+SchemaForm's behaviour (everything above that is not a widget or a template) lives in
+[`@ayasofyazilim-clomerce/schema-form-core`](../../packages/schema-form-core/README.md), a package without DOM or
+React Native code. The web SchemaForm is `useSchemaForm` from it plus the shadcn theme and this library's registry; the
+React Native SchemaForm uses the same core with native widgets.
+
 ## Helpers
 
 - `createUiSchemaWithResource({ schema, resources, name, extend })`: a uiSchema with `ui:title`, `ui:placeholder` and enum names from a flat resource map keyed `<name>.<path>` (`Form.address.city`, `Form.address.city.ui:placeholder`, `Form.status.ACTIVE`). Objects get a `ui:title` too, which renders as a heading.
