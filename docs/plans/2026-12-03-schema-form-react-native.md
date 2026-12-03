@@ -2,7 +2,14 @@
 
 Research: [docs/research/2026-12-03-schema-form-react-native.md](../research/2026-12-03-schema-form-react-native.md)
 
-Status: **draft, for approval**. Nothing here is built yet.
+Status: **approved 2026-12-03** with the recommended decisions D1–D4 (below). Nothing is built yet; step 0 comes first.
+
+| # | Decided |
+|---|---|
+| D1 | The native registry is a new published package (working name `@ayasofyazilim-clomerce/ui-native`) in its own repository |
+| D2 | The shared core is a small package (working name `@ayasofyazilim-clomerce/schema-form-core`) |
+| D3 | The portable uiSchema subset is the table below (first version) |
+| D4 | The validator on Hermes is chosen after the spike has tested ajv |
 
 ## Goal
 
@@ -33,7 +40,7 @@ Not a goal: pixel-identical rendering, or supporting every web-only uiSchema con
                      (same fixtures, jsdom and @testing-library/react-native)
 ```
 
-## Decisions needed
+## Decisions (options considered)
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
