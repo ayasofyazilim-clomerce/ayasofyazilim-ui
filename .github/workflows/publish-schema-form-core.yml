@@ -77,12 +77,12 @@ jobs:
             const p = require(process.argv[1]);
             const files = fs.readFileSync(process.argv[2], "utf8");
             const fail = (msg) => { console.error(msg); process.exit(1); };
-            if (p.name !== "@ayasofyazilim-clomerce/schema-form-core") fail(`Packed name is ${p.name}`);
-            if (p.publishConfig?.registry !== "https://npm.pkg.github.com") fail(`Packed publishConfig.registry is ${p.publishConfig?.registry}`);
+            if (p.name !== "@ayasofyazilim-clomerce/schema-form-core") fail("Packed name is " + p.name);
+            if (p.publishConfig?.registry !== "https://npm.pkg.github.com") fail("Packed publishConfig.registry is " + p.publishConfig?.registry);
             const root = p.exports?.["."];
-            if (!root || !String(root.import).startsWith("./dist/") || !String(root.types).startsWith("./dist/")) fail(`Packed exports do not point at dist: ${JSON.stringify(root)}`);
+            if (!root || !String(root.import).startsWith("./dist/") || !String(root.types).startsWith("./dist/")) fail("Packed exports do not point at dist: " + JSON.stringify(root));
             for (const f of ["package/dist/index.js", "package/dist/index.cjs", "package/dist/index.d.ts"]) {
-              if (!files.includes(f)) fail(`Packed tarball lacks ${f}`);
+              if (!files.includes(f)) fail("Packed tarball lacks " + f);
             }
             if (files.includes("package/src/")) fail("Packed tarball contains src/");
             if (JSON.stringify(p).includes("workspace:")) fail("Packed package.json still has workspace: specs");
