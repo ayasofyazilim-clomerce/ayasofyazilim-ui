@@ -1,10 +1,15 @@
 "use client";
 
-import { lodash } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Form } from "@rjsf/shadcn";
 import { customizeValidator } from "@rjsf/validator-ajv8";
-import type { IChangeEvent } from "@rjsf/core";
-import type { RJSFValidationError, FormValidation } from "@rjsf/utils";
+import type { FormProps, IChangeEvent } from "@rjsf/core";
+import type {
+  ErrorSchema,
+  Experimental_DefaultFormStateBehavior,
+  RJSFValidationError,
+  FormValidation,
+  UiSchema as RJSFUiSchema,
+} from "@rjsf/utils";
 import { deepEquals } from "@rjsf/utils";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
@@ -23,7 +28,8 @@ import {
   cleanFormDataForSubmit,
   cleanHiddenFieldsFromFormData,
   createRuntimeValidator,
-  createDynamicSchema,
+  applyRuntimeRequirements,
+  getActiveRuntimeRequirements,
   applyFieldDependencies,
 } from "./utils";
 import {
@@ -65,6 +71,15 @@ const INTERNAL_TEMPLATES = {
   ButtonTemplates: { SubmitButton },
 };
 
+const TABLE_ARRAY_TEMPLATES = { ArrayFieldItemTemplate, ArrayFieldTemplate };
+
+// RJSF 6.9+ starts a required boolean with no default as `false`, which lets a
+// required "I agree" submit unanswered. SchemaForm keeps the earlier behaviour
+// (left unset); a caller can still pass requiredBooleanDefault: "populateFalse".
+const DEFAULT_FORM_STATE_BEHAVIOR: Experimental_DefaultFormStateBehavior = {
+  requiredBooleanDefault: "skip",
+};
+
 const FIELDS_TO_REMOVE = ["extraProperties", "additionalProperties"];
 
 export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
@@ -83,6 +98,7 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
     onSubmit: userOnSubmit,
     onChange: userOnChange,
     customValidate: userCustomValidate,
+    experimental_defaultFormStateBehavior,
     ...restProps
   } = props;
 
@@ -130,6 +146,20 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
     });
   }, [customValidator]);
 
+  // Which runtimeDependencyConfig objects are "active" (enough triggers filled)
+  // follows the LIVE value: the formData prop is only the seed, so reading it
+  // never noticed the user filling triggers in, and an unseeded form never
+  // relaxed the schema at all. Only the flags go into the schema memo, so the
+  // schema is rebuilt when one flips, not on every keystroke.
+  const runtimeActiveKey = runtimeDependencyConfig
+    ? JSON.stringify(
+        getActiveRuntimeRequirements(
+          liveFormData as Record<string, unknown> | undefined,
+          runtimeDependencyConfig
+        )
+      )
+    : "";
+
   const processedSchema = useMemo(() => {
     let schema = originalSchema;
 
@@ -137,11 +167,11 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
       schema = applyFieldDependencies(schema, fieldDependencies);
     }
 
-    if (runtimeDependencyConfig && formData) {
-      schema = createDynamicSchema(
+    if (runtimeDependencyConfig) {
+      schema = applyRuntimeRequirements(
         schema,
         runtimeDependencyConfig,
-        formData as Record<string, unknown>
+        JSON.parse(runtimeActiveKey) as Record<string, boolean>
       );
     }
 
@@ -156,12 +186,15 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
     originalSchema,
     filter,
     runtimeDependencyConfig,
-    formData,
+    runtimeActiveKey,
     fieldDependencies,
   ]);
 
   const transformErrors = useCallback(
-    (errors: RJSFValidationError[]): RJSFValidationError[] => {
+    (
+      errors: RJSFValidationError[],
+      uiSchema?: RJSFUiSchema<T>
+    ): RJSFValidationError[] => {
       const errorsToFilterWhenEmpty = ["format", "minLength", "pattern"];
 
       let filteredErrors = errors.filter((error) => {
@@ -189,7 +222,7 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
       });
 
       if (userTransformErrors) {
-        filteredErrors = userTransformErrors(filteredErrors, {});
+        filteredErrors = userTransformErrors(filteredErrors, uiSchema);
       }
 
       return filteredErrors;
@@ -198,7 +231,12 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
   );
 
   const combinedCustomValidate = useCallback(
-    (formDataToValidate: T, errors: FormValidation<T>): FormValidation<T> => {
+    (
+      formDataToValidate: T | undefined,
+      errors: FormValidation<T>,
+      uiSchema?: RJSFUiSchema<T>,
+      errorSchema?: ErrorSchema<T>
+    ): FormValidation<T> => {
       let validationErrors = errors;
 
       if (runtimeDependencyConfig) {
@@ -214,7 +252,9 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
       if (userCustomValidate) {
         validationErrors = userCustomValidate(
           formDataToValidate,
-          validationErrors
+          validationErrors,
+          uiSchema,
+          errorSchema
         );
       }
 
@@ -223,20 +263,35 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
     [runtimeDependencyConfig, userCustomValidate]
   );
 
+  // Always build a fresh registry. These used to be lodash.merge'd INTO the
+  // module-level defaults, so one form's widgets - and the table-mode array
+  // templates - stayed registered for every form rendered after it.
   const memoizedWidgets = useMemo(
-    () => lodash.merge(INTERNAL_WIDGETS, widgets),
+    () => ({ ...INTERNAL_WIDGETS, ...widgets }),
     [widgets]
   );
   const memoizedFields = useMemo(() => fields, [fields]);
-  const memoizedTemplates = useMemo(() => {
-    return lodash.merge(
-      INTERNAL_TEMPLATES,
-      templates,
-      useTableForArrayFields
-        ? { ArrayFieldItemTemplate, ArrayFieldTemplate }
-        : {}
-    );
-  }, [templates, useTableForArrayFields]);
+  const memoizedTemplates = useMemo<FormProps<T>["templates"]>(
+    () => ({
+      ...INTERNAL_TEMPLATES,
+      ...(useTableForArrayFields ? TABLE_ARRAY_TEMPLATES : {}),
+      // A caller's own templates win, including over the table-mode ones.
+      ...templates,
+      ButtonTemplates: {
+        ...INTERNAL_TEMPLATES.ButtonTemplates,
+        ...templates?.ButtonTemplates,
+      },
+    }),
+    [templates, useTableForArrayFields]
+  );
+
+  const defaultFormStateBehavior = useMemo(
+    () => ({
+      ...DEFAULT_FORM_STATE_BEHAVIOR,
+      ...experimental_defaultFormStateBehavior,
+    }),
+    [experimental_defaultFormStateBehavior]
+  );
 
   const handleSubmit = useCallback(
     (
@@ -279,6 +334,7 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
           ? combinedCustomValidate
           : undefined
       }
+      experimental_defaultFormStateBehavior={defaultFormStateBehavior}
       formContext={{
         ...restProps.formContext,
         useTableForArrayFields,

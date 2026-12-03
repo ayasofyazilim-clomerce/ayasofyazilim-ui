@@ -43,8 +43,12 @@ const config: Config = {
   moduleFileExtensions: ["ts", "tsx", "js", "jsx", "json", "node"],
   testPathIgnorePatterns: ["/node_modules/", "/dist/"],
   coveragePathIgnorePatterns: ["/node_modules/", "/dist/"],
+  // ESM-only packages must be transformed. pnpm nests them under
+  // node_modules/.pnpm/<name>@<v>/node_modules/<name>, so skip ".pnpm" in the
+  // first segment and let the package name decide at the inner one.
+  // @x0k/json-schema-merge arrives with @rjsf/utils 6.11.
   transformIgnorePatterns: [
-    "node_modules/(?!(react-phone-number-input|lucide-react)/)",
+    "node_modules/(?!(\\.pnpm|react-phone-number-input|lucide-react|@x0k/json-schema-merge)/)",
   ],
 };
 

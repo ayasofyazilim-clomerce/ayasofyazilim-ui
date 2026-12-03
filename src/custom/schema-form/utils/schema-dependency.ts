@@ -382,16 +382,10 @@ function createRuntimeValidator<TData extends GenericObjectType>(
 
       const errorMessage = fieldConfig.errorMessage || "Required";
 
-      // Check if any trigger field is filled
-      const filledTriggerFields = fieldConfig.triggerFields.filter((field) => {
-        const value = nestedObject[field];
-        const emptyCheck = fieldConfig.emptyChecks?.[field] || isValueEmpty;
-        return !emptyCheck(value);
-      });
-
-      // If at least 2 trigger fields are filled (not just one), all required fields become required
-      // This handles the "only countryId filled = optional" case
-      if (filledTriggerFields.length >= 2) {
+      // The same rule the schema side uses (minFilledCount, default 2). This
+      // used to hard-code 2, so validation and the required markers disagreed
+      // for any other minFilledCount.
+      if (shouldRequireFields(formData, objectPath, fieldConfig)) {
         const nestedErrors = getNestedValue(
           errors as unknown as GenericObjectType,
           objectPath
@@ -485,6 +479,39 @@ function createDynamicSchema<
   config: RuntimeDependencyConfig,
   formData: TData | undefined
 ): TSchema {
+  return applyRuntimeRequirements(
+    originalSchema,
+    config,
+    getActiveRuntimeRequirements(formData, config)
+  );
+}
+
+/**
+ * For each object path in the config: are its requirements active for this
+ * form data? Cheap to compute on every change, so a caller can rebuild the
+ * schema only when one of these flips instead of on every keystroke.
+ */
+function getActiveRuntimeRequirements<TData extends GenericObjectType>(
+  formData: TData | undefined,
+  config: RuntimeDependencyConfig
+): Record<string, boolean> {
+  const active: Record<string, boolean> = {};
+  for (const [objectPath, fieldConfig] of Object.entries(config)) {
+    active[objectPath] = shouldRequireFields(formData, objectPath, fieldConfig);
+  }
+  return active;
+}
+
+/**
+ * The schema for a given set of active requirements (see
+ * getActiveRuntimeRequirements): active objects get their requiredFields
+ * required, inactive ones lose them, and the top-level object follows.
+ */
+function applyRuntimeRequirements<TSchema extends GenericObjectType>(
+  originalSchema: TSchema,
+  config: RuntimeDependencyConfig,
+  active: Record<string, boolean>
+): TSchema {
   const schema = JSON.parse(JSON.stringify(originalSchema)) as TSchema;
   const schemaAsJson = schema as unknown as JSONSchema;
 
@@ -492,11 +519,7 @@ function createDynamicSchema<
     const nestedSchema = getNestedProperty(schemaAsJson, objectPath);
     if (!nestedSchema) continue;
 
-    const requirementsActive = shouldRequireFields(
-      formData,
-      objectPath,
-      fieldConfig
-    );
+    const requirementsActive = active[objectPath] === true;
 
     if (requirementsActive) {
       // Add required fields to the nested object's required array
@@ -522,15 +545,11 @@ function createDynamicSchema<
 
   // Handle top-level required for nested objects
   if (schemaAsJson.required) {
-    for (const [objectPath, fieldConfig] of Object.entries(config)) {
+    for (const objectPath of Object.keys(config)) {
       const topLevelField = objectPath.split(".")[0];
       if (!topLevelField) continue;
 
-      const requirementsActive = shouldRequireFields(
-        formData,
-        objectPath,
-        fieldConfig
-      );
+      const requirementsActive = active[objectPath] === true;
 
       if (requirementsActive) {
         // Add to required if not already present
@@ -646,6 +665,8 @@ export {
   createRuntimeValidator,
   createConditionalRequirements,
   createDynamicSchema,
+  getActiveRuntimeRequirements,
+  applyRuntimeRequirements,
   createEmptyValueTransformErrors,
   cleanFormDataForSubmit,
   shouldRequireFields,
