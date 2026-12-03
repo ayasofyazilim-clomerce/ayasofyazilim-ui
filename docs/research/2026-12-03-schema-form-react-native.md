@@ -68,6 +68,32 @@ top-level, no native views inside. This would run the web SchemaForm unchanged, 
 while NativeWind uses Tailwind 3, so the CSS would have to be compiled separately, and the result looks and behaves like
 a web page inside a native app.
 
+## Spike results (step 0, 2026-12-03)
+
+A throwaway Expo app (not in any repository): Expo SDK 54, React Native 0.81.5 (new architecture), React 19.1.0,
+`@rjsf/core` / `@rjsf/utils` / `@rjsf/validator-ajv8` 6.11.1, built as an Android development build (`expo run:android`)
+and run on a phone (Android 13, arm64). The theme replaced every template and all 20 default widget names with plain
+React Native components, and the outer element through `withTheme({ _internalFormWrapper })` (`tagName` is a `Form`
+prop, not a theme prop). The fixture: required fields, `minLength`, `format: email`, an enum, `pattern`, an `if`/`then`
+rule, a nested object, an array of objects with `minimum`, a boolean. The same scenarios ran against the same engine in
+Node (jsdom, RJSF's default web theme) as the reference.
+
+| Question | Result on the device |
+|---|---|
+| Does the engine run on Hermes without a DOM? | **Yes.** The form rendered natively (labels, field errors, the `if`/`then` rule making a field required, the nested object, the array with its remove button); no HTML, no warnings in the log |
+| Hermes? `new Function`? | `HermesInternal` present; `new Function` works |
+| ajv8 on Hermes | **Works** as shipped: `validateFormData` gives the same errors as in Node |
+| Submit without a `<form>` | **Works:** the native submit button calls `formRef.current.onSubmit(event)` with a stand-in event (`preventDefault`, `persist`, `target === currentTarget`) |
+| Valid data → `onSubmit` | identical to the Node reference |
+| `ref.setFieldValue` then submit | identical to the Node reference |
+| Invalid data → `onError` | identical: the same 7 errors (`required`, `pattern`, `format`, `minimum`, `minLength`, the `if` rule and its `required`) |
+| Real typing (`adb shell input text`) | every keystroke reaches `onChange` and the form state; one intermediate value was reported twice (keyboard composition), harmless |
+
+D4 is therefore settled for now: **`@rjsf/validator-ajv8` as on the web**; no interpreting validator is needed.
+
+What the spike did **not** cover: iOS (no Mac here; same Hermes engine), React Native Reusables and NativeWind styling
+(plain components on purpose), a date picker, release builds, and performance on large forms.
+
 ## Sources
 
 - `@rjsf/core` 6.11.1 `lib/components/Form.js` (lines 1189–1222, 1287–1301), `lib/components/fields/ObjectField.js:235`,
