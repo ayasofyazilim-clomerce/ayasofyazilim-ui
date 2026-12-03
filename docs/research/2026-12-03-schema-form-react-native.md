@@ -72,7 +72,7 @@ a web page inside a native app.
 
 A throwaway Expo app (not in any repository): Expo SDK 54, React Native 0.81.5 (new architecture), React 19.1.0,
 `@rjsf/core` / `@rjsf/utils` / `@rjsf/validator-ajv8` 6.11.1, built as an Android development build (`expo run:android`)
-and run on a phone (Android 13, arm64). The theme replaced every template and all 20 default widget names with plain
+and run on a phone (Android 13, arm64) and a tablet (Android 14, arm64); both gave the same results. The theme replaced every template and all 20 default widget names with plain
 React Native components, and the outer element through `withTheme({ _internalFormWrapper })` (`tagName` is a `Form`
 prop, not a theme prop). The fixture: required fields, `minLength`, `format: email`, an enum, `pattern`, an `if`/`then`
 rule, a nested object, an array of objects with `minimum`, a boolean. The same scenarios ran against the same engine in
