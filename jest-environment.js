@@ -44,6 +44,12 @@ module.exports = class CustomJSDOMEnvironment extends JSDOMEnvironment {
 
   async setup() {
     await super.setup();
+    // jsdom's global leaves out Node's structuredClone, which browsers and Node
+    // both have. RJSF 6.11 clones form data with it on every change; without it
+    // each change throws and is dropped, so every typed value vanishes.
+    if (typeof this.global.structuredClone === "undefined") {
+      this.global.structuredClone = structuredClone;
+    }
   }
 
   async teardown() {
