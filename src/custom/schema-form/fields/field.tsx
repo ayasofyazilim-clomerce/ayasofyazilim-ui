@@ -18,11 +18,15 @@ export const FieldTemplate = (props: FieldTemplateProps) => {
     hidden,
     schema,
     registry,
+    fieldPathId,
   } = props;
 
   const shouldRenderLabel = label && displayLabel && schema.type !== "boolean";
   if (hidden) return null;
-  const isInArray = /root_\w+_\d+/.test(id);
+  // An array index in the path means "inside an array item". This used to be
+  // the regex /root_\w+_\d+/ on the id, which never matched a form with its own
+  // idPrefix (and did match a property merely named like "line_1").
+  const isInArray = fieldPathId.path.some((part) => typeof part === "number");
   const { useTableForArrayFields } = registry.formContext;
   if (schema.type === "object" && isInArray && useTableForArrayFields)
     return children;
