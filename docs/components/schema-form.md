@@ -65,13 +65,13 @@ SchemaForm registers these under `ui:widget` names. RJSF picks some of them on i
 | `ui:widget` | Notes |
 | --- | --- |
 | `checkbox`, `switch` | Description shown next to the label. `ui:required` adds the HTML attribute and the asterisk only |
-| `select` | Single (Radix select) or multiple (Selectable). `ui:placeholder`, `enumDisabled`, `ui:enumNames`, `optionValueFormat` (default `"realValue"`: number and boolean enums come back typed) |
-| `date`, `date-time` | `format: "date"` stores `YYYY-MM-DD`, otherwise an ISO string. `formatMinimum` / `formatMaximum` set the range. `formContext.locale` sets the display locale |
+| `select` | Single (Radix select) or multiple (Selectable). `ui:placeholder`, `enumDisabled`, `ui:enumNames`, `optionValueFormat` (default `"realValue"`: number and boolean enums come back typed). An optional single select with a value has a clear button (`ui:options.labels.clear`, default "Clear selection") |
+| `date`, `date-time` | `format: "date"` stores the picked calendar day as `YYYY-MM-DD` (no time-zone shift), otherwise an ISO string. `formatMinimum` / `formatMaximum` set the range. `formContext.locale` sets the display locale. `ui:options.labels`: `date` (the picker's name, the field label by default), `time`, `from`, `to` |
 | `email` | Domain suggestions from `ui:baseList` |
-| `password` | `ui:showGenerator`, `ui:passwordLength` (default 10), `ui:autocomplete` |
+| `password` | `ui:showGenerator`, `ui:passwordLength` (default 10), `ui:autocomplete`. `ui:options.labels`: `show`, `hide`, `generate` |
 | `url` | `ui:options.prefix` (or `ui:placeholder`) for the prefix addon, `ui:options.inputPlaceholder` (default "example.com"), `ui:inputType` |
-| `phone` | Stores the number as a string |
-| `phone-with-parse` | Reports `{ value, parsed }` to RJSF, not a string; use `phone` for a string field |
+| `phone` | Stores the number as a string. `ui:options.labels.selectCountry` |
+| `phone-with-parse` | Stores the number as a string too, and hands the parsed number (libphonenumber's `PhoneNumber`) to `ui:options.onParsedChange` |
 
 Factory widgets, registered by you under any name:
 
@@ -100,6 +100,9 @@ import {
   }}
 />;
 ```
+
+`AsyncComboboxWidget` finds the items behind saved ids with `resolveAction(ids)` when you pass it; without it, only
+the first page of `fetchAction("")` is searched, so a saved id outside it shows empty.
 
 All of these follow RJSF's widget contract: `readonly` locks them, they follow the form value (a new seed, `reset()`,
 `setFieldValue`), a cleared field reports the field's `emptyValue`, and the field id is on the element the label points
@@ -149,4 +152,4 @@ React Native SchemaForm uses the same core with native widgets.
 - Expecting `ui:required` to validate. It only marks the field; put the field in the schema's `required`.
 - Side effects in `customValidate` or `transformErrors` (setting state, calling APIs). RJSF 6.11 may call them several times per change.
 - A `ui:order` list that misses a property and has no `"*"`: RJSF throws.
-- Hard-coded English in a localized app: pass `ui:submitButtonOptions.submitText`, `languageData` for the comboboxes, and `ui:placeholder`s.
+- Hard-coded English in a localized app: pass `ui:submitButtonOptions.submitText`, `languageData` for the comboboxes, `ui:placeholder`s, and `ui:options.labels` for the password, phone, date and select widgets.
