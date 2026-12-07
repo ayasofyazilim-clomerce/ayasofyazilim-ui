@@ -2,11 +2,11 @@
 
 Research: [docs/research/2026-12-03-schema-form-react-native.md](../research/2026-12-03-schema-form-react-native.md)
 
-Status: **approved 2026-12-03** with the recommended decisions D1–D4 (below). Step 0 (the spike) is done on Android; steps 1–4 are not started.
+Status: **approved 2026-12-03** with the recommended decisions D1–D4 (below), D1 revised on 2026-12-07. Done: step 0 (the spike, Android), step 1 (the conformance suite, #1129), step 2 (the core, #1130 and #1131, published as `@ayasofyazilim-clomerce/schema-form-core` 0.1.0). Step 3 is planned in [2026-12-07-schema-form-native-package.md](2026-12-07-schema-form-native-package.md); step 4 is not started.
 
 | # | Decided |
 |---|---|
-| D1 | The native registry is a new published package (working name `@ayasofyazilim-clomerce/ui-native`) in its own repository |
+| D1 | The native registry is a new published package, `@ayasofyazilim-clomerce/ui-native`, kept **in this repository** as a third workspace package (revised 2026-12-07, for the same reason as D2) |
 | D2 | The shared core is a small package, `@ayasofyazilim-clomerce/schema-form-core`, kept **in this repository** (`packages/schema-form-core`, revised 2026-12-03): GitHub Packages needs a token even to install a public package, so a separate repository would have made this library's own install and CI need one |
 | D3 | The portable uiSchema subset is the table below (first version) |
 | D4 | `@rjsf/validator-ajv8`, as on the web: the spike (step 0, done on Android) ran ajv on Hermes with results identical to Node. See the research note's "Spike results" |
@@ -44,7 +44,7 @@ Not a goal: pixel-identical rendering, or supporting every web-only uiSchema con
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
-| D1 | Where does the native registry live? | (a) a new published package, e.g. `@ayasofyazilim-clomerce/ui-native`, in its own repo; (b) copied into each app, shadcn-style; (c) inside this repo | **(a)**: one implementation for every app, versioned like this one. (c) would make React Native a dependency concern of a web library |
+| D1 | Where does the native registry live? | (a) a new published package, e.g. `@ayasofyazilim-clomerce/ui-native`, in its own repo; (b) copied into each app, shadcn-style; (c) inside this repo | **(a)**: one implementation for every app, versioned like this one. (c) would make React Native a dependency concern of a web library. **Revised to (c) on 2026-12-07**: a separate repository would need a GitHub Packages token to install the core; React Native stays a dev dependency of the native package only |
 | D2 | Where does the shared core live? | (a) a small package, e.g. `@ayasofyazilim-clomerce/schema-form-core` (deps: `@rjsf/core`, `@rjsf/utils`, a validator, `lodash`); (b) a subpath of this package | **(a)**: a mobile app installing this package would also install Radix, pdf.js and the rest of its dependencies. (b) is cheaper to start and can move to (a) later |
 | D3 | Which uiSchema is "portable"? | the subset below, enforced by the form builder | **the subset below**; everything else is web-only and documented as such |
 | D4 | Validator on Hermes | ajv8 as on the web; an interpreting validator behind RJSF's `ValidatorType`; server-compiled validators | **decide after the spike**, which tests ajv on Hermes first |

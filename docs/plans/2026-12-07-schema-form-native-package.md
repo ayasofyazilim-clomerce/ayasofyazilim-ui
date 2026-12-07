@@ -1,0 +1,128 @@
+# Plan: the native SchemaForm package (step 3) (2026-12-07)
+
+Parent plan: [2026-12-03-schema-form-react-native.md](2026-12-03-schema-form-react-native.md) (step 3, "the native
+registry"). Research: [the research note](../research/2026-12-03-schema-form-react-native.md) and the findings below.
+
+Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a done (see "3a results"); 3b–3d not started.
+
+Decided before this plan: the native package lives **in this repository** as a third workspace package (D1 revised on
+2026-12-07, for the same reason as D2: a package in another repository would need a GitHub Packages token to install
+`@ayasofyazilim-clomerce/schema-form-core`, and the conformance cases are here).
+
+## Where we start
+
+| Done | |
+|---|---|
+| Engine on Hermes, ajv8 on Hermes, submit without a `<form>` | step 0, Android phone and tablet |
+| 16 conformance cases; web 16/16 | step 1 (#1129) |
+| `@ayasofyazilim-clomerce/schema-form-core` 0.1.0, published | step 2 (#1130, #1131, #1132) |
+| A native theme for all 20 widget names and every template, plain React Native components, 32/32 under `jest-expo` | the spike (outside every repo) |
+
+## Findings (2026-12-07)
+
+| Question | Finding | Consequence |
+|---|---|---|
+| How do apps get React Native Reusables? | Copied into the app (`unirefund-mobile`: `components.json` "new-york", aliases `@/components/rnr`), on top of the `@rn-primitives/*` 1.5 packages, styled with NativeWind 4 / Tailwind 3 and the shadcn token names (`bg-background`, `border-input`, …) | A published package cannot import an app's copies. It ships its own components on `@rn-primitives/*`, with the **same token names**, so they take the app's theme |
+| Does NativeWind style a component from `node_modules`? | Only if (1) the app's `tailwind.config.js` `content` lists the package's files and (2) the component's `className` reaches NativeWind's JSX runtime. NativeWind 4 does this with `jsxImportSource: "nativewind"`, which the app's Babel applies to source JSX; already-compiled JSX in `dist` is not rewritten | Build the package's JSX **with `jsxImportSource: "nativewind"`** (tsup / esbuild option), so `dist` imports `nativewind/jsx-runtime`. Apps add one `content` line. **Not verified on a device yet**: the first PR proves it |
+| Date picker on the reference stack | `unirefund-mobile` has none. Expo SDK 54 bundles `@react-native-community/datetimepicker` 8.4.4 (works in Expo Go and development builds) | the `date` / `date-time` widgets use it, as an **optional** peer dependency |
+| Two React versions in one workspace | the web library is on React `^19.1.1`; React Native 0.81.5 needs React **19.1.0** exactly. pnpm keeps them apart per package, but the workspace-linked core would resolve `react` from its own folder: two Reacts, "Invalid hook call" | the native package's Jest maps `react` to its own copy (only the workspace has two Reacts; an app installs one). Without the mapping the core's hook fails with "Invalid hook call", so the conformance suite is the check |
+| Phone input | `unirefund-mobile`'s `PhoneInput` is app code (country list, flags) | first version: a `phone-pad` text input that stores the same string the web `phone` widget stores; a country picker later |
+
+## Decisions
+
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| N1 | Package name | (a) `@ayasofyazilim-clomerce/ui-native` with a `./schema-form` subpath, room for other native components later; (b) `@ayasofyazilim-clomerce/schema-form-native` | **(a)**, the parent plan's working name; mirrors `@ayasofyazilim-clomerce/ui/custom/schema-form` |
+| N2 | Styling | (a) NativeWind classes with the shadcn token names, own components on `@rn-primitives/*`; the app adds one `content` line; `className` props to override; (b) unstyled widgets that take the app's own components through a `components` prop; (c) `StyleSheet` and a theme object, no NativeWind | **(a)**: one look across apps on the org stack, the app's theme applies through the tokens. (b) stays possible later as an override (`widgets` / `templates` props already replace any part). Falls back to (c) if the first PR cannot make (a) work on a device |
+| N3 | Date picker | (a) `@react-native-community/datetimepicker` (Expo's bundled module), optional peer; (b) a JavaScript calendar in a dialog, no native module | **(a)**: the platform pickers, no extra native code for Expo apps; without it installed the widget falls back to a text input with the ISO format |
+| N4 | Where the conformance cases live | (a) `packages/schema-form-core/conformance/` (in the repo, not in the published files), imported by both runners; (b) keep them in `src/test` and import across packages | **(a)**: the cases describe the core's contract; both runners import them by a relative path |
+| N5 | A runnable example app | (a) `packages/ui-native/example`, a small Expo app (no `android/` / `ios/` in git; `expo run:android` generates them), not in CI; (b) none, tests only | **(a)**: needed to check styles, keyboard and pickers on a device, which `jest-expo` cannot |
+
+## Layout
+
+```
+packages/
+  schema-form-core/              published 0.1.0
+    conformance/cases.ts         moved from src/test/schema-form-conformance (N4), not published
+  ui-native/                     @ayasofyazilim-clomerce/ui-native 0.1.0 (new)
+    src/schema-form/
+      index.tsx                  NativeSchemaForm = useSchemaForm + withTheme(nativeTheme) + submit
+      theme.tsx                  templates and the widget map
+      widgets/*.tsx              text, textarea, select, radio, checkbox(es), switch, date, phone, …
+      primitives/*.tsx           Input, Textarea, Select, Checkbox, Switch, RadioGroup, Label, Button, Text
+                                 (React Native Reusables "new-york" source, adapted; MIT, credited)
+    src/lib/cn.ts                clsx + tailwind-merge
+    test/conformance.test.tsx    the 16 cases under jest-expo
+    example/                     Expo app for devices (N5)
+    tsup.config.ts               ESM + CJS, jsxImportSource "nativewind"
+```
+
+Dependencies of `ui-native`: `@ayasofyazilim-clomerce/schema-form-core` (`workspace:^`, injected), `@rjsf/core`,
+`@rjsf/utils`, `clsx`, `tailwind-merge`, `class-variance-authority`. Peers: `react ^19.1.0`, `react-native >=0.81`,
+`nativewind ^4`, the `@rn-primitives/*` it uses (`^1.5`), `@rn-primitives/portal`; optional peer
+`@react-native-community/datetimepicker`. No new dependency for `@ayasofyazilim-clomerce/ui`.
+
+## Steps (one PR each)
+
+### 3a: the package with the spike's theme, and the styling proof
+
+- `packages/ui-native` with the spike's theme moved in (plain components), `NativeSchemaForm` on `useSchemaForm`, the
+  conformance cases moved to the core (N4) and run by both runners: web 16/16 in the root Jest, native 16/16 under
+  `jest-expo`.
+- Repository wiring: root `pnpm test` also runs the native suite; `type-check`, `lint` and `build` cover the package;
+  the platform-free guard keeps covering the core; the native package must not be imported by `@ayasofyazilim-clomerce/ui`.
+- **Styling proof** in the example app on the Android phone: one `Input` primitive styled by NativeWind from the
+  **packed** tarball, the app's tokens applied (light and dark). If that fails, stop and decide N2 again before 3b.
+
+Done when: checks green, 16/16 on both runners, and a device screenshot of a styled field from the packed package.
+
+### 3b: React Native Reusables styling for every template and the text-like widgets
+
+Primitives (`Input`, `Textarea`, `Label`, `Button`, `Text`), the templates (field, object, array with add / remove /
+move / copy, errors, title, description, help, submit), widgets `text`, `email`, `url`, `password`, `updown`,
+`textarea`, `hidden`; `keyboardType`, `secureTextEntry`, `react-native-keyboard-controller`-friendly layout. Every label
+and aria text a prop with an English default.
+
+### 3c: the choice and date widgets, and layout
+
+`select` (single and multiple), `radio`, `checkbox`, `checkboxes`, `switch` on `@rn-primitives`; `date` and `date-time`
+(N3); `phone` (`phone-pad`, same stored string as the web); `ui:layoutGrid` through a native `GridTemplate`. New
+conformance cases for each portable widget the 16 do not reach, run on both registries.
+
+### 3d: release
+
+`Publish ui-native` workflow on `ui-native-v*` tags (the core workflow's safeguards), README and CHANGELOG, docs page
+`docs/components/schema-form-native.md` (install, the `content` line, the portable uiSchema subset, what is web-only),
+then `chore(release)` for `ui-native` 0.1.0.
+
+## 3a results (2026-12-07)
+
+| Check | Result |
+|---|---|
+| Conformance cases, web / native | 16/16 / 32/32 (theme alone and through `NativeSchemaForm`) |
+| NativeWind from the **packed** tarball in `node_modules`, Android phone (Android 13) and tablet (Android 14) | styled with the app's tokens, light and dark, switching at runtime |
+| Labels passed in (`translateString`) | on the device and in a test; RJSF reads `translateString` at mount (its `deepEquals` treats functions as equal), so switching language needs a new `key` |
+| Dist check | fails a build whose JSX does not go through `nativewind/jsx-runtime` (checked by removing the setting) |
+| Gaps | in dark mode the placeholder (`placeholderClassName` does not colour it) and the off track of the `switch` widget are unreadable: fixed with the input and switch primitives in 3b |
+
+## Verification (every PR)
+
+- The checks in `AGENTS.md`; the conformance suite on both runners; web results unchanged.
+- On a device (Android phone and tablet; iOS when a Mac or an EAS build is available): the example app renders the
+  conformance fixture styled, light and dark, with default English labels and with labels passed in.
+- Packed tarballs: no `src/`, no `workspace:`, `dist` imports `nativewind/jsx-runtime`.
+
+## Risks
+
+- **NativeWind styling from `node_modules`** (N2): proved first, in 3a, from the packed tarball; the fallback is
+  `StyleSheet` (N2 c).
+- **React Native tooling in the web library's CI** (`jest-expo`, Babel): slower installs and tests; the native suite
+  runs in its own Jest project so the web Jest config does not change.
+- **Two Reacts** through the workspace link: injected dependency, plus a test that renders a hook.
+- **iOS** is not verified (no Mac); Android only until an EAS build or a Mac is available.
+- **RJSF 7** later needs both registries ported together (parent plan).
+
+## Out of scope
+
+Document Extraction's builder and the portable-uiSchema validator (step 4), a country-picker phone input, file and
+signature widgets, iOS-specific work beyond running the same tests.

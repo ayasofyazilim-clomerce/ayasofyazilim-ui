@@ -1,0 +1,5 @@
+node_modules/
+.tarballs/
+.expo/
+android/
+ios/

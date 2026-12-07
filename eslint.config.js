@@ -45,6 +45,20 @@ export default [
     },
   },
   {
-    ignores: ["**/dist/**", "coverage/**", "**/*.tgz"],
+    // CommonJS config files (Jest, Babel, Metro, Tailwind) run in Node
+    files: ["**/*.cjs", "packages/ui-native/example/*.config.js"],
+    languageOptions: { sourceType: "commonjs", globals: { ...globals.node } },
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
+  {
+    ignores: [
+      "**/dist/**",
+      "coverage/**",
+      "**/*.tgz",
+      // the example app's generated native projects and Expo cache
+      "packages/ui-native/example/android/**",
+      "packages/ui-native/example/ios/**",
+      "packages/ui-native/example/.expo/**",
+    ],
   },
 ];
