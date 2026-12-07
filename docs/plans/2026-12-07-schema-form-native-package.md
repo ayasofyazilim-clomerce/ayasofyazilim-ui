@@ -103,7 +103,7 @@ then `chore(release)` for `ui-native` 0.1.0.
 | NativeWind from the **packed** tarball in `node_modules`, Android phone (Android 13) and tablet (Android 14) | styled with the app's tokens, light and dark, switching at runtime |
 | Labels passed in (`translateString`) | on the device and in a test; RJSF reads `translateString` at mount (its `deepEquals` treats functions as equal), so switching language needs a new `key` |
 | Dist check | fails a build whose JSX does not go through `nativewind/jsx-runtime` (checked by removing the setting) |
-| Gap | `placeholderClassName` does not colour the placeholder (unreadable in dark mode): fixed with the input primitive in 3b |
+| Gaps | in dark mode the placeholder (`placeholderClassName` does not colour it) and the off track of the `switch` widget are unreadable: fixed with the input and switch primitives in 3b |
 
 ## Verification (every PR)
 

@@ -88,7 +88,12 @@ export default function App() {
           // RJSF builds its registry (and translateString) once; remount to switch
           key={ownLabels ? "own" : "default"}
           schema={schema}
-          uiSchema={uiSchema}
+          // the submit text is not a translatable string: it comes from uiSchema
+          uiSchema={
+            ownLabels
+              ? { ...uiSchema, "ui:submitButtonOptions": { submitText: "Gönder" } }
+              : uiSchema
+          }
           formData={{ contacts: [{ phone: "" }] }}
           translateString={
             ownLabels
