@@ -3,7 +3,7 @@
 Parent plan: [2026-12-03-schema-form-react-native.md](2026-12-03-schema-form-react-native.md) (step 3, "the native
 registry"). Research: [the research note](../research/2026-12-03-schema-form-react-native.md) and the findings below.
 
-Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a in progress.
+Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a done (see "3a results"); 3b–3d not started.
 
 Decided before this plan: the native package lives **in this repository** as a third workspace package (D1 revised on
 2026-12-07, for the same reason as D2: a package in another repository would need a GitHub Packages token to install
@@ -25,7 +25,7 @@ Decided before this plan: the native package lives **in this repository** as a t
 | How do apps get React Native Reusables? | Copied into the app (`unirefund-mobile`: `components.json` "new-york", aliases `@/components/rnr`), on top of the `@rn-primitives/*` 1.5 packages, styled with NativeWind 4 / Tailwind 3 and the shadcn token names (`bg-background`, `border-input`, …) | A published package cannot import an app's copies. It ships its own components on `@rn-primitives/*`, with the **same token names**, so they take the app's theme |
 | Does NativeWind style a component from `node_modules`? | Only if (1) the app's `tailwind.config.js` `content` lists the package's files and (2) the component's `className` reaches NativeWind's JSX runtime. NativeWind 4 does this with `jsxImportSource: "nativewind"`, which the app's Babel applies to source JSX; already-compiled JSX in `dist` is not rewritten | Build the package's JSX **with `jsxImportSource: "nativewind"`** (tsup / esbuild option), so `dist` imports `nativewind/jsx-runtime`. Apps add one `content` line. **Not verified on a device yet**: the first PR proves it |
 | Date picker on the reference stack | `unirefund-mobile` has none. Expo SDK 54 bundles `@react-native-community/datetimepicker` 8.4.4 (works in Expo Go and development builds) | the `date` / `date-time` widgets use it, as an **optional** peer dependency |
-| Two React versions in one workspace | the web library is on React `^19.1.1`; React Native 0.81.5 needs React **19.1.0** exactly. pnpm keeps them apart per package, but the workspace-linked core would resolve `react` from its own folder: two Reacts, "Invalid hook call" | the native package depends on the core with pnpm's `dependenciesMeta.injected: true` (the core is copied in and resolves `react` from the native package); checked by a test that renders a hook |
+| Two React versions in one workspace | the web library is on React `^19.1.1`; React Native 0.81.5 needs React **19.1.0** exactly. pnpm keeps them apart per package, but the workspace-linked core would resolve `react` from its own folder: two Reacts, "Invalid hook call" | the native package's Jest maps `react` to its own copy (only the workspace has two Reacts; an app installs one). Without the mapping the core's hook fails with "Invalid hook call", so the conformance suite is the check |
 | Phone input | `unirefund-mobile`'s `PhoneInput` is app code (country list, flags) | first version: a `phone-pad` text input that stores the same string the web `phone` widget stores; a country picker later |
 
 ## Decisions
@@ -94,6 +94,16 @@ conformance cases for each portable widget the 16 do not reach, run on both regi
 `Publish ui-native` workflow on `ui-native-v*` tags (the core workflow's safeguards), README and CHANGELOG, docs page
 `docs/components/schema-form-native.md` (install, the `content` line, the portable uiSchema subset, what is web-only),
 then `chore(release)` for `ui-native` 0.1.0.
+
+## 3a results (2026-12-07)
+
+| Check | Result |
+|---|---|
+| Conformance cases, web / native | 16/16 / 32/32 (theme alone and through `NativeSchemaForm`) |
+| NativeWind from the **packed** tarball in `node_modules`, Android phone (Android 13) and tablet (Android 14) | styled with the app's tokens, light and dark, switching at runtime |
+| Labels passed in (`translateString`) | on the device and in a test; RJSF reads `translateString` at mount (its `deepEquals` treats functions as equal), so switching language needs a new `key` |
+| Dist check | fails a build whose JSX does not go through `nativewind/jsx-runtime` (checked by removing the setting) |
+| Gap | `placeholderClassName` does not colour the placeholder (unreadable in dark mode): fixed with the input primitive in 3b |
 
 ## Verification (every PR)
 

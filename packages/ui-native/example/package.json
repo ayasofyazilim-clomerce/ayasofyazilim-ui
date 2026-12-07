@@ -1,0 +1,30 @@
+{
+  "name": "ui-native-example",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs @ayasofyazilim-clomerce/ui-native on a device, installed from packed tarballs like an app. Not part of the pnpm workspace.",
+  "main": "index.ts",
+  "scripts": {
+    "tarballs": "node scripts/pack.mjs",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "start": "expo start"
+  },
+  "dependencies": {
+    "@rjsf/utils": "6.11.1",
+    "expo": "~54.0.36",
+    "expo-status-bar": "~3.0.9",
+    "expo-system-ui": "~6.0.9",
+    "nativewind": "^4.2.1",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-reanimated": "~4.1.1",
+    "react-native-safe-area-context": "~5.6.0",
+    "react-native-worklets": "0.5.1"
+  },
+  "devDependencies": {
+    "@types/react": "~19.1.10",
+    "tailwindcss": "^3.4.17",
+    "typescript": "~5.9.2"
+  }
+}

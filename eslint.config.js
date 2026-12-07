@@ -51,6 +51,14 @@ export default [
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
   {
-    ignores: ["**/dist/**", "coverage/**", "**/*.tgz"],
+    ignores: [
+      "**/dist/**",
+      "coverage/**",
+      "**/*.tgz",
+      // the example app's generated native projects and Expo cache
+      "packages/ui-native/example/android/**",
+      "packages/ui-native/example/ios/**",
+      "packages/ui-native/example/.expo/**",
+    ],
   },
 ];

@@ -30,6 +30,7 @@ Every non-trivial task runs **Research → Plan → Implement → Verify → Exp
 | `src/test/` | most of the Jest tests (a few sit next to their component) |
 | `docs/components/` | per-component docs, linked from the README |
 | `packages/schema-form-core/` | `@ayasofyazilim-clomerce/schema-form-core`: SchemaForm's platform-free behaviour, a separate package this library depends on (`workspace:^`) |
+| `packages/ui-native/` | `@ayasofyazilim-clomerce/ui-native`: React Native components (NativeSchemaForm on the core); its own Jest (`jest-expo`); `example/` is an Expo app outside the workspace |
 | `scripts/exports.mjs` | generates and checks the `exports` and `publishConfig.exports` maps |
 | `CHANGELOG.md` | written by hand in the release PR |
 
