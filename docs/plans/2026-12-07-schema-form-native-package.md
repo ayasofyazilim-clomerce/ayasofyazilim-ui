@@ -3,7 +3,7 @@
 Parent plan: [2026-12-03-schema-form-react-native.md](2026-12-03-schema-form-react-native.md) (step 3, "the native
 registry"). Research: [the research note](../research/2026-12-03-schema-form-react-native.md) and the findings below.
 
-Status: **draft, for approval.**
+Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a in progress.
 
 Decided before this plan: the native package lives **in this repository** as a third workspace package (D1 revised on
 2026-12-07, for the same reason as D2: a package in another repository would need a GitHub Packages token to install
