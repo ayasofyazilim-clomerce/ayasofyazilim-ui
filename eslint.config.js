@@ -45,6 +45,12 @@ export default [
     },
   },
   {
+    // CommonJS config files (Jest, Babel, Metro, Tailwind) run in Node
+    files: ["**/*.cjs", "packages/ui-native/example/*.config.js"],
+    languageOptions: { sourceType: "commonjs", globals: { ...globals.node } },
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
+  {
     ignores: ["**/dist/**", "coverage/**", "**/*.tgz"],
   },
 ];

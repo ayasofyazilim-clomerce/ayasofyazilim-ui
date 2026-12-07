@@ -5,7 +5,7 @@ import { SchemaForm } from "../custom/schema-form";
 import {
   cases,
   type ConformanceCase,
-} from "./schema-form-conformance/cases";
+} from "../../packages/schema-form-core/conformance/cases";
 
 /**
  * Web runner for the SchemaForm conformance cases: renders each case with

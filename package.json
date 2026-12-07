@@ -36,12 +36,12 @@
     "node": ">=20.9"
   },
   "scripts": {
-    "build": "pnpm --filter @ayasofyazilim-clomerce/schema-form-core build && tsup && tsc -p tsconfig.build.json && node scripts/exports.mjs --dist",
+    "build": "pnpm --filter @ayasofyazilim-clomerce/schema-form-core build && pnpm --filter @ayasofyazilim-clomerce/ui-native build && tsup && tsc -p tsconfig.build.json && node scripts/exports.mjs --dist",
     "exports": "node scripts/exports.mjs",
     "exports:check": "node scripts/exports.mjs --check",
     "lint": "eslint .",
-    "type-check": "tsc --noEmit && node scripts/exports.mjs --check",
-    "test": "jest --no-cache",
+    "type-check": "tsc --noEmit && node scripts/exports.mjs --check && pnpm --filter @ayasofyazilim-clomerce/ui-native type-check",
+    "test": "jest --no-cache && pnpm --filter @ayasofyazilim-clomerce/ui-native test",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "prepack": "node scripts/exports.mjs --dist"
