@@ -263,24 +263,32 @@ function uiSchemaFromSchema<T>({
 }
 
 /**
- * Recursively filters out undefined values and empty objects/arrays
+ * Recursively removes undefined values, empty objects and empty arrays from
+ * plain objects. Arrays stay arrays and keep every element in place: dropping
+ * one would shift the later indices, and `ui:enumNames` is matched to the enum
+ * by index.
  */
 function filterUndefinedAndEmpty<T>(obj: T): FilteredObject<T> {
-  if (!lodash.isObject(obj)) {
+  if (Array.isArray(obj)) {
+    return obj.map((item) =>
+      filterUndefinedAndEmpty(item)
+    ) as unknown as FilteredObject<T>;
+  }
+
+  if (!lodash.isPlainObject(obj)) {
     return obj as FilteredObject<T>;
   }
 
-  // Use omitBy to filter undefined, then mapValues to recurse
   const result = lodash.transform(
-    obj as unknown as object,
+    obj as unknown as Record<string, unknown>,
     (acc: Record<string, unknown>, value, key) => {
       const filteredValue = filterUndefinedAndEmpty(value);
 
-      const isValid =
-        filteredValue !== undefined &&
-        !(lodash.isPlainObject(filteredValue) && lodash.isEmpty(filteredValue));
+      const isEmpty =
+        (lodash.isPlainObject(filteredValue) || Array.isArray(filteredValue)) &&
+        lodash.isEmpty(filteredValue);
 
-      if (isValid) {
+      if (filteredValue !== undefined && !isEmpty) {
         acc[key] = filteredValue;
       }
     },
