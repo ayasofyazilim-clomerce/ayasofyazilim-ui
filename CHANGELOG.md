@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 (2026-12-08)
 
 ### Changed
 
-- The SchemaForm conformance cases moved to `packages/schema-form-core/conformance/cases.ts` and run on the web and the React Native SchemaForm. The repository gains a third workspace package, `@ayasofyazilim-clomerce/ui-native` (its own changelog); nothing in this package changes.
+- The SchemaForm conformance cases moved to `packages/schema-form-core/conformance/cases.ts` and run on the web and the React Native SchemaForm. The repository gains a third workspace package, `@ayasofyazilim-clomerce/ui-native` (its own changelog); nothing in this package changes. (#1133)
 
 ### Fixed
 
