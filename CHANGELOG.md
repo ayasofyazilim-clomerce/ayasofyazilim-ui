@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `lib/format-date`: `formatToLocalizedDate` and its `Localization` type, in a module without `"use client"`, so a server component can call it. Through `custom/date-tooltip` it reaches a server component as a client reference, and calling it there throws ("Attempted to call formatToLocalizedDate() from the server"). `custom/date-tooltip` still exports both, so existing imports keep working; server code should import from `@ayasofyazilim-clomerce/ui/lib/format-date`.
+
 ### Changed
 
 - The SchemaForm conformance cases moved to `packages/schema-form-core/conformance/cases.ts` and run on the web and the React Native SchemaForm. The repository gains a third workspace package, `@ayasofyazilim-clomerce/ui-native` (its own changelog); nothing in this package changes.
