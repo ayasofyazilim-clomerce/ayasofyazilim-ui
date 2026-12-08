@@ -63,7 +63,7 @@ describe("status colours follow the theme tokens", () => {
 
   it("BooleanOptions icons use tokens", () => {
     const [yes, no] = BooleanOptions.options;
-    expect(yes.iconClassName).toBe("text-success");
-    expect(no.iconClassName).toBe("text-destructive");
+    expect(yes?.iconClassName).toBe("text-success");
+    expect(no?.iconClassName).toBe("text-destructive");
   });
 });

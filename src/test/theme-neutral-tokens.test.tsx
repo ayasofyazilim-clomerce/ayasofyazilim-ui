@@ -52,9 +52,13 @@ describe("links and neutrals follow the theme tokens", () => {
       />,
     );
     await userEvent.hover(screen.getByText(/2024|May/i));
-    const content = (
-      await screen.findAllByText("UTC:", {}, { timeout: 2000 })
-    )[0].closest('[data-slot="tooltip-content"]');
+    const [utcLabel] = await screen.findAllByText(
+      "UTC:",
+      {},
+      { timeout: 2000 },
+    );
+    if (!utcLabel) throw new Error("UTC label not found");
+    const content = utcLabel.closest('[data-slot="tooltip-content"]');
     expect(content).not.toBeNull();
     const tokens = classTokens(content);
     expect(tokens).toContain("bg-popover");
