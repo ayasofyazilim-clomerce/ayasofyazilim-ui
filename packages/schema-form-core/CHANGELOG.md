@@ -11,7 +11,7 @@
   wrong label. In `bulkCreateUiSchema` a `ui:order` or any other array in the config became an object too. Arrays now
   keep every element in place (an `undefined` element is not dropped, so later labels do not shift); undefined values,
   empty objects and empty arrays are still removed from objects. Functions and other non-plain objects in the config, such as a component
-  passed as `ui:widget` to `bulkCreateUiSchema`, are kept as they are; before they were dropped.
+  passed as `ui:widget` to `bulkCreateUiSchema`, are kept as they are; before they were dropped. (#1136)
 
 ## 0.1.0 (2026-12-03)
 

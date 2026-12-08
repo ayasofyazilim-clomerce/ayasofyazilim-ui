@@ -12,7 +12,7 @@
 
 ### Fixed
 
-- SchemaForm selects built with `createUiSchemaWithResource` show the right label for each value. Its `ui:enumNames` came out as an object, which RJSF reads as keyed by value, so in an integer enum `1..n` every option showed the label of the next value and picking a label saved a different value. The fix is in `@ayasofyazilim-clomerce/schema-form-core` 0.1.1, which this release requires; apps on 0.5.0 get it by refreshing their lockfile (0.5.0 accepts `^0.1.0`).
+- SchemaForm selects built with `createUiSchemaWithResource` show the right label for each value. Its `ui:enumNames` came out as an object, which RJSF reads as keyed by value, so in an integer enum `1..n` every option showed the label of the next value and picking a label saved a different value. The fix is in `@ayasofyazilim-clomerce/schema-form-core` 0.1.1, which this release requires; apps on 0.5.0 get it by refreshing their lockfile (0.5.0 accepts `^0.1.0`). (#1136)
 - `Combobox` and SchemaForm's `CustomComboboxWidget` work with a `selectIdentifier` that holds numbers, such as an integer enum (0, 1, 2). Opening the list threw `toLocaleLowerCase is not a function`. The search filter, the item values passed to cmdk, `disabledItems`, the check mark and the trigger label now compare ids as strings, so a `value` whose id is `"1"` also matches an item whose id is `1`. `onValueChange` still gets the item itself, and the widget stores the id with its own type: a number for a number list, so an `integer` field validates. (#1135)
 
 ## 0.5.0 (2026-12-03)
