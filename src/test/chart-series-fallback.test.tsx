@@ -19,12 +19,18 @@ const data = [
   { month: "Mar", sales: 15, costs: 6 },
 ];
 // No colours: the series must fall back to the theme's chart colours.
+const emptyState = { icon: null, title: "No data", description: "" };
 const config = { sales: { label: "Sales" }, costs: { label: "Costs" } };
 
 describe("series without a configured colour", () => {
   it("bar-chart fills the second series with var(--chart-2)", async () => {
     const { container } = render(
-      <BarChart data={data} config={config} xAxisKey="month" />,
+      <BarChart
+        data={data}
+        config={config}
+        xAxisKey="month"
+        emptyState={emptyState}
+      />,
     );
     const bars = container.querySelectorAll(".recharts-bar");
     expect(bars).toHaveLength(2);
@@ -41,7 +47,12 @@ describe("series without a configured colour", () => {
 
   it("radar-chart fills and strokes the second series with var(--chart-2)", () => {
     const { container } = render(
-      <RadarChart data={data} config={config} polarKey="month" />,
+      <RadarChart
+        data={data}
+        config={config}
+        polarKey="month"
+        emptyState={emptyState}
+      />,
     );
     const polygons = container.querySelectorAll(".recharts-radar-polygon");
     expect(polygons).toHaveLength(2);

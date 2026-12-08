@@ -97,7 +97,7 @@ describe("theme tokens", () => {
   });
 
   it("uses no bare `rounded`, which ignores --radius", () => {
-    const bare = /(^|[\s"'`:!\[])rounded(?=[\s"'`\]]|$)/;
+    const bare = /(^|[\s"'`:![])rounded(?=[\s"'`\]]|$)/;
     const offenders: string[] = [];
     for (const path of sourceFiles(SRC)) {
       const file = relative(SRC, path).split(sep).join("/");
