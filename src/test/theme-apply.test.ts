@@ -63,6 +63,18 @@ describe("stored theme", () => {
     expect(parseStoredTheme(raw)).toBeNull();
   });
 
+  // A saved default theme stores `css: ""`; both rows read back the default config with the stored css.
+  it.each([
+    ['{"version":1,"css":""}', ""],
+    ['{"version":1,"css":"a{}"}', "a{}"],
+  ])("gives the default config for %s, which has no config", (raw, css) => {
+    expect(parseStoredTheme(raw)).toEqual({
+      version: 1,
+      config: DEFAULT_THEME_CONFIG,
+      css,
+    });
+  });
+
   it("runs the config through parseThemeConfig", () => {
     const stored = parseStoredTheme(
       '{"version":1,"config":{"baseColor":"nope"},"css":"a{}"}',

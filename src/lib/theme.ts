@@ -1,8 +1,7 @@
 /**
  * The theme configuration a tenant admin picks (base colour, theme, chart colour, radius, menu style), its option
  * lists, a forgiving parser, a shuffle and the CSS it turns into, and applying and storing it. No React, and DOM access
- * only inside `applyThemeCss` (guarded), so it is safe to import on the
- * server.
+ * only inside `applyThemeCss` (guarded), so it is safe to import on the server.
  */
 
 import {
@@ -49,7 +48,8 @@ export interface ThemeConfig {
   menuAccent: MenuAccent;
 }
 
-export const DEFAULT_THEME_CONFIG: ThemeConfig = {
+/** Frozen: `parseThemeConfig` hands it out as is, so changing it would change the default for the whole app. */
+export const DEFAULT_THEME_CONFIG: Readonly<ThemeConfig> = Object.freeze({
   version: 1,
   baseColor: "neutral",
   theme: "neutral",
@@ -58,7 +58,7 @@ export const DEFAULT_THEME_CONFIG: ThemeConfig = {
   menuColor: "default",
   menuAppearance: "solid",
   menuAccent: "subtle",
-};
+});
 
 export const BASE_COLORS: readonly BaseColorName[] = [
   "neutral",
@@ -166,14 +166,18 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
   };
 }
 
-/** A random valid configuration; draws only combinations `parseThemeConfig` keeps. */
+/**
+ * A random valid configuration; draws only combinations `parseThemeConfig` keeps. A `random` outside [0, 1) is
+ * clamped: a value below 0 or not finite picks the first option, 1 or more the last.
+ */
 export function randomThemeConfig(
   random: () => number = Math.random,
 ): ThemeConfig {
-  const pick = <T>(options: readonly T[]): T =>
-    options[
-      Math.min(options.length - 1, Math.floor(random() * options.length))
-    ] as T;
+  const pick = <T>(options: readonly T[]): T => {
+    const draw = random();
+    const index = Number.isFinite(draw) ? Math.floor(draw * options.length) : 0;
+    return options[Math.min(options.length - 1, Math.max(0, index))] as T;
+  };
   const baseColor = pick(BASE_COLORS);
   const colors = themeColorsFor(baseColor);
   return {
@@ -326,18 +330,20 @@ function menuRules(
 
 /**
  * The CSS for a config: a light block (`:root:root`), a dark block (`:root.dark`), then the menu rules, one rule per
- * line. A group at its default emits nothing, so the default config gives `""` and the stylesheet's own look.
+ * line. A group at its default emits nothing, so the default config gives `""` and the stylesheet's own look. The
+ * config goes through `parseThemeConfig` first, so an unknown value gives the CSS of its fallback instead of throwing.
  */
 export function themeConfigToCss(config: ThemeConfig): string {
+  const parsed = parseThemeConfig(config);
   const colours: Record<Mode, CssVars> = {
-    light: effectiveVars(config, "light"),
-    dark: effectiveVars(config, "dark"),
+    light: effectiveVars(parsed, "light"),
+    dark: effectiveVars(parsed, "dark"),
   };
   return [
     ...MODES.map(({ mode, selector }) =>
-      rule(selector, modeDeclarations(config, mode, colours[mode])),
+      rule(selector, modeDeclarations(parsed, mode, colours[mode])),
     ),
-    ...menuRules(config, colours),
+    ...menuRules(parsed, colours),
   ]
     .filter(Boolean)
     .join("\n");

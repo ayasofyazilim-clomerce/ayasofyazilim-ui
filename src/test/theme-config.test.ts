@@ -7,6 +7,8 @@ import {
   parseThemeConfig,
   randomThemeConfig,
   themeColorsFor,
+  themeConfigToCss,
+  type ThemeConfig,
 } from "../lib/theme";
 
 /** A small seeded PRNG (mulberry32) so the shuffle test is reproducible. */
@@ -111,5 +113,26 @@ describe("theme config", () => {
       const draw = randomThemeConfig(random);
       expect(parseThemeConfig(draw)).toEqual(draw);
     }
+  });
+
+  it.each([
+    ["-1", () => -1],
+    ["NaN", () => Number.NaN],
+    ["1", () => 1],
+  ])("draws a valid config from a random that gives %s", (_name, random) => {
+    const draw = randomThemeConfig(random);
+
+    expect(Object.values(draw)).not.toContain(undefined);
+    expect(parseThemeConfig(draw)).toEqual(draw);
+  });
+
+  // Last in the file: before the freeze, the assignment below changed the shared default for every later test.
+  it("freezes the default, so no consumer can change it for the whole app", () => {
+    expect(Object.isFrozen(DEFAULT_THEME_CONFIG)).toBe(true);
+    expect(() => {
+      (DEFAULT_THEME_CONFIG as ThemeConfig).radius = "large";
+    }).toThrow(TypeError);
+    expect(DEFAULT_THEME_CONFIG.radius).toBe("default");
+    expect(themeConfigToCss(parseThemeConfig(undefined))).toBe("");
   });
 });

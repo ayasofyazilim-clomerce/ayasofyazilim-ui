@@ -4,6 +4,7 @@ import {
   DEFAULT_THEME_CONFIG,
   MENU_SURFACES,
   type ThemeConfig,
+  parseThemeConfig,
   themeColorsFor,
   themeConfigToCss,
 } from "../lib/theme";
@@ -120,6 +121,26 @@ const allBaseAndThemeConfigs = (overrides: Partial<ThemeConfig>) =>
 describe("themeConfigToCss", () => {
   it("gives an empty string for the default config", () => {
     expect(themeConfigToCss(DEFAULT_THEME_CONFIG)).toBe("");
+  });
+
+  it("parses its input, so an unknown colour gives the fallback's css instead of throwing", () => {
+    const unknownBase = {
+      ...DEFAULT_THEME_CONFIG,
+      baseColor: "nope",
+    } as unknown as ThemeConfig;
+    const unknownTheme = {
+      ...DEFAULT_THEME_CONFIG,
+      baseColor: "zinc",
+      theme: "nope",
+    } as unknown as ThemeConfig;
+
+    expect(themeConfigToCss(unknownBase)).toBe("");
+    expect(themeConfigToCss(unknownTheme)).toBe(
+      themeConfigToCss(withConfig({ baseColor: "zinc", theme: "zinc" })),
+    );
+    expect(themeConfigToCss(unknownTheme)).toBe(
+      themeConfigToCss(parseThemeConfig(unknownTheme)),
+    );
   });
 
   it("emits a non-neutral base colour as both blocks, without charts, radius or link", () => {
