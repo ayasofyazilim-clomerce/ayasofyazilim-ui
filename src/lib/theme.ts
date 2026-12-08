@@ -1,6 +1,7 @@
 /**
  * The theme configuration a tenant admin picks (base colour, theme, chart colour, radius, menu style), its option
- * lists, a forgiving parser, a shuffle and the CSS it turns into. No React or DOM APIs, so it is safe to import on the
+ * lists, a forgiving parser, a shuffle and the CSS it turns into, and applying and storing it. No React, and DOM access
+ * only inside `applyThemeCss` (guarded), so it is safe to import on the
  * server.
  */
 
@@ -343,4 +344,84 @@ export function themeConfigToCss(config: ThemeConfig): string {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** The `id` of the `<style>` tag the theme CSS lives in. */
+export const THEME_STYLE_ID = "app-theme";
+
+/** What an app stores for a theme: the config the admin picked and the CSS it produced. */
+export interface StoredTheme {
+  version: 1;
+  config: ThemeConfig;
+  css: string;
+}
+
+/** Writes `css` into `<style id>` in `<head>` (created on first use); an empty string removes the tag. No-op on the server. */
+export function applyThemeCss(css: string, id: string = THEME_STYLE_ID): void {
+  if (typeof document === "undefined") return;
+  let tag = document.getElementById(id);
+  if (!css) {
+    tag?.remove();
+    return;
+  }
+  if (!tag) {
+    tag = document.createElement("style");
+    tag.id = id;
+    document.head.appendChild(tag);
+  }
+  tag.textContent = css;
+}
+
+/** The JSON to store for a config (`StoredTheme`, with the CSS the config produces). */
+export function toStoredTheme(config: ThemeConfig): string {
+  const stored: StoredTheme = {
+    version: 1,
+    config,
+    css: themeConfigToCss(config),
+  };
+  return JSON.stringify(stored);
+}
+
+/**
+ * Reads what `toStoredTheme` wrote. Gives `null` for anything else: no value, invalid JSON, another `version` or a
+ * `css` that is not a string. The config is run through `parseThemeConfig`. Never throws.
+ */
+export function parseStoredTheme(raw: string | null): StoredTheme | null {
+  if (!raw) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof value !== "object" || value === null) return null;
+  const stored = value as Record<string, unknown>;
+  if (stored.version !== 1 || typeof stored.css !== "string") return null;
+  return {
+    version: 1,
+    config: parseThemeConfig(stored.config),
+    css: stored.css,
+  };
+}
+
+/**
+ * The source of a tiny inline script for `<head>` that paints the stored theme before React hydrates:
+ * `<script dangerouslySetInnerHTML={{ __html: themeBootScript(key) }} />`. It reads `localStorage[storageKey]` and,
+ * for a stored theme with `version` 1 and non-empty `css`, writes the CSS as is into `<style id>`. It cannot import
+ * library code, so it is plain ES5 inside `try {}` and never throws. The key and id go in as JSON strings with `<`
+ * escaped, so neither can end the script early.
+ */
+export function themeBootScript(
+  storageKey: string,
+  id: string = THEME_STYLE_ID,
+): string {
+  const literal = (value: string) =>
+    JSON.stringify(value).replace(/</g, "\\u003c");
+  return (
+    `try{var s=localStorage.getItem(${literal(storageKey)}),t=s&&JSON.parse(s);` +
+    `if(t&&t.version===1&&typeof t.css==="string"&&t.css){` +
+    `var d=document,i=${literal(id)},n=d.getElementById(i);` +
+    `if(!n){n=d.createElement("style");n.id=i;d.head.appendChild(n)}` +
+    `n.textContent=t.css}}catch(x){}`
+  );
 }
