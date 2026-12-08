@@ -4,7 +4,7 @@
 
 ### Added
 
-- `lib/format-date`: `formatToLocalizedDate` and its `Localization` type, in a module without `"use client"`, so a server component can call it. Through `custom/date-tooltip` it reaches a server component as a client reference, and calling it there throws ("Attempted to call formatToLocalizedDate() from the server"). `custom/date-tooltip` still exports both, so existing imports keep working; server code should import from `@ayasofyazilim-clomerce/ui/lib/format-date`.
+- `lib/format-date`: `formatToLocalizedDate` and its `Localization` type, in a module without `"use client"`, so a server component can call it. Through `custom/date-tooltip` it reaches a server component as a client reference, and calling it there throws ("Attempted to call formatToLocalizedDate() from the server"). `custom/date-tooltip` still exports both, so existing imports keep working; server code should import from `@ayasofyazilim-clomerce/ui/lib/format-date`. (#1134)
 
 ### Changed
 
