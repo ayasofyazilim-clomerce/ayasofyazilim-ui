@@ -1323,6 +1323,10 @@
         "types": "./dist/custom/tanstack-table/utils/test-conditions.d.ts",
         "default": "./dist/custom/tanstack-table/utils/test-conditions.js"
       },
+      "./custom/theme-configurator": {
+        "types": "./dist/custom/theme-configurator/index.d.ts",
+        "default": "./dist/custom/theme-configurator/index.js"
+      },
       "./custom/theme-toggle": {
         "types": "./dist/custom/theme-toggle.d.ts",
         "default": "./dist/custom/theme-toggle.js"
@@ -1707,6 +1711,7 @@
     "./custom/tanstack-table/utils/pinning-styles": "./src/custom/tanstack-table/utils/pinning-styles.ts",
     "./custom/tanstack-table/utils/table": "./src/custom/tanstack-table/utils/table.tsx",
     "./custom/tanstack-table/utils/test-conditions": "./src/custom/tanstack-table/utils/test-conditions.ts",
+    "./custom/theme-configurator": "./src/custom/theme-configurator/index.tsx",
     "./custom/theme-toggle": "./src/custom/theme-toggle.tsx",
     "./custom/timeline": "./src/custom/timeline.tsx",
     "./custom/tree": "./src/custom/tree.tsx",
