@@ -105,6 +105,18 @@ then `chore(release)` for `ui-native` 0.1.0.
 | Dist check | fails a build whose JSX does not go through `nativewind/jsx-runtime` (checked by removing the setting) |
 | Gaps | in dark mode the placeholder (`placeholderClassName` does not colour it) and the off track of the `switch` widget are unreadable: fixed with the input and switch primitives in 3b |
 
+## 3b approach (2026-12-08)
+
+| Question | Finding (installed: NativeWind 4.2.7, react-native-css-interop 0.2.7, `@rn-primitives/*` 1.5.2, Expo SDK 54) | Choice |
+|---|---|---|
+| Why the dark placeholder stayed unreadable | css-interop 0.2.7 registers `TextInput` with `className` only; `placeholderClassName` is dropped (the NativeWind docs still list it). NativeWind's `placeholder:` variant moves `color` to `placeholderTextColor` | `placeholder:text-muted-foreground` in the input's `className`, as React Native Reusables' `Input` does on native |
+| Why the `switch` off track was invisible | React Native's `Switch` draws the system track, which ignores the app's tokens | the Reusables `Switch` on `@rn-primitives/switch`: off track `bg-input`, thumb `bg-foreground` in dark |
+| Which primitives | `@rn-primitives` has no input or button; Reusables' `Input`, `Textarea`, `Button`, `Text` are plain React Native components with classes; `Label` and `Switch` sit on `@rn-primitives/label` and `/switch` | Reusables "new-york" source adapted into `src/schema-form/primitives/` (MIT, credited in `LICENSE`); `@rn-primitives/label` and `/switch` `^1.5.0` as peers (apps on the stack have them); `clsx`, `tailwind-merge`, `class-variance-authority` as dependencies (the plan's list) |
+| How to test a colour | `react-native-css-interop/test` registers compiled CSS in Jest; Jest's Babel needs `jsxImportSource: "nativewind"` like an app | a test compiles Tailwind with the Reusables tokens and checks `placeholderTextColor` and the track colour, light and dark |
+| Templates | RJSF 6.11's item toolbar is `ArrayFieldItemButtonsTemplate` (move up / down, copy, remove) | native toolbar of outline buttons; an error list when an app turns `showErrorList` on |
+
+Out of 3b: the choice widgets keep their 3a look (3c); `checkbox` uses the same `Switch` primitive until 3c gives it a checkbox.
+
 ## Verification (every PR)
 
 - The checks in `AGENTS.md`; the conformance suite on both runners; web results unchanged.
