@@ -110,7 +110,7 @@ import {
 } from "@ayasofyazilim-clomerce/ui/custom/master-data-grid";
 ```
 
-Client components carry `"use client"`; `getGridUrlParams` can be called from a server component.
+Client components carry `"use client"`; `getGridUrlParams` and `formatToLocalizedDate` (from `lib/format-date`) can be called from a server component.
 
 ### PDF worker
 

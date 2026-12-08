@@ -7,14 +7,15 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/tooltip";
+import {
+  formatToLocalizedDate,
+  type Localization,
+} from "@ayasofyazilim-clomerce/ui/lib/format-date";
 
-export type Localization = {
-  locale: string;
-  timeZone: string;
-  lang: string;
-  /** Formats dates when given; otherwise they follow `lang`. */
-  dateLocale?: string;
-};
+// Kept so existing imports work. A server component must import these from
+// `lib/format-date`: through this "use client" module they are client references.
+export { formatToLocalizedDate };
+export type { Localization };
 
 function DateTooltip({
   icon = <ClockIcon className="w-4 h-4" />,
@@ -76,29 +77,3 @@ function DateTooltip({
 }
 
 export default DateTooltip;
-
-export function formatToLocalizedDate({
-  localization,
-  date,
-  dateOptions = {
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  },
-  timeZone,
-}: {
-  localization: Localization;
-  date: string | Date;
-  dateOptions?: Intl.DateTimeFormatOptions;
-  timeZone?: string;
-}) {
-  const _date = typeof date === "string" ? new Date(date) : date;
-  const dateString = _date.toLocaleDateString(
-    localization.dateLocale || localization.lang,
-    { ...dateOptions, timeZone }
-  );
-  return dateString;
-}

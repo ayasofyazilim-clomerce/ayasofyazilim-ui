@@ -13,7 +13,7 @@ import type {
   VisibilityState,
 } from "@tanstack/react-table";
 import type { LucideIcon } from "lucide-react";
-import type { Localization } from "../date-tooltip";
+import type { Localization } from "@ayasofyazilim-clomerce/ui/lib/format-date";
 import { ButtonVariant } from "@ayasofyazilim-clomerce/ui/components/button";
 
 export type { Localization };
