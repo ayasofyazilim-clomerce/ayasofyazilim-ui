@@ -19,7 +19,7 @@ saved value and the CSS it produces are the same in both phases. Only where the 
   - **Theme**: the accent. The chosen base itself, or one of Amber, Blue, Cyan, Emerald, Fuchsia, Green, Indigo, Lime,
     Orange, Pink, Purple, Red, Rose, Sky, Teal, Violet, Yellow.
   - **Chart colour**: Default (today's chart colours), then the same list as Theme.
-  - **Radius**: Default (today's 0.625rem), None (0), Small (0.45rem), Medium (0.625rem), Large (0.875rem).
+  - **Radius**: Default (today's 0.625rem), None (0rem), Small (0.45rem), Medium (0.625rem), Large (0.875rem).
   - **Menu colour**: Default or Inverted. **Menu appearance**: Solid or Translucent.
   - **Menu accent**: Subtle (hover uses the accent gray) or Bold (hover uses the primary colour).
   - **Actions**: Shuffle (a random valid combination), Reset (back to the default), Copy CSS (everything `themeConfigToCss`
@@ -106,7 +106,7 @@ be the base colour or an accent; another base gray is invalid (as on shadcn).
 | `lib/theme` | `ThemeConfig`, `DEFAULT_THEME_CONFIG`, the option lists (`BASE_COLORS`, `THEME_COLORS`, `RADII`, …), `parseThemeConfig`, `themeConfigToCss(config): string`, `randomThemeConfig()`. No React, server-safe. |
 | `lib/theme-palettes` (or inside `lib/theme`) | The palette data: light and dark variables for the 7 base colours and 18 accents, copied from shadcn's `apps/v4/registry/themes.ts` at commit `c666d3cf934de461faf5ebfb24717cf06ab3bbd5` (MIT), with the source and licence in a header comment. Never typed from memory. |
 | `custom/theme-configurator` | `<ThemeConfigurator value onChange labels? />`: the panel. Controlled: it never stores anything. Built from the library's primitives, with colour swatches next to each name. |
-| `custom/theme-configurator` (or `lib/theme`) | `applyThemeCss(css, id = "app-theme")`: writes the CSS into one `<style id>` in `<head>` (creates it if missing); `themeBootScript(storageKey)`: the inline pre-paint script's source (see below). |
+| `lib/theme` | `applyThemeCss(css, id = "app-theme")`: writes the CSS into one `<style id>` in `<head>` (creates it if missing, removes it for `""`); `toStoredTheme` and `parseStoredTheme`: the stored `{ version, config, css }` shape, shared by the writer and the script; `themeBootScript(storageKey)`: the inline pre-paint script's source (see below). |
 
 `themeConfigToCss` rules:
 
@@ -140,7 +140,7 @@ default values are today's colours, so nothing changes until a theme sets them:
 | `--success`, `--success-foreground` | green-600 / white | success alerts and badges, the `constructive` buttons, `true` cells |
 | `--warning`, `--warning-foreground` | amber-500 | warning alerts and badges, rating stars |
 | `--info`, `--info-foreground` | blue-500 | info alerts and badges |
-| `--link` | blue-500 (blue-700 where the table links use it) | links in tables and grids |
+| `--link` | blue-500 | links in tables and grids (one value; `columns-by-row-data` used blue-700) |
 
 `themeConfigToCss` sets `--link` to the chosen accent's primary when Theme is an accent, and leaves it blue when Theme
 is the base gray, because a near-black link in the neutral theme loses its look of a link. The status tokens are not in
@@ -221,7 +221,8 @@ go away; Save calls a server action. The library modules do not change.
   `radar-chart` give series two `var(--chart-2)` when its config has no colour.
 - Library, by eye: today's look is unchanged with the default theme (light and dark, before and after screenshots of
   the changed components in core-web), and with a non-default theme every changed component follows it.
-- core-web (Vitest): storage read and write with a corrupt or old entry; the storage key for host and tenant.
+- Library (Jest): stored-theme parsing with a corrupt or old entry, and the pre-paint script with each.
+- core-web (Vitest): the storage key for host and tenant.
 - Real flow in core-web, signed in by the person: an admin and a user without `AbpAccount.SettingManagement`; light and dark;
   `en` and `tr`; reload with no flash; a second tenant on the same browser keeps the default.
 

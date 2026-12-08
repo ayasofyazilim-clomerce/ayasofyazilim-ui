@@ -307,7 +307,8 @@ Start: `git switch feat/theme-configurator && git merge --ff-only fix/theme-toke
 - [ ] **Step 1: Write the failing tests:**
   - `DEFAULT_THEME_CONFIG` equals `{ version: 1, baseColor: "neutral", theme: "neutral", chartColor: "default",
     radius: "default", menuColor: "default", menuAppearance: "solid", menuAccent: "subtle" }`.
-  - `RADII` values: `default` → `null`, `none` → `"0"`, `small` → `"0.45rem"`, `medium` → `"0.625rem"`,
+  - `RADII` values: `default` → `null`, `none` → `"0rem"` (a unitless `0` would make every `calc()` and `min()` on
+    `--radius` invalid), `small` → `"0.45rem"`, `medium` → `"0.625rem"`,
     `large` → `"0.875rem"`.
   - `parseThemeConfig(undefined)`, `("garbage")`, `(42)`, `(null)` → the default.
   - `parseThemeConfig('{"baseColor":"zinc","theme":"blue"}')` (a JSON string) → zinc, blue, the rest default.
@@ -343,7 +344,8 @@ palette (neutral when untouched):
 - inverted: `:root:root [data-slot="x"]` gets the dark values and `:root.dark [data-slot="x"]` the light values of
   `popover`, `popover-foreground`, `accent`, `accent-foreground`, `muted-foreground`, `border`;
 - translucent: `[data-slot="x"]{background-color:color-mix(in oklch,var(--popover) 80%,transparent);backdrop-filter:blur(12px)}`;
-- bold: `[data-slot="x"]{--accent:var(--primary);--accent-foreground:var(--primary-foreground)}`.
+- bold: `:root:root [data-slot="x"],:root.dark [data-slot="x"]{--accent:var(--primary);--accent-foreground:var(--primary-foreground)}`,
+  emitted after the inverted rules, so with both on, Bold wins (same specificity, later rule).
 
 Output: the light block, the dark block, then menu rules, one rule per line, keys in palette order.
 
@@ -355,11 +357,13 @@ Output: the light block, the dark block, then menu rules, one rule per line, key
   - Review focus 1: for zinc/blue/amber charts/large, every `--name:` in the light block except `--radius` and
     `--link` also appears in the dark block.
   - `chartColor: "amber"` → both blocks contain `--chart-1:oklch(0.879 0.169 91.605)`.
-  - `radius: "large"` → `--radius:0.875rem`; `radius: "none"` → `--radius:0`.
+  - `radius: "large"` → `--radius:0.875rem`; `radius: "none"` → `--radius:0rem`.
   - `menuColor: "inverted"` → contains `:root:root [data-slot="dropdown-menu-content"]{` with
     `--popover:oklch(0.205 0 0)` (neutral dark), and the same for every `MENU_SURFACES` entry.
   - `menuAppearance: "translucent"` → contains `backdrop-filter:blur(12px)`; `menuAccent: "bold"` → contains
     `--accent:var(--primary)`.
+  - Inverted and Bold together: the last rule that sets `--accent` for `:root:root [data-slot="dropdown-menu-content"]`
+    sets it to `var(--primary)`.
   - The same config twice gives the same string; one inline snapshot for zinc/blue/amber/large/inverted/translucent/bold.
 - [ ] **Step 2: Run** `pnpm jest src/test/theme-css.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement** `themeConfigToCss`.
@@ -503,11 +507,18 @@ Output: the light block, the dark block, then menu rules, one rule per line, key
   `"app-theme:host"`; `({ id: "00000000-0000-0000-0000-000000000000", isHost: true })` → `"app-theme:host"`;
   `({ id: "3f2a…", isHost: false })` → `"app-theme:3f2a…"`; two different tenant ids give two different keys.
 - [ ] **Step 2: Run** `pnpm --filter web test`. Expected: FAIL.
-- [ ] **Step 3: Implement** `brandThemeKey`, then the provider: on mount read `parseStoredTheme(localStorage[key])`,
-  set `saved` and `draft` (default when null) and, when the stored `css` differs from
-  `themeConfigToCss(saved)`, rewrite the entry with `toStoredTheme` (palette updates reach stored themes); on every
-  `draft` change call `applyThemeCss(themeConfigToCss(draft))`; `save()` writes `toStoredTheme(draft)` and sets
-  `saved`; `discard()` sets `draft` back to `saved`.
+- [ ] **Step 3: Implement** `brandThemeKey`, then the provider. The boot script has already painted the stored theme,
+  so the provider must not touch the style tag until it has read storage:
+  - `saved` and `draft` start as `null`; the apply effect does nothing while `draft` is `null`. (Starting at the
+    default would call `applyThemeCss("")` on mount, remove the painted theme and flash the default on every load.)
+  - In a `useLayoutEffect` keyed on `storageKey`: read `parseStoredTheme(localStorage[storageKey])`, set `saved` and
+    `draft` (the default when `null`), and when the stored `css` differs from `themeConfigToCss(saved)`, rewrite the
+    entry with `toStoredTheme` (palette updates reach stored themes). Keyed on the key, so a tenant switch without a
+    reload re-reads.
+  - In a `useLayoutEffect` on `draft`: `applyThemeCss(themeConfigToCss(draft))`.
+  - On unmount: `applyThemeCss("")`, so a client navigation to the signed-out pages leaves the default theme.
+  - `save()` writes `toStoredTheme(draft)` and sets `saved`; `discard()` sets `draft` back to `saved`; `isDirty` is
+    `false` while either is `null`.
 - [ ] **Step 4: Wire the layout:** compute `brandThemeKey(appConfig.tenant)`; render
   `<script dangerouslySetInnerHTML={{ __html: themeBootScript(key) }} />` as the first child inside `<Providers>`;
   wrap `<AppFrame>` in `<BrandThemeProvider storageKey={key}>`.
@@ -559,7 +570,8 @@ Output: the light block, the dark block, then menu rules, one rule per line, key
 ### Task C5: Real flow, open the core-web PR
 
 - [ ] **Step 1:** `pnpm dev`. The person signs in; you check, with screenshots:
-  - as an admin, Management › Appearance opens; picking Zinc, Blue, Large changes the sidebar, header, page and menus
+  - as a **tenant** admin (not the host), Management › Appearance opens (this proves `AbpAccount.SettingManagement`
+    can be granted inside a tenant); picking Zinc, Blue, Large changes the sidebar, header, page and menus
     at once, in light and dark;
   - Save, reload: no flash of the default theme; no React warning about the `<script>` in the console;
   - change something, open another page without saving: the saved theme is back;
