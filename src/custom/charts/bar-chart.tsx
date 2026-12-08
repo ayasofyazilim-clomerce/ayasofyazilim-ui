@@ -8,6 +8,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@ayasofyazilim-clomerce/ui/components/chart";
+import { chartSeriesColor } from "@ayasofyazilim-clomerce/ui/lib/chart-series-color";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import * as React from "react";
 import {
@@ -115,11 +116,11 @@ function HorizontalBarChart({
               />
             }
           />
-          {Object.keys(config).map((key) => (
+          {Object.keys(config).map((key, idx) => (
             <Bar
               key={key}
               dataKey={key}
-              fill={config[key]?.color || "var(--chart-1)"}
+              fill={chartSeriesColor(config[key]?.color, key, idx)}
               radius={5}
             />
           ))}
@@ -202,11 +203,11 @@ function VerticalBarChart({
               />
             }
           />
-          {Object.keys(config).map((key) => (
+          {Object.keys(config).map((key, idx) => (
             <Bar
               key={key}
               dataKey={key}
-              fill={config[key]?.color || "var(--chart-1)"}
+              fill={chartSeriesColor(config[key]?.color, key, idx)}
               radius={0}
             />
           ))}
