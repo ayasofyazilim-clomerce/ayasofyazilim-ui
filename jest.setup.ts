@@ -60,8 +60,10 @@ global.IntersectionObserver = class IntersectionObserver {
   }
 } as any;
 
-// Mock scrollIntoView
-Element.prototype.scrollIntoView = jest.fn();
+// Mock scrollIntoView (a `@jest-environment node` file has no DOM)
+if (typeof Element !== "undefined") {
+  Element.prototype.scrollIntoView = jest.fn();
+}
 
 // Reset mocks before each test
 beforeEach(() => {

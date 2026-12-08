@@ -1395,6 +1395,10 @@
         "types": "./dist/hooks/use-scroll.d.ts",
         "default": "./dist/hooks/use-scroll.js"
       },
+      "./lib/format-date": {
+        "types": "./dist/lib/format-date.d.ts",
+        "default": "./dist/lib/format-date.js"
+      },
       "./lib/utils": {
         "types": "./dist/lib/utils.d.ts",
         "default": "./dist/lib/utils.js"
@@ -1709,6 +1713,7 @@
     "./hooks/use-mobile": "./src/hooks/use-mobile.ts",
     "./hooks/use-on-window-resize": "./src/hooks/use-on-window-resize.ts",
     "./hooks/use-scroll": "./src/hooks/use-scroll.tsx",
+    "./lib/format-date": "./src/lib/format-date.ts",
     "./lib/utils": "./src/lib/utils.ts",
     "./lib/zod": "./src/lib/zod.ts"
   }

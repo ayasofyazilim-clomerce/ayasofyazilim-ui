@@ -1,8 +1,13 @@
 import { formatToLocalizedDate } from "../custom/date-tooltip";
+import { formatToLocalizedDate as fromLib } from "../lib/format-date";
 
 const date = "2026-09-29T08:11:00Z";
 
 describe("formatToLocalizedDate locale", () => {
+  it("custom/date-tooltip re-exports the lib/format-date function", () => {
+    expect(formatToLocalizedDate).toBe(fromLib);
+  });
+
   it("formats with the date locale when one is given", () => {
     const formatted = formatToLocalizedDate({
       date,

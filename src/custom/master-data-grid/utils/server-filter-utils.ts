@@ -1,4 +1,4 @@
-import type { Localization } from "../../date-tooltip";
+import type { Localization } from "@ayasofyazilim-clomerce/ui/lib/format-date";
 import type { ServerFilterConfig, ServerFilterValue } from "../types";
 import { scopedKey } from "./url-scope";
 
