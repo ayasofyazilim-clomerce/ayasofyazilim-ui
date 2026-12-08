@@ -76,10 +76,10 @@ describe("Combobox with number ids", () => {
     renderCombobox({ value: states[0] });
     expect(screen.getByRole("combobox")).toHaveTextContent("Passive");
     await open();
-    const [passive, active, pending] = screen.getAllByRole("option");
-    expect(passive.querySelector("svg")).not.toBeNull();
-    expect(active.querySelector("svg")).toBeNull();
-    expect(pending.querySelector("svg")).toBeNull();
+    const option = (name: string) => screen.getByRole("option", { name });
+    expect(option("Passive").querySelector("svg")).not.toBeNull();
+    expect(option("Active").querySelector("svg")).toBeNull();
+    expect(option("Pending").querySelector("svg")).toBeNull();
   });
 
   it("matches a value whose id came back as a string", async () => {
