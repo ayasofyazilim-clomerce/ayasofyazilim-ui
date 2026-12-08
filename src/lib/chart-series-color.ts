@@ -10,8 +10,8 @@ export function chartSeriesColor(
   key: string,
   index: number,
 ): string {
-  return (
-    color ||
-    `var(--color-${key}, var(--chart-${(index % CHART_COLOR_COUNT) + 1}))`
-  );
+  if (color) return color;
+  const fallback = `var(--chart-${(index % CHART_COLOR_COUNT) + 1})`;
+  // A key that is not a CSS identifier (a space, a dot) makes an invalid var() name.
+  return /^[\w-]+$/.test(key) ? `var(--color-${key}, ${fallback})` : fallback;
 }

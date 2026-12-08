@@ -20,7 +20,7 @@ const badgeVariants = cva(
         info: "border-info/30 bg-info/10 text-info dark:bg-info/20 dark:border-info/40 [a&]:hover:bg-info/20 focus-visible:ring-info/20",
         success:
           "border-success/30 bg-success/10 text-success dark:bg-success/20 dark:border-success/40 [a&]:hover:bg-success/20 focus-visible:ring-success/20",
-        gray: "border-border bg-muted text-muted-foreground dark:bg-muted/60",
+        gray: "border-border bg-muted text-muted-foreground dark:bg-muted/60 [a&]:hover:bg-muted/80",
         purple:
           "border-purple-300 dark:border-purple-900 bg-purple-100 text-purple-500 [a&]:hover:bg-purple-900/90 focus-visible:ring-purple-100/20 dark:focus-visible:ring-purple-900/40 dark:bg-purple-900/60",
         emerald:

@@ -23,4 +23,11 @@ describe("chartSeriesColor", () => {
   it("treats an empty colour as missing", () => {
     expect(chartSeriesColor("", "x", 2)).toBe("var(--color-x, var(--chart-3))");
   });
+
+  it("skips the key variable when the key is not a CSS identifier", () => {
+    expect(chartSeriesColor(undefined, "Net revenue", 1)).toBe(
+      "var(--chart-2)",
+    );
+    expect(chartSeriesColor(undefined, "a.b", 0)).toBe("var(--chart-1)");
+  });
 });

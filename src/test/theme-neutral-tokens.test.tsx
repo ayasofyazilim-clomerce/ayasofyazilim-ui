@@ -33,6 +33,7 @@ describe("links and neutrals follow the theme tokens", () => {
     expect(tokens).toContain("bg-muted");
     expect(tokens).toContain("text-muted-foreground");
     expect(tokens).toContain("dark:bg-muted/60");
+    expect(tokens).toContain("[a&]:hover:bg-muted/80");
     expect(paletteClasses(badge)).toEqual([]);
   });
 
@@ -65,6 +66,8 @@ describe("links and neutrals follow the theme tokens", () => {
     expect(tokens).toContain("text-popover-foreground");
     expect(tokens).toContain("border-border");
     expect(tokens).toContain("[&_svg]:fill-popover");
+    // The arrow's own dark:fill-foreground would otherwise win in dark mode.
+    expect(tokens).toContain("dark:[&_svg]:fill-popover");
     expect(paletteClasses(content)).toEqual([]);
   });
 
