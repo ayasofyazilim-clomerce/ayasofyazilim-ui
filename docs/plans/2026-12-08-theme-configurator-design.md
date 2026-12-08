@@ -36,6 +36,8 @@ saved value and the CSS it produces are the same in both phases. Only where the 
 - **Backend storage and tenant-wide effect.** v1 shows the theme only in the browser it was saved in.
 - **Per-user themes**, **custom brand colours** (a hex picker) and **lock buttons** per option.
 - **A preview gallery** like `/create`'s sample cards. The real app is the preview, plus a small sample card on the page.
+- **Signed-out pages** (login, register, reset password) keep the default theme: the tenant is not known until the
+  user signs in. Branding them comes with the backend step.
 
 ## Anti-goals (failure even if it "works")
 
