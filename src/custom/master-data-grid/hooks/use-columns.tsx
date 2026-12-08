@@ -82,7 +82,7 @@ function getDropdownItemProps(variant: ButtonVariant | undefined): {
     case "constructive-outline":
       return {
         extraClassName:
-          "text-green-600 focus:text-green-600 focus:bg-green-600/10 dark:text-green-400 dark:focus:text-green-400 [&_svg]:!text-green-600 dark:[&_svg]:!text-green-400",
+          "text-success focus:text-success focus:bg-success/10 [&_svg]:!text-success",
       };
     default:
       return {};

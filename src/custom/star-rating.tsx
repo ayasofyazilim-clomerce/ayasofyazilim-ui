@@ -61,7 +61,7 @@ function StarGlyph({
         >
           <Star
             aria-hidden="true"
-            className={cn(starVariants({ size }), "fill-current text-amber-500")}
+            className={cn(starVariants({ size }), "fill-current text-warning")}
           />
         </span>
       )}

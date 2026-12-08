@@ -7,7 +7,7 @@ export const BooleanOptions = {
       when: (value: string | number | boolean | Date) => Boolean(value),
       value: "true",
       icon: CheckCircle,
-      iconClassName: "text-green-700",
+      iconClassName: "text-success",
       hideColumnValue: true,
     },
     {
@@ -15,7 +15,7 @@ export const BooleanOptions = {
       when: (value: string | number | boolean | Date) => !value,
       value: "false",
       icon: XCircle,
-      iconClassName: "text-red-700",
+      iconClassName: "text-destructive",
       hideColumnValue: true,
     },
   ],
