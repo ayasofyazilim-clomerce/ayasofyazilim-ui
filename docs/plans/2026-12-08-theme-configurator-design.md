@@ -120,8 +120,11 @@ be the base colour or an accent; another base gray is invalid (as on shadcn).
 - Menu colour, appearance and accent are rules on the menu surfaces, found by their `data-slot` attributes
   (`dropdown-menu-content`, `dropdown-menu-sub-content`, `select-content`, and the other popover-style surfaces the
   library has):
-  - Inverted: the surface gets the other mode's `--popover`, `--popover-foreground`, `--accent`,
-    `--accent-foreground`, `--muted-foreground` and `--border`.
+  - Inverted: the surface gets the other mode's whole colour palette (every colour variable except `--sidebar*`,
+    `--chart-*` and `--radius`), so text, labels and highlights inside the menu stay readable. *Amendment (Part B
+    review):* this replaces the original list of six (`--popover`, `--popover-foreground`, `--accent`,
+    `--accent-foreground`, `--muted-foreground`, `--border`), which left command lists, labels, avatar initials,
+    destructive items and Bold's highlight in the page's mode.
   - Translucent: a see-through `--popover` background (`color-mix`) with a backdrop blur.
   - Bold: `--accent` and `--accent-foreground` on the surface point at `--primary` and `--primary-foreground`.
 - Output: one `:root{…}` block, one `.dark{…}` block, then the menu rules. Stable order, so tests can snapshot it.

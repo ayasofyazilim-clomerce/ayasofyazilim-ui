@@ -296,13 +296,13 @@ Start: `git switch feat/theme-configurator && git merge --ff-only fix/theme-toke
   export interface ThemeConfig { version: 1; baseColor: BaseColorName; theme: ThemeColorName;
     chartColor: ChartColorName; radius: RadiusName; menuColor: MenuColor; menuAppearance: MenuAppearance;
     menuAccent: MenuAccent }
-  export const DEFAULT_THEME_CONFIG: ThemeConfig;
+  export const DEFAULT_THEME_CONFIG: Readonly<ThemeConfig>; // frozen: parseThemeConfig hands it out as is
   export const BASE_COLORS: readonly BaseColorName[];
   export const ACCENTS: readonly AccentName[];
   export const RADII: readonly { name: RadiusName; value: string | null }[];
   export function themeColorsFor(baseColor: BaseColorName): ThemeColorName[]; // [baseColor, ...ACCENTS]
   export function parseThemeConfig(value: unknown): ThemeConfig;
-  export function randomThemeConfig(random?: () => number): ThemeConfig;
+  export function randomThemeConfig(random?: () => number): ThemeConfig; // a random outside [0, 1) is clamped
   ```
 
 - [ ] **Step 1: Write the failing tests:**
@@ -331,7 +331,8 @@ Start: `git switch feat/theme-configurator && git merge --ff-only fix/theme-toke
 - Test: `src/test/theme-css.test.ts`
 
 **Interfaces:**
-- Produces: `export function themeConfigToCss(config: ThemeConfig): string;` and
+- Produces: `export function themeConfigToCss(config: ThemeConfig): string;` (it runs `config` through
+  `parseThemeConfig` first, so an unknown value gives its fallback's CSS instead of throwing) and
   `export const MENU_SURFACES: readonly string[]` = the `data-slot` values `dropdown-menu-content`,
   `dropdown-menu-sub-content`, `context-menu-content`, `context-menu-sub-content`, `menubar-content`,
   `menubar-sub-content`, `select-content`.
@@ -342,9 +343,17 @@ the accent's vars on top when `theme !== baseColor`, never their `chart-*` or `r
 are both `neutral`. `chart-1` … `chart-5` from `chartColor`'s palette unless `default`. `--radius` in the light block
 unless `default`. `--link: var(--primary)` in the light block when `theme` is an accent. Menu rules use the effective
 palette (neutral when untouched):
-- inverted: `:root:root [data-slot="x"]` gets the dark values and `:root.dark [data-slot="x"]` the light values of
-  `popover`, `popover-foreground`, `accent`, `accent-foreground`, `muted-foreground`, `border`;
-- translucent: `[data-slot="x"]{background-color:color-mix(in oklch,var(--popover) 80%,transparent);backdrop-filter:blur(12px)}`;
+- inverted: one rule per mode whose selector lists every surface: `:root:root [data-slot="x"],…` gets the dark values
+  and `:root.dark [data-slot="x"],…` the light values of the whole effective palette except `sidebar*` (never
+  `chart-*` or `radius`). *Amended by the Part B review (I1):* the plan first listed only `popover`,
+  `popover-foreground`, `accent`, `accent-foreground`, `muted-foreground`, `border`, which left text, labels and
+  Bold's highlight in the page's mode;
+- translucent: `[data-slot="x"]{position:relative;background-color:color-mix(in oklch,var(--popover) 80%,transparent);animation:none}`
+  and `[data-slot="x"]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;backdrop-filter:blur(12px);pointer-events:none}`
+  (shadcn's `transform-menu` pattern; no open animation, because a fading surface hides the pseudo-element's blur).
+  *Amended by the Part B review (C1):* the plan first put `backdrop-filter:blur(12px)` on the surface itself, which
+  makes it the containing block of the `position: fixed` sub-menus rendered inside it without a portal, so the
+  surface's overflow clipped them;
 - bold: `:root:root [data-slot="x"],:root.dark [data-slot="x"]{--accent:var(--primary);--accent-foreground:var(--primary-foreground)}`,
   emitted after the inverted rules, so with both on, Bold wins (same specificity, later rule).
 
@@ -359,10 +368,15 @@ Output: the light block, the dark block, then menu rules, one rule per line, key
     `--link` also appears in the dark block.
   - `chartColor: "amber"` → both blocks contain `--chart-1:oklch(0.879 0.169 91.605)`.
   - `radius: "large"` → `--radius:0.875rem`; `radius: "none"` → `--radius:0rem`.
-  - `menuColor: "inverted"` → contains `:root:root [data-slot="dropdown-menu-content"]{` with
-    `--popover:oklch(0.205 0 0)` (neutral dark), and the same for every `MENU_SURFACES` entry.
-  - `menuAppearance: "translucent"` → contains `backdrop-filter:blur(12px)`; `menuAccent: "bold"` → contains
-    `--accent:var(--primary)`.
+  - `menuColor: "inverted"` → the rule whose selector lists `:root:root [data-slot="…"]` for every `MENU_SURFACES`
+    entry has `--popover:oklch(0.205 0 0)` (neutral dark) and the dark `--foreground`, `--muted`, `--primary`,
+    `--primary-foreground` and `--destructive`, and the `:root.dark` rule the light ones; neither has a `--sidebar*`,
+    `--chart-*` or `--radius`; in dark mode nothing of the light-mode rule is left (every base colour and theme).
+  - Inverted and Bold, for every base colour with Theme equal to it: the surface's `--accent` resolves to its flipped
+    `--primary`, which differs from its `--popover`, in both modes.
+  - `menuAppearance: "translucent"` → the bare surface rule has no `backdrop-filter`, and has `position:relative` and
+    `animation:none`; the `::before` rule carries `backdrop-filter:blur(12px)`, `z-index:-1` and
+    `pointer-events:none`. `menuAccent: "bold"` → contains `--accent:var(--primary)`.
   - Inverted and Bold together: the last rule that sets `--accent` for `:root:root [data-slot="dropdown-menu-content"]`
     sets it to `var(--primary)`.
   - The same config twice gives the same string; one inline snapshot for zinc/blue/amber/large/inverted/translucent/bold.

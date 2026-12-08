@@ -172,7 +172,8 @@ Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tool
 - **Menu colour** (Default or Inverted), **Menu appearance** (Solid or Translucent) and **Menu accent** (Subtle, or Bold
   with the primary colour on hover): rules on the dropdown, context menu, menubar and select surfaces.
 - **Shuffle** calls `onChange` with a random valid config, **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
-  copies `themeConfigToCss(value)` to paste into an app's own `globals.css` (empty for the default config).
+  copies `themeConfigToCss(value)` to paste into an app's own `globals.css` (disabled for the default config, which
+  needs no CSS).
 
 ## Common mistakes
 
