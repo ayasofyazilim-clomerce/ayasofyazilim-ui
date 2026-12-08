@@ -66,6 +66,15 @@ export type ComboboxFreeTextOptions<T> = {
 
 const FREE_TEXT_ITEM_VALUE = "__combobox-free-text__";
 
+/**
+ * Compares two `selectIdentifier` values as strings, so number ids work (cmdk
+ * takes string values only) and a saved `"1"` matches an item whose id is `1`.
+ * A missing id never matches.
+ */
+function sameId(a: unknown, b: unknown) {
+  return a != null && b != null && String(a) === String(b);
+}
+
 export type ComboboxProps<T> = {
   id?: string;
   disabled?: boolean;
@@ -217,8 +226,8 @@ export function Combobox<T>(props: ComboboxProps<T>) {
     ) : null;
 
   const fieldValue =
-    (list?.find(
-      (x: T) => x[props.selectIdentifier] === currentValue?.[selectIdentifier]
+    (list?.find((x: T) =>
+      sameId(x[props.selectIdentifier], currentValue?.[selectIdentifier])
     )?.[props.selectLabel] as string) ||
     (props.freeText && currentValue?.[props.selectLabel] != null
       ? String(currentValue[props.selectLabel])
@@ -385,12 +394,16 @@ function List<T>({
         if (value === FREE_TEXT_ITEM_VALUE) return 1;
         const filterResult = list?.find(
           (i) =>
-            (i[selectIdentifier] as string)?.toLocaleLowerCase() ===
-            value.toLocaleLowerCase()
-        )?.[selectLabel] as string;
+            i[selectIdentifier] != null &&
+            String(i[selectIdentifier]).toLocaleLowerCase() ===
+              value.toLocaleLowerCase()
+        )?.[selectLabel];
         if (
           value.includes(search) ||
-          filterResult?.toLocaleLowerCase().includes(search.toLocaleLowerCase())
+          (filterResult != null &&
+            String(filterResult)
+              .toLocaleLowerCase()
+              .includes(search.toLocaleLowerCase()))
         )
           return 1;
         return 0;
@@ -409,17 +422,20 @@ function List<T>({
           {list?.map((item: T, index) => (
             <CommandItem
               data-testid={id ? `${id}_${index}` : undefined}
-              disabled={disabledItems?.includes(item[selectIdentifier])}
+              disabled={disabledItems?.some((disabledId) =>
+                sameId(disabledId, item[selectIdentifier])
+              )}
               onSelect={() => {
                 handleValueChange(item);
                 setOpen(false);
               }}
               key={JSON.stringify(item[selectIdentifier])}
-              value={item[selectIdentifier] as string}
+              value={String(item[selectIdentifier])}
             >
-              {item[selectIdentifier] === currentValue?.[selectIdentifier] && (
-                <CheckIcon className={cn("h-4 w-4")} />
-              )}
+              {sameId(
+                item[selectIdentifier],
+                currentValue?.[selectIdentifier]
+              ) && <CheckIcon className={cn("h-4 w-4")} />}
               {customItemRenderer ? (
                 customItemRenderer(item)
               ) : (
