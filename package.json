@@ -1403,6 +1403,10 @@
         "types": "./dist/lib/format-date.d.ts",
         "default": "./dist/lib/format-date.js"
       },
+      "./lib/theme-palettes": {
+        "types": "./dist/lib/theme-palettes.d.ts",
+        "default": "./dist/lib/theme-palettes.js"
+      },
       "./lib/utils": {
         "types": "./dist/lib/utils.d.ts",
         "default": "./dist/lib/utils.js"
@@ -1719,6 +1723,7 @@
     "./hooks/use-scroll": "./src/hooks/use-scroll.tsx",
     "./lib/chart-series-color": "./src/lib/chart-series-color.ts",
     "./lib/format-date": "./src/lib/format-date.ts",
+    "./lib/theme-palettes": "./src/lib/theme-palettes.ts",
     "./lib/utils": "./src/lib/utils.ts",
     "./lib/zod": "./src/lib/zod.ts"
   }

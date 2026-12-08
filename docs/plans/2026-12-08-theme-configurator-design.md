@@ -104,7 +104,7 @@ be the base colour or an accent; another base gray is invalid (as on shadcn).
 | Module | What |
 |---|---|
 | `lib/theme` | `ThemeConfig`, `DEFAULT_THEME_CONFIG`, the option lists (`BASE_COLORS`, `THEME_COLORS`, `RADII`, …), `parseThemeConfig`, `themeConfigToCss(config): string`, `randomThemeConfig()`. No React, server-safe. |
-| `lib/theme-palettes` (or inside `lib/theme`) | The palette data: light and dark variables for the 7 base colours and 18 accents, copied from shadcn's `apps/v4/registry/themes.ts` at commit `c666d3cf934de461faf5ebfb24717cf06ab3bbd5` (MIT), with the source and licence in a header comment. Never typed from memory. |
+| `lib/theme-palettes` (or inside `lib/theme`) | The palette data: light and dark variables for the 7 base colours and 17 accents, copied from shadcn's `apps/v4/registry/themes.ts` at commit `c666d3cf934de461faf5ebfb24717cf06ab3bbd5` (MIT), with the source and licence in a header comment. Never typed from memory. |
 | `custom/theme-configurator` | `<ThemeConfigurator value onChange labels? />`: the panel. Controlled: it never stores anything. Built from the library's primitives, with colour swatches next to each name. |
 | `lib/theme` | `applyThemeCss(css, id = "app-theme")`: writes the CSS into one `<style id>` in `<head>` (creates it if missing, removes it for `""`); `toStoredTheme` and `parseStoredTheme`: the stored `{ version, config, css }` shape, shared by the writer and the script; `themeBootScript(storageKey)`: the inline pre-paint script's source (see below). |
 

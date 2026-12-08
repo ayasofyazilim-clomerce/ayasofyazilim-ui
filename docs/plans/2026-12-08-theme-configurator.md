@@ -257,11 +257,11 @@ Start: `git switch feat/theme-configurator && git merge --ff-only fix/theme-toke
   ```ts
   export type CssVars = Readonly<Record<string, string>>;
   export interface ThemePalette { name: string; title: string; light: CssVars; dark: CssVars }
-  export const THEME_PALETTES: readonly ThemePalette[]; // 7 base colours then 18 accents, shadcn's order
+  export const THEME_PALETTES: readonly ThemePalette[]; // 7 base colours then 17 accents, shadcn's order
   export const THEME_PALETTES_SOURCE = "shadcn-ui/ui@c666d3cf934de461faf5ebfb24717cf06ab3bbd5 apps/v4/registry/themes.ts";
   ```
 
-- [ ] **Step 1: Write the failing tests:** 25 palettes; names in order `neutral, stone, zinc, mauve, olive, mist, taupe,
+- [ ] **Step 1: Write the failing tests:** 24 palettes; names in order `neutral, stone, zinc, mauve, olive, mist, taupe,
   amber, blue, cyan, emerald, fuchsia, green, indigo, lime, orange, pink, purple, red, rose, sky, teal, violet, yellow`;
   `neutral.light.primary === "oklch(0.205 0 0)"`; `neutral.dark["sidebar-primary"] === "oklch(0.488 0.243 264.376)"`;
   `amber.light.primary === "oklch(0.555 0.163 48.998)"`; every palette's `light` and `dark` have the same keys; every
