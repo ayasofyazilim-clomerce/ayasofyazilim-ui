@@ -16,6 +16,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@ayasofyazilim-clomerce/ui/components/chart";
+import { chartSeriesColor } from "@ayasofyazilim-clomerce/ui/lib/chart-series-color";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { ChartCard, CardClassNames } from "./chart-card";
 import { ChartData, EmptyConfig } from ".";
@@ -98,9 +99,9 @@ export function RadarChart({
             <Radar
               key={key}
               dataKey={key}
-              fill={config[key]?.color || `var(--color-${idx})`}
+              fill={chartSeriesColor(config[key]?.color, key, idx)}
               fillOpacity={linesOnly ? 0 : idx === 0 ? 0.6 : 0.4}
-              stroke={config[key]?.color || `var(--color-${idx})`}
+              stroke={chartSeriesColor(config[key]?.color, key, idx)}
               strokeWidth={linesOnly ? 2 : 1}
             />
           ))}

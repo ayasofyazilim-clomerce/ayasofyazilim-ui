@@ -33,7 +33,7 @@ export function AwesomeNotFound({
   }[];
 }) {
   return (
-    <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_center,rgba(99,102,241,0.1),transparent_70%)] text-foreground">
+    <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_center,color-mix(in_oklch,var(--primary)_10%,transparent),transparent_70%)] text-foreground">
       <div
         aria-hidden={true}
         className="-z-10 absolute inset-0 overflow-hidden"
@@ -54,7 +54,7 @@ export function AwesomeNotFound({
             ],
             rotate: [0, 10, -10, 0],
           }}
-          className="absolute top-1/2 left-1/3 size-90 rounded-full bg-linear-to-tr from-purple-500/20 to-blue-500/20 blur-3xl"
+          className="absolute top-1/2 left-1/3 size-90 rounded-full bg-linear-to-tr from-primary/20 to-primary/5 blur-3xl"
           transition={{
             repeat: Number.POSITIVE_INFINITY,
             duration: 4,
@@ -76,7 +76,7 @@ export function AwesomeNotFound({
               0,
             ],
           }}
-          className="absolute right-1/4 bottom-1/3 size-120 rounded-full bg-linear-to-br from-indigo-400/10 to-pink-400/10 blur-3xl"
+          className="absolute right-1/4 bottom-1/3 size-120 rounded-full bg-linear-to-br from-primary/10 to-primary/5 blur-3xl"
           transition={{
             repeat: Number.POSITIVE_INFINITY,
             duration: 4,

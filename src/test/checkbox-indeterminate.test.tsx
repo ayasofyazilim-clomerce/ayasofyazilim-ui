@@ -40,3 +40,14 @@ describe("Checkbox indeterminate state", () => {
     expect(icons(container).check).toBeInTheDocument();
   });
 });
+
+describe("Checkbox radius", () => {
+  it("rounds the checkbox with the theme radius, at most 4px", () => {
+    const { getByRole } = render(<Checkbox aria-label="box" />);
+    const tokens = (getByRole("checkbox").getAttribute("class") ?? "").split(
+      /\s+/,
+    );
+    expect(tokens).toContain("rounded-[min(4px,var(--radius))]");
+    expect(tokens).not.toContain("rounded-[4px]");
+  });
+});

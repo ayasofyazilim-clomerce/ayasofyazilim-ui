@@ -73,7 +73,7 @@ export function ChartCard({
       </CardHeader>
       <CardContent className={cn("pb-0 relative", classNames?.content)}>
         {emptyState && (
-          <div className="absolute inset-0 bg-white/50 z-2">
+          <div className="absolute inset-0 bg-background/50 z-2">
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">{emptyState.icon}</EmptyMedia>

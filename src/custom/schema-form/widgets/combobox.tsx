@@ -59,7 +59,7 @@ export function CustomComboboxWidget<T>({
         searchPlaceholder={languageData["Select.Placeholder"]}
         searchResultLabel={languageData["Select.ResultLabel"]}
         emptyValue={languageData["Select.EmptyValue"]}
-        classNames={{ trigger: { button: "shadow-xs hover:bg-white" } }}
+        classNames={{ trigger: { button: "shadow-xs hover:bg-background" } }}
         disabledItems={disabledItems}
         badges={badges}
         link={link}

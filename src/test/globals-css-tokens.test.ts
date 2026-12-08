@@ -37,3 +37,47 @@ describe("globals.css tokens", () => {
     expect(css).not.toMatch(/@source\s+["'](\.\.\/){2,}/);
   });
 });
+
+describe("globals.css status, link and radius tokens", () => {
+  const rootBlock = () => block(/^:root\s*\{([\s\S]*?)^\}/m);
+  const darkBlock = () => block(/^\.dark\s*\{([\s\S]*?)^\}/m);
+  const themeBlock = () => block(/^@theme inline\s*\{([\s\S]*?)^\}/m);
+  const names = [
+    "success",
+    "success-foreground",
+    "warning",
+    "warning-foreground",
+    "info",
+    "info-foreground",
+    "link",
+  ];
+
+  it("defines the status and link tokens in :root and .dark", () => {
+    for (const name of names) {
+      expect(rootBlock()).toContain(`--${name}:`);
+      expect(darkBlock()).toContain(`--${name}:`);
+    }
+  });
+
+  it("uses a dark warning-foreground for contrast on amber in both modes", () => {
+    const value = "--warning-foreground: oklch(27.9% 0.077 45.635);";
+    expect(rootBlock()).toContain(value);
+    expect(darkBlock()).toContain(value);
+  });
+
+  it("maps the new tokens to tailwind colours", () => {
+    for (const name of names) {
+      expect(themeBlock()).toContain(`--color-${name}: var(--${name});`);
+    }
+  });
+
+  it("ties rounded-xs and rounded-2xl to --radius", () => {
+    expect(themeBlock()).toContain("--radius-xs: calc(var(--radius) - 8px);");
+    expect(themeBlock()).toContain("--radius-2xl: calc(var(--radius) + 6px);");
+  });
+
+  it("declares --radius once in :root", () => {
+    expect((rootBlock().match(/--radius:/g) ?? []).length).toBe(1);
+    expect(rootBlock()).toContain("--radius: 0.625rem;");
+  });
+});

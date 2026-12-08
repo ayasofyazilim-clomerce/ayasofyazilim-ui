@@ -65,7 +65,7 @@ describe("SelectTabs", () => {
       renderSelectTabs({ value: "tab1" });
 
       const inactiveButton = screen.getByText("Tab 2").closest("button");
-      expect(inactiveButton).toHaveClass("border-gray-300", "text-gray-700/80");
+      expect(inactiveButton).toHaveClass("border-border", "text-muted-foreground");
     });
 
     it("calls onValueChange when tab is clicked", async () => {

@@ -65,7 +65,7 @@ export const AnimatedCounter = ({
       style={{ fontSize }}
       {...rest}
       className={cn(
-        "flex overflow-hidden rounded px-2 leading-none font-bold ",
+        "flex overflow-hidden rounded-[min(4px,var(--radius))] px-2 leading-none font-bold ",
         className
       )}
     >

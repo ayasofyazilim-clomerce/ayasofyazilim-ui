@@ -44,7 +44,7 @@ export function RowLink({
     <Link
       href={href}
       className={cn(
-        "text-blue-500 inline-flex gap-1 items-center group/link",
+        "text-link inline-flex gap-1 items-center group/link",
         className
       )}
       onClick={onClick}

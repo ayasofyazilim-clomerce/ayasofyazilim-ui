@@ -197,16 +197,16 @@ export const SectionLayoutSkeleton = ({ vertical }: { vertical?: boolean }) => (
           : "flex-col md:flex-row border-b"
       )}
     >
-      <Skeleton className="h-6 w-full bg-gray-200" />
-      <Skeleton className="h-6 w-full bg-gray-200" />
-      <Skeleton className="h-6 w-full bg-gray-200" />
-      <Skeleton className="h-6 w-full bg-gray-200" />
-      <Skeleton className="h-6 w-full bg-gray-200" />
+      <Skeleton className="h-6 w-full bg-muted" />
+      <Skeleton className="h-6 w-full bg-muted" />
+      <Skeleton className="h-6 w-full bg-muted" />
+      <Skeleton className="h-6 w-full bg-muted" />
+      <Skeleton className="h-6 w-full bg-muted" />
     </nav>
     <div className="w-full p-5 overflow-auto h-full flex-1">
-      <Skeleton className="h-40 w-full bg-gray-200 mb-2" />
-      <Skeleton className="h-40 w-full bg-gray-200 mb-2" />
-      <Skeleton className="h-40 w-full bg-gray-200 mb-2" />
+      <Skeleton className="h-40 w-full bg-muted mb-2" />
+      <Skeleton className="h-40 w-full bg-muted mb-2" />
+      <Skeleton className="h-40 w-full bg-muted mb-2" />
     </div>
   </div>
 );

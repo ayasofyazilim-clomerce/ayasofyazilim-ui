@@ -67,7 +67,7 @@ function Section({
         <CardDescription className="flex flex-col gap-1">
           <span>{description}</span>
           {prop && (
-            <code className="w-fit rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+            <code className="w-fit rounded-[min(4px,var(--radius))] bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
               {prop}
             </code>
           )}
@@ -310,7 +310,7 @@ export function DrawPadDemo() {
         <h1 className="text-2xl font-semibold">DrawPad - Demo</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           All configurable use cases.{" "}
-          <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
+          <code className="rounded-[min(4px,var(--radius))] bg-muted px-1.5 py-0.5 text-xs">
             Buttons auto-hide while drawing.
           </code>
         </p>

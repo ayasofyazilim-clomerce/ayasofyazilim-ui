@@ -561,7 +561,7 @@ export const DrawPad = forwardRef<DrawPadHandle, DrawPadProps>(function DrawPad(
                           data-testid={`draw-pad-thickness-preset-${t}`}
                           type="button"
                           className={cn(
-                            "flex h-8 w-8 shrink-0 items-center justify-center rounded border-2 transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "flex h-8 w-8 shrink-0 items-center justify-center rounded-[min(4px,var(--radius))] border-2 transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             penMaxWidth === t
                               ? "border-foreground bg-accent"
                               : "border-transparent"

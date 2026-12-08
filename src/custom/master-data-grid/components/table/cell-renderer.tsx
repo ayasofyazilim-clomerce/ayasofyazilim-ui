@@ -454,7 +454,7 @@ export function CellRenderer<TData = unknown>({
 
   if (typeof value === "object") {
     return (
-      <code className={cn("text-xs bg-muted rounded", className)}>
+      <code className={cn("text-xs bg-muted rounded-[min(4px,var(--radius))]", className)}>
         {JSON.stringify(value)}
       </code>
     );

@@ -15,6 +15,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@ayasofyazilim-clomerce/ui/components/chart";
+import { chartSeriesColor } from "@ayasofyazilim-clomerce/ui/lib/chart-series-color";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { ReactNode } from "react";
 import { CurveType } from "recharts/types/shape/Curve";
@@ -114,14 +115,14 @@ export function AreaChart({
               />
             }
           />
-          {Object.keys(config).map((key) => (
+          {Object.keys(config).map((key, idx) => (
             <Area
               key={key}
               dataKey={key}
               type={config[key]?.type || "monotoneX"}
-              fill={config[key]?.color || `var(--color-${key})`}
+              fill={chartSeriesColor(config[key]?.color, key, idx)}
               fillOpacity={0.4}
-              stroke={config[key]?.color || `var(--color-${key})`}
+              stroke={chartSeriesColor(config[key]?.color, key, idx)}
               stackId="a"
             />
           ))}

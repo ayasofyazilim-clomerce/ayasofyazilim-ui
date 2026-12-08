@@ -14,7 +14,7 @@ import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
 const variants = {
   default:
-    "flex flex-row justify-between border-2 border-gray-300 gap-5 text-gray-700/80 flex-1",
+    "flex flex-row justify-between border-2 border-border gap-5 text-muted-foreground flex-1",
   active:
     "flex flex-row justify-between border-2 border-primary/80  gap-5 text-primary/80 hover:text-primary  flex-1",
 };

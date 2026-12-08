@@ -46,9 +46,9 @@ export function TanstackTablePlainTable<TData, TValue>({
                   key={header.id}
                   colSpan={header.colSpan}
                   className={cn(
-                    " relative group/th border-r border-gray-200",
+                    " relative group/th border-r border-border",
                     header.column.getIsResizing() &&
-                      "border-dashed border-black border-r"
+                      "border-dashed border-foreground border-r"
                   )}
                   style={{
                     ...getCommonPinningStyles({
