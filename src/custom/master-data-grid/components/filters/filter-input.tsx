@@ -165,10 +165,10 @@ export function FilterInput({
                 className="w-full"
               />
               <div className="flex justify-between text-xs font-medium text-foreground">
-                <span className="px-2 py-0.5 rounded bg-muted">
+                <span className="px-2 py-0.5 rounded-[min(4px,var(--radius))] bg-muted">
                   {value || sliderMin}
                 </span>
-                <span className="px-2 py-0.5 rounded bg-muted">
+                <span className="px-2 py-0.5 rounded-[min(4px,var(--radius))] bg-muted">
                   {value2 || sliderMax}
                 </span>
               </div>

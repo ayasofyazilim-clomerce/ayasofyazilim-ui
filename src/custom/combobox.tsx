@@ -161,7 +161,7 @@ function ComboboxLinks<T>({
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
             className={cn(
-              "text-muted-foreground hover:text-foreground inline-flex items-center justify-center rounded p-0.5 transition-colors",
+              "text-muted-foreground hover:text-foreground inline-flex items-center justify-center rounded-[min(4px,var(--radius))] p-0.5 transition-colors",
               options.className
             )}
           >
