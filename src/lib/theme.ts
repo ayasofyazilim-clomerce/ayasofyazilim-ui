@@ -1,7 +1,14 @@
 /**
  * The theme configuration a tenant admin picks (base colour, theme, chart colour, radius, menu style), its option
- * lists, a forgiving parser and a shuffle. No React or DOM APIs, so it is safe to import on the server.
+ * lists, a forgiving parser, a shuffle and the CSS it turns into. No React or DOM APIs, so it is safe to import on the
+ * server.
  */
+
+import {
+  THEME_PALETTES,
+  type CssVars,
+  type ThemePalette,
+} from "./theme-palettes";
 
 export type BaseColorName =
   "neutral" | "stone" | "zinc" | "mauve" | "olive" | "mist" | "taupe";
@@ -178,4 +185,162 @@ export function randomThemeConfig(
     menuAppearance: pick(MENU_APPEARANCES),
     menuAccent: pick(MENU_ACCENTS),
   };
+}
+
+/** The `data-slot` values of the menu surfaces the menu options restyle. */
+export const MENU_SURFACES: readonly string[] = [
+  "dropdown-menu-content",
+  "dropdown-menu-sub-content",
+  "context-menu-content",
+  "context-menu-sub-content",
+  "menubar-content",
+  "menubar-sub-content",
+  "select-content",
+];
+
+type Mode = "light" | "dark";
+
+/**
+ * Specificity (0,2,0) beats the library's own `:root` and `.dark` (0,1,0) whatever order the stylesheets load in.
+ * `:root:root` also matches in dark mode, so every dark rule comes after its light one (same specificity, later wins).
+ */
+const MODES: readonly { mode: Mode; other: Mode; selector: string }[] = [
+  { mode: "light", other: "dark", selector: ":root:root" },
+  { mode: "dark", other: "light", selector: ":root.dark" },
+];
+
+/** What an inverted menu takes from the other mode. */
+const INVERTED_VARS = [
+  "popover",
+  "popover-foreground",
+  "accent",
+  "accent-foreground",
+  "muted-foreground",
+  "border",
+];
+
+type Declarations = [name: string, value: string][];
+
+function palette(name: ThemeColorName): ThemePalette {
+  const found = THEME_PALETTES.find((candidate) => candidate.name === name);
+  if (!found) throw new Error(`Unknown theme palette "${name}"`);
+  return found;
+}
+
+const isChartVar = (name: string) => name.startsWith("chart-");
+
+/** A palette's colours for one mode, without `radius` and `chart-*`: those come only from Radius and Chart colour. */
+function colourVars(vars: CssVars): CssVars {
+  return Object.fromEntries(
+    Object.entries(vars).filter(
+      ([name]) => name !== "radius" && !isChartVar(name),
+    ),
+  );
+}
+
+/** The base colour's variables, then the accent's on top when Theme is not the base colour (as shadcn's `buildTheme`). */
+function effectiveVars(config: ThemeConfig, mode: Mode): CssVars {
+  const accent =
+    config.theme === config.baseColor ? {} : palette(config.theme)[mode];
+  return {
+    ...colourVars(palette(config.baseColor)[mode]),
+    ...colourVars(accent),
+  };
+}
+
+/** `selector{--name:value;…}`, or `""` when there is nothing to set. */
+function rule(selector: string, declarations: Declarations): string {
+  if (declarations.length === 0) return "";
+  const body = declarations
+    .map(([name, value]) => `--${name}:${value}`)
+    .join(";");
+  return `${selector}{${body}}`;
+}
+
+function modeDeclarations(
+  config: ThemeConfig,
+  mode: Mode,
+  colours: CssVars,
+): Declarations {
+  const declarations: Declarations = [];
+  // Skipped only for neutral on neutral (the stylesheet's own look): another base colour as its own Theme still sets its grays.
+  if (config.baseColor !== "neutral" || config.theme !== "neutral") {
+    declarations.push(...Object.entries(colours));
+  }
+  if (config.chartColor !== "default") {
+    declarations.push(
+      ...Object.entries(palette(config.chartColor)[mode]).filter(([name]) =>
+        isChartVar(name),
+      ),
+    );
+  }
+  if (mode === "light") {
+    const radius = RADII.find((option) => option.name === config.radius)?.value;
+    if (radius) declarations.push(["radius", radius]);
+    if (ACCENTS.some((accent) => accent === config.theme)) {
+      declarations.push(["link", "var(--primary)"]);
+    }
+  }
+  return declarations;
+}
+
+function menuRules(
+  config: ThemeConfig,
+  colours: Record<Mode, CssVars>,
+): string[] {
+  const surfaces = MENU_SURFACES.map((slot) => `[data-slot="${slot}"]`);
+  const rules: string[] = [];
+  if (config.menuColor === "inverted") {
+    for (const { other, selector } of MODES) {
+      for (const surface of surfaces) {
+        rules.push(
+          rule(
+            `${selector} ${surface}`,
+            INVERTED_VARS.flatMap((name): Declarations => {
+              const value = colours[other][name];
+              return value === undefined ? [] : [[name, value]];
+            }),
+          ),
+        );
+      }
+    }
+  }
+  if (config.menuAppearance === "translucent") {
+    for (const surface of surfaces) {
+      rules.push(
+        `${surface}{background-color:color-mix(in oklch,var(--popover) 80%,transparent);backdrop-filter:blur(12px)}`,
+      );
+    }
+  }
+  // After the inverted rules: same specificity, so with both on, Bold's accent wins.
+  if (config.menuAccent === "bold") {
+    for (const surface of surfaces) {
+      rules.push(
+        rule(MODES.map(({ selector }) => `${selector} ${surface}`).join(","), [
+          ["accent", "var(--primary)"],
+          ["accent-foreground", "var(--primary-foreground)"],
+        ]),
+      );
+    }
+  }
+  return rules;
+}
+
+/**
+ * The CSS for a config: a light block (`:root:root`), a dark block (`:root.dark`), then the menu rules, one rule per
+ * line. A group at its default emits nothing, so the default config gives `""` and the stylesheet's own look.
+ */
+export function themeConfigToCss(config: ThemeConfig): string {
+  const colours: Record<Mode, CssVars> = {
+    light: effectiveVars(config, "light"),
+    dark: effectiveVars(config, "dark"),
+  };
+  return [
+    ...MODES.map(({ mode, selector }) =>
+      rule(selector, modeDeclarations(config, mode, colours[mode])),
+    ),
+    ...menuRules(config, colours),
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
