@@ -564,7 +564,7 @@ export function FilePreview({ file }: FilePreviewProps) {
           alt={file.name}
           loading="lazy"
         />
-        <AvatarFallback className="bg-white rounded-md text-xs">
+        <AvatarFallback className="bg-background rounded-md text-xs">
           {`.${file.name.split(".")[1]}`}
         </AvatarFallback>
       </Avatar>

@@ -70,7 +70,7 @@ export const TanstackTableToolbar = <TData,>({
     <div className="flex w-full items-center justify-between p-px">
       <div className="flex flex-1 h-full flex-wrap items-center gap-x-2">
         {title && (
-          <Label className="mt-auto text-slate-600" asChild>
+          <Label className="mt-auto text-muted-foreground" asChild>
             <p>{title}</p>
           </Label>
         )}

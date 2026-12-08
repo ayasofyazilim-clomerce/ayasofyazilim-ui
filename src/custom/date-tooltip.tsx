@@ -58,7 +58,7 @@ function DateTooltip({
           {icon} {tenantDate}
         </div>
       </TooltipTrigger>
-      <TooltipContent className="bg-gray-100 text-gray-900 border border-gray-300 z-100 [&_svg]:fill-gray-100">
+      <TooltipContent className="bg-popover text-popover-foreground border border-border z-100 [&_svg]:fill-popover">
         <p className="flex justify-between">
           <span className="font-semibold mr-2">UTC:</span>
           {utcDate}

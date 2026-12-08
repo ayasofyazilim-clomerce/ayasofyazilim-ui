@@ -149,7 +149,7 @@ export function createCell<T>(props: {
           onClick={row.getToggleExpandedHandler()}
           data-testid={`expand-row-${accessorKey.toString()}`}
           className={cn(
-            "font-medium text-blue-700 flex items-center gap-2 cursor-pointer",
+            "font-medium text-link flex items-center gap-2 cursor-pointer",
             containerClassName
           )}
         >
@@ -174,7 +174,7 @@ export function createCell<T>(props: {
     <Link
       href={url}
       className={cn(
-        "font-medium text-blue-700 flex items-center gap-2",
+        "font-medium text-link flex items-center gap-2",
         containerClassName
       )}
     >

@@ -275,7 +275,7 @@ export function ServerFilterBar<TData>({
                 type="button"
                 data-testid={`server-filter-remove-${filter.key}`}
                 aria-label={filter.label}
-                className="border-l px-1.5 text-muted-foreground hover:bg-destructive hover:text-white"
+                className="border-l px-1.5 text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
                 onClick={() => remove(filter)}
               >
                 <X className="size-3" />
