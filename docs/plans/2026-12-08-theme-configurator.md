@@ -45,7 +45,8 @@ before any task.
 - The default `ThemeConfig` renders today's look: `themeConfigToCss(DEFAULT_THEME_CONFIG) === ""`.
 - Palette values come from shadcn `apps/v4/registry/themes.ts` at commit
   `c666d3cf934de461faf5ebfb24717cf06ab3bbd5` (MIT), never typed by hand.
-- Permission for the page and menu entry: `AbpAccount.SettingManagement`.
+- Permission for the page and menu entry: `SettingManagement.TimeZone` (interim, until the backend adds a dedicated
+  one; `AbpAccount.SettingManagement` is host-only).
 
 ## Review focus
 
@@ -538,7 +539,7 @@ Output: the light block, the dark block, then menu rules, one rule per line, key
 - Consumes: `useBrandTheme` (C3); `ThemeConfigurator`, `DEFAULT_THEME_CONFIGURATOR_LABELS` type (B5).
 
 - [ ] **Step 1: Page (server).** Follow `management/logs/entity-changes/page.tsx`: `await isUnauthorized({
-  requiredPolicies: ["AbpAccount.SettingManagement"], lang })`, then render `<AppearanceForm />`.
+  requiredPolicies: ["SettingManagement.TimeZone"], lang })`, then render `<AppearanceForm />`.
 - [ ] **Step 2: Form (client).** Title, description, the local-only note, `ThemeConfigurator` with
   `value={draft} onChange={setDraft} labels={…from t.Default} testIdPrefix="appearance"`, Save
   (`data-testid="appearance-save"`, disabled when `!isDirty`, `toast.success(t.Default["Appearance.Saved"])`) and
@@ -547,7 +548,7 @@ Output: the light block, the dark block, then menu rules, one rule per line, key
   `bg-chart-5`, so chart colours and radius show.
 - [ ] **Step 3: Menu.** Under `management`, after `management/logs`:
   `{ key: "management/appearance", displayName: "Appearance", href: "management/appearance", icon: "Palette",
-  policies: ["AbpAccount.SettingManagement"], keywords: ["theme", "brand", "colour", "color", "tema", "renk"] }`.
+  policies: ["SettingManagement.TimeZone"], keywords: ["theme", "brand", "colour", "color", "tema", "renk"] }`.
 - [ ] **Step 4: Texts**, both files of each resource:
 
   | Key | en | tr |
@@ -570,12 +571,12 @@ Output: the light block, the dark block, then menu rules, one rule per line, key
 ### Task C5: Real flow, open the core-web PR
 
 - [ ] **Step 1:** `pnpm dev`. The person signs in; you check, with screenshots:
-  - as a **tenant** admin (not the host), Management › Appearance opens (this proves `AbpAccount.SettingManagement`
-    can be granted inside a tenant); picking Zinc, Blue, Large changes the sidebar, header, page and menus
+  - as a **tenant** admin (not the host), Management › Appearance opens (with `SettingManagement.TimeZone` granted to
+    that tenant's admin role); picking Zinc, Blue, Large changes the sidebar, header, page and menus
     at once, in light and dark;
   - Save, reload: no flash of the default theme; no React warning about the `<script>` in the console;
   - change something, open another page without saving: the saved theme is back;
   - `tr`: every label is Turkish except colour names;
-  - a user without `AbpAccount.SettingManagement`: no menu entry, and the URL goes to `/[lang]/unauthorized`;
+  - a user without `SettingManagement.TimeZone`: no menu entry, and the URL goes to `/[lang]/unauthorized`;
   - a second tenant (or the host) in the same browser: default theme.
 - [ ] **Step 2:** open the PR with the screenshots and what could not be checked.

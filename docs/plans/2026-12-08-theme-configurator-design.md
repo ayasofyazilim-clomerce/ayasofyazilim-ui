@@ -184,19 +184,21 @@ above as an explicit allowlist, so a new fixed colour fails CI instead of quietl
 | Brand theme provider | `apps/web/src/providers/brand-theme.tsx` | Client. Holds the saved config and a draft config; applies the draft live with `applyThemeCss(themeConfigToCss(draft))`; `save()` writes `{ version, config, css }` to `localStorage`; `discard()` returns to the saved one. |
 | Pre-paint script | `apps/web/src/app/[lang]/(main)/layout.tsx` | An inline `<script>` before the app frame, built by `themeBootScript(key)`. It reads the stored `css` string and writes it into `<style id="app-theme">` before the page paints. It stores the generated CSS rather than generating it, so the script stays tiny and holds no palettes. After hydration the provider regenerates the CSS from the config and rewrites the stored `css`, so a library update to a palette still reaches stored themes. The cost: on the first load after such an update, the old colours paint and then switch once. The backend step removes this, because the server renders the CSS. |
 | Storage key | same layout | `app-theme:<tenant id>`, or `app-theme:host` for the host, from the application configuration the layout already loads. A theme saved in one tenant does not show in another tenant on the same browser, matching how the later backend setting behaves. |
-| Page | `apps/web/src/app/[lang]/(main)/(core)/management/appearance/page.tsx` | Server: `isUnauthorized({ requiredPolicies: ["AbpAccount.SettingManagement"], lang })`. Client part: `ThemeConfigurator`, Save and Discard buttons, a note that the theme shows only in this browser for now, and a small sample card (primary button, badge, input, a five-bar chart) so the chart colours and radius are visible. |
-| Menu entry | `apps/web/src/components/app-shell/menu.ts` | `management/appearance` under Management, `policies: ["AbpAccount.SettingManagement"]`, icon `Palette`, keywords such as theme, brand, colour. |
+| Page | `apps/web/src/app/[lang]/(main)/(core)/management/appearance/page.tsx` | Server: `isUnauthorized({ requiredPolicies: ["SettingManagement.TimeZone"], lang })`. Client part: `ThemeConfigurator`, Save and Discard buttons, a note that the theme shows only in this browser for now, and a small sample card (primary button, badge, input, a five-bar chart) so the chart colours and radius are visible. |
+| Menu entry | `apps/web/src/components/app-shell/menu.ts` | `management/appearance` under Management, `policies: ["SettingManagement.TimeZone"]`, icon `Palette`, keywords such as theme, brand, colour. |
 | Texts | `language-data/core/Default` and `AbpUiNavigation`, `en.json` and `tr.json` | Page title, note, Save, Discard, the panel's labels (passed to the library component), the menu entry. |
 
-`AbpAccount.SettingManagement` is an existing ABP permission that core-web already uses for admin-only screens (the
-role, edition and tenant layouts), granted to admins in the host and in each tenant, so v1 needs no backend change.
-Not `SettingManagement`: in `policies.json` that is a permission group's name, which ABP never grants, so every user
-would be refused. A dedicated permission (for example `SettingManagement.Appearance`) can replace it when the backend
-setting arrives.
+Interim permission: `SettingManagement.TimeZone`, an existing ABP settings permission that can be granted inside a
+tenant, so v1 needs no backend change. The person chose it on 2026-12-08 after confirming that
+`AbpAccount.SettingManagement` (used on core-web's host screens) is host-only, which would lock tenant admins out. Not
+`SettingManagement` either: in `policies.json` that is a permission group's name, which ABP never grants.
+**Follow-up:** the backend team adds a dedicated permission (for example `SettingManagement.Appearance`), which the
+later backend setting needs anyway; then the page and the menu entry switch to it (one line each) after `init`
+regenerates `policies.json`.
 
 ### What happens, step by step
 
-1. A tenant admin opens Management › Appearance. The page checks `AbpAccount.SettingManagement` on the server.
+1. A tenant admin opens Management › Appearance. The page checks `SettingManagement.TimeZone` on the server.
 2. They pick Zinc, Blue, Large. Each change regenerates the CSS and rewrites `<style id="app-theme">`; the sidebar,
    header, page and menus change at once, in the current light or dark mode.
 3. They press Save. `{ version: 1, config, css }` goes to `localStorage` under `app-theme:<tenant id>`.
@@ -223,7 +225,7 @@ go away; Save calls a server action. The library modules do not change.
   the changed components in core-web), and with a non-default theme every changed component follows it.
 - Library (Jest): stored-theme parsing with a corrupt or old entry, and the pre-paint script with each.
 - core-web (Vitest): the storage key for host and tenant.
-- Real flow in core-web, signed in by the person: an admin and a user without `AbpAccount.SettingManagement`; light and dark;
+- Real flow in core-web, signed in by the person: a tenant admin and a user without `SettingManagement.TimeZone`; light and dark;
   `en` and `tr`; reload with no flash; a second tenant on the same browser keeps the default.
 
 ## Release order
