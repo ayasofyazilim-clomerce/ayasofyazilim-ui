@@ -14,7 +14,7 @@
     "skipLibCheck": true,
     "strict": true,
     "target": "ES2022",
-    "types": ["jest", "nativewind/types"]
+    "types": ["jest", "node", "nativewind/types"]
   },
   "include": ["src", "test", "../schema-form-core/conformance"],
   "exclude": ["node_modules", "dist", "example"]
