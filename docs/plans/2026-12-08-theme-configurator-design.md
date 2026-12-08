@@ -18,12 +18,12 @@ saved value and the CSS it produces are the same in both phases. Only where the 
   - **Base colour**: the gray family. Neutral, Stone, Zinc, Mauve, Olive, Mist, Taupe.
   - **Theme**: the accent. The chosen base itself, or one of Amber, Blue, Cyan, Emerald, Fuchsia, Green, Indigo, Lime,
     Orange, Pink, Purple, Red, Rose, Sky, Teal, Violet, Yellow.
-  - **Chart colour**: the same list as Theme.
-  - **Radius**: Default, None (0), Small (0.45rem), Medium (0.625rem), Large (0.875rem).
+  - **Chart colour**: Default (today's chart colours), then the same list as Theme.
+  - **Radius**: Default (today's 0.625rem), None (0), Small (0.45rem), Medium (0.625rem), Large (0.875rem).
   - **Menu colour**: Default or Inverted. **Menu appearance**: Solid or Translucent.
   - **Menu accent**: Subtle (hover uses the accent gray) or Bold (hover uses the primary colour).
-  - **Actions**: Shuffle (a random valid combination), Reset (back to the default), Copy CSS (the `:root` and `.dark`
-    blocks, to paste into an app's own `globals.css`).
+  - **Actions**: Shuffle (a random valid combination), Reset (back to the default), Copy CSS (everything `themeConfigToCss`
+    returns: the `:root` and `.dark` blocks and the menu rules, to paste into an app's own `globals.css`).
 - A change shows at once across the real app (sidebar, header, page, menus), in light and dark.
 - A saved theme survives a reload, with no flash of the default theme first.
 - The saved value is a small versioned JSON object that can move to a backend setting unchanged.
@@ -86,6 +86,10 @@ The person chose **A** on 2026-12-08.
   "radius": "large", "menuColor": "default", "menuAppearance": "solid", "menuAccent": "subtle" }
 ```
 
+Defaults: `baseColor: "neutral"`, `theme: "neutral"`, `chartColor: "default"`, `radius: "default"`,
+`menuColor: "default"`, `menuAppearance: "solid"`, `menuAccent: "subtle"`. The library's `globals.css` is shadcn's
+neutral palette apart from the chart colours, so these defaults are today's look.
+
 `parseThemeConfig(value: unknown): ThemeConfig` accepts anything (a stored string, a backend payload) and returns a
 valid config: unknown or missing fields fall back to their defaults, one field at a time. `theme` and `chartColor` must
 be the base colour or an accent; another base gray is invalid (as on shadcn).
@@ -104,8 +108,10 @@ be the base colour or an accent; another base gray is invalid (as on shadcn).
 - Base colour sets the gray variables; Theme overlays the accent's variables on top of them (as shadcn's `buildTheme`
   merges base colour and theme); Chart colour sets `--chart-1` … `--chart-5` from its palette; Radius sets `--radius`.
 - A group still at its default emits nothing, so the default config produces an empty string and today's look stays
-  exactly as the library's `globals.css` draws it. Today's chart colours differ from shadcn's neutral ones, so this
-  matters.
+  exactly as the library's `globals.css` draws it. Today's chart colours differ from shadcn's neutral ones, so Chart
+  colour has its own `default` value that keeps them.
+- Clean-up in the same PR: `globals.css` declares `--radius` twice in `:root` (0.65rem, then 0.625rem, which wins).
+  Keep the one value that is in effect today, 0.625rem.
 - Menu colour, appearance and accent are rules on the menu surfaces, found by their `data-slot` attributes
   (`dropdown-menu-content`, `dropdown-menu-sub-content`, `select-content`, and the other popover-style surfaces the
   library has):
@@ -121,19 +127,21 @@ be the base colour or an accent; another base gray is invalid (as on shadcn).
 |---|---|---|
 | Library bump | `apps/web/package.json`, `packages/ui/package.json` | The release that ships the modules above. |
 | Brand theme provider | `apps/web/src/providers/brand-theme.tsx` | Client. Holds the saved config and a draft config; applies the draft live with `applyThemeCss(themeConfigToCss(draft))`; `save()` writes `{ version, config, css }` to `localStorage`; `discard()` returns to the saved one. |
-| Pre-paint script | `apps/web/src/app/[lang]/(main)/layout.tsx` | An inline `<script>` before the app frame, built by `themeBootScript(key)`. It reads the stored `css` string and writes it into `<style id="app-theme">` before the page paints. It stores the generated CSS rather than generating it, so the script stays tiny and holds no palettes. After hydration the provider regenerates the CSS from the config, so a library update to a palette still reaches stored themes. |
+| Pre-paint script | `apps/web/src/app/[lang]/(main)/layout.tsx` | An inline `<script>` before the app frame, built by `themeBootScript(key)`. It reads the stored `css` string and writes it into `<style id="app-theme">` before the page paints. It stores the generated CSS rather than generating it, so the script stays tiny and holds no palettes. After hydration the provider regenerates the CSS from the config and rewrites the stored `css`, so a library update to a palette still reaches stored themes. The cost: on the first load after such an update, the old colours paint and then switch once. The backend step removes this, because the server renders the CSS. |
 | Storage key | same layout | `app-theme:<tenant id>`, or `app-theme:host` for the host, from the application configuration the layout already loads. A theme saved in one tenant does not show in another tenant on the same browser, matching how the later backend setting behaves. |
-| Page | `apps/web/src/app/[lang]/(main)/(core)/management/appearance/page.tsx` | Server: `isUnauthorized({ requiredPolicies: ["SettingManagement"], lang })`. Client part: `ThemeConfigurator`, Save and Discard buttons, a note that the theme shows only in this browser for now, and a small sample card (primary button, badge, input, a five-bar chart) so the chart colours and radius are visible. |
-| Menu entry | `apps/web/src/components/app-shell/menu.ts` | `management/appearance` under Management, `policies: ["SettingManagement"]`, icon `Palette`, keywords such as theme, brand, colour. |
+| Page | `apps/web/src/app/[lang]/(main)/(core)/management/appearance/page.tsx` | Server: `isUnauthorized({ requiredPolicies: ["AbpAccount.SettingManagement"], lang })`. Client part: `ThemeConfigurator`, Save and Discard buttons, a note that the theme shows only in this browser for now, and a small sample card (primary button, badge, input, a five-bar chart) so the chart colours and radius are visible. |
+| Menu entry | `apps/web/src/components/app-shell/menu.ts` | `management/appearance` under Management, `policies: ["AbpAccount.SettingManagement"]`, icon `Palette`, keywords such as theme, brand, colour. |
 | Texts | `language-data/core/Default` and `AbpUiNavigation`, `en.json` and `tr.json` | Page title, note, Save, Discard, the panel's labels (passed to the library component), the menu entry. |
 
-`SettingManagement` is ABP's built-in permission for the settings screens, granted to admins in the host and in each
-tenant, so v1 needs no backend change. A dedicated permission (for example `SettingManagement.Appearance`) can replace
-it when the backend setting arrives.
+`AbpAccount.SettingManagement` is an existing ABP permission that core-web already uses for admin-only screens (the
+role, edition and tenant layouts), granted to admins in the host and in each tenant, so v1 needs no backend change.
+Not `SettingManagement`: in `policies.json` that is a permission group's name, which ABP never grants, so every user
+would be refused. A dedicated permission (for example `SettingManagement.Appearance`) can replace it when the backend
+setting arrives.
 
 ### What happens, step by step
 
-1. A tenant admin opens Management › Appearance. The page checks `SettingManagement` on the server.
+1. A tenant admin opens Management › Appearance. The page checks `AbpAccount.SettingManagement` on the server.
 2. They pick Zinc, Blue, Large. Each change regenerates the CSS and rewrites `<style id="app-theme">`; the sidebar,
    header, page and menus change at once, in the current light or dark mode.
 3. They press Save. `{ version: 1, config, css }` goes to `localStorage` under `app-theme:<tenant id>`.
@@ -154,7 +162,7 @@ go away; Save calls a server action. The library modules do not change.
   `ThemeConfigurator` (each picker calls `onChange` with the new config; Shuffle gives a valid config; Reset gives the
   default; labels passed in replace the English ones); `applyThemeCss` (creates the tag once, then updates it).
 - core-web (Vitest): storage read and write with a corrupt or old entry; the storage key for host and tenant.
-- Real flow in core-web, signed in by the person: an admin and a user without `SettingManagement`; light and dark;
+- Real flow in core-web, signed in by the person: an admin and a user without `AbpAccount.SettingManagement`; light and dark;
   `en` and `tr`; reload with no flash; a second tenant on the same browser keeps the default.
 
 ## Release order
