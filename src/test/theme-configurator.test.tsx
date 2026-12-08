@@ -47,6 +47,21 @@ function setup(value: ThemeConfig) {
   return { user, onChange };
 }
 
+/** Picks `name` in the control `part`: an option of a select, or an item of a toggle group. */
+async function choose(
+  user: ReturnType<typeof userEvent.setup>,
+  part: string,
+  name: string,
+) {
+  const control = screen.getByTestId(`theme-configurator-${part}`);
+  if (control.getAttribute("role") === "combobox") {
+    await user.click(control);
+    await user.click(await screen.findByRole("option", { name }));
+  } else {
+    await user.click(within(control).getByRole("radio", { name }));
+  }
+}
+
 describe("ThemeConfigurator", () => {
   it("choosing Zinc in base-color calls onChange once with the new base colour", async () => {
     const value: ThemeConfig = { ...DEFAULT_THEME_CONFIG, theme: "blue" };
@@ -134,6 +149,35 @@ describe("ThemeConfigurator", () => {
     expect(onChange).toHaveBeenCalledWith({ ...value, menuColor: "inverted" });
   });
 
+  it.each<[string, string, Partial<ThemeConfig>]>([
+    ["theme", "Blue", { theme: "blue" }],
+    ["chart-color", "Amber", { chartColor: "amber" }],
+    ["radius", "Large", { radius: "large" }],
+    ["menu-appearance", "Translucent", { menuAppearance: "translucent" }],
+    ["menu-accent", "Bold", { menuAccent: "bold" }],
+  ])(
+    "choosing %s %s calls onChange once with it",
+    async (part, name, change) => {
+      const value = DEFAULT_THEME_CONFIG;
+      const { user, onChange } = setup(value);
+
+      await choose(user, part, name);
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith({ ...value, ...change });
+    },
+  );
+
+  it("pressing the toggle item that is already pressed emits nothing", async () => {
+    const { user, onChange } = setup(DEFAULT_THEME_CONFIG);
+
+    await choose(user, "menu-color", "Default");
+    await choose(user, "menu-appearance", "Solid");
+    await choose(user, "menu-accent", "Subtle");
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("reset gives the default config", async () => {
     const { user, onChange } = setup({
       ...DEFAULT_THEME_CONFIG,
@@ -201,6 +245,26 @@ describe("ThemeConfigurator", () => {
         "Çinko",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("disables copy-css when the config needs no css", () => {
+    render(
+      <ThemeConfigurator value={DEFAULT_THEME_CONFIG} onChange={jest.fn()} />,
+    );
+
+    expect(themeConfigToCss(DEFAULT_THEME_CONFIG)).toBe("");
+    expect(screen.getByTestId("theme-configurator-copy-css")).toBeDisabled();
+  });
+
+  it("enables copy-css for an accent theme", () => {
+    render(
+      <ThemeConfigurator
+        value={{ ...DEFAULT_THEME_CONFIG, theme: "blue" }}
+        onChange={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId("theme-configurator-copy-css")).toBeEnabled();
   });
 
   it("copy-css puts the config's css on the clipboard", async () => {

@@ -227,6 +227,7 @@ export function ThemeConfigurator({
 }: ThemeConfiguratorProps) {
   const text = resolveLabels(labels);
   const testId = (part: string) => `${testIdPrefix}-${part}`;
+  const css = themeConfigToCss(value);
 
   // Through `parseThemeConfig`, so a new base colour moves a `theme` or `chartColor` it no longer offers to itself.
   const change = (key: keyof ThemeConfig, next: string) =>
@@ -333,8 +334,10 @@ export function ThemeConfigurator({
           <RotateCcw aria-hidden="true" />
           {text.reset}
         </Button>
+        {/* The default config needs no CSS: nothing to copy. */}
         <CopyButton
-          value={themeConfigToCss(value)}
+          value={css}
+          disabled={css === ""}
           labels={{ copy: text.copyCss, copied: text.copied }}
           variant="outline"
           size="icon-sm"
