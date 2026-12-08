@@ -47,7 +47,7 @@
   --success: oklch(62.7% 0.194 149.214);
   --success-foreground: oklch(0.985 0 0);
   --warning: oklch(76.9% 0.188 70.08);
-  --warning-foreground: oklch(0.985 0 0);
+  --warning-foreground: oklch(27.9% 0.077 45.635);
   --info: oklch(62.3% 0.214 259.815);
   --info-foreground: oklch(0.985 0 0);
   --link: oklch(62.3% 0.214 259.815);
@@ -89,7 +89,7 @@
   --success: oklch(62.7% 0.194 149.214);
   --success-foreground: oklch(0.985 0 0);
   --warning: oklch(76.9% 0.188 70.08);
-  --warning-foreground: oklch(0.985 0 0);
+  --warning-foreground: oklch(27.9% 0.077 45.635);
   --info: oklch(62.3% 0.214 259.815);
   --info-foreground: oklch(0.985 0 0);
   --link: oklch(62.3% 0.214 259.815);
@@ -187,7 +187,7 @@
     @apply bg-foreground top-1/2! right-0.5! size-2.5 translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] border-none!;
   }
   .leaflet-error-draw-tooltip {
-    @apply bg-destructive! text-white!;
+    @apply bg-destructive! text-destructive-foreground!;
   }
   .leaflet-error-draw-tooltip:before {
     @apply bg-destructive;

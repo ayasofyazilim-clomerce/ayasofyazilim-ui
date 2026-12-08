@@ -59,6 +59,12 @@ describe("globals.css status, link and radius tokens", () => {
     }
   });
 
+  it("uses a dark warning-foreground for contrast on amber in both modes", () => {
+    const value = "--warning-foreground: oklch(27.9% 0.077 45.635);";
+    expect(rootBlock()).toContain(value);
+    expect(darkBlock()).toContain(value);
+  });
+
   it("maps the new tokens to tailwind colours", () => {
     for (const name of names) {
       expect(themeBlock()).toContain(`--color-${name}: var(--${name});`);
