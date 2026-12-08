@@ -27,6 +27,8 @@ saved value and the CSS it produces are the same in both phases. Only where the 
 - A change shows at once across the real app (sidebar, header, page, menus), in light and dark.
 - A saved theme survives a reload, with no flash of the default theme first.
 - The saved value is a small versioned JSON object that can move to a backend setting unchanged.
+- Every library component follows the theme: no chrome keeps a fixed colour or a fixed corner radius that the
+  configurator cannot reach (see "Library: components that ignore the theme").
 
 ## Non-goals (v1)
 
@@ -78,6 +80,7 @@ The person chose **A** on 2026-12-08.
 - Preview: **apply to the real app**, not a separate gallery.
 - Where: the configurator lives in **this library**; core-web gets the page.
 - Storage: **`localStorage` for now**.
+- Components: **library components with a fixed colour, radius and the like are fixed to follow the theme** too.
 
 ## The design
 
@@ -123,6 +126,56 @@ be the base colour or an accent; another base gray is invalid (as on shadcn).
   - Bold: `--accent` and `--accent-foreground` on the surface point at `--primary` and `--primary-foreground`.
 - Output: one `:root{…}` block, one `.dark{…}` block, then the menu rules. Stable order, so tests can snapshot it.
 
+### Library: components that ignore the theme
+
+An audit of `src` on `origin/main` (`3d68c1be`, 0.5.1) found about 300 fixed palette classes (`bg-blue-500`,
+`text-white` …) in about 60 files, a few fixed radii, and no fixed fonts outside the card brand logos. A theme only
+reaches what reads the variables, so these are fixed in a PR of their own, before the configurator.
+
+**New tokens** in `src/styles/globals.css`, light and dark, wired through `@theme inline` like the others. Their
+default values are today's colours, so nothing changes until a theme sets them:
+
+| Token | Default (today) | For |
+|---|---|---|
+| `--success`, `--success-foreground` | green-600 / white | success alerts and badges, the `constructive` buttons, `true` cells |
+| `--warning`, `--warning-foreground` | amber-500 | warning alerts and badges, rating stars |
+| `--info`, `--info-foreground` | blue-500 | info alerts and badges |
+| `--link` | blue-500 (blue-700 where the table links use it) | links in tables and grids |
+
+`themeConfigToCss` sets `--link` to the chosen accent's primary when Theme is an accent, and leaves it blue when Theme
+is the base gray, because a near-black link in the neutral theme loses its look of a link. The status tokens are not in
+the configurator in v1; an app can still override them in CSS.
+
+**Changes**, from the audit:
+
+| Kind | Where | Becomes |
+|---|---|---|
+| Status colours | `alert` (success, info, warning), `button` (`constructive`, `constructive-outline`), `badge` (`destructive`, `warning`, `info`, `success`), `master-data-grid` `use-columns` (boolean cells), `tanstack-table` `faceted-boolean-options` | the new status tokens; `badge`'s `destructive` uses `--destructive` |
+| Accent | `master-data-grid` `row-link`, `tanstack-table` `columns-by-row-data` (links), `awesome-not-found` (decorative gradients) | `--link`; `--primary` tints |
+| Grays | `badge` `gray`, `date-tooltip`, `select-tabs`, `section-layout-v2` (skeleton bars), `tanstack-table` plain table and toolbar, `multi-select` (`text-black`) | `--muted`, `--border`, `--foreground`, `--muted-foreground`, `--popover` |
+| White and black | `slider` thumb, `schema-form` `combobox` hover, `file-uploader` file tile, `charts` `chart-card` empty overlay, `server-filter-bar` remove hover, `button` `destructive` text | `--background`, `--accent`, `--destructive-foreground` |
+| Invalid date | `date-picker` `calendar-rac` (`data-invalid:bg-red-100`) | `--destructive` tint |
+| Radius | `checkbox` (`rounded-[4px]`); `rounded-xs` in `dialog`, `sheet`, `menubar`, `resizable`; `rounded-2xl` in `credit-card-preview` | `rounded-[min(4px,var(--radius))]` for the checkbox; `--radius-xs` and `--radius-2xl` added to `@theme inline` as `calc()` of `--radius`, so those steps follow it and reach 0 with Radius None |
+| Charts | `charts` `bar-chart` (every series falls back to `--chart-1`), `radar-chart` (falls back to `--color-<index>`, which nothing defines) | series `n` falls back to `--chart-n` (cycling 1 to 5), so Chart colour reaches charts whose config sets no colour |
+
+**Kept fixed on purpose:**
+
+- **Data categories**: `badge`'s named hues (`purple`, `emerald`, `cyan`, `orange`, `lime`, `teal`, `blue`, `indigo`,
+  `pink`, `rose`). An app picks "purple" to label a category, so it stays purple in every theme. They already have
+  dark-mode variants.
+- **Overlay scrims**: `bg-black/50` behind `dialog`, `sheet`, `drawer`, `alert-dialog`, and the `tour` mask. Every
+  shadcn theme keeps these.
+- **On camera images**: `camera-stream`, `webcam`, the scanners and `credit-card-preview` draw over live video or a
+  card picture, where theme colours would not read.
+- **Brand marks**: `card-brand-icon` (card network logos, their own colours and fonts).
+- **Document paper**: the white page behind a PDF in `document-viewer`.
+- **Circles**: `rounded-full` on avatars, switches, slider thumbs, stepper dots and spinners. They stay round when
+  Radius is None, as in shadcn.
+- **Small shadows** (`shadow-black/5`) and the 2px chart and map legend swatches.
+
+**Keeping it that way:** a Jest test scans `src` for palette classes and colour literals, with the kept-fixed files
+above as an explicit allowlist, so a new fixed colour fails CI instead of quietly ignoring the theme.
+
 ### core-web
 
 | Piece | Where | What |
@@ -163,15 +216,22 @@ go away; Save calls a server action. The library modules do not change.
   config gives an empty string; base and theme give both blocks; chart and radius; each menu option; stable output);
   `ThemeConfigurator` (each picker calls `onChange` with the new config; Shuffle gives a valid config; Reset gives the
   default; labels passed in replace the English ones); `applyThemeCss` (creates the tag once, then updates it).
+- Library (Jest), component fixes: the palette-class guard above; for each changed component, a test that it renders
+  the token class (for example `badge` `success` has `bg-success`), not a palette class; `bar-chart` and
+  `radar-chart` give series two `var(--chart-2)` when its config has no colour.
+- Library, by eye: today's look is unchanged with the default theme (light and dark, before and after screenshots of
+  the changed components in core-web), and with a non-default theme every changed component follows it.
 - core-web (Vitest): storage read and write with a corrupt or old entry; the storage key for host and tenant.
 - Real flow in core-web, signed in by the person: an admin and a user without `AbpAccount.SettingManagement`; light and dark;
   `en` and `tr`; reload with no flash; a second tenant on the same browser keeps the default.
 
 ## Release order
 
-1. Library PR `feat(theme-configurator): …` with this document and the plan.
-2. Library release PR `chore(release): 0.6.0` (a new feature on 0.x), then an owner pushes the `ui-v0.6.0` tag.
-3. core-web PR: bump both pins to 0.6.0, add the provider, script, page, menu entry and texts.
+1. Library PR `fix(theme): make components follow the theme tokens`: the new tokens, the component changes and the
+   guard test. One topic, reviewable on its own, and useful even without the configurator.
+2. Library PR `feat(theme-configurator): …` with this document and the plan.
+3. Library release PR `chore(release): 0.6.0` (a new feature on 0.x), then an owner pushes the `ui-v0.6.0` tag.
+4. core-web PR: bump both pins to 0.6.0, add the provider, script, page, menu entry and texts.
 
 ## Left to the builder
 
