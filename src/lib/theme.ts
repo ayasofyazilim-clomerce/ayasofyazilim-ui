@@ -210,15 +210,9 @@ const MODES: readonly { mode: Mode; other: Mode; selector: string }[] = [
   { mode: "dark", other: "light", selector: ":root.dark" },
 ];
 
-/** What an inverted menu takes from the other mode. */
-const INVERTED_VARS = [
-  "popover",
-  "popover-foreground",
-  "accent",
-  "accent-foreground",
-  "muted-foreground",
-  "border",
-];
+/** An inverted menu takes the other mode's whole effective palette except the sidebar's own colours. */
+const isSidebarVar = (name: string) =>
+  name === "sidebar" || name.startsWith("sidebar-");
 
 type Declarations = [name: string, value: string][];
 
@@ -291,25 +285,28 @@ function menuRules(
 ): string[] {
   const surfaces = MENU_SURFACES.map((slot) => `[data-slot="${slot}"]`);
   const rules: string[] = [];
+  // The whole palette, so text, labels and highlights inside the menu stay readable (and Bold's `var(--primary)`
+  // resolves to the flipped primary). One rule per mode, its selector listing every surface.
   if (config.menuColor === "inverted") {
     for (const { other, selector } of MODES) {
-      for (const surface of surfaces) {
-        rules.push(
-          rule(
-            `${selector} ${surface}`,
-            INVERTED_VARS.flatMap((name): Declarations => {
-              const value = colours[other][name];
-              return value === undefined ? [] : [[name, value]];
-            }),
+      rules.push(
+        rule(
+          surfaces.map((surface) => `${selector} ${surface}`).join(","),
+          Object.entries(colours[other]).filter(
+            ([name]) => !isSidebarVar(name),
           ),
-        );
-      }
+        ),
+      );
     }
   }
+  // The blur sits on `::before` (as shadcn's `transform-menu`): a `backdrop-filter` on the surface would make it the
+  // containing block of the `position: fixed` sub-menus rendered inside it without a portal, and its overflow would
+  // clip them. No open animation: while the surface fades in, its opacity hides the pseudo-element's blur.
   if (config.menuAppearance === "translucent") {
     for (const surface of surfaces) {
       rules.push(
-        `${surface}{background-color:color-mix(in oklch,var(--popover) 80%,transparent);backdrop-filter:blur(12px)}`,
+        `${surface}{position:relative;background-color:color-mix(in oklch,var(--popover) 80%,transparent);animation:none}`,
+        `${surface}::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;backdrop-filter:blur(12px);pointer-events:none}`,
       );
     }
   }
