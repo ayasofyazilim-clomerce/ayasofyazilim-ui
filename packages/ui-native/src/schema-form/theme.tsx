@@ -2,10 +2,15 @@
  * React Native theme for @rjsf/core 6.11: every template and every default
  * widget name is replaced, so nothing in a form can fall back to RJSF's HTML.
  *
- * Styling: NativeWind classes with the shadcn / React Native Reusables token
- * names (`bg-background`, `border-input`, `text-destructive`, …), so a form
- * takes the app's theme, light and dark. The app's `tailwind.config.js` must
- * list this package in `content` (see the package README).
+ * Styling: React Native Reusables' components (./primitives, on
+ * `@rn-primitives/*`) with NativeWind classes and the shadcn / Reusables token
+ * names (`bg-background`, `border-input`, `text-muted-foreground`, …), so a
+ * form takes the app's theme, light and dark. The app's `tailwind.config.js`
+ * must list this package in `content` (see the package README).
+ *
+ * Layout: the form is a plain View with no scroll view or keyboard handling
+ * of its own, so an app wraps it in its own ScrollView or
+ * react-native-keyboard-controller's KeyboardAwareScrollView.
  *
  * Text: every button and label goes through RJSF's `translateString`, so an
  * app passes its own translations with the Form's `translateString` prop;
@@ -13,65 +18,39 @@
  *
  * Test ids (used by the conformance runner, harmless in apps): `<id>` on the
  * control or the option group, `<id>_label`, `<id>__error`, `<id>-<n>` per
- * option, `<id>__add`, `<itemId>__remove`, "submit", "grid-row" / "grid-col".
+ * option, `<id>__add`, `<itemId>__remove` / `__moveUp` / `__moveDown` /
+ * `__copy`, "submit", "error-list", "grid-row" / "grid-col".
  */
 import { withTheme } from "@rjsf/core";
 import {
   ADDITIONAL_PROPERTY_FLAG,
+  buttonId,
   canExpand,
   enumOptionsIsSelected,
   getSubmitButtonOptions,
   getTemplate,
   getUiOptions,
   TranslatableString,
+  type ArrayFieldItemButtonsTemplateProps,
   type ArrayFieldItemTemplateProps,
   type ArrayFieldTemplateProps,
+  type ErrorListProps,
   type FieldTemplateProps,
   type ObjectFieldTemplateProps,
   type Registry,
   type WidgetProps,
 } from "@rjsf/utils";
 import { forwardRef, Fragment, type ReactNode } from "react";
-import { Pressable, Switch, Text, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Button } from "./primitives/button";
+import { Input, Textarea } from "./primitives/input";
+import { Label } from "./primitives/label";
+import { Switch } from "./primitives/switch";
+import { Text } from "./primitives/text";
 
 /** What the native submit button needs from the Form (set by NativeSchemaForm). */
 export interface NativeFormContext {
   submit?: () => void;
-}
-
-function Button(props: {
-  title: string;
-  onPress?: () => void;
-  disabled?: boolean;
-  testID?: string;
-  variant?: "default" | "outline";
-}) {
-  const outline = props.variant === "outline";
-  return (
-    <Pressable
-      testID={props.testID}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: Boolean(props.disabled) }}
-      onPress={props.onPress}
-      disabled={props.disabled}
-      className={
-        (outline
-          ? "border border-input bg-background"
-          : "bg-primary") +
-        " items-center rounded-md px-4 py-2.5" +
-        (props.disabled ? " opacity-50" : "")
-      }
-    >
-      <Text
-        className={
-          (outline ? "text-foreground" : "text-primary-foreground") +
-          " text-sm font-medium"
-        }
-      >
-        {props.title}
-      </Text>
-    </Pressable>
-  );
 }
 
 const FormView = forwardRef<View, { children?: ReactNode }>(
@@ -84,8 +63,15 @@ const FormView = forwardRef<View, { children?: ReactNode }>(
   }
 );
 
-/** Buttons call RJSF handlers that expect an event; there is none on native. */
-const standInEvent = () => ({ preventDefault() {}, stopPropagation() {} });
+/**
+ * Buttons call RJSF handlers that expect a DOM event; there is none on
+ * native. The reorder handler also blurs `currentTarget`.
+ */
+const standInEvent = () => ({
+  preventDefault() {},
+  stopPropagation() {},
+  currentTarget: { blur() {} },
+});
 
 // ---------- templates ----------
 
@@ -113,28 +99,28 @@ function FieldTemplate(props: FieldTemplateProps) {
   );
   const showErrors = !hideError && rawErrors.length > 0;
   const body = (
-    <View className="gap-1.5">
+    <View className="gap-2">
       {displayLabel && label && schema.type !== "boolean" ? (
-        <Text
-          testID={`${id}_label`}
-          className="text-sm font-medium text-foreground"
-        >
+        // nativeID: the control names itself after it (aria-labelledby)
+        <Label testID={`${id}_label`} nativeID={`${id}_label`}>
           {label}
           {required ? " *" : ""}
-        </Text>
+        </Label>
       ) : null}
       {children}
       {displayLabel && rawDescription ? (
-        <Text className="text-xs text-muted-foreground">{rawDescription}</Text>
+        <Text variant="muted">{rawDescription}</Text>
       ) : null}
       {showErrors ? (
-        <Text testID={`${id}__error`} className="text-xs text-destructive">
+        <Text
+          testID={`${id}__error`}
+          role="alert"
+          className="text-sm text-destructive"
+        >
           {rawErrors.join("\n")}
         </Text>
       ) : null}
-      {rawHelp ? (
-        <Text className="text-xs text-muted-foreground">{rawHelp}</Text>
-      ) : null}
+      {rawHelp ? <Text variant="muted">{rawHelp}</Text> : null}
     </View>
   );
   return ADDITIONAL_PROPERTY_FLAG in schema ? (
@@ -151,10 +137,10 @@ function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
   return (
     <View className="gap-4">
       {title ? (
-        <Text className="text-base font-semibold text-foreground">{title}</Text>
+        <Text variant="large">{title}</Text>
       ) : null}
       {description ? (
-        <Text className="text-xs text-muted-foreground">{description}</Text>
+        <Text variant="muted">{description}</Text>
       ) : null}
       {properties.map((p) => (
         <Fragment key={p.name}>{p.content}</Fragment>
@@ -178,7 +164,7 @@ function ArrayFieldTemplate(props: ArrayFieldTemplateProps) {
   return (
     <View className="gap-3">
       {title ? (
-        <Text className="text-base font-semibold text-foreground">{title}</Text>
+        <Text variant="large">{title}</Text>
       ) : null}
       {items}
       {canAdd ? (
@@ -194,20 +180,83 @@ function ArrayFieldTemplate(props: ArrayFieldTemplateProps) {
 }
 
 function ArrayFieldItemTemplate(props: ArrayFieldItemTemplateProps) {
-  const { children, hasToolbar, buttonsProps, registry } = props;
-  const { RemoveButton } = registry.templates.ButtonTemplates;
+  const { children, hasToolbar, buttonsProps, registry, uiSchema } = props;
+  const ButtonsTemplate = getTemplate(
+    "ArrayFieldItemButtonsTemplate",
+    registry,
+    getUiOptions(uiSchema)
+  );
   return (
-    <View className="gap-2 rounded-lg border border-border p-3">
+    <View className="gap-3 rounded-lg border border-border p-3">
       {children}
-      {hasToolbar && buttonsProps.hasRemove ? (
-        <RemoveButton
-          id={`${buttonsProps.fieldPathId.$id}__remove`}
-          onClick={buttonsProps.onRemoveItem as never}
-          disabled={buttonsProps.disabled || buttonsProps.readonly}
+      {hasToolbar ? (
+        <View className="flex-row flex-wrap justify-end gap-2">
+          <ButtonsTemplate {...buttonsProps} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** RJSF's item toolbar (move up / down, copy, remove) with native buttons. */
+function ArrayFieldItemButtonsTemplate(props: ArrayFieldItemButtonsTemplateProps) {
+  const {
+    disabled,
+    readonly,
+    hasCopy,
+    hasMoveDown,
+    hasMoveUp,
+    hasRemove,
+    fieldPathId,
+    onCopyItem,
+    onMoveDownItem,
+    onMoveUpItem,
+    onRemoveItem,
+    registry,
+    uiSchema,
+  } = props;
+  const { CopyButton, MoveDownButton, MoveUpButton, RemoveButton } =
+    registry.templates.ButtonTemplates;
+  const locked = disabled || readonly;
+  return (
+    <>
+      {hasMoveUp || hasMoveDown ? (
+        <>
+          <MoveUpButton
+            id={buttonId(fieldPathId, "moveUp")}
+            disabled={locked || !hasMoveUp}
+            onClick={onMoveUpItem as never}
+            uiSchema={uiSchema}
+            registry={registry}
+          />
+          <MoveDownButton
+            id={buttonId(fieldPathId, "moveDown")}
+            disabled={locked || !hasMoveDown}
+            onClick={onMoveDownItem as never}
+            uiSchema={uiSchema}
+            registry={registry}
+          />
+        </>
+      ) : null}
+      {hasCopy ? (
+        <CopyButton
+          id={buttonId(fieldPathId, "copy")}
+          disabled={locked}
+          onClick={onCopyItem as never}
+          uiSchema={uiSchema}
           registry={registry}
         />
       ) : null}
-    </View>
+      {hasRemove ? (
+        <RemoveButton
+          id={buttonId(fieldPathId, "remove")}
+          disabled={locked}
+          onClick={onRemoveItem as never}
+          uiSchema={uiSchema}
+          registry={registry}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -225,15 +274,7 @@ function textTemplate(kind: "title" | "description") {
       title ?? (typeof description === "string" ? description : undefined);
     if (!value) return null;
     return (
-      <Text
-        className={
-          kind === "title"
-            ? "text-sm font-medium text-foreground"
-            : "text-xs text-muted-foreground"
-        }
-      >
-        {value}
-      </Text>
+      <Text variant={kind === "title" ? "large" : "muted"}>{value}</Text>
     );
   };
 }
@@ -249,10 +290,12 @@ function iconButton(text: TranslatableString) {
       <Button
         testID={props.id}
         variant="outline"
-        title={props.registry.translateString(text)}
+        size="sm"
         disabled={props.disabled}
         onPress={() => props.onClick?.(standInEvent())}
-      />
+      >
+        <Text>{props.registry.translateString(text)}</Text>
+      </Button>
     );
   };
 }
@@ -269,11 +312,10 @@ function SubmitButton(props: {
   if (norender) return null;
   const context = props.registry.formContext as NativeFormContext | undefined;
   return (
-    <Button
-      testID="submit"
-      title={submitText ?? ""} // RJSF defaults submitText to "Submit"
-      onPress={() => context?.submit?.()}
-    />
+    <Button testID="submit" onPress={() => context?.submit?.()}>
+      {/* RJSF defaults submitText to "Submit" */}
+      <Text>{submitText}</Text>
+    </Button>
   );
 }
 
@@ -295,9 +337,29 @@ function GridTemplate({
   );
 }
 
+/** The form's error list, shown when an app sets `showErrorList` ("top" or "bottom"). */
+function ErrorListTemplate({ errors, registry }: ErrorListProps) {
+  return (
+    <View
+      testID="error-list"
+      role="alert"
+      className="gap-1 rounded-lg border border-destructive p-3"
+    >
+      <Text className="text-sm font-medium text-destructive">
+        {registry.translateString(TranslatableString.ErrorsLabel)}
+      </Text>
+      {errors.map((error, i) => (
+        <Text key={i} className="text-sm text-destructive">
+          {error.stack}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
 function UnsupportedFieldTemplate(props: { reason?: string; registry: Registry }) {
   return (
-    <Text className="text-xs text-destructive">
+    <Text className="text-sm text-destructive">
       {props.registry.translateString(
         TranslatableString.UnsupportedFieldWithReason,
         [props.reason ?? ""]
@@ -313,7 +375,7 @@ function WrapIfAdditionalTemplate(props: {
 }) {
   return (
     <View className="gap-1">
-      <Text className="text-xs text-muted-foreground">
+      <Text variant="muted">
         {props.registry.translateString(TranslatableString.KeyLabel, [
           props.label ?? "",
         ])}
@@ -342,11 +404,11 @@ export const templates = {
   ArrayFieldItemTemplate,
   ArrayFieldTitleTemplate: textTemplate("title"),
   ArrayFieldDescriptionTemplate: textTemplate("description"),
-  ArrayFieldItemButtonsTemplate: Nothing,
+  ArrayFieldItemButtonsTemplate,
   BaseInputTemplate: TextWidget,
   DescriptionFieldTemplate: textTemplate("description"),
   TitleFieldTemplate: textTemplate("title"),
-  ErrorListTemplate: Nothing,
+  ErrorListTemplate,
   FieldErrorTemplate: Nothing, // FieldTemplate shows the errors
   FieldHelpTemplate: Nothing, // FieldTemplate shows the help
   FallbackFieldTemplate: Nothing,
@@ -369,13 +431,38 @@ export const templates = {
 
 // ---------- widgets ----------
 
+/** Names a control after its field label (FieldTemplate's `<id>_label`), or by the label text when that is hidden. */
+function labelledBy(id: string, label: string, hideLabel?: boolean) {
+  return hideLabel || !label
+    ? { "aria-label": label || undefined }
+    : { "aria-labelledby": `${id}_label` };
+}
+
+function keyboardFor(numeric: boolean, inputType: unknown) {
+  if (numeric) return "numeric" as const;
+  switch (inputType) {
+    case "email":
+      return "email-address" as const;
+    case "url":
+      return "url" as const;
+    case "tel":
+      return "phone-pad" as const;
+    default:
+      return "default" as const;
+  }
+}
+
+/** text, email, url, password, updown, textarea and phone: one input with the matching keyboard. */
 function TextWidget(props: WidgetProps) {
   const {
     id,
     value,
+    label,
+    hideLabel,
     onChange,
     onBlur,
     onFocus,
+    autofocus,
     disabled,
     readonly,
     placeholder,
@@ -384,39 +471,27 @@ function TextWidget(props: WidgetProps) {
     rawErrors = [],
   } = props;
   const numeric = schema.type === "number" || schema.type === "integer";
-  const multiline = options.widget === "textarea";
+  const { inputType } = options;
+  const verbatim = inputType === "email" || inputType === "url" || inputType === "password";
+  const Control = options.widget === "textarea" ? Textarea : Input;
   return (
-    <TextInput
+    <Control
       testID={id}
-      className={
-        "rounded-md border bg-background px-3 py-2 text-base text-foreground" +
-        (rawErrors.length > 0 ? " border-destructive" : " border-input") +
-        (disabled || readonly ? " opacity-50" : "") +
-        (multiline ? " min-h-20" : "")
-      }
-      placeholderClassName="text-muted-foreground"
+      {...labelledBy(id, label, hideLabel)}
+      invalid={rawErrors.length > 0}
       value={value === undefined || value === null ? "" : String(value)}
       placeholder={placeholder || undefined}
       editable={!disabled && !readonly}
-      multiline={multiline}
-      textAlignVertical={multiline ? "top" : undefined}
-      keyboardType={
-        numeric
-          ? "numeric"
-          : options.inputType === "email"
-            ? "email-address"
-            : options.inputType === "url"
-              ? "url"
-              : options.inputType === "tel"
-                ? "phone-pad"
-                : "default"
+      autoFocus={autofocus}
+      keyboardType={keyboardFor(numeric, inputType)}
+      autoCapitalize={verbatim ? "none" : undefined}
+      autoCorrect={verbatim ? false : undefined}
+      // ui:autocomplete, else what the keyboard type implies
+      autoComplete={
+        (options.autocomplete as never) ??
+        (inputType === "email" ? "email" : inputType === "password" ? "password" : undefined)
       }
-      autoCapitalize={
-        options.inputType === "email" || options.inputType === "url"
-          ? "none"
-          : undefined
-      }
-      secureTextEntry={options.inputType === "password"}
+      secureTextEntry={inputType === "password"}
       onChangeText={(text) => onChange(text === "" ? options.emptyValue : text)}
       onBlur={() => onBlur(id, value)}
       onFocus={() => onFocus(id, value)}
@@ -480,22 +555,32 @@ function ChoiceWidget(props: WidgetProps & { multipleChoice?: boolean }) {
   );
 }
 
+/** checkbox and switch: a Switch with its label beside it; pressing the label toggles too. */
 function BooleanWidget(props: WidgetProps) {
   const { id, value, onChange, label, hideLabel, disabled, readonly, required } =
     props;
+  const locked = Boolean(disabled || readonly);
+  const checked = Boolean(value);
   return (
-    <View className="flex-row items-center gap-2">
+    <View className="flex-row items-center gap-3">
       <Switch
         testID={id}
-        value={Boolean(value)}
-        disabled={disabled || readonly}
-        onValueChange={onChange}
+        {...labelledBy(id, label, hideLabel)}
+        checked={checked}
+        disabled={locked}
+        onCheckedChange={onChange}
       />
-      {hideLabel ? null : (
-        <Text testID={`${id}_label`} className="text-sm text-foreground">
+      {hideLabel || !label ? null : (
+        <Label
+          testID={`${id}_label`}
+          nativeID={`${id}_label`}
+          disabled={locked}
+          onPress={locked ? undefined : () => onChange(!checked)}
+          className="font-normal"
+        >
           {label}
           {required ? " *" : ""}
-        </Text>
+        </Label>
       )}
     </View>
   );
