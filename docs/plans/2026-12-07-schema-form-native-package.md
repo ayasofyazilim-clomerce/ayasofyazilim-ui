@@ -3,7 +3,7 @@
 Parent plan: [2026-12-03-schema-form-react-native.md](2026-12-03-schema-form-react-native.md) (step 3, "the native
 registry"). Research: [the research note](../research/2026-12-03-schema-form-react-native.md) and the findings below.
 
-Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a done (see "3a results"); 3b–3d not started.
+Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a done (see "3a results"); 3b done (see "3b results"); 3c–3d not started.
 
 Decided before this plan: the native package lives **in this repository** as a third workspace package (D1 revised on
 2026-12-07, for the same reason as D2: a package in another repository would need a GitHub Packages token to install
@@ -116,6 +116,17 @@ then `chore(release)` for `ui-native` 0.1.0.
 | Templates | RJSF 6.11's item toolbar is `ArrayFieldItemButtonsTemplate` (move up / down, copy, remove) | native toolbar of outline buttons; an error list when an app turns `showErrorList` on |
 
 Out of 3b: the choice widgets keep their 3a look (3c); `checkbox` uses the same `Switch` primitive until 3c gives it a checkbox.
+
+## 3b results (2026-12-08)
+
+| Check | Result |
+|---|---|
+| Conformance cases, web / native | 16/16 / 32/32 |
+| Native tests | 50: conformance 32, labels 2, widgets 12 (keyboards, label links, toolbar, error list, switch), colours 4 |
+| Colour tests (placeholder, switch track; light and dark, from the tokens) | fail on the 3a theme, pass now |
+| Android phone (Android 13), packed tarballs | placeholders and the off switch readable in dark; light and dark switch at runtime; labels passed in on every button and the error list; move down keeps values; email keyboard |
+| Found on the way | jest-expo never read the package's `babel.config.cjs` (it looks for `babel.config.js`); RJSF's reorder handler blurs `event.currentTarget`, so the stand-in event has one |
+| Not checked | the tablet, iOS |
 
 ## Verification (every PR)
 
