@@ -7,6 +7,7 @@ import {
   themeConfigToCss,
   type ThemeConfig,
 } from "../lib/theme";
+import { THEME_PALETTES } from "../lib/theme-palettes";
 
 beforeAll(() => {
   Element.prototype.hasPointerCapture = () => false;
@@ -26,6 +27,18 @@ afterEach(() => {
     delete (navigator as unknown as { clipboard?: unknown }).clipboard;
   }
 });
+
+function lightVar(palette: string, name: string): string | undefined {
+  return THEME_PALETTES.find((candidate) => candidate.name === palette)?.light[
+    name
+  ];
+}
+
+function swatchOf(option: HTMLElement): HTMLElement {
+  const swatch = option.querySelector<HTMLElement>("span[aria-hidden='true']");
+  if (!swatch) throw new Error("option has no swatch");
+  return swatch;
+}
 
 function setup(value: ThemeConfig) {
   const user = userEvent.setup();
@@ -82,6 +95,28 @@ describe("ThemeConfigurator", () => {
     ]) {
       expect(screen.queryByRole("option", { name })).not.toBeInTheDocument();
     }
+  });
+
+  it("draws a base colour's swatch from its light muted-foreground", async () => {
+    const { user } = setup(DEFAULT_THEME_CONFIG);
+
+    await user.click(screen.getByTestId("theme-configurator-base-color"));
+    const option = await screen.findByRole("option", { name: "Stone" });
+
+    expect(swatchOf(option).style.backgroundColor).toBe(
+      lightVar("stone", "muted-foreground"),
+    );
+  });
+
+  it("draws an accent's swatch from its light primary", async () => {
+    const { user } = setup(DEFAULT_THEME_CONFIG);
+
+    await user.click(screen.getByTestId("theme-configurator-theme"));
+    const option = await screen.findByRole("option", { name: "Blue" });
+
+    expect(swatchOf(option).style.backgroundColor).toBe(
+      lightVar("blue", "primary"),
+    );
   });
 
   it("choosing Inverted in menu-color sets menuColor", async () => {

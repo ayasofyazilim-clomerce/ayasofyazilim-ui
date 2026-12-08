@@ -113,11 +113,14 @@ function resolveLabels(
   return resolved;
 }
 
-/** The swatch colour: a base colour's light `foreground`, an accent's light `primary`. */
+/**
+ * The swatch colour: an accent's light `primary`; a base colour's light `muted-foreground`, because its `foreground`
+ * and `primary` are near black for all seven and its tint shows only at a mid lightness.
+ */
 function swatchColor(name: ThemeColorName): string | undefined {
   const light = PALETTES.get(name)?.light;
   return BASE_COLORS.some((base) => base === name)
-    ? light?.foreground
+    ? light?.["muted-foreground"]
     : light?.primary;
 }
 
