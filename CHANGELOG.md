@@ -8,7 +8,7 @@
 
 ### Fixed
 
-- `Combobox` and SchemaForm's `CustomComboboxWidget` work with a `selectIdentifier` that holds numbers, such as an integer enum (0, 1, 2). Opening the list threw `toLocaleLowerCase is not a function`. The search filter, the item values passed to cmdk, `disabledItems`, the check mark and the trigger label now compare ids as strings, so a `value` whose id is `"1"` also matches an item whose id is `1`. `onValueChange` still gets the item itself, and the widget stores the id with its own type: a number for a number list, so an `integer` field validates.
+- `Combobox` and SchemaForm's `CustomComboboxWidget` work with a `selectIdentifier` that holds numbers, such as an integer enum (0, 1, 2). Opening the list threw `toLocaleLowerCase is not a function`. The search filter, the item values passed to cmdk, `disabledItems`, the check mark and the trigger label now compare ids as strings, so a `value` whose id is `"1"` also matches an item whose id is `1`. `onValueChange` still gets the item itself, and the widget stores the id with its own type: a number for a number list, so an `integer` field validates. (#1135)
 
 ## 0.5.0 (2026-12-03)
 
