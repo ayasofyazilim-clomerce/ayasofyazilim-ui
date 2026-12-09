@@ -295,8 +295,8 @@ function ToggleField({
 /**
  * The theme options a tenant admin picks: base colour, theme, chart colour, radius, the three menu options and, when
  * the app passes `fonts`, the body font, plus Shuffle, Reset and Copy CSS. Controlled: it calls `onChange` with the
- * next config and stores or applies nothing; the app applies it (`applyThemeCss(themeConfigToCss(value))`) and saves
- * it (`toStoredTheme`).
+ * next config and stores or applies nothing; the app renders it (`themeConfigToCss(value)` in a `<style>` tag, or
+ * `applyThemeCss`) and keeps the config it wants to ship.
  */
 export function ThemeConfigurator({
   value,

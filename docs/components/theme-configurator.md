@@ -8,69 +8,68 @@ and Copy CSS. The helpers it works with live in `@ayasofyazilim-clomerce/ui/lib/
 
 - An Appearance or branding page where a change re-themes the whole real app at once.
 - The panel is controlled and stores nothing: it calls `onChange` with the next `ThemeConfig`. The app holds the
-  draft, applies it with `applyThemeCss(themeConfigToCss(draft))` and saves it with `toStoredTheme(draft)`.
-- The default config (`DEFAULT_THEME_CONFIG`) produces no CSS, so an app that never saves a theme looks as it does
-  today.
+  draft and renders it.
+- The default config (`DEFAULT_THEME_CONFIG`) produces no CSS, so an app that keeps it looks as it does today.
 
 ## Minimal example
+
+The app keeps one `ThemeConfig` (for example in a file committed to the repository). A client provider holds the draft
+and renders the `<style>` tag; the panel edits that draft:
 
 ```tsx
 "use client";
 
-import { useEffect, useState } from "react";
-import { Button } from "@ayasofyazilim-clomerce/ui/components/button";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { ThemeConfigurator } from "@ayasofyazilim-clomerce/ui/custom/theme-configurator";
 import {
-  DEFAULT_THEME_CONFIG,
-  applyThemeCss,
-  parseStoredTheme,
+  THEME_STYLE_ID,
   themeConfigToCss,
-  toStoredTheme,
   type ThemeConfig,
 } from "@ayasofyazilim-clomerce/ui/lib/theme";
 
-const STORAGE_KEY = "app-theme";
+const DraftContext = createContext<
+  [ThemeConfig, (next: ThemeConfig) => void] | null
+>(null);
 
-function savedConfig(): ThemeConfig {
-  if (typeof localStorage === "undefined") return DEFAULT_THEME_CONFIG;
+// A client provider in the root layout; the server renders it too, so the theme is in the first paint.
+export function ThemeProvider({
+  config,
+  children,
+}: {
+  config: ThemeConfig;
+  children: ReactNode;
+}) {
+  const [draft, setDraft] = useState(config);
+  const css = themeConfigToCss(draft);
   return (
-    parseStoredTheme(localStorage.getItem(STORAGE_KEY))?.config ??
-    DEFAULT_THEME_CONFIG
+    <DraftContext.Provider value={[draft, setDraft]}>
+      {css && <style id={THEME_STYLE_ID} dangerouslySetInnerHTML={{ __html: css }} />}
+      {children}
+    </DraftContext.Provider>
   );
 }
 
-export function AppearanceSettings() {
-  const [saved, setSaved] = useState(savedConfig);
-  const [draft, setDraft] = useState(saved);
-
-  // Every change re-themes the whole app at once; leaving the page goes back to the saved theme.
-  useEffect(() => {
-    applyThemeCss(themeConfigToCss(draft));
-    return () => applyThemeCss(themeConfigToCss(saved));
-  }, [draft, saved]);
-
-  function save() {
-    localStorage.setItem(STORAGE_KEY, toStoredTheme(draft));
-    setSaved(draft);
-  }
-
+export function AppearanceSettings({ config }: { config: ThemeConfig }) {
+  const [draft, setDraft] = useContext(DraftContext)!;
   return (
     <div className="grid gap-4">
       <ThemeConfigurator value={draft} onChange={setDraft} />
-      <div className="flex gap-2">
-        <Button onClick={save}>Save</Button>
-        <Button variant="outline" onClick={() => setDraft(saved)}>
-          Discard
-        </Button>
-      </div>
+      <button onClick={() => setDraft(config)}>Undo changes</button>
     </div>
   );
 }
 ```
 
-`savedConfig` reads `localStorage`, so render this component in the browser only (for example through `next/dynamic`
-with `ssr: false`, from a client component). Prerendered on the server, it would show the default config, and the
-selects would not match after hydration.
+- The CSS comes only from allow-listed config values (`themeConfigToCss` runs the config through `parseThemeConfig`
+  first), which is why inner HTML is safe there.
+- The id is `THEME_STYLE_ID` (`"app-theme"`). React is the only writer of the tag, so the page repaints live while the
+  admin edits the draft.
+- To make a change permanent, copy the config (or its CSS with Copy CSS) into the app's repository and deploy. The
+  library saves nothing.
+- An app that cannot render the tag itself can call `applyThemeCss(themeConfigToCss(draft))` in an effect instead; it
+  keeps one `<style id>` in `<head>` and removes it for an empty string. It does nothing on the server, so the first
+  paint has no theme.
+- Pass a config read from a file or an API through `parseThemeConfig` first.
 
 Translated texts go in through `labels` and `colorLabels`:
 
@@ -82,56 +81,6 @@ Translated texts go in through `labels` and `colorLabels`:
   colorLabels={{ zinc: t("Zinc"), blue: t("Blue") }}
 />
 ```
-
-## The stored value
-
-`toStoredTheme(config)` returns the JSON string to store; `parseStoredTheme(raw)` reads it back (or gives `null` for
-anything else). The shape is versioned, so it can later move to a backend setting unchanged:
-
-```json
-{
-  "version": 1,
-  "config": {
-    "version": 1,
-    "baseColor": "zinc",
-    "theme": "blue",
-    "chartColor": "blue",
-    "radius": "large",
-    "menuColor": "default",
-    "menuAppearance": "solid",
-    "menuAccent": "subtle",
-    "font": "default"
-  },
-  "css": ":root:root{--background:…}\n:root.dark{--background:…}"
-}
-```
-
-`css` is what `themeConfigToCss(config)` returned when it was saved: a light block (`:root:root`), a dark block
-(`:root.dark`), the menu rules and, for a chosen font, one body rule. Both blocks beat the stylesheet's own `:root` and `.dark`, so light, dark and the
-theme switch keep working.
-
-## The pre-paint script
-
-While the theme lives in `localStorage`, the server cannot render it. `themeBootScript(storageKey)` returns the
-source of a tiny inline script that copies the stored `css` into `<style id="app-theme">` before the first paint, so a
-reload does not flash the default theme:
-
-```tsx
-// app/layout.tsx
-import { themeBootScript } from "@ayasofyazilim-clomerce/ui/lib/theme";
-
-<head>
-  <script dangerouslySetInnerHTML={{ __html: themeBootScript("app-theme") }} />
-</head>;
-```
-
-- The script reads the stored `css` and does not generate it, so it stays tiny and holds no palettes. It writes only a
-  stored value with `version` 1 and a non-empty `css`, and never throws.
-- The style tag's id is `THEME_STYLE_ID` (`"app-theme"`); `applyThemeCss` and `themeBootScript` take another id as
-  their last argument.
-- After hydration, regenerate the CSS from the stored config (`applyThemeCss(themeConfigToCss(config))`) and store it
-  again (`toStoredTheme(config)`), so a palette change in a newer library version reaches themes saved before it.
-- With a Content-Security-Policy, the inline script needs its nonce.
 
 ## Props
 
@@ -235,11 +184,11 @@ listed, so the select never shows a blank value.
 
 ## Common mistakes
 
-- Expecting the panel to change the page. It only calls `onChange`; the app applies the draft with `applyThemeCss`.
-- Storing only the config. The pre-paint script needs the `css` too: store `toStoredTheme(config)`.
-- Leaving an unsaved draft painted. When the admin discards or leaves the page, apply the saved theme again (the
-  example's effect cleanup does this).
+- Expecting the panel to change the page. It only calls `onChange`; the app renders the draft with
+  `themeConfigToCss`.
+- Leaving an unsaved draft painted. When the admin discards or leaves the page, set the draft back to the app's
+  config.
 - Passing `fonts` for fonts the app did not load. Each name needs its `--font-<name>` variable declared, or the
   option shows in the surrounding font (and the page uses only the local or system fallback).
-- Passing a config read from storage or an API straight in. Run it through `parseThemeConfig` (or read it with
-  `parseStoredTheme`), which fixes unknown values and a theme or chart colour that does not fit the base colour.
+- Passing a config read from a file or an API straight in. Run it through `parseThemeConfig`, which fixes unknown values
+  and a theme or chart colour that does not fit the base colour.
