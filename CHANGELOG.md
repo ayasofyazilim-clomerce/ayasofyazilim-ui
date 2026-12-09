@@ -1,10 +1,26 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-09)
+
+### Added
+
+- `custom/theme-configurator`: `ThemeConfigurator`, a panel like shadcn's `/create` for picking an app's look: base colour, theme (the accent), chart colour, radius, menu colour, menu appearance, menu accent and body font, with Shuffle, Reset and Copy CSS. It is controlled and stores nothing: it calls `onChange` with the next `ThemeConfig`. Every label is a prop with an English default (`DEFAULT_THEME_CONFIGURATOR_LABELS`). The font select shows only when the app passes `fonts`; the library ships no font files. (#1140)
+- `lib/theme`: `ThemeConfig` and `DEFAULT_THEME_CONFIG`, the option lists (`BASE_COLORS`, `ACCENTS`, `RADII`, `THEME_FONTS`), `parseThemeConfig` (keeps only allowed values, falls back to the default for the rest), `randomThemeConfig`, and `themeConfigToCss`, which turns a config into one CSS string (`:root:root{…}`, `:root.dark{…}`, menu and font rules) for one unlayered `<style>`; the default config gives `""`. An app renders that tag itself, on the server too, so the theme is in the first paint; `applyThemeCss` writes it from the browser instead, with `THEME_STYLE_ID` as the tag's id. See `docs/components/theme-configurator.md`. (#1140)
+- `lib/theme-palettes`: shadcn's theme palettes as data (`THEME_PALETTES`, MIT, from the commit in `THEME_PALETTES_SOURCE`). (#1140)
+- Theme tokens `--success`, `--warning`, `--info` and `--link`, each with a `-foreground`, and their Tailwind colours (`bg-success`, `text-link` …). `--warning-foreground` is dark (amber-950) so text on `bg-warning` stays readable. (#1137)
+- `lib/chart-series-color`: `chartSeriesColor`, the colour a chart series uses when it has none of its own. (#1137)
+
+### Changed
+
+- Components follow the theme tokens instead of fixed Tailwind colours, so a theme (or dark mode) reaches them. Nothing changes in an app's code, but the default theme shows a few small shifts: success text green-500 → green-600; status badges (`success`, `warning`, `info`, `destructive`) use a 10 % tint of their token, with 30–40 % tint borders; table links in `columns-by-row-data` blue-700 → blue-500 (`--link`); the gray badge, select tabs and the table toolbar title use the neutral `--muted` colours instead of cool grays; the not-found page's decorations use `--primary` tints. Badge category hues, overlay scrims, colours over camera images and card art, card brand marks and the PDF page stay fixed on purpose. (#1137)
+- Chart series without a colour cycle `--chart-1` … `--chart-5`. Bar charts used `--chart-1` for every series, and radar and area series had no fallback. (#1137)
+- `rounded-xs` and `rounded-2xl` follow `--radius` (still 2px and 16px at the default radius), and the duplicate `--radius: 0.65rem` line in `globals.css` is gone (`0.625rem` was already in effect). (#1137)
 
 ### Fixed
 
-- `Sidebar` with `collapsible="offcanvas"`: when it is collapsed on desktop, its content is `inert`. Before, it was only moved off-screen, so Tab still reached its hidden controls. A `SidebarRail` passed directly to the `Sidebar` is now rendered next to the inert content inside the same container, so clicking the rail at the screen edge still reopens it. `collapsible="icon"`, `"none"` and the mobile sheet are unchanged. `SidebarTrigger` now sets `aria-expanded` from its named sidebar's state: `open` on desktop, `openMobile` on mobile. Screen readers announce whether the sidebar is open.
+- Dark mode: the date tooltip, slider thumb, file tile fallback, chart empty overlay, skeleton bars, plain-table borders, the invalid calendar day and the multi-select placeholder follow it instead of staying white or black. (#1137)
+- `Sidebar` with `collapsible="offcanvas"`: when it is collapsed on desktop, its content is `inert`. Before, it was only moved off-screen, so Tab still reached its hidden controls. A `SidebarRail` passed directly to the `Sidebar` is now rendered next to the inert content inside the same container, so clicking the rail at the screen edge still reopens it. `collapsible="icon"`, `"none"` and the mobile sheet are unchanged. `SidebarTrigger` now sets `aria-expanded` from its named sidebar's state: `open` on desktop, `openMobile` on mobile. Screen readers announce whether the sidebar is open. (#1139)
+
 
 ## 0.5.1 (2026-12-08)
 
