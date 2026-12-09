@@ -31,6 +31,10 @@ for (const entry of subpaths) {
     if (/["']react\/jsx(-dev)?-runtime["']/.test(code)) {
       problems.push(`${file} imports react/jsx-runtime (className would not style)`);
     }
+    // esbuild's `__require` is invisible to Metro: an optional module would never be bundled
+    if (/__require\(\s*["']/.test(code)) {
+      problems.push(`${file} calls __require on a module: Metro cannot bundle it (use a literal require)`);
+    }
     const specs = [
       ...code.matchAll(/\bfrom\s*["']([^"'.][^"']*)["']/g),
       ...code.matchAll(/\brequire\(\s*["']([^"'.][^"']*)["']\s*\)/g),
