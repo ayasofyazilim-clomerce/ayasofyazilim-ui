@@ -36,14 +36,29 @@
     "tailwind-merge": "^3.7.1"
   },
   "peerDependencies": {
+    "@react-native-community/datetimepicker": ">=8.4.0",
+    "@rn-primitives/checkbox": "^1.5.0",
     "@rn-primitives/label": "^1.5.0",
+    "@rn-primitives/portal": "^1.5.0",
+    "@rn-primitives/radio-group": "^1.5.0",
+    "@rn-primitives/select": "^1.5.0",
     "@rn-primitives/switch": "^1.5.0",
     "nativewind": "^4.1.0",
     "react": "^19.1.0",
     "react-native": ">=0.81.0"
   },
+  "peerDependenciesMeta": {
+    "@react-native-community/datetimepicker": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@react-native-community/datetimepicker": "8.4.4",
+    "@rn-primitives/checkbox": "^1.5.2",
     "@rn-primitives/label": "^1.5.2",
+    "@rn-primitives/portal": "^1.5.3",
+    "@rn-primitives/radio-group": "^1.5.2",
+    "@rn-primitives/select": "^1.5.2",
     "@rn-primitives/switch": "^1.5.2",
     "@testing-library/react-native": "^13.3.3",
     "@types/jest": "29.5.14",
