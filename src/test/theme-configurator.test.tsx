@@ -6,6 +6,7 @@ import {
   parseThemeConfig,
   themeConfigToCss,
   type ThemeConfig,
+  type ThemeFontName,
 } from "../lib/theme";
 import { THEME_PALETTES } from "../lib/theme-palettes";
 
@@ -287,5 +288,132 @@ describe("ThemeConfigurator", () => {
     const css = themeConfigToCss(value);
     expect(css).not.toBe("");
     expect(writeText).toHaveBeenCalledWith(css);
+  });
+
+  describe("font", () => {
+    function setupFonts(value: ThemeConfig, fonts?: readonly ThemeFontName[]) {
+      const user = userEvent.setup();
+      const onChange = jest.fn();
+      render(
+        <ThemeConfigurator value={value} onChange={onChange} fonts={fonts} />,
+      );
+      return { user, onChange };
+    }
+
+    it("shows no font control without fonts, or with an empty list", () => {
+      const { unmount } = render(
+        <ThemeConfigurator value={DEFAULT_THEME_CONFIG} onChange={jest.fn()} />,
+      );
+      expect(
+        screen.queryByTestId("theme-configurator-font"),
+      ).not.toBeInTheDocument();
+      unmount();
+
+      render(
+        <ThemeConfigurator
+          value={DEFAULT_THEME_CONFIG}
+          onChange={jest.fn()}
+          fonts={[]}
+        />,
+      );
+      expect(
+        screen.queryByTestId("theme-configurator-font"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("lists Default and the given fonts under their group labels", async () => {
+      const { user } = setupFonts(DEFAULT_THEME_CONFIG, ["inter", "lora"]);
+
+      await user.click(screen.getByTestId("theme-configurator-font"));
+
+      expect(
+        (await screen.findAllByRole("option")).map((o) => o.textContent),
+      ).toEqual(["Default", "Inter", "Lora"]);
+      expect(screen.getByText("Sans")).toBeInTheDocument();
+      expect(screen.getByText("Serif")).toBeInTheDocument();
+      expect(screen.queryByText("Mono")).not.toBeInTheDocument();
+    });
+
+    it("choosing Lora calls onChange with font lora", async () => {
+      const { user, onChange } = setupFonts(DEFAULT_THEME_CONFIG, [
+        "inter",
+        "lora",
+      ]);
+
+      await choose(user, "font", "Lora");
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith({
+        ...DEFAULT_THEME_CONFIG,
+        font: "lora",
+      });
+    });
+
+    it("draws each font option in its own font", async () => {
+      const { user } = setupFonts(DEFAULT_THEME_CONFIG, ["inter", "lora"]);
+
+      await user.click(screen.getByTestId("theme-configurator-font"));
+
+      const lora = await screen.findByRole("option", { name: "Lora" });
+      const inter = screen.getByRole("option", { name: "Inter" });
+      expect(lora.querySelector<HTMLElement>("[style]")?.style.fontFamily).toBe(
+        "var(--font-lora)",
+      );
+      expect(
+        inter.querySelector<HTMLElement>("[style]")?.style.fontFamily,
+      ).toBe("var(--font-inter)");
+    });
+
+    it("still lists a value.font the app did not give", async () => {
+      const { user } = setupFonts({ ...DEFAULT_THEME_CONFIG, font: "lora" }, [
+        "inter",
+      ]);
+
+      await user.click(screen.getByTestId("theme-configurator-font"));
+
+      expect(
+        (await screen.findAllByRole("option")).map((o) => o.textContent),
+      ).toEqual(["Default", "Inter", "Lora"]);
+      expect(screen.getByTestId("theme-configurator-font")).toHaveTextContent(
+        "Lora",
+      );
+    });
+
+    it("shuffle keeps the chosen font", async () => {
+      const { user, onChange } = setupFonts(
+        { ...DEFAULT_THEME_CONFIG, font: "lora" },
+        ["lora"],
+      );
+
+      await user.click(screen.getByTestId("theme-configurator-shuffle"));
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect((onChange.mock.calls[0][0] as ThemeConfig).font).toBe("lora");
+    });
+
+    it("reset gives font default", async () => {
+      const { user, onChange } = setupFonts(
+        { ...DEFAULT_THEME_CONFIG, font: "lora" },
+        ["lora"],
+      );
+
+      await user.click(screen.getByTestId("theme-configurator-reset"));
+
+      expect(onChange).toHaveBeenCalledWith(DEFAULT_THEME_CONFIG);
+    });
+
+    it("shows a font label passed in", () => {
+      render(
+        <ThemeConfigurator
+          value={DEFAULT_THEME_CONFIG}
+          onChange={jest.fn()}
+          fonts={["inter"]}
+          labels={{ font: "Yazı tipi" }}
+        />,
+      );
+
+      expect(screen.getByText("Yazı tipi")).toBeInTheDocument();
+      expect(screen.queryByText("Font")).not.toBeInTheDocument();
+    });
   });
 });

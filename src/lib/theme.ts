@@ -1,5 +1,5 @@
 /**
- * The theme configuration a tenant admin picks (base colour, theme, chart colour, radius, menu style), its option
+ * The theme configuration a tenant admin picks (base colour, theme, chart colour, radius, menu style, body font), its option
  * lists, a forgiving parser, a shuffle and the CSS it turns into, and applying and storing it. No React, and DOM access
  * only inside `applyThemeCss` (guarded), so it is safe to import on the server.
  */
@@ -37,6 +37,37 @@ export type MenuColor = "default" | "inverted";
 export type MenuAppearance = "solid" | "translucent";
 export type MenuAccent = "subtle" | "bold";
 
+export type ThemeFontCategory = "sans" | "mono" | "serif";
+export type ThemeFontName =
+  | "geist"
+  | "inter"
+  | "noto-sans"
+  | "nunito-sans"
+  | "figtree"
+  | "roboto"
+  | "raleway"
+  | "dm-sans"
+  | "public-sans"
+  | "outfit"
+  | "oxanium"
+  | "manrope"
+  | "space-grotesk"
+  | "montserrat"
+  | "ibm-plex-sans"
+  | "source-sans-3"
+  | "instrument-sans"
+  | "geist-mono"
+  | "jetbrains-mono"
+  | "noto-serif"
+  | "roboto-slab"
+  | "merriweather"
+  | "lora"
+  | "playfair-display"
+  | "eb-garamond"
+  | "instrument-serif";
+/** "default" is the app's own font and emits no CSS. */
+export type FontName = "default" | ThemeFontName;
+
 export interface ThemeConfig {
   version: 1;
   baseColor: BaseColorName;
@@ -46,6 +77,7 @@ export interface ThemeConfig {
   menuColor: MenuColor;
   menuAppearance: MenuAppearance;
   menuAccent: MenuAccent;
+  font: FontName;
 }
 
 /** Frozen: `parseThemeConfig` hands it out as is, so changing it would change the default for the whole app. */
@@ -58,6 +90,7 @@ export const DEFAULT_THEME_CONFIG: Readonly<ThemeConfig> = Object.freeze({
   menuColor: "default",
   menuAppearance: "solid",
   menuAccent: "subtle",
+  font: "default",
 });
 
 export const BASE_COLORS: readonly BaseColorName[] = [
@@ -98,6 +131,51 @@ export const RADII: readonly { name: RadiusName; value: string | null }[] = [
   { name: "medium", value: "0.625rem" },
   { name: "large", value: "0.875rem" },
 ];
+
+/** shadcn's fonts in its order. The library ships no font files: the app loads each one it offers (see `themeFontVariable`). */
+export const THEME_FONTS: readonly {
+  name: ThemeFontName;
+  label: string;
+  category: ThemeFontCategory;
+}[] = [
+  { name: "geist", label: "Geist", category: "sans" },
+  { name: "inter", label: "Inter", category: "sans" },
+  { name: "noto-sans", label: "Noto Sans", category: "sans" },
+  { name: "nunito-sans", label: "Nunito Sans", category: "sans" },
+  { name: "figtree", label: "Figtree", category: "sans" },
+  { name: "roboto", label: "Roboto", category: "sans" },
+  { name: "raleway", label: "Raleway", category: "sans" },
+  { name: "dm-sans", label: "DM Sans", category: "sans" },
+  { name: "public-sans", label: "Public Sans", category: "sans" },
+  { name: "outfit", label: "Outfit", category: "sans" },
+  { name: "oxanium", label: "Oxanium", category: "sans" },
+  { name: "manrope", label: "Manrope", category: "sans" },
+  { name: "space-grotesk", label: "Space Grotesk", category: "sans" },
+  { name: "montserrat", label: "Montserrat", category: "sans" },
+  { name: "ibm-plex-sans", label: "IBM Plex Sans", category: "sans" },
+  { name: "source-sans-3", label: "Source Sans 3", category: "sans" },
+  { name: "instrument-sans", label: "Instrument Sans", category: "sans" },
+  { name: "geist-mono", label: "Geist Mono", category: "mono" },
+  { name: "jetbrains-mono", label: "JetBrains Mono", category: "mono" },
+  { name: "noto-serif", label: "Noto Serif", category: "serif" },
+  { name: "roboto-slab", label: "Roboto Slab", category: "serif" },
+  { name: "merriweather", label: "Merriweather", category: "serif" },
+  { name: "lora", label: "Lora", category: "serif" },
+  { name: "playfair-display", label: "Playfair Display", category: "serif" },
+  { name: "eb-garamond", label: "EB Garamond", category: "serif" },
+  { name: "instrument-serif", label: "Instrument Serif", category: "serif" },
+];
+
+const FONT_FALLBACKS: Record<ThemeFontCategory, string> = {
+  sans: "ui-sans-serif,system-ui,sans-serif",
+  mono: "ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace",
+  serif: 'ui-serif,Georgia,Cambria,"Times New Roman",Times,serif',
+};
+
+/** The CSS variable the app declares on `<body>` (or above) for a font it loaded, e.g. `--font-inter`. */
+export function themeFontVariable(name: ThemeFontName): string {
+  return `--font-${name}`;
+}
 
 const MENU_COLORS: readonly MenuColor[] = ["default", "inverted"];
 const MENU_APPEARANCES: readonly MenuAppearance[] = ["solid", "translucent"];
@@ -163,6 +241,11 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
       defaults.menuAppearance,
     ),
     menuAccent: oneOf(MENU_ACCENTS, raw.menuAccent, defaults.menuAccent),
+    font: oneOf<FontName>(
+      ["default", ...THEME_FONTS.map((font) => font.name)],
+      raw.font,
+      defaults.font,
+    ),
   };
 }
 
@@ -189,6 +272,8 @@ export function randomThemeConfig(
     menuColor: pick(MENU_COLORS),
     menuAppearance: pick(MENU_APPEARANCES),
     menuAccent: pick(MENU_ACCENTS),
+    // Which fonts exist is the app's choice, so a shuffle never draws one.
+    font: "default",
   };
 }
 
@@ -329,8 +414,20 @@ function menuRules(
 }
 
 /**
- * The CSS for a config: a light block (`:root:root`), a dark block (`:root.dark`), then the menu rules, one rule per
- * line. A group at its default emits nothing, so the default config gives `""` and the stylesheet's own look. The
+ * One unlayered body rule: `:root:root body` beats a `next/font` variable class on `<body>`, text inherits the font and
+ * `font-sans` utilities read the overridden variable. Without the loaded font it falls back to a locally installed
+ * copy, then the category's system font. Empty for "default".
+ */
+function fontRule(config: ThemeConfig): string {
+  const font = THEME_FONTS.find((candidate) => candidate.name === config.font);
+  if (!font) return "";
+  const stack = `var(${themeFontVariable(font.name)},"${font.label}"),${FONT_FALLBACKS[font.category]}`;
+  return `:root:root body{--font-sans:${stack};font-family:var(--font-sans)}`;
+}
+
+/**
+ * The CSS for a config: a light block (`:root:root`), a dark block (`:root.dark`), the menu rules, then the body font
+ * rule, one rule per line. A group at its default emits nothing, so the default config gives `""` and the stylesheet's own look. The
  * config goes through `parseThemeConfig` first, so an unknown value gives the CSS of its fallback instead of throwing.
  */
 export function themeConfigToCss(config: ThemeConfig): string {
@@ -344,6 +441,7 @@ export function themeConfigToCss(config: ThemeConfig): string {
       rule(selector, modeDeclarations(parsed, mode, colours[mode])),
     ),
     ...menuRules(parsed, colours),
+    fontRule(parsed),
   ]
     .filter(Boolean)
     .join("\n");

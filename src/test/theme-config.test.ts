@@ -4,7 +4,9 @@ import {
   BASE_COLORS,
   DEFAULT_THEME_CONFIG,
   RADII,
+  THEME_FONTS,
   parseThemeConfig,
+  themeFontVariable,
   randomThemeConfig,
   themeColorsFor,
   themeConfigToCss,
@@ -33,7 +35,30 @@ describe("theme config", () => {
       menuColor: "default",
       menuAppearance: "solid",
       menuAccent: "subtle",
+      font: "default",
     });
+  });
+
+  it("lists 26 fonts: 17 sans, 2 mono, 7 serif, names unique", () => {
+    const count = (category: string) =>
+      THEME_FONTS.filter((font) => font.category === category).length;
+    expect(THEME_FONTS).toHaveLength(26);
+    expect([count("sans"), count("mono"), count("serif")]).toEqual([17, 2, 7]);
+    expect(new Set(THEME_FONTS.map((font) => font.name)).size).toBe(26);
+    expect(THEME_FONTS[0]).toEqual({
+      name: "geist",
+      label: "Geist",
+      category: "sans",
+    });
+    expect(THEME_FONTS[25]).toEqual({
+      name: "instrument-serif",
+      label: "Instrument Serif",
+      category: "serif",
+    });
+  });
+
+  it("names a font's CSS variable", () => {
+    expect(themeFontVariable("source-sans-3")).toBe("--font-source-sans-3");
   });
 
   it("lists the base colours and accents in the palette order", () => {
@@ -102,6 +127,13 @@ describe("theme config", () => {
       );
     });
 
+    it("reads font, with default for a missing or unknown one", () => {
+      expect(parseThemeConfig({}).font).toBe("default");
+      expect(parseThemeConfig({ font: "lora" }).font).toBe("lora");
+      expect(parseThemeConfig({ font: "comic-sans" }).font).toBe("default");
+      expect(parseThemeConfig({ font: 7 }).font).toBe("default");
+    });
+
     it("always reports version 1", () => {
       expect(parseThemeConfig({ version: 7 }).version).toBe(1);
     });
@@ -112,6 +144,7 @@ describe("theme config", () => {
     for (let i = 0; i < 200; i += 1) {
       const draw = randomThemeConfig(random);
       expect(parseThemeConfig(draw)).toEqual(draw);
+      expect(draw.font).toBe("default");
     }
   });
 

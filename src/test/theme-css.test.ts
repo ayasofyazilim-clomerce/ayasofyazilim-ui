@@ -436,4 +436,42 @@ describe("themeConfigToCss", () => {
 :root:root [data-slot="select-content"],:root.dark [data-slot="select-content"]{--accent:var(--primary);--accent-foreground:var(--primary-foreground)}"
 `);
   });
+
+  describe("font", () => {
+    it("emits the body rule for a chosen font", () => {
+      expect(themeConfigToCss({ ...DEFAULT_THEME_CONFIG, font: "inter" })).toBe(
+        ':root:root body{--font-sans:var(--font-inter,"Inter"),ui-sans-serif,system-ui,sans-serif;font-family:var(--font-sans)}',
+      );
+    });
+
+    it("ends in the category's fallback", () => {
+      expect(
+        themeConfigToCss({ ...DEFAULT_THEME_CONFIG, font: "lora" }),
+      ).toContain(
+        'var(--font-lora,"Lora"),ui-serif,Georgia,Cambria,"Times New Roman",Times,serif;',
+      );
+      expect(
+        themeConfigToCss({ ...DEFAULT_THEME_CONFIG, font: "jetbrains-mono" }),
+      ).toContain(
+        'var(--font-jetbrains-mono,"JetBrains Mono"),ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;',
+      );
+    });
+
+    it("puts the one body rule after the colour blocks", () => {
+      const colours = themeConfigToCss({
+        ...DEFAULT_THEME_CONFIG,
+        theme: "blue",
+      });
+      const css = themeConfigToCss({
+        ...DEFAULT_THEME_CONFIG,
+        theme: "blue",
+        font: "inter",
+      });
+
+      expect(colours).not.toBe("");
+      expect(css.startsWith(colours)).toBe(true);
+      expect(css.match(/ body\{/g)).toHaveLength(1);
+      expect(css.endsWith("font-family:var(--font-sans)}")).toBe(true);
+    });
+  });
 });

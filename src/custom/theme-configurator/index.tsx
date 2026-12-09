@@ -7,7 +7,9 @@ import { Label } from "@ayasofyazilim-clomerce/ui/components/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@ayasofyazilim-clomerce/ui/components/select";
@@ -20,11 +22,15 @@ import {
   BASE_COLORS,
   DEFAULT_THEME_CONFIG,
   RADII,
+  THEME_FONTS,
   parseThemeConfig,
   randomThemeConfig,
   themeColorsFor,
   themeConfigToCss,
+  themeFontVariable,
   type RadiusName,
+  type ThemeFontCategory,
+  type ThemeFontName,
   type ThemeColorName,
   type ThemeConfig,
 } from "@ayasofyazilim-clomerce/ui/lib/theme";
@@ -51,6 +57,11 @@ export interface ThemeConfiguratorLabels {
   menuAccent: string;
   menuSubtle: string;
   menuBold: string;
+  font: string;
+  fontDefault: string;
+  fontSans: string;
+  fontMono: string;
+  fontSerif: string;
   shuffle: string;
   reset: string;
   copyCss: string;
@@ -77,6 +88,11 @@ export const DEFAULT_THEME_CONFIGURATOR_LABELS: ThemeConfiguratorLabels = {
   menuAccent: "Menu accent",
   menuSubtle: "Subtle",
   menuBold: "Bold",
+  font: "Font",
+  fontDefault: "Default",
+  fontSans: "Sans",
+  fontMono: "Mono",
+  fontSerif: "Serif",
   shuffle: "Shuffle",
   reset: "Reset",
   copyCss: "Copy CSS",
@@ -89,6 +105,11 @@ export interface ThemeConfiguratorProps {
   labels?: Partial<ThemeConfiguratorLabels>;
   /** Colour names; each defaults to its palette's title ("Zinc", "Blue" …). */
   colorLabels?: Partial<Record<ThemeColorName, string>>;
+  /**
+   * The fonts the app loaded, each declared as the CSS variable `--font-<name>`. The Font select shows only when this
+   * is given and not empty. The library loads no fonts.
+   */
+  fonts?: readonly ThemeFontName[];
   /** Prefix of every control's `data-testid`, e.g. `theme-configurator-base-color`. */
   testIdPrefix?: string;
   className?: string;
@@ -169,6 +190,65 @@ function SelectField({
   );
 }
 
+function FontField({
+  label,
+  value,
+  fonts,
+  groupLabels,
+  defaultLabel,
+  onValueChange,
+  testId,
+}: {
+  label: string;
+  value: string;
+  fonts: readonly ThemeFontName[];
+  groupLabels: Record<ThemeFontCategory, string>;
+  defaultLabel: string;
+  onValueChange: (next: string) => void;
+  testId: string;
+}) {
+  const id = React.useId();
+  // The shown font is always listed, so the select never has a blank value.
+  const offered = THEME_FONTS.filter(
+    (font) => fonts.includes(font.name) || font.name === value,
+  );
+  const categories: ThemeFontCategory[] = ["sans", "mono", "serif"];
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={value} onValueChange={onValueChange}>
+        <SelectTrigger id={id} data-testid={testId} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="default">{defaultLabel}</SelectItem>
+          {categories.map((category) => {
+            const group = offered.filter((font) => font.category === category);
+            if (group.length === 0) return null;
+            return (
+              <SelectGroup key={category}>
+                <SelectLabel>{groupLabels[category]}</SelectLabel>
+                {group.map((font) => (
+                  <SelectItem key={font.name} value={font.name}>
+                    {/* Each name drawn in its own font; data, so an inline style. */}
+                    <span
+                      style={{
+                        fontFamily: `var(${themeFontVariable(font.name)})`,
+                      }}
+                    >
+                      {font.label}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            );
+          })}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 function ToggleField({
   label,
   value,
@@ -213,7 +293,8 @@ function ToggleField({
 }
 
 /**
- * The theme options a tenant admin picks: base colour, theme, chart colour, radius and the three menu options, plus
+ * The theme options a tenant admin picks: base colour, theme, chart colour, radius, the three menu options and, when
+ * the app passes `fonts`, the body font, plus
  * Shuffle, Reset and Copy CSS. Controlled: it calls `onChange` with the next config and stores or applies nothing; the
  * app applies it (`applyThemeCss(themeConfigToCss(value))`) and saves it (`toStoredTheme`).
  */
@@ -222,6 +303,7 @@ export function ThemeConfigurator({
   onChange,
   labels,
   colorLabels,
+  fonts,
   testIdPrefix = "theme-configurator",
   className,
 }: ThemeConfiguratorProps) {
@@ -313,12 +395,27 @@ export function ThemeConfigurator({
         onValueChange={(next) => change("menuAccent", next)}
         testId={testId("menu-accent")}
       />
+      {fonts && fonts.length > 0 ? (
+        <FontField
+          label={text.font}
+          value={value.font}
+          fonts={fonts}
+          groupLabels={{
+            sans: text.fontSans,
+            mono: text.fontMono,
+            serif: text.fontSerif,
+          }}
+          defaultLabel={text.fontDefault}
+          onValueChange={(next) => change("font", next)}
+          testId={testId("font")}
+        />
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => onChange(randomThemeConfig())}
+          onClick={() => onChange({ ...randomThemeConfig(), font: value.font })}
           data-testid={testId("shuffle")}
         >
           <Shuffle aria-hidden="true" />
