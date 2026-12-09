@@ -10,6 +10,7 @@ import {
   englishStringTranslator,
   type RJSFSchema,
 } from "@rjsf/utils";
+import { PortalHost } from "@rn-primitives/portal";
 import { StatusBar } from "expo-status-bar";
 import { useColorScheme } from "nativewind";
 import { useState } from "react";
@@ -25,7 +26,26 @@ const schema: RJSFSchema = {
     age: { type: "integer", title: "Age" },
     notes: { type: "string", title: "Notes" },
     plan: { type: "string", title: "Plan", enum: ["free", "pro", "team"] },
+    tier: { type: "string", title: "Tier", enum: ["basic", "plus", "max"] },
+    channels: {
+      type: "array",
+      title: "Channels",
+      uniqueItems: true,
+      items: { type: "string", enum: ["email", "sms", "push"] },
+    },
+    start: { type: "string", title: "Start day", format: "date" },
+    remind: { type: "string", title: "Reminder", format: "date-time" },
     newsletter: { type: "boolean", title: "Newsletter" },
+    terms: { type: "boolean", title: "I accept the terms" },
+    address: {
+      type: "object",
+      title: "Address",
+      properties: {
+        street: { type: "string", title: "Street" },
+        city: { type: "string", title: "City" },
+        zip: { type: "string", title: "ZIP" },
+      },
+    },
     contacts: {
       type: "array",
       title: "Contacts",
@@ -44,7 +64,23 @@ const uiSchema = {
   age: { "ui:widget": "updown" },
   notes: { "ui:widget": "textarea", "ui:placeholder": "Anything else" },
   plan: { "ui:enumNames": ["Free", "Pro", "Team"] },
+  tier: { "ui:widget": "radio", "ui:enumNames": ["Basic", "Plus", "Max"] },
+  channels: { "ui:widget": "checkboxes" },
+  start: { "ui:widget": "date" },
+  remind: { "ui:widget": "date-time" },
   newsletter: { "ui:widget": "switch" },
+  address: {
+    "ui:field": "LayoutGridField",
+    "ui:layoutGrid": {
+      "ui:row": {
+        children: [
+          { "ui:col": { xs: 12, sm: 8, children: ["street"] } },
+          { "ui:col": { xs: 12, sm: 4, children: ["zip"] } },
+          { "ui:col": { xs: 12, children: ["city"] } },
+        ],
+      },
+    },
+  },
   contacts: {
     "ui:options": { copyable: true },
     items: { phone: { "ui:widget": "phone", "ui:placeholder": "+90 555 000 00 00" } },
@@ -80,6 +116,8 @@ export default function App() {
   return (
     <View className="flex-1 bg-background">
       <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
+      {/* the select's list opens here, above the form */}
+      <PortalHost />
       <ScrollView contentContainerClassName="gap-4 p-6 pt-14">
         <View className="flex-row gap-2">
           <Toggle
