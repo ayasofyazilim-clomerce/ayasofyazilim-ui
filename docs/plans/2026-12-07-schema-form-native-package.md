@@ -3,7 +3,7 @@
 Parent plan: [2026-12-03-schema-form-react-native.md](2026-12-03-schema-form-react-native.md) (step 3, "the native
 registry"). Research: [the research note](../research/2026-12-03-schema-form-react-native.md) and the findings below.
 
-Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a done (see "3a results"); 3b done (see "3b results"); 3c–3d not started.
+Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a done (see "3a results"); 3b done (see "3b results"); 3c done, in review (see "3c results"); 3d not started.
 
 Decided before this plan: the native package lives **in this repository** as a third workspace package (D1 revised on
 2026-12-07, for the same reason as D2: a package in another repository would need a GitHub Packages token to install
@@ -127,6 +127,37 @@ Out of 3b: the choice widgets keep their 3a look (3c); `checkbox` uses the same 
 | Android phone (Android 13), packed tarballs | placeholders and the off switch readable in dark; light and dark switch at runtime; labels passed in on every button and the error list; move down keeps values; email keyboard |
 | Found on the way | jest-expo never read the package's `babel.config.cjs` (it looks for `babel.config.js`); RJSF's reorder handler blurs `event.currentTarget`, so the stand-in event has one |
 | Not checked | the tablet, iOS |
+
+## 3c approach (2026-12-09)
+
+| Question | Choice |
+|---|---|
+| `select` | `@rn-primitives/select` in a Portal: the list opens above the form. The app mounts `<PortalHost />` once at its root (documented in the README). Several values render as a checkbox list (a multi-select list needs a sheet the primitive does not give) |
+| Optional `select` | a "Clear" item in the list; a required one has none |
+| `radio`, `checkboxes`, `checkbox` | whole-row pressables on `@rn-primitives/radio-group` and `/checkbox`; the label is part of the press target |
+| `date`, `date-time` | the optional `@react-native-community/datetimepicker` (pinned 8.4.4 in the workspace, the Expo SDK 54 version). iOS: the spinner inline with Done. Android: the dialog; `date-time` asks for the day, then the time. Without the picker: a text input with the same stored string, checked by the format |
+| Stored strings | `date` = local calendar day `YYYY-MM-DD` (parsed at local midnight, so no UTC shift); `date-time` = `Date#toISOString()`, as the web widget stores it |
+| `phone` | `phone-pad` (no space key), digits with a leading `+`; the same `+905321234567` form the web phone input stores for a US default country. No country picker (out of scope) |
+| `ui:layoutGrid` | `ui:row` / `ui:col` with spans `xs` … `xl` out of 12, chosen by the window width (`useWindowDimensions`) |
+| Conformance | 4 new cases (checkbox and switch; radio and checkboxes; select one and many; phone); two new step kinds, `toggle` and `choose`. The web runner waits 20 s per case (the phone case types into the input) |
+
+Open after 3c, recorded in the results below: the web phone widget loses the country digits when the typed text has spaces
+(seen under `userEvent`, not checked in a browser); date entry is not a conformance case (the web date field is a
+segmented react-aria control that `userEvent` cannot type into), so the date behaviour is covered by the native unit
+tests and by the round-trip case.
+
+## 3c results (2026-12-09)
+
+| Check | Result |
+|---|---|
+| Frozen install, lint (0 errors, 21 warnings in files outside 3c), type-check, build (tsup, declarations, dist check) | green |
+| Tests: web / native | 116 suites, 1328 tests / 8 suites, 91 tests |
+| Conformance cases, web / native | 20/20 / 40/40 (the 16 cases plus 4 new ones) |
+| gitleaks | no leaks |
+| Android phone (Android 13), packed tarballs, light and dark, default and passed-in labels | the choice widgets, switch, checkbox, date and date-time fields, phone and the layout grid render styled; labels passed in show in Turkish on every button and the submit |
+| Date picker on the device | the Android dialog opens from "Start day" and stores the picked day; the optional clear control then shows |
+| Found on the device and fixed | the picker was never bundled: esbuild rewrites a bundled ESM `require` into `__require`, which Metro cannot see, so the date fields fell back to text and Metro logged an unknown module. The build now keeps the literal `require` in the ESM dist, and `check-dist` fails on `__require` calls |
+| Not checked | iOS (no Mac), the tablet, the phone field's country behaviour, the web phone-with-spaces question above |
 
 ## Verification (every PR)
 

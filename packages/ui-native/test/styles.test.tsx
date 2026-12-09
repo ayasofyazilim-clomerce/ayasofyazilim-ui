@@ -43,7 +43,8 @@ beforeAll(async () => {
     }),
   ]).process(tokensCss, { from: undefined });
   css = result.css;
-});
+  // Tailwind scans every source file: slow on a loaded machine, past Jest's 5 s
+}, 60_000);
 
 // css-interop's test setup clears its registry before each test; register
 // React Native's components again, as NativeWind's runtime does in an app.

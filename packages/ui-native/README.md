@@ -5,9 +5,8 @@ tokens). First component: **SchemaForm**, on the same core as the web SchemaForm
 [`@ayasofyazilim-clomerce/ui`](../../README.md), so one form spec (JSON Schema + uiSchema) behaves the same on the web
 and on a device.
 
-> 0.x, in progress. The theme covers every RJSF template and widget name. The templates, the text-like widgets and the
-> switch use React Native Reusables' components; the Reusables look for the choice and date widgets, the date picker
-> and `ui:layoutGrid` styling come next. Plan:
+> 0.x, in progress. The theme covers every RJSF template and widget name, all on React Native Reusables' components
+> (the templates, the text-like widgets, the choice widgets, the date and date-time widgets and `ui:layoutGrid`). Plan:
 > [docs/plans/2026-12-07-schema-form-native-package.md](../../docs/plans/2026-12-07-schema-form-native-package.md).
 
 ## Use
@@ -38,9 +37,22 @@ give it a new `key`. The submit text is `ui:submitButtonOptions.submitText` (RJS
 Published to GitHub Packages, which needs a token with `read:packages` even for public packages (see
 [schema-form-core](../schema-form-core/README.md#install)).
 
-Peers: `react` 19.1 or later, `react-native` 0.81 or later, `nativewind` 4, `@rn-primitives/label` and
-`@rn-primitives/switch` 1.5 (an app with React Native Reusables' `Label` and `Switch` has them; otherwise
-`npx expo install @rn-primitives/label @rn-primitives/switch`).
+Peers: `react` 19.1 or later, `react-native` 0.81 or later, `nativewind` 4, and `@rn-primitives/label`, `checkbox`,
+`portal`, `radio-group`, `select` and `switch` 1.5 (an app with React Native Reusables has them; otherwise
+`npx expo install @rn-primitives/label @rn-primitives/checkbox @rn-primitives/portal @rn-primitives/radio-group @rn-primitives/select @rn-primitives/switch`).
+
+Optional: `@react-native-community/datetimepicker` (`npx expo install @react-native-community/datetimepicker`, bundled
+with Expo SDK 54). Without it, `date` and `date-time` are text inputs that take the same stored strings (`YYYY-MM-DD`,
+or an ISO date-time). Expo's Metro config allows the optional `require` the widget uses; a bare Metro setup must too.
+
+**Portal.** The select's list opens in a portal: mount `<PortalHost />` once, at the root of the app (or next to the
+form's screen, as the last child of the screen's root view):
+
+```tsx
+import { PortalHost } from "@rn-primitives/portal";
+// in the root layout, after the screens
+<PortalHost />;
+```
 
 **Styling.** The components are React Native Reusables' ("new-york"), so they use its token names: `background`,
 `foreground`, `muted-foreground`, `border`, `input`, `accent`, `primary` / `primary-foreground`, `destructive`, and

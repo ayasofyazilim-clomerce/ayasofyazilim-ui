@@ -26,7 +26,6 @@ import {
   ADDITIONAL_PROPERTY_FLAG,
   buttonId,
   canExpand,
-  enumOptionsIsSelected,
   getSubmitButtonOptions,
   getTemplate,
   getUiOptions,
@@ -41,12 +40,20 @@ import {
   type WidgetProps,
 } from "@rjsf/utils";
 import { forwardRef, Fragment, type ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { Button } from "./primitives/button";
 import { Input, Textarea } from "./primitives/input";
 import { Label } from "./primitives/label";
-import { Switch } from "./primitives/switch";
 import { Text } from "./primitives/text";
+import {
+  CheckboxesWidget,
+  CheckboxWidget,
+  RadioWidget,
+  SelectWidget,
+  SwitchWidget,
+} from "./widgets/choice";
+import { DateTimeWidget, DateWidget } from "./widgets/date";
+import { PhoneWidget } from "./widgets/phone";
 
 /** What the native submit button needs from the Form (set by NativeSchemaForm). */
 export interface NativeFormContext {
@@ -319,20 +326,65 @@ function SubmitButton(props: {
   );
 }
 
+/** Breakpoints as the web grid uses them (Tailwind's): the widest one the window reaches wins. */
+const BREAKPOINTS = [
+  ["xl", 1280],
+  ["lg", 1024],
+  ["md", 768],
+  ["sm", 640],
+  ["xs", 0],
+] as const;
+
+/** The column span (out of 12) for the window width, from `ui:col`'s breakpoint props. */
+export function columnSpan(
+  spans: Partial<Record<(typeof BREAKPOINTS)[number][0], number>>,
+  width: number
+): number | undefined {
+  for (const [name, min] of BREAKPOINTS) {
+    if (width >= min && spans[name] !== undefined) return spans[name];
+  }
+  return undefined;
+}
+
+const GUTTER = 6;
+
+/**
+ * `ui:row` is a wrapping row and `ui:col` a column of its span (`xs` … `xl`,
+ * out of 12; no span: an equal share of the row). Columns are padded by a
+ * gutter and the row takes the negative margin, so the edges line up.
+ */
 function GridTemplate({
   children,
   column,
+  ...rest
 }: {
   children?: ReactNode;
   column?: boolean;
-}) {
-  return column ? (
-    <View testID="grid-col" className="flex-1 gap-3">
-      {children}
-    </View>
-  ) : (
-    <View testID="grid-row" className="flex-row gap-3">
-      {children}
+} & Partial<Record<(typeof BREAKPOINTS)[number][0], number>>) {
+  const { width } = useWindowDimensions();
+  if (!column) {
+    return (
+      <View
+        testID="grid-row"
+        className="flex-row flex-wrap"
+        style={{ marginHorizontal: -GUTTER, rowGap: 12 }}
+      >
+        {children}
+      </View>
+    );
+  }
+  const span = columnSpan(rest, width);
+  return (
+    <View
+      testID="grid-col"
+      style={
+        span === undefined
+          ? { flexGrow: 1, flexBasis: 0, minWidth: 0, paddingHorizontal: GUTTER }
+          : { width: `${(span / 12) * 100}%`, paddingHorizontal: GUTTER }
+      }
+    >
+      {/* the gap between stacked fields lives inside the column */}
+      <View className="gap-3">{children}</View>
     </View>
   );
 }
@@ -499,93 +551,6 @@ function TextWidget(props: WidgetProps) {
   );
 }
 
-function ChoiceWidget(props: WidgetProps & { multipleChoice?: boolean }) {
-  const { id, value, onChange, options, disabled, readonly } = props;
-  const multiple = props.multipleChoice ?? props.multiple;
-  const enumOptions = (options.enumOptions ?? []) as {
-    value: unknown;
-    label: string;
-  }[];
-  const enumDisabled = (options.enumDisabled ?? []) as unknown[];
-  return (
-    <View testID={id} className="flex-row flex-wrap gap-2">
-      {enumOptions.map((opt, index) => {
-        const selected = multiple
-          ? Array.isArray(value) && value.includes(opt.value)
-          : enumOptionsIsSelected(opt.value, value);
-        const optionDisabled =
-          disabled || readonly || enumDisabled.includes(opt.value);
-        return (
-          <Pressable
-            key={String(opt.value)}
-            testID={`${id}-${index}`}
-            accessibilityRole={multiple ? "checkbox" : "radio"}
-            accessibilityState={{ selected, disabled: optionDisabled }}
-            disabled={optionDisabled}
-            onPress={() => {
-              if (!multiple) return onChange(opt.value);
-              const current = Array.isArray(value) ? value : [];
-              onChange(
-                selected
-                  ? current.filter((v) => v !== opt.value)
-                  : [...current, opt.value]
-              );
-            }}
-            className={
-              "rounded-full border px-3 py-1.5" +
-              (selected
-                ? " border-primary bg-primary"
-                : " border-input bg-background") +
-              (optionDisabled ? " opacity-40" : "")
-            }
-          >
-            <Text
-              className={
-                selected
-                  ? "text-sm text-primary-foreground"
-                  : "text-sm text-foreground"
-              }
-            >
-              {opt.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-/** checkbox and switch: a Switch with its label beside it; pressing the label toggles too. */
-function BooleanWidget(props: WidgetProps) {
-  const { id, value, onChange, label, hideLabel, disabled, readonly, required } =
-    props;
-  const locked = Boolean(disabled || readonly);
-  const checked = Boolean(value);
-  return (
-    <View className="flex-row items-center gap-3">
-      <Switch
-        testID={id}
-        {...labelledBy(id, label, hideLabel)}
-        checked={checked}
-        disabled={locked}
-        onCheckedChange={onChange}
-      />
-      {hideLabel || !label ? null : (
-        <Label
-          testID={`${id}_label`}
-          nativeID={`${id}_label`}
-          disabled={locked}
-          onPress={locked ? undefined : () => onChange(!checked)}
-          className="font-normal"
-        >
-          {label}
-          {required ? " *" : ""}
-        </Label>
-      )}
-    </View>
-  );
-}
-
 function UnsupportedWidget(props: WidgetProps) {
   return (
     <Text className="text-xs text-destructive">
@@ -610,13 +575,13 @@ export const widgets = {
   PasswordWidget: withOptions({ inputType: "password" }),
   URLWidget: withOptions({ inputType: "url" }),
   UpDownWidget: TextWidget,
-  DateWidget: TextWidget, // typed YYYY-MM-DD until the date picker (step 3c)
-  DateTimeWidget: TextWidget,
+  DateWidget,
+  DateTimeWidget,
   TimeWidget: TextWidget,
-  SelectWidget: ChoiceWidget,
-  RadioWidget: ChoiceWidget,
-  CheckboxesWidget: (p: WidgetProps) => <ChoiceWidget {...p} multipleChoice />,
-  CheckboxWidget: BooleanWidget,
+  SelectWidget,
+  RadioWidget,
+  CheckboxesWidget,
+  CheckboxWidget,
   HiddenWidget: Nothing,
   AltDateWidget: UnsupportedWidget,
   AltDateTimeWidget: UnsupportedWidget,
@@ -625,9 +590,9 @@ export const widgets = {
   RangeWidget: UnsupportedWidget,
   RatingWidget: UnsupportedWidget,
   // portable names RJSF does not know, which SchemaForm registers on the web
-  switch: BooleanWidget,
+  switch: SwitchWidget,
   url: withOptions({ inputType: "url" }),
-  phone: withOptions({ inputType: "tel" }),
+  phone: PhoneWidget,
 };
 
 /**

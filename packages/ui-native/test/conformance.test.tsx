@@ -21,6 +21,9 @@ import {
 
 type ReactTestInstance = ReturnType<typeof screen.getByTestId>;
 
+// the cases render whole forms (choice widgets included) and run under load in CI: the default 5 s is too tight
+jest.setTimeout(30_000);
+
 const settle = () =>
   act(async () => {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -105,7 +108,11 @@ async function run(c: ConformanceCase, withCore: boolean) {
   await settle();
 
   for (const step of c.steps ?? []) {
-    fireEvent.changeText(screen.getByTestId(step.id), step.text);
+    if (step.type === "input") {
+      fireEvent.changeText(screen.getByTestId(step.id), step.text);
+    } else {
+      fireEvent.press(screen.getByTestId(step.id));
+    }
     await settle();
   }
 

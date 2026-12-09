@@ -16,6 +16,24 @@
 - Peer dependencies `@rn-primitives/label` and `@rn-primitives/switch` (`^1.5.0`), the primitives under Reusables'
   `Label` and `Switch`. Dependencies `clsx`, `tailwind-merge` and `class-variance-authority`, which merge the
   components' classes as in Reusables.
+- The choice widgets on React Native Reusables' components: `select` (one value in a list that opens in a portal, a
+  clearable optional value, and several values as a list of checkboxes), `radio` (a radio group, a pressable row per
+  option), `checkboxes` and `checkbox` (a checkbox box, with its label pressable), and `switch`. Options are addressed
+  as `<id>-<n>`, the same as on the web; the stored value is the enum value.
+- `date` and `date-time` with `@react-native-community/datetimepicker`, an optional peer: stored as on the web (the
+  calendar day `YYYY-MM-DD`, or `toISOString()`), with `formatMinimum` / `formatMaximum`, a clear button for an optional
+  value, Android's dialog (a day, then a time for date-time) and iOS's inline spinner with a Done button
+  (`ui:options.labels.done`). Without the module the field is a text input with the same stored strings; the form's
+  format validation reports a wrong one.
+- `phone`: a `phone-pad` input that stores digits with a leading `+` (`+905321234567`), the string the web `phone`
+  widget stores.
+- `ui:layoutGrid`: rows wrap and columns take their `xs` … `xl` span out of 12 for the window width (an equal share
+  without a span).
+- Peer dependencies `@rn-primitives/select`, `@rn-primitives/radio-group`, `@rn-primitives/checkbox` and
+  `@rn-primitives/portal` (`^1.5.0`); `@react-native-community/datetimepicker` (`>=8.4.0`) is optional.
+- Conformance cases (in `schema-form-core`, run by the web and the native runner): checkbox and switch flip, radio and
+  checkboxes store the chosen options, a select with one or several values, and the phone. The runners press controls
+  with a new `toggle` and `choose` step.
 
 ### Fixed
 

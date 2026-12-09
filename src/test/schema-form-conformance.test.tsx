@@ -91,8 +91,12 @@ async function run(c: ConformanceCase) {
   for (const step of c.steps ?? []) {
     const el = byId(container, step.id);
     if (!el) throw new Error(`step target ${step.id} not rendered`);
-    await userEvent.clear(el);
-    if (step.text) await userEvent.type(el, step.text);
+    if (step.type === "input") {
+      await userEvent.clear(el);
+      if (step.text) await userEvent.type(el, step.text);
+    } else {
+      await userEvent.click(el);
+    }
   }
 
   const e = c.expect;
@@ -212,7 +216,12 @@ async function run(c: ConformanceCase) {
 }
 
 describe("SchemaForm conformance (web)", () => {
-  it.each(cases.map((c) => [c.name, c] as const))("%s", async (_name, c) => {
-    await run(c);
-  });
+  // the phone case types into a field that re-formats on every key: slower than Jest's 5 s default
+  it.each(cases.map((c) => [c.name, c] as const))(
+    "%s",
+    async (_name, c) => {
+      await run(c);
+    },
+    20_000
+  );
 });

@@ -13,7 +13,14 @@
 
 export type Step =
   /** Replace the text of a text-like field; "" clears it. */
-  | { type: "input"; id: string; text: string };
+  | { type: "input"; id: string; text: string }
+  /** Press a checkbox or a switch: its value flips. */
+  | { type: "toggle"; id: string }
+  /**
+   * Press one option of a radio group (`<id>-<n>`, selects it) or of a
+   * checkboxes group (ticks or unticks it).
+   */
+  | { type: "choose"; id: string };
 
 export interface Expectations {
   /**
@@ -344,6 +351,92 @@ export const cases: ConformanceCase[] = [
         },
       },
     },
+  },
+  {
+    name: "checkbox and switch: pressing flips the value",
+    covers: ["ui:widget: checkbox", "ui:widget: switch"],
+    schema: {
+      type: "object",
+      properties: {
+        checkbox: { type: "boolean", title: "Agree" },
+        switch: { type: "boolean", title: "Notify" },
+      },
+    },
+    uiSchema: { switch: { "ui:widget": "switch" } },
+    formData: { checkbox: false, switch: false },
+    steps: [
+      { type: "toggle", id: "root_checkbox" },
+      { type: "toggle", id: "root_switch" },
+    ],
+    expect: {
+      fields: ["root_checkbox", "root_switch"],
+      labels: { root_checkbox: "Agree", root_switch: "Notify" },
+      submit: { data: { checkbox: true, switch: true } },
+    },
+  },
+  {
+    name: "radio and checkboxes: choosing an option stores its value",
+    covers: ["ui:widget: radio", "ui:widget: checkboxes"],
+    schema: {
+      type: "object",
+      properties: {
+        radio: { type: "string", title: "Radio", enum: ["x", "y"] },
+        checkboxes: {
+          type: "array",
+          title: "Checkboxes",
+          uniqueItems: true,
+          items: { type: "string", enum: ["x", "y", "z"] },
+        },
+      },
+    },
+    uiSchema: {
+      radio: { "ui:widget": "radio" },
+      checkboxes: { "ui:widget": "checkboxes" },
+    },
+    formData: { radio: "x", checkboxes: ["x"] },
+    steps: [
+      { type: "choose", id: "root_radio-1" },
+      { type: "choose", id: "root_checkboxes-1" },
+      { type: "choose", id: "root_checkboxes-0" },
+    ],
+    expect: {
+      options: { root_radio: ["x", "y"] },
+      submit: { data: { radio: "y", checkboxes: ["y"] } },
+    },
+  },
+  {
+    name: "select: one value, or several as a list",
+    covers: ["ui:widget: select"],
+    schema: {
+      type: "object",
+      properties: {
+        one: { type: "string", title: "One", enum: ["x", "y"] },
+        many: {
+          type: "array",
+          title: "Many",
+          uniqueItems: true,
+          items: { type: "string", enum: ["x", "y"] },
+        },
+      },
+    },
+    uiSchema: { one: { "ui:widget": "select" }, many: { "ui:widget": "select" } },
+    formData: { one: "y", many: ["x", "y"] },
+    expect: {
+      fields: ["root_one", "root_many"],
+      labels: { root_one: "One", root_many: "Many" },
+      submit: { data: { one: "y", many: ["x", "y"] } },
+    },
+  },
+  {
+    name: "phone stores digits with a leading +, as the web phone widget does",
+    covers: ["ui:widget: phone"],
+    schema: {
+      type: "object",
+      properties: { phone: { type: "string", title: "Phone" } },
+    },
+    uiSchema: { phone: { "ui:widget": "phone" } },
+    steps: [{ type: "input", id: "root_phone", text: "+905321234567" }],
+    expect: { submit: { data: { phone: "+905321234567" } } },
   },
   {
     name: "ui:layoutGrid places fields in rows",

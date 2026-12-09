@@ -11,8 +11,13 @@
     "start": "expo start"
   },
   "dependencies": {
+    "@react-native-community/datetimepicker": "8.4.4",
     "@rjsf/utils": "6.11.1",
+    "@rn-primitives/checkbox": "^1.5.2",
     "@rn-primitives/label": "^1.5.2",
+    "@rn-primitives/portal": "^1.5.3",
+    "@rn-primitives/radio-group": "^1.5.2",
+    "@rn-primitives/select": "^1.5.2",
     "@rn-primitives/switch": "^1.5.2",
     "expo": "~54.0.36",
     "expo-status-bar": "~3.0.9",
