@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `Sidebar` with `collapsible="offcanvas"`: when it is collapsed on desktop, its content is `inert`. Before, it was only moved off-screen, so Tab still reached its hidden controls. A `SidebarRail` passed directly to the `Sidebar` is now rendered next to the inert content inside the same container, so clicking the rail at the screen edge still reopens it. `collapsible="icon"`, `"none"` and the mobile sheet are unchanged. `SidebarTrigger` now sets `aria-expanded` from its named sidebar's state: `open` on desktop, `openMobile` on mobile. Screen readers announce whether the sidebar is open.
+
 ## 0.5.1 (2026-12-08)
 
 ### Added

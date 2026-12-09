@@ -359,6 +359,19 @@ function Sidebar({
     );
   }
 
+  // A collapsed offcanvas sidebar is only moved off-screen, so its controls
+  // stay mounted. `inert` takes them out of the tab order and the
+  // accessibility tree. Rails are rendered next to the inert part, so a click
+  // on the strip a rail leaves at the screen edge still reopens the sidebar.
+  // Only direct `SidebarRail` children are found; a rail inside a fragment or
+  // another component goes inert with the rest.
+  const isOffcanvas = collapsible === "offcanvas";
+  const childList = isOffcanvas ? React.Children.toArray(children) : [];
+  const rails = childList.filter(isSidebarRail);
+  const content = isOffcanvas
+    ? childList.filter((child) => !isSidebarRail(child))
+    : children;
+
   return (
     <div
       className="group peer text-sidebar-foreground hidden md:block"
@@ -396,13 +409,19 @@ function Sidebar({
         <div
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
+          inert={isOffcanvas && state === "collapsed"}
           className="bg-sidebar group-data-[variant=floating]:border-sidebar-border flex h-full w-full flex-col group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:shadow-sm"
         >
-          {children}
+          {content}
         </div>
+        {rails}
       </div>
     </div>
   );
+}
+
+function isSidebarRail(child: React.ReactNode) {
+  return React.isValidElement(child) && child.type === SidebarRail;
 }
 
 function SidebarTrigger({
@@ -415,7 +434,7 @@ function SidebarTrigger({
   name: string;
   label?: string;
 }) {
-  const { toggleSidebar } = useSidebar(name);
+  const { toggleSidebar, open, openMobile, isMobile } = useSidebar(name);
 
   return (
     <Button
@@ -423,6 +442,7 @@ function SidebarTrigger({
       data-slot="sidebar-trigger"
       variant="ghost"
       size="icon"
+      aria-expanded={isMobile ? openMobile : open}
       className={cn("size-7", className)}
       onClick={(event) => {
         onClick?.(event);
