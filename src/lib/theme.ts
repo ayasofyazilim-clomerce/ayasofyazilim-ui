@@ -172,6 +172,11 @@ const FONT_FALLBACKS: Record<ThemeFontCategory, string> = {
   serif: 'ui-serif,Georgia,Cambria,"Times New Roman",Times,serif',
 };
 
+const FONT_NAMES: readonly FontName[] = [
+  "default",
+  ...THEME_FONTS.map((font) => font.name),
+];
+
 /** The CSS variable the app declares on `<body>` (or above) for a font it loaded, e.g. `--font-inter`. */
 export function themeFontVariable(name: ThemeFontName): string {
   return `--font-${name}`;
@@ -241,11 +246,7 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
       defaults.menuAppearance,
     ),
     menuAccent: oneOf(MENU_ACCENTS, raw.menuAccent, defaults.menuAccent),
-    font: oneOf<FontName>(
-      ["default", ...THEME_FONTS.map((font) => font.name)],
-      raw.font,
-      defaults.font,
-    ),
+    font: oneOf(FONT_NAMES, raw.font, defaults.font),
   };
 }
 
@@ -427,8 +428,9 @@ function fontRule(config: ThemeConfig): string {
 
 /**
  * The CSS for a config: a light block (`:root:root`), a dark block (`:root.dark`), the menu rules, then the body font
- * rule, one rule per line. A group at its default emits nothing, so the default config gives `""` and the stylesheet's own look. The
- * config goes through `parseThemeConfig` first, so an unknown value gives the CSS of its fallback instead of throwing.
+ * rule, one rule per line. A group at its default emits nothing, so the default config gives `""` and the
+ * stylesheet's own look. The config goes through `parseThemeConfig` first, so an unknown value gives the CSS of its
+ * fallback instead of throwing.
  */
 export function themeConfigToCss(config: ThemeConfig): string {
   const parsed = parseThemeConfig(config);

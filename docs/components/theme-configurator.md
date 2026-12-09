@@ -147,25 +147,22 @@ import { themeBootScript } from "@ayasofyazilim-clomerce/ui/lib/theme";
 
 ### Labels
 
-| Key                 | Default        | Key               | Default           |
-| ------------------- | -------------- | ----------------- | ----------------- |
-| `baseColor`         | `Base colour`  | `menuAppearance`  | `Menu appearance` |
-| `theme`             | `Theme`        | `menuSolid`       | `Solid`           |
-| `chartColor`        | `Chart colour` | `menuTranslucent` | `Translucent`     |
-| `chartDefault`      | `Default`      | `menuAccent`      | `Menu accent`     |
-| `radius`            | `Radius`       | `menuSubtle`      | `Subtle`          |
-| `radiusDefault`     | `Default`      | `menuBold`        | `Bold`            |
-| `radiusNone`        | `None`         | `shuffle`         | `Shuffle`         |
-| `radiusSmall`       | `Small`        | `reset`           | `Reset`           |
-| `radiusMedium`      | `Medium`       | `copyCss`         | `Copy CSS`        |
-| `radiusLarge`       | `Large`        | `copied`          | `Copied`          |
-| `menuColor`         | `Menu colour`  |                   |                   |
-| `menuColorDefault`  | `Default`      |                   |                   |
-| `menuColorInverted` | `Inverted`     | `font`            | `Font`            |
-|                     |                | `fontDefault`     | `Default`         |
-|                     |                | `fontSans`        | `Sans`            |
-|                     |                | `fontMono`        | `Mono`            |
-|                     |                | `fontSerif`       | `Serif`           |
+| Key                 | Default           | Key               | Default       |
+| ------------------- | ----------------- | ----------------- | ------------- |
+| `baseColor`         | `Base colour`     | `menuSolid`       | `Solid`       |
+| `theme`             | `Theme`           | `menuTranslucent` | `Translucent` |
+| `chartColor`        | `Chart colour`    | `menuAccent`      | `Menu accent` |
+| `chartDefault`      | `Default`         | `menuSubtle`      | `Subtle`      |
+| `radius`            | `Radius`          | `menuBold`        | `Bold`        |
+| `radiusDefault`     | `Default`         | `font`            | `Font`        |
+| `radiusNone`        | `None`            | `fontDefault`     | `Default`     |
+| `radiusSmall`       | `Small`           | `fontSans`        | `Sans`        |
+| `radiusMedium`      | `Medium`          | `fontMono`        | `Mono`        |
+| `radiusLarge`       | `Large`           | `fontSerif`       | `Serif`       |
+| `menuColor`         | `Menu colour`     | `shuffle`         | `Shuffle`     |
+| `menuColorDefault`  | `Default`         | `reset`           | `Reset`       |
+| `menuColorInverted` | `Inverted`        | `copyCss`         | `Copy CSS`    |
+| `menuAppearance`    | `Menu appearance` | `copied`          | `Copied`      |
 
 Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tooltip.
 
@@ -243,6 +240,6 @@ listed, so the select never shows a blank value.
 - Leaving an unsaved draft painted. When the admin discards or leaves the page, apply the saved theme again (the
   example's effect cleanup does this).
 - Passing `fonts` for fonts the app did not load. Each name needs its `--font-<name>` variable declared, or the
-  option shows (and the page uses) only the local or system fallback.
+  option shows in the surrounding font (and the page uses only the local or system fallback).
 - Passing a config read from storage or an API straight in. Run it through `parseThemeConfig` (or read it with
   `parseStoredTheme`), which fixes unknown values and a theme or chart colour that does not fit the base colour.

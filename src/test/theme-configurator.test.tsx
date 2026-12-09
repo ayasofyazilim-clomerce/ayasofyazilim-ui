@@ -334,6 +334,23 @@ describe("ThemeConfigurator", () => {
       expect(screen.queryByText("Mono")).not.toBeInTheDocument();
     });
 
+    it("lists fonts in the library's order, whatever order they are given in", async () => {
+      const { user } = setupFonts(DEFAULT_THEME_CONFIG, [
+        "lora",
+        "jetbrains-mono",
+        "inter",
+      ]);
+
+      await user.click(screen.getByTestId("theme-configurator-font"));
+
+      expect(
+        (await screen.findAllByRole("option")).map((o) => o.textContent),
+      ).toEqual(["Default", "Inter", "JetBrains Mono", "Lora"]);
+      for (const group of ["Sans", "Mono", "Serif"]) {
+        expect(screen.getByText(group)).toBeInTheDocument();
+      }
+    });
+
     it("choosing Lora calls onChange with font lora", async () => {
       const { user, onChange } = setupFonts(DEFAULT_THEME_CONFIG, [
         "inter",
