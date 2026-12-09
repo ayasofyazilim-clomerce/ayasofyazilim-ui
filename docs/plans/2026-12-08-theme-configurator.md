@@ -467,6 +467,60 @@ Output: the light block, the dark block, then menu rules, one rule per line, key
 - [ ] **Step 4: Run** it. Expected: PASS.
 - [ ] **Step 5:** `pnpm exports`; commit `feat(theme-configurator): add the theme configurator panel`.
 
+### Task B7: Body font option (added 2026-12-09, runs before B6)
+
+Spec: the design's "Amendment 2026-12-09", **Fonts (library)**.
+
+**Files:**
+- Modify: `src/lib/theme.ts`, `src/custom/theme-configurator/index.tsx`, `docs/components/theme-configurator.md`,
+  `docs/plans/2026-12-08-theme-configurator-design.md` only if the code has to differ from it (say why)
+- Test: `src/test/theme-config.test.ts`, `src/test/theme-css.test.ts`, `src/test/theme-configurator.test.tsx`
+
+**Interfaces:**
+- Consumes: B2's `ThemeConfig`, `parseThemeConfig`, `randomThemeConfig`; B3's `themeConfigToCss`; B5's panel.
+- Produces:
+  ```ts
+  export type ThemeFontCategory = "sans" | "mono" | "serif";
+  export type ThemeFontName = "geist" | "inter" | "noto-sans" | "nunito-sans" | "figtree" | "roboto" | "raleway"
+    | "dm-sans" | "public-sans" | "outfit" | "oxanium" | "manrope" | "space-grotesk" | "montserrat"
+    | "ibm-plex-sans" | "source-sans-3" | "instrument-sans" | "geist-mono" | "jetbrains-mono" | "noto-serif"
+    | "roboto-slab" | "merriweather" | "lora" | "playfair-display" | "eb-garamond" | "instrument-serif";
+  export type FontName = "default" | ThemeFontName;
+  export const THEME_FONTS: readonly { name: ThemeFontName; label: string; category: ThemeFontCategory }[];
+  // in the order above; labels "Geist", "Inter", "Noto Sans", … "Source Sans 3", "EB Garamond", "Instrument Serif"
+  export function themeFontVariable(name: ThemeFontName): string; // "--font-" + name
+  // ThemeConfig gains `font: FontName`; DEFAULT_THEME_CONFIG.font === "default"
+  // ThemeConfiguratorLabels gains font: "Font", fontDefault: "Default", fontSans: "Sans", fontMono: "Mono",
+  //   fontSerif: "Serif"
+  // ThemeConfiguratorProps gains fonts?: readonly ThemeFontName[]
+  ```
+
+- [ ] **Step 1: Write the failing tests:**
+  - `THEME_FONTS` has 26 entries: 17 `sans`, 2 `mono`, 7 `serif`, names unique; `themeFontVariable("source-sans-3")`
+    is `"--font-source-sans-3"`.
+  - `DEFAULT_THEME_CONFIG` deep-equals the B2 shape plus `font: "default"`; `parseThemeConfig({})` gives
+    `font: "default"`; `{ font: "lora" }` keeps `"lora"`; `{ font: "comic-sans" }` and `{ font: 7 }` give `"default"`.
+  - The 200-draw round trip still holds, and every draw has `font: "default"`.
+  - `themeConfigToCss(DEFAULT_THEME_CONFIG) === ""` still holds.
+  - `themeConfigToCss({ ...DEFAULT_THEME_CONFIG, font: "inter" })` is exactly
+    `:root:root body{--font-sans:var(--font-inter,"Inter"),ui-sans-serif,system-ui,sans-serif;font-family:var(--font-sans)}`
+    (adjust only the whitespace to the module's existing `rule()` style, and say so); `"lora"` ends in the serif
+    fallback, `"jetbrains-mono"` in the mono fallback; a config with a colour and a font contains both the colour
+    blocks and the one body rule.
+  - Panel without `fonts`: no `${prefix}-font` control. With `fonts={["inter", "lora"]}`: the select lists
+    "Default", "Inter", "Lora" under their group labels; choosing "Lora" calls `onChange` with `font: "lora"`; each
+    font option's text has `style.fontFamily` `var(--font-lora)` (and so on). A `value.font` missing from `fonts` is
+    still listed, so the select never shows a blank value.
+  - Shuffle with `value.font === "lora"` calls `onChange` with `font: "lora"`; Reset gives `font: "default"`.
+  - `labels={{ font: "Yazı tipi" }}` shows "Yazı tipi".
+- [ ] **Step 2: Run** `pnpm jest src/test/theme-config.test.ts src/test/theme-css.test.ts
+  src/test/theme-configurator.test.tsx`. Expected: FAIL.
+- [ ] **Step 3: Implement.** The font rule comes after the colour and menu rules. `data-testid` part `font`. Update
+  `docs/components/theme-configurator.md`: the `fonts` prop, the `--font-<name>` contract, a `next/font` example for
+  two fonts, and that an app passing no `fonts` shows no font option.
+- [ ] **Step 4: Run** the three test files, then the library checks. Expected: green.
+- [ ] **Step 5: Commit** `feat(theme-configurator): add a body font option`.
+
 ### Task B6: Check, open PR 2
 
 - [ ] **Step 1:** run the library checks. Expected: all green, including `theme-fixed-colours` (the panel's swatches
@@ -582,6 +636,49 @@ Output: the light block, the dark block, then menu rules, one rule per line, key
   `pnpm type-check`, `pnpm build`. Expected: green.
 - [ ] **Step 6: Commit** `feat(appearance): add the tenant appearance page`.
 
+### Task C6: Fonts and the sample dashboard (added 2026-12-09, runs before C5)
+
+Spec: the design's "Amendment 2026-12-09", **Fonts (core-web)** and **Sample dashboard (core-web)**.
+
+**Files:**
+- Create: `apps/web/src/fonts.ts`,
+  `apps/web/src/app/[lang]/(main)/(core)/management/appearance/_components/appearance-preview.tsx`,
+  `apps/web/test/theme-fonts.test.ts`
+- Modify: `apps/web/src/app/[lang]/layout.tsx`, `…/appearance/_components/appearance-form.tsx`,
+  `apps/web/src/language-data/core/Default/resources/{en,tr}.json`, `apps/web/test/appearance.test.ts`
+
+**Interfaces:**
+- Consumes: B7's `THEME_FONTS`, `themeFontVariable`, `ThemeFontName`, the panel's `fonts` prop and font labels;
+  library `custom/charts/*`, `custom/master-data-grid`, `components/{card,badge,button,input,select,switch}`.
+- Produces: `fonts.ts` exports `themeFontClassName: string` (every font's `.variable`, space-separated) and
+  `THEME_FONT_NAMES: readonly ThemeFontName[]` (all 26, in `THEME_FONTS` order).
+
+- [ ] **Step 1: Write the failing tests** (Vitest runs in node and cannot import `next/font`):
+  - `theme-fonts.test.ts` reads `src/fonts.ts` as text: for every `THEME_FONTS` entry there is exactly one
+    `variable: "--font-<name>"` literal, and there are no others; every `next/font/google` call lists
+    `subsets: ["latin", "latin-ext"]`.
+  - `appearance.test.ts`: every new `Default.Appearance.Preview.*` and `Default.ThemeConfigurator.font*` key exists in
+    both `en` and `tr`.
+- [ ] **Step 2: Run** `pnpm --filter web test`. Expected: FAIL.
+- [ ] **Step 3: Fonts.** `fonts.ts` per the spec; `next/font` needs literal options, so write the 26 calls out. Geist
+  is `localFont` on `../../public/GeistVariable.woff2` (path relative to the new file) with `variable: "--font-geist"`.
+  For a font that is not variable, `weight: ["400", "500", "600", "700"]` (only those it has). Add
+  `themeFontClassName` to `<body>`'s classes in `[lang]/layout.tsx`. Check the `Dockerfile` and
+  `.github/workflows/*` for a build without network and report what you find (`next/font/google` downloads at build).
+- [ ] **Step 4: Page.** In `appearance-form.tsx`: `fonts={THEME_FONT_NAMES}`; Save and Discard move into the header
+  row, right of the title (same test ids, same behaviour); the panel column is sticky on wide screens; the left column
+  renders `<AppearancePreview />` instead of the sample card. Remove the `Appearance.Sample*` texts if nothing uses
+  them any more.
+- [ ] **Step 5: Preview.** `appearance-preview.tsx` per the spec, composed from the library's parts. Read
+  `docs/components/master-data-grid.md` (in the library) first: if MasterDataGrid writes paging or filters to the URL
+  or needs server paging, use `components/table` for the sample table instead and say why. Chart series colours are
+  `var(--chart-1)` … `var(--chart-5)`. The row menu opens a dropdown, so the menu options show. Every label comes from
+  `t.Default["Appearance.Preview.…"]` (en and tr); sample values (names, amounts, dates) are obviously made up, with
+  `example.com` addresses. `data-testid` on every interactive element.
+- [ ] **Step 6: Run** `pnpm --filter web test`, `pnpm lint`, `pnpm --filter web run init`, `pnpm type-check`,
+  `pnpm build`. Expected: green, or name the check that cannot run and why.
+- [ ] **Step 7: Commit** `feat(appearance): add the font option and a sample dashboard`.
+
 ### Task C5: Real flow, open the core-web PR
 
 - [ ] **Step 1:** `pnpm dev`. The person signs in; you check, with screenshots:
@@ -590,6 +687,10 @@ Output: the light block, the dark block, then menu rules, one rule per line, key
     at once, in light and dark;
   - Save, reload: no flash of the default theme; no React warning about the `<script>` in the console;
   - change something, open another page without saving: the saved theme is back;
+  - fonts: every `--font-<name>` from `THEME_FONTS` is non-empty on `getComputedStyle(document.body)`; picking a font
+    changes the computed `font-family` of body text, an element with its own `font-sans` class, an `input` and an
+    open (portaled) menu, and the value names next/font's self-hosted family, not the bare font name; the sample
+    dashboard's charts follow Chart colour;
   - `tr`: every label is Turkish except colour names;
   - a user without `SettingManagement.TimeZone`: no menu entry, and the URL goes to `/[lang]/unauthorized`;
   - a second tenant (or the host) in the same browser: default theme.

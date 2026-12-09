@@ -34,10 +34,12 @@ saved value and the CSS it produces are the same in both phases. Only where the 
 
 - shadcn's **Style** (Vega, Nova …) and **Icon library**: they change component markup and imports, so they cannot
   switch at run time.
-- **Fonts**: every font would have to ship with the app. A later addition.
+- **A heading font**: one body font only (see "Amendment 2026-12-09"); shadcn's separate Heading picker is a later
+  addition.
 - **Backend storage and tenant-wide effect.** v1 shows the theme only in the browser it was saved in.
 - **Per-user themes**, **custom brand colours** (a hex picker) and **lock buttons** per option.
-- **A preview gallery** like `/create`'s sample cards. The real app is the preview, plus a small sample card on the page.
+- **A preview gallery inside the library** like `/create`'s sample cards. The real app is the preview; core-web's page
+  adds a sample dashboard built from its own parts (see "Amendment 2026-12-09").
 - **Signed-out pages** (login, register, reset password) keep the default theme: the tenant is not known until the
   user signs in. Branding them comes with the backend step.
 
@@ -76,7 +78,9 @@ The person chose **A** on 2026-12-08.
 ## Decided by the person
 
 - Audience: **a tenant admin sets the tenant's brand**, not a per-user preference.
-- Options: the **live-capable set** above (no Style, Icon library or fonts).
+- Options: the **live-capable set** above (no Style or Icon library). On 2026-12-09, after trying the page, the person
+  added a **body font** option with shadcn's 26 fonts (body font only, no heading font) and asked for a **sample
+  dashboard** on the page (stat cards, charts, the core table, a small form) instead of the small sample card.
 - Preview: **apply to the real app**, not a separate gallery.
 - Where: the configurator lives in **this library**; core-web gets the page.
 - Storage: **`localStorage` for now**.
@@ -214,6 +218,49 @@ regenerates `policies.json`.
 The config moves to a tenant setting. `(main)/layout.tsx` reads it on the server and renders
 `<style id="app-theme">{themeConfigToCss(config)}</style>` directly; the inline script and the `localStorage` code
 go away; Save calls a server action. The library modules do not change.
+
+## Amendment 2026-12-09: body font and sample dashboard
+
+The person tried the page and asked for a font option and a richer sample. Choices made with them: shadcn's 26 fonts,
+body font only, a dashboard of real parts.
+
+**Fonts (library).**
+
+- `ThemeConfig` gains `font: "default" | ThemeFontName`. `"default"` is the app's own font and emits nothing, so
+  `themeConfigToCss(DEFAULT_THEME_CONFIG) === ""` still holds. A stored config without `font` parses to `"default"`,
+  so `version` stays 1.
+- `THEME_FONTS` lists shadcn `/create`'s fonts in its order, each `{ name, label, category }`:
+  - sans: Geist, Inter, Noto Sans, Nunito Sans, Figtree, Roboto, Raleway, DM Sans, Public Sans, Outfit, Oxanium,
+    Manrope, Space Grotesk, Montserrat, IBM Plex Sans, Source Sans 3, Instrument Sans;
+  - mono: Geist Mono, JetBrains Mono;
+  - serif: Noto Serif, Roboto Slab, Merriweather, Lora, Playfair Display, EB Garamond, Instrument Serif.
+  The `name` is the label in kebab case (`source-sans-3`, `eb-garamond`).
+- **The library ships no font files.** The app loads each font it offers and declares it as the CSS variable
+  `--font-<name>` on `<body>` or above (with Next.js: `next/font` with `variable: "--font-<name>"`).
+- A chosen font emits one rule, unlayered like the rest:
+  `:root:root body{--font-sans:var(--font-<name>,"<label>"),<category fallback>;font-family:var(--font-sans)}`.
+  The selector beats a `next/font` variable class on `<body>`; text inherits the font, and `font-sans` utilities read
+  the overridden variable. Fallbacks: sans `ui-sans-serif, system-ui, sans-serif`; mono `ui-monospace, SFMono-Regular,
+  Menlo, Monaco, Consolas, monospace`; serif `ui-serif, Georgia, Cambria, "Times New Roman", Times, serif`. If the app
+  did not load the font, the page falls back to a locally installed copy, then the category's system font.
+- `ThemeConfigurator` takes `fonts?: readonly ThemeFontName[]`, the fonts the app loaded. The Font select shows only
+  when it is given: "Default" first, then the fonts grouped Sans, Mono, Serif, each name drawn in its own font. An app
+  that loads no fonts sees no font option. Its labels (`font`, `fontDefault`, `fontSans`, `fontMono`, `fontSerif`) are
+  props with English defaults; font names are proper names and are not translated.
+- `randomThemeConfig` always draws `font: "default"`; the panel's Shuffle keeps the chosen font. Reset goes back to
+  `"default"`.
+
+**Fonts (core-web).** One module declares the 26 fonts with `next/font/google` (`subsets: ["latin", "latin-ext"]` for
+Turkish, `display: "swap"`, `preload: false`, a `weight` list only for fonts that are not variable); Geist reuses the
+local `GeistVariable.woff2` the app already ships. Their variable classes go on `<body>`. `next/font/google` downloads
+the files at build time and serves them from the app, so browsers never contact Google; the build needs to reach Google
+Fonts. A browser downloads only the font in use.
+
+**Sample dashboard (core-web).** The Appearance page's preview column shows three stat cards, an area chart and a
+chart that uses all five chart colours (the library's chart cards, series coloured `var(--chart-1)` … `var(--chart-5)`),
+the core table with five sample rows, status badges and a row menu, and a small form (input, select, switch, buttons).
+Sample data only; every label is a text in `en` and `tr`. Save and Discard sit in the page header, so they stay in
+view however tall the preview grows.
 
 ## Tests and checks
 
