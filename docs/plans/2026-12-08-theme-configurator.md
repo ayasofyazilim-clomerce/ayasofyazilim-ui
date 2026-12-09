@@ -17,6 +17,18 @@ fixed colours or radii move to theme tokens first. core-web stores `{ version, c
 **Spec:** [`docs/plans/2026-12-08-theme-configurator-design.md`](2026-12-08-theme-configurator-design.md). Read it
 before any task.
 
+**Amended 2026-12-09:** core-web keeps one theme per app in a committed `theme.config.ts` (the design's last
+amendment). Order from here: B8 → C7 → B6 (with the refreshed PR 2 text) → C1 → C2 → C5. C3's storage key, provider
+state and pre-paint script are replaced by C7.
+
+Review focus for B8 and C7 (not covered by unit tests; check in review or the browser):
+- Server and client render the same `<style>`: no hydration warning on any page.
+- A hand-edited `theme.config.ts` with a value that does not fit (a theme colour the base does not offer): CI fails on
+  the parse test, and the provider still renders the parsed, fixed theme.
+- Leaving the designer mid-edit, by link or browser back: the committed theme is back.
+- Signed-out pages (login, register): the theme is in their server HTML.
+- No clipboard (an `http` host that is not localhost): Copy config shows the failure toast instead of throwing.
+
 **Three parts, one PR each:**
 
 | Part | Repository, branch | Ends with |
@@ -257,11 +269,11 @@ Start: `git switch feat/theme-configurator && git merge --ff-only fix/theme-toke
   ```ts
   export type CssVars = Readonly<Record<string, string>>;
   export interface ThemePalette { name: string; title: string; light: CssVars; dark: CssVars }
-  export const THEME_PALETTES: readonly ThemePalette[]; // 7 base colours then 18 accents, shadcn's order
+  export const THEME_PALETTES: readonly ThemePalette[]; // 7 base colours then 17 accents, shadcn's order
   export const THEME_PALETTES_SOURCE = "shadcn-ui/ui@c666d3cf934de461faf5ebfb24717cf06ab3bbd5 apps/v4/registry/themes.ts";
   ```
 
-- [ ] **Step 1: Write the failing tests:** 25 palettes; names in order `neutral, stone, zinc, mauve, olive, mist, taupe,
+- [ ] **Step 1: Write the failing tests:** 24 palettes; names in order `neutral, stone, zinc, mauve, olive, mist, taupe,
   amber, blue, cyan, emerald, fuchsia, green, indigo, lime, orange, pink, purple, red, rose, sky, teal, violet, yellow`;
   `neutral.light.primary === "oklch(0.205 0 0)"`; `neutral.dark["sidebar-primary"] === "oklch(0.488 0.243 264.376)"`;
   `amber.light.primary === "oklch(0.555 0.163 48.998)"`; every palette's `light` and `dark` have the same keys; every
@@ -296,13 +308,13 @@ Start: `git switch feat/theme-configurator && git merge --ff-only fix/theme-toke
   export interface ThemeConfig { version: 1; baseColor: BaseColorName; theme: ThemeColorName;
     chartColor: ChartColorName; radius: RadiusName; menuColor: MenuColor; menuAppearance: MenuAppearance;
     menuAccent: MenuAccent }
-  export const DEFAULT_THEME_CONFIG: ThemeConfig;
+  export const DEFAULT_THEME_CONFIG: Readonly<ThemeConfig>; // frozen: parseThemeConfig hands it out as is
   export const BASE_COLORS: readonly BaseColorName[];
   export const ACCENTS: readonly AccentName[];
   export const RADII: readonly { name: RadiusName; value: string | null }[];
   export function themeColorsFor(baseColor: BaseColorName): ThemeColorName[]; // [baseColor, ...ACCENTS]
   export function parseThemeConfig(value: unknown): ThemeConfig;
-  export function randomThemeConfig(random?: () => number): ThemeConfig;
+  export function randomThemeConfig(random?: () => number): ThemeConfig; // a random outside [0, 1) is clamped
   ```
 
 - [ ] **Step 1: Write the failing tests:**
@@ -331,7 +343,8 @@ Start: `git switch feat/theme-configurator && git merge --ff-only fix/theme-toke
 - Test: `src/test/theme-css.test.ts`
 
 **Interfaces:**
-- Produces: `export function themeConfigToCss(config: ThemeConfig): string;` and
+- Produces: `export function themeConfigToCss(config: ThemeConfig): string;` (it runs `config` through
+  `parseThemeConfig` first, so an unknown value gives its fallback's CSS instead of throwing) and
   `export const MENU_SURFACES: readonly string[]` = the `data-slot` values `dropdown-menu-content`,
   `dropdown-menu-sub-content`, `context-menu-content`, `context-menu-sub-content`, `menubar-content`,
   `menubar-sub-content`, `select-content`.
@@ -342,9 +355,17 @@ the accent's vars on top when `theme !== baseColor`, never their `chart-*` or `r
 are both `neutral`. `chart-1` … `chart-5` from `chartColor`'s palette unless `default`. `--radius` in the light block
 unless `default`. `--link: var(--primary)` in the light block when `theme` is an accent. Menu rules use the effective
 palette (neutral when untouched):
-- inverted: `:root:root [data-slot="x"]` gets the dark values and `:root.dark [data-slot="x"]` the light values of
-  `popover`, `popover-foreground`, `accent`, `accent-foreground`, `muted-foreground`, `border`;
-- translucent: `[data-slot="x"]{background-color:color-mix(in oklch,var(--popover) 80%,transparent);backdrop-filter:blur(12px)}`;
+- inverted: one rule per mode whose selector lists every surface: `:root:root [data-slot="x"],…` gets the dark values
+  and `:root.dark [data-slot="x"],…` the light values of the whole effective palette except `sidebar*` (never
+  `chart-*` or `radius`). *Amended by the Part B review (I1):* the plan first listed only `popover`,
+  `popover-foreground`, `accent`, `accent-foreground`, `muted-foreground`, `border`, which left text, labels and
+  Bold's highlight in the page's mode;
+- translucent: `[data-slot="x"]{position:relative;background-color:color-mix(in oklch,var(--popover) 80%,transparent);animation:none}`
+  and `[data-slot="x"]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;backdrop-filter:blur(12px);pointer-events:none}`
+  (shadcn's `transform-menu` pattern; no open animation, because a fading surface hides the pseudo-element's blur).
+  *Amended by the Part B review (C1):* the plan first put `backdrop-filter:blur(12px)` on the surface itself, which
+  makes it the containing block of the `position: fixed` sub-menus rendered inside it without a portal, so the
+  surface's overflow clipped them;
 - bold: `:root:root [data-slot="x"],:root.dark [data-slot="x"]{--accent:var(--primary);--accent-foreground:var(--primary-foreground)}`,
   emitted after the inverted rules, so with both on, Bold wins (same specificity, later rule).
 
@@ -359,10 +380,15 @@ Output: the light block, the dark block, then menu rules, one rule per line, key
     `--link` also appears in the dark block.
   - `chartColor: "amber"` → both blocks contain `--chart-1:oklch(0.879 0.169 91.605)`.
   - `radius: "large"` → `--radius:0.875rem`; `radius: "none"` → `--radius:0rem`.
-  - `menuColor: "inverted"` → contains `:root:root [data-slot="dropdown-menu-content"]{` with
-    `--popover:oklch(0.205 0 0)` (neutral dark), and the same for every `MENU_SURFACES` entry.
-  - `menuAppearance: "translucent"` → contains `backdrop-filter:blur(12px)`; `menuAccent: "bold"` → contains
-    `--accent:var(--primary)`.
+  - `menuColor: "inverted"` → the rule whose selector lists `:root:root [data-slot="…"]` for every `MENU_SURFACES`
+    entry has `--popover:oklch(0.205 0 0)` (neutral dark) and the dark `--foreground`, `--muted`, `--primary`,
+    `--primary-foreground` and `--destructive`, and the `:root.dark` rule the light ones; neither has a `--sidebar*`,
+    `--chart-*` or `--radius`; in dark mode nothing of the light-mode rule is left (every base colour and theme).
+  - Inverted and Bold, for every base colour with Theme equal to it: the surface's `--accent` resolves to its flipped
+    `--primary`, which differs from its `--popover`, in both modes.
+  - `menuAppearance: "translucent"` → the bare surface rule has no `backdrop-filter`, and has `position:relative` and
+    `animation:none`; the `::before` rule carries `backdrop-filter:blur(12px)`, `z-index:-1` and
+    `pointer-events:none`. `menuAccent: "bold"` → contains `--accent:var(--primary)`.
   - Inverted and Bold together: the last rule that sets `--accent` for `:root:root [data-slot="dropdown-menu-content"]`
     sets it to `var(--primary)`.
   - The same config twice gives the same string; one inline snapshot for zinc/blue/amber/large/inverted/translucent/bold.
@@ -453,7 +479,90 @@ Output: the light block, the dark block, then menu rules, one rule per line, key
 - [ ] **Step 4: Run** it. Expected: PASS.
 - [ ] **Step 5:** `pnpm exports`; commit `feat(theme-configurator): add the theme configurator panel`.
 
+### Task B7: Body font option (added 2026-12-09, runs before B6)
+
+Spec: the design's "Amendment 2026-12-09", **Fonts (library)**.
+
+**Files:**
+- Modify: `src/lib/theme.ts`, `src/custom/theme-configurator/index.tsx`, `docs/components/theme-configurator.md`,
+  `docs/plans/2026-12-08-theme-configurator-design.md` only if the code has to differ from it (say why)
+- Test: `src/test/theme-config.test.ts`, `src/test/theme-css.test.ts`, `src/test/theme-configurator.test.tsx`
+
+**Interfaces:**
+- Consumes: B2's `ThemeConfig`, `parseThemeConfig`, `randomThemeConfig`; B3's `themeConfigToCss`; B5's panel.
+- Produces:
+  ```ts
+  export type ThemeFontCategory = "sans" | "mono" | "serif";
+  export type ThemeFontName = "geist" | "inter" | "noto-sans" | "nunito-sans" | "figtree" | "roboto" | "raleway"
+    | "dm-sans" | "public-sans" | "outfit" | "oxanium" | "manrope" | "space-grotesk" | "montserrat"
+    | "ibm-plex-sans" | "source-sans-3" | "instrument-sans" | "geist-mono" | "jetbrains-mono" | "noto-serif"
+    | "roboto-slab" | "merriweather" | "lora" | "playfair-display" | "eb-garamond" | "instrument-serif";
+  export type FontName = "default" | ThemeFontName;
+  export const THEME_FONTS: readonly { name: ThemeFontName; label: string; category: ThemeFontCategory }[];
+  // in the order above; labels "Geist", "Inter", "Noto Sans", … "Source Sans 3", "EB Garamond", "Instrument Serif"
+  export function themeFontVariable(name: ThemeFontName): string; // "--font-" + name
+  // ThemeConfig gains `font: FontName`; DEFAULT_THEME_CONFIG.font === "default"
+  // ThemeConfiguratorLabels gains font: "Font", fontDefault: "Default", fontSans: "Sans", fontMono: "Mono",
+  //   fontSerif: "Serif"
+  // ThemeConfiguratorProps gains fonts?: readonly ThemeFontName[]
+  ```
+
+- [ ] **Step 1: Write the failing tests:**
+  - `THEME_FONTS` has 26 entries: 17 `sans`, 2 `mono`, 7 `serif`, names unique; `themeFontVariable("source-sans-3")`
+    is `"--font-source-sans-3"`.
+  - `DEFAULT_THEME_CONFIG` deep-equals the B2 shape plus `font: "default"`; `parseThemeConfig({})` gives
+    `font: "default"`; `{ font: "lora" }` keeps `"lora"`; `{ font: "comic-sans" }` and `{ font: 7 }` give `"default"`.
+  - The 200-draw round trip still holds, and every draw has `font: "default"`.
+  - `themeConfigToCss(DEFAULT_THEME_CONFIG) === ""` still holds.
+  - `themeConfigToCss({ ...DEFAULT_THEME_CONFIG, font: "inter" })` is exactly
+    `:root:root body{--font-sans:var(--font-inter,"Inter"),ui-sans-serif,system-ui,sans-serif;font-family:var(--font-sans)}`
+    (adjust only the whitespace to the module's existing `rule()` style, and say so); `"lora"` ends in the serif
+    fallback, `"jetbrains-mono"` in the mono fallback; a config with a colour and a font contains both the colour
+    blocks and the one body rule.
+  - Panel without `fonts`: no `${prefix}-font` control. With `fonts={["inter", "lora"]}`: the select lists
+    "Default", "Inter", "Lora" under their group labels; choosing "Lora" calls `onChange` with `font: "lora"`; each
+    font option's text has `style.fontFamily` `var(--font-lora)` (and so on). A `value.font` missing from `fonts` is
+    still listed, so the select never shows a blank value.
+  - Shuffle with `value.font === "lora"` calls `onChange` with `font: "lora"`; Reset gives `font: "default"`.
+  - `labels={{ font: "Yazı tipi" }}` shows "Yazı tipi".
+- [ ] **Step 2: Run** `pnpm jest src/test/theme-config.test.ts src/test/theme-css.test.ts
+  src/test/theme-configurator.test.tsx`. Expected: FAIL.
+- [ ] **Step 3: Implement.** The font rule comes after the colour and menu rules. `data-testid` part `font`. Update
+  `docs/components/theme-configurator.md`: the `fonts` prop, the `--font-<name>` contract, a `next/font` example for
+  two fonts, and that an app passing no `fonts` shows no font option.
+- [ ] **Step 4: Run** the three test files, then the library checks. Expected: green.
+- [ ] **Step 5: Commit** `feat(theme-configurator): add a body font option`.
+
+### Task B8: Drop the stored-theme and pre-paint helpers (added 2026-12-09, runs before B6)
+
+Spec: the design's "Amendment 2026-12-09: one theme per app", **Library** bullet.
+
+**Files:**
+- Modify: `src/lib/theme.ts` (delete `StoredTheme`, `toStoredTheme`, `parseStoredTheme`, `themeBootScript`; keep
+  `applyThemeCss` and `THEME_STYLE_ID`), `src/test/theme-apply.test.ts` (delete the `stored theme` and
+  `themeBootScript` describes; keep `applyThemeCss`), `src/custom/theme-configurator/index.tsx` (the doc comment at
+  ~298 that says the app saves with `toStoredTheme`), `docs/components/theme-configurator.md`
+
+**Interfaces:**
+- Produces: `lib/theme` without the four names. Nothing else in the library imports them.
+
+- [ ] **Step 1: Remove** the four exports and their tests.
+- [ ] **Step 2: Docs.** In `docs/components/theme-configurator.md`, replace the storage and pre-paint parts (the
+  usage example, the stored-theme section, the pre-paint section, the two "common mistakes" about storing) with the
+  server-rendered pattern: the app keeps a `ThemeConfig` (for example in a committed file), a client provider holds
+  the draft and renders `<style id={THEME_STYLE_ID}>` with `themeConfigToCss(draft)` (the server renders it too, so
+  the theme is in the first paint), and the panel edits that draft. Mention `applyThemeCss` for apps that cannot render
+  the tag. Keep the rest of the page.
+- [ ] **Step 3: Run** `git grep -n -E "StoredTheme|toStoredTheme|parseStoredTheme|themeBootScript" -- src docs/components README.md CHANGELOG.md`.
+  Expected: no output.
+- [ ] **Step 4: Run** the library checks (Global constraints). Expected: green; the test count drops by the removed
+  tests only.
+- [ ] **Step 5: Commit** `refactor(theme): drop the stored-theme and pre-paint helpers`.
+
 ### Task B6: Check, open PR 2
+
+> Amended 2026-12-09: before opening, refresh the PR 2 text for B8 and C7 (no stored theme or pre-paint script; the
+> real flow is C7's), re-run the checks for the new counts, and get the person's OK on the exact text.
 
 - [ ] **Step 1:** run the library checks. Expected: all green, including `theme-fixed-colours` (the panel's swatches
   use inline styles from palette data, not palette classes).
@@ -568,15 +677,129 @@ Output: the light block, the dark block, then menu rules, one rule per line, key
   `pnpm type-check`, `pnpm build`. Expected: green.
 - [ ] **Step 6: Commit** `feat(appearance): add the tenant appearance page`.
 
+### Task C6: Fonts and the sample dashboard (added 2026-12-09, runs before C5)
+
+Spec: the design's "Amendment 2026-12-09", **Fonts (core-web)** and **Sample dashboard (core-web)**.
+
+**Files:**
+- Create: `apps/web/src/fonts.ts`,
+  `apps/web/src/app/[lang]/(main)/(core)/management/appearance/_components/appearance-preview.tsx`,
+  `apps/web/test/theme-fonts.test.ts`
+- Modify: `apps/web/src/app/[lang]/layout.tsx`, `…/appearance/_components/appearance-form.tsx`,
+  `apps/web/src/language-data/core/Default/resources/{en,tr}.json`, `apps/web/test/appearance.test.ts`
+
+**Interfaces:**
+- Consumes: B7's `THEME_FONTS`, `themeFontVariable`, `ThemeFontName`, the panel's `fonts` prop and font labels;
+  library `custom/charts/*`, `custom/master-data-grid`, `components/{card,badge,button,input,select,switch}`.
+- Produces: `fonts.ts` exports `themeFontClassName: string` (every font's `.variable`, space-separated) and
+  `THEME_FONT_NAMES: readonly ThemeFontName[]` (all 26, in `THEME_FONTS` order).
+
+- [ ] **Step 1: Write the failing tests** (Vitest runs in node and cannot import `next/font`):
+  - `theme-fonts.test.ts` reads `src/fonts.ts` as text: for every `THEME_FONTS` entry there is exactly one
+    `variable: "--font-<name>"` literal, and there are no others; every `next/font/google` call lists
+    `subsets: ["latin", "latin-ext"]`.
+  - `appearance.test.ts`: every new `Default.Appearance.Preview.*` and `Default.ThemeConfigurator.font*` key exists in
+    both `en` and `tr`.
+- [ ] **Step 2: Run** `pnpm --filter web test`. Expected: FAIL.
+- [ ] **Step 3: Fonts.** `fonts.ts` per the spec; `next/font` needs literal options, so write the 26 calls out. Geist
+  is `localFont` on `../../public/GeistVariable.woff2` (path relative to the new file) with `variable: "--font-geist"`.
+  For a font that is not variable, `weight: ["400", "500", "600", "700"]` (only those it has). Add
+  `themeFontClassName` to `<body>`'s classes in `[lang]/layout.tsx`. Check the `Dockerfile` and
+  `.github/workflows/*` for a build without network and report what you find (`next/font/google` downloads at build).
+- [ ] **Step 4: Page.** In `appearance-form.tsx`: `fonts={THEME_FONT_NAMES}`; Save and Discard move into the header
+  row, right of the title (same test ids, same behaviour); the panel column is sticky on wide screens; the left column
+  renders `<AppearancePreview />` instead of the sample card. Remove the `Appearance.Sample*` texts if nothing uses
+  them any more.
+- [ ] **Step 5: Preview.** `appearance-preview.tsx` per the spec, composed from the library's parts. Read
+  `docs/components/master-data-grid.md` (in the library) first: if MasterDataGrid writes paging or filters to the URL
+  or needs server paging, use `components/table` for the sample table instead and say why. Chart series colours are
+  `var(--chart-1)` … `var(--chart-5)`. The row menu opens a dropdown, so the menu options show. Every label comes from
+  `t.Default["Appearance.Preview.…"]` (en and tr); sample values (names, amounts, dates) are obviously made up, with
+  `example.com` addresses. `data-testid` on every interactive element.
+- [ ] **Step 6: Run** `pnpm --filter web test`, `pnpm lint`, `pnpm --filter web run init`, `pnpm type-check`,
+  `pnpm build`. Expected: green, or name the check that cannot run and why.
+- [ ] **Step 7: Commit** `feat(appearance): add the font option and a sample dashboard`.
+
+### Task C7: One theme per app in `theme.config.ts` (added 2026-12-09, runs before C5)
+
+Spec: the design's "Amendment 2026-12-09: one theme per app".
+
+**Files** (all under `apps/web/`):
+- Create: `src/theme.config.ts`,
+  `src/app/[lang]/(main)/(core)/management/appearance/_components/theme-config-file.ts`,
+  `test/theme-config.test.ts`
+- Modify: `src/providers/brand-theme.tsx`, `src/app/[lang]/layout.tsx`, `src/app/[lang]/(main)/layout.tsx`,
+  `…/appearance/_components/appearance-form.tsx`, `src/language-data/core/Default/resources/{en,tr}.json`,
+  `test/appearance.test.ts`
+- Delete: `src/providers/brand-theme-key.ts`, `src/providers/brand-theme-script.tsx`, `test/brand-theme-key.test.ts`
+
+**Interfaces:**
+- Consumes: library `ThemeConfig`, `DEFAULT_THEME_CONFIG`, `parseThemeConfig`, `themeConfigToCss`, `THEME_STYLE_ID`
+  (all in the pinned tarball already).
+- Produces:
+  - `theme.config.ts`: `export const themeConfig: ThemeConfig`, an object literal with all nine keys in `ThemeConfig`
+    order, holding `DEFAULT_THEME_CONFIG`'s values, under a doc comment saying it is rendered into every page and
+    changed by pasting from Management › Appearance › Copy config.
+  - `themeConfigFile(config: ThemeConfig): string`: the full text of `theme.config.ts` for `parseThemeConfig(config)`:
+    the same import and doc comment, then `export const themeConfig: ThemeConfig = {`, one `  key: value,` line per
+    key in `ThemeConfig` order (`version: 1,`; strings with `JSON.stringify`), `};` and a final newline. Prettier
+    leaves it unchanged.
+  - `BrandThemeProvider({ config, children })` (client): draft state starting from `parseThemeConfig(config)`; renders
+    `<style id={THEME_STYLE_ID} dangerouslySetInnerHTML={{ __html: css }} />` before `children` when `css` (from
+    `themeConfigToCss(draft)`) is non-empty. The CSS comes only from allow-listed values, which is why the inner HTML
+    is safe; say so in a comment. `useBrandTheme()` gives `{ draft, setDraft, reset, isDirty }`; `isDirty` is
+    `themeConfigToCss(draft) !== themeConfigToCss(config)`.
+
+- [ ] **Step 1: Write the failing tests.**
+  - `theme-config.test.ts`: `parseThemeConfig(themeConfig)` equals `themeConfig`; `themeConfigFile` of
+    `{ version: 1, baseColor: "mauve", theme: "blue", chartColor: "fuchsia", radius: "small", menuColor: "inverted",
+    menuAppearance: "translucent", menuAccent: "bold", font: "figtree" }` equals the exact expected text (write it out
+    in the test); `themeConfigFile` of a config with an unknown value writes the parsed (fixed) value.
+  - `appearance.test.ts`: the page texts are `Title`, `Description`, `ConfigNote`, `CopyConfig`, `Copied`,
+    `CopyFailed`, `UndoChanges`, `TogglePanel` in `en` and `tr`; `Save`, `Saved`, `Discard` and `LocalNote` are gone
+    from both.
+- [ ] **Step 2: Run** `pnpm --filter web test`. Expected: FAIL.
+- [ ] **Step 3: Theme file and provider.** Create `theme.config.ts` and `theme-config-file.ts`; rewrite
+  `brand-theme.tsx` per Interfaces (no `localStorage`, no `applyThemeCss`). In `[lang]/layout.tsx` wrap the body's
+  content (outside the `Suspense`) in `<BrandThemeProvider config={themeConfig}>`. In `(main)/layout.tsx` remove the
+  boot script, the provider and the key. Delete the key and script files and the key test.
+- [ ] **Step 4: Page.** In `appearance-form.tsx`: the draft comes from `useBrandTheme()`; leaving the page calls
+  `reset()` (keep the ref pattern). Header buttons: the panel toggle; **Copy config**
+  (`data-testid="appearance-copy-config"`, primary, always enabled) writes `themeConfigFile(draft)` with
+  `navigator.clipboard.writeText`, then `toast.success(Appearance.Copied)`, or `toast.error(Appearance.CopyFailed)` if
+  it rejects or the clipboard is missing; **Undo changes** (`data-testid="appearance-undo"`, outline, disabled unless
+  `isDirty`) calls `reset()`. The note under the description is `Appearance.ConfigNote`.
+- [ ] **Step 5: Texts** in `Default` `en` / `tr`, replacing `LocalNote`, `Save`, `Saved`, `Discard`:
+  - `Appearance.Description`: "Choose the colours, corners, menu style and font for this app." / "Bu uygulamanın
+    renklerini, köşelerini, menü stilini ve yazı tipini seçin."
+  - `Appearance.ConfigNote`: "The app's theme lives in apps/web/src/theme.config.ts. Copy the config, paste it over
+    that file and deploy." / "Uygulamanın teması apps/web/src/theme.config.ts dosyasındadır. Yapılandırmayı
+    kopyalayın, bu dosyanın yerine yapıştırın ve yayınlayın."
+  - `Appearance.CopyConfig`: "Copy config" / "Yapılandırmayı kopyala"
+  - `Appearance.Copied`: "Config copied" / "Yapılandırma kopyalandı"
+  - `Appearance.CopyFailed`: "Couldn't copy the config" / "Yapılandırma kopyalanamadı"
+  - `Appearance.UndoChanges`: "Undo changes" / "Değişiklikleri geri al"
+- [ ] **Step 6: Run** `pnpm --filter web test`, `pnpm lint`, `pnpm --filter web run init`, `pnpm type-check`,
+  `pnpm build`. Expected: green, or name the check that cannot run and why.
+- [ ] **Step 7: Browser** (controller, in the person's signed-in tab; never sign out). With `theme.config.ts`
+  temporarily set to a sample theme (not committed): the server HTML of a signed-in page and of `/en/login` fetched
+  with `credentials: "omit"` both contain `<style id="app-theme">`; no hydration warning in the console; the designer
+  previews, Copy config puts the expected text on the clipboard, Undo changes and leaving the page bring the file's
+  theme back. Then restore the default file.
+- [ ] **Step 8: Commit** `feat(appearance): keep one theme per app in theme.config.ts`.
+
 ### Task C5: Real flow, open the core-web PR
 
 - [ ] **Step 1:** `pnpm dev`. The person signs in; you check, with screenshots:
-  - as a **tenant** admin (not the host), Management › Appearance opens (with `SettingManagement.TimeZone` granted to
+  - as an admin, Management › Appearance opens (with `SettingManagement.TimeZone` granted to
     that tenant's admin role); picking Zinc, Blue, Large changes the sidebar, header, page and menus
     at once, in light and dark;
-  - Save, reload: no flash of the default theme; no React warning about the `<script>` in the console;
-  - change something, open another page without saving: the saved theme is back;
+  - reload: the committed theme is in the server HTML (no flash); change something and open another page without
+    copying: the committed theme is back (amended 2026-12-09);
+  - fonts: every `--font-<name>` from `THEME_FONTS` is non-empty on `getComputedStyle(document.body)`; picking a font
+    changes the computed `font-family` of body text, an element with its own `font-sans` class, an `input` and an
+    open (portaled) menu, and the value names next/font's self-hosted family, not the bare font name; the sample
+    dashboard's charts follow Chart colour;
   - `tr`: every label is Turkish except colour names;
   - a user without `SettingManagement.TimeZone`: no menu entry, and the URL goes to `/[lang]/unauthorized`;
-  - a second tenant (or the host) in the same browser: default theme.
 - [ ] **Step 2:** open the PR with the screenshots and what could not be checked.

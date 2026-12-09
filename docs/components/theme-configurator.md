@@ -1,0 +1,194 @@
+# ThemeConfigurator
+
+`ThemeConfigurator` from `@ayasofyazilim-clomerce/ui/custom/theme-configurator` is the panel a tenant admin uses to
+pick the app's look: base colour, theme (the accent), chart colour, radius, three menu options and a body font, plus Shuffle, Reset
+and Copy CSS. The helpers it works with live in `@ayasofyazilim-clomerce/ui/lib/theme`.
+
+## When to use
+
+- An Appearance or branding page where a change re-themes the whole real app at once.
+- The panel is controlled and stores nothing: it calls `onChange` with the next `ThemeConfig`. The app holds the
+  draft and renders it.
+- The default config (`DEFAULT_THEME_CONFIG`) produces no CSS, so an app that keeps it looks as it does today.
+
+## Minimal example
+
+The app keeps one `ThemeConfig` (for example in a file committed to the repository). A client provider holds the draft
+and renders the `<style>` tag; the panel edits that draft:
+
+```tsx
+"use client";
+
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { ThemeConfigurator } from "@ayasofyazilim-clomerce/ui/custom/theme-configurator";
+import {
+  THEME_STYLE_ID,
+  themeConfigToCss,
+  type ThemeConfig,
+} from "@ayasofyazilim-clomerce/ui/lib/theme";
+
+const DraftContext = createContext<
+  [ThemeConfig, (next: ThemeConfig) => void] | null
+>(null);
+
+// A client provider in the root layout; the server renders it too, so the theme is in the first paint.
+export function ThemeProvider({
+  config,
+  children,
+}: {
+  config: ThemeConfig;
+  children: ReactNode;
+}) {
+  const [draft, setDraft] = useState(config);
+  const css = themeConfigToCss(draft);
+  return (
+    <DraftContext.Provider value={[draft, setDraft]}>
+      {css && <style id={THEME_STYLE_ID} dangerouslySetInnerHTML={{ __html: css }} />}
+      {children}
+    </DraftContext.Provider>
+  );
+}
+
+export function AppearanceSettings({ config }: { config: ThemeConfig }) {
+  const [draft, setDraft] = useContext(DraftContext)!;
+  return (
+    <div className="grid gap-4">
+      <ThemeConfigurator value={draft} onChange={setDraft} />
+      <button onClick={() => setDraft(config)}>Undo changes</button>
+    </div>
+  );
+}
+```
+
+- The CSS comes only from allow-listed config values (`themeConfigToCss` runs the config through `parseThemeConfig`
+  first), which is why inner HTML is safe there.
+- The id is `THEME_STYLE_ID` (`"app-theme"`). React is the only writer of the tag, so the page repaints live while the
+  admin edits the draft.
+- To make a change permanent, copy the config (or its CSS with Copy CSS) into the app's repository and deploy. The
+  library saves nothing.
+- An app that cannot render the tag itself can call `applyThemeCss(themeConfigToCss(draft))` in an effect instead; it
+  keeps one `<style id>` in `<head>` and removes it for an empty string. It does nothing on the server, so the first
+  paint has no theme.
+- Pass a config read from a file or an API through `parseThemeConfig` first.
+
+Translated texts go in through `labels` and `colorLabels`:
+
+```tsx
+<ThemeConfigurator
+  value={draft}
+  onChange={setDraft}
+  labels={{ baseColor: t("Base colour"), theme: t("Theme"), reset: t("Reset") }}
+  colorLabels={{ zinc: t("Zinc"), blue: t("Blue") }}
+/>
+```
+
+## Props
+
+| Prop           | Type                                      | Default                             | Notes                                                                                                                                                                                       |
+| -------------- | ----------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`        | `ThemeConfig`                             | required                            | The config the panel shows.                                                                                                                                                                 |
+| `onChange`     | `(next: ThemeConfig) => void`             | required                            | Called with the whole next config, always valid. A new base colour moves a `theme` or `chartColor` it no longer offers to itself.                                                           |
+| `labels`       | `Partial<ThemeConfiguratorLabels>`        | `DEFAULT_THEME_CONFIGURATOR_LABELS` | Each key on its own; the defaults are below.                                                                                                                                                |
+| `colorLabels`  | `Partial<Record<ThemeColorName, string>>` | the palette titles                  | Colour names in the base colour, theme and chart colour selects ("Zinc", "Blue" …).                                                                                                         |
+| `fonts`        | `readonly ThemeFontName[]`                | none                                | The fonts the app loaded (see Fonts). The Font select shows only when this is given and not empty.                                                                                          |
+| `testIdPrefix` | `string`                                  | `"theme-configurator"`              | Every control gets `data-testid="<prefix>-<part>"`: `base-color`, `theme`, `chart-color`, `radius`, `menu-color`, `menu-appearance`, `menu-accent`, `font`, `shuffle`, `reset`, `copy-css`. |
+| `className`    | `string`                                  |                                     | Applied to the panel.                                                                                                                                                                       |
+
+### Labels
+
+| Key                 | Default           | Key               | Default       |
+| ------------------- | ----------------- | ----------------- | ------------- |
+| `baseColor`         | `Base colour`     | `menuSolid`       | `Solid`       |
+| `theme`             | `Theme`           | `menuTranslucent` | `Translucent` |
+| `chartColor`        | `Chart colour`    | `menuAccent`      | `Menu accent` |
+| `chartDefault`      | `Default`         | `menuSubtle`      | `Subtle`      |
+| `radius`            | `Radius`          | `menuBold`        | `Bold`        |
+| `radiusDefault`     | `Default`         | `font`            | `Font`        |
+| `radiusNone`        | `None`            | `fontDefault`     | `Default`     |
+| `radiusSmall`       | `Small`           | `fontSans`        | `Sans`        |
+| `radiusMedium`      | `Medium`          | `fontMono`        | `Mono`        |
+| `radiusLarge`       | `Large`           | `fontSerif`       | `Serif`       |
+| `menuColor`         | `Menu colour`     | `shuffle`         | `Shuffle`     |
+| `menuColorDefault`  | `Default`         | `reset`           | `Reset`       |
+| `menuColorInverted` | `Inverted`        | `copyCss`         | `Copy CSS`    |
+| `menuAppearance`    | `Menu appearance` | `copied`          | `Copied`      |
+
+Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tooltip.
+
+## The options
+
+- **Base colour**: the gray family (Neutral, Stone, Zinc, Mauve, Olive, Mist, Taupe).
+- **Theme**: the base colour itself or one of the 17 accents. Another base colour is never offered.
+- **Chart colour**: Default (the stylesheet's own chart colours), then the same list as Theme.
+- **Radius**: Default (the stylesheet's own), None, Small, Medium, Large.
+- **Menu colour** (Default or Inverted), **Menu appearance** (Solid or Translucent) and **Menu accent** (Subtle, or Bold
+  with the primary colour on hover): rules on the dropdown, context menu, menubar and select surfaces.
+- **Font**: Default (the app's own font), then the `fonts` the app passes, grouped Sans, Mono and Serif, each name
+  drawn in its own font. Font names are proper names and are not translated. See Fonts.
+- **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
+  copies `themeConfigToCss(value)` to paste into an app's own `globals.css` (disabled for the default config, which
+  needs no CSS).
+
+## Fonts
+
+The library ships no font files and loads nothing. The app loads each font it offers and declares it as the CSS
+variable `--font-<name>` on `<body>` or above, where `<name>` is the kebab-case name from `THEME_FONTS` (`inter`,
+`source-sans-3`, `eb-garamond` …; `themeFontVariable(name)` gives the variable). Then it passes the names as `fonts`.
+With Next.js and `next/font`:
+
+```tsx
+// app/fonts.ts
+import { Inter, Lora } from "next/font/google";
+
+const inter = Inter({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-inter",
+  display: "swap",
+  preload: false,
+});
+const lora = Lora({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-lora",
+  display: "swap",
+  preload: false,
+});
+
+export const fontClasses = `${inter.variable} ${lora.variable}`;
+```
+
+```tsx
+// app/layout.tsx: <body className={fontClasses}>
+
+<ThemeConfigurator
+  value={draft}
+  onChange={setDraft}
+  fonts={["inter", "lora"]}
+/>
+```
+
+A chosen font adds one unlayered rule after the colour and menu rules, for example for Inter:
+
+```css
+:root:root body {
+  --font-sans: var(--font-inter, "Inter"), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
+}
+```
+
+It beats a `next/font` variable class on `<body>`; text inherits the font and `font-sans` utilities read the
+overridden variable. If the variable is missing, the page falls back to a locally installed copy of the font, then to
+the category's system font (sans, mono or serif). `"default"` emits nothing.
+
+An app that passes no `fonts` (or an empty list) shows no Font select. A `value.font` that is not in `fonts` is still
+listed, so the select never shows a blank value.
+
+## Common mistakes
+
+- Expecting the panel to change the page. It only calls `onChange`; the app renders the draft with
+  `themeConfigToCss`.
+- Leaving an unsaved draft painted. When the admin discards or leaves the page, set the draft back to the app's
+  config.
+- Passing `fonts` for fonts the app did not load. Each name needs its `--font-<name>` variable declared, or the
+  option shows in the surrounding font (and the page uses only the local or system fallback).
+- Passing a config read from a file or an API straight in. Run it through `parseThemeConfig`, which fixes unknown values
+  and a theme or chart colour that does not fit the base colour.

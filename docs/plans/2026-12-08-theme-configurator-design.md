@@ -34,10 +34,12 @@ saved value and the CSS it produces are the same in both phases. Only where the 
 
 - shadcn's **Style** (Vega, Nova …) and **Icon library**: they change component markup and imports, so they cannot
   switch at run time.
-- **Fonts**: every font would have to ship with the app. A later addition.
+- **A heading font**: one body font only (see "Amendment 2026-12-09"); shadcn's separate Heading picker is a later
+  addition.
 - **Backend storage and tenant-wide effect.** v1 shows the theme only in the browser it was saved in.
 - **Per-user themes**, **custom brand colours** (a hex picker) and **lock buttons** per option.
-- **A preview gallery** like `/create`'s sample cards. The real app is the preview, plus a small sample card on the page.
+- **A preview gallery inside the library** like `/create`'s sample cards. The real app is the preview; core-web's page
+  adds a sample dashboard built from its own parts (see "Amendment 2026-12-09").
 - **Signed-out pages** (login, register, reset password) keep the default theme: the tenant is not known until the
   user signs in. Branding them comes with the backend step.
 
@@ -76,7 +78,9 @@ The person chose **A** on 2026-12-08.
 ## Decided by the person
 
 - Audience: **a tenant admin sets the tenant's brand**, not a per-user preference.
-- Options: the **live-capable set** above (no Style, Icon library or fonts).
+- Options: the **live-capable set** above (no Style or Icon library). On 2026-12-09, after trying the page, the person
+  added a **body font** option with shadcn's 26 fonts (body font only, no heading font) and asked for a **sample
+  dashboard** on the page (stat cards, charts, the core table, a small form) instead of the small sample card.
 - Preview: **apply to the real app**, not a separate gallery.
 - Where: the configurator lives in **this library**; core-web gets the page.
 - Storage: **`localStorage` for now**.
@@ -104,7 +108,7 @@ be the base colour or an accent; another base gray is invalid (as on shadcn).
 | Module | What |
 |---|---|
 | `lib/theme` | `ThemeConfig`, `DEFAULT_THEME_CONFIG`, the option lists (`BASE_COLORS`, `THEME_COLORS`, `RADII`, …), `parseThemeConfig`, `themeConfigToCss(config): string`, `randomThemeConfig()`. No React, server-safe. |
-| `lib/theme-palettes` (or inside `lib/theme`) | The palette data: light and dark variables for the 7 base colours and 18 accents, copied from shadcn's `apps/v4/registry/themes.ts` at commit `c666d3cf934de461faf5ebfb24717cf06ab3bbd5` (MIT), with the source and licence in a header comment. Never typed from memory. |
+| `lib/theme-palettes` (or inside `lib/theme`) | The palette data: light and dark variables for the 7 base colours and 17 accents, copied from shadcn's `apps/v4/registry/themes.ts` at commit `c666d3cf934de461faf5ebfb24717cf06ab3bbd5` (MIT), with the source and licence in a header comment. Never typed from memory. |
 | `custom/theme-configurator` | `<ThemeConfigurator value onChange labels? />`: the panel. Controlled: it never stores anything. Built from the library's primitives, with colour swatches next to each name. |
 | `lib/theme` | `applyThemeCss(css, id = "app-theme")`: writes the CSS into one `<style id>` in `<head>` (creates it if missing, removes it for `""`); `toStoredTheme` and `parseStoredTheme`: the stored `{ version, config, css }` shape, shared by the writer and the script; `themeBootScript(storageKey)`: the inline pre-paint script's source (see below). |
 
@@ -120,8 +124,11 @@ be the base colour or an accent; another base gray is invalid (as on shadcn).
 - Menu colour, appearance and accent are rules on the menu surfaces, found by their `data-slot` attributes
   (`dropdown-menu-content`, `dropdown-menu-sub-content`, `select-content`, and the other popover-style surfaces the
   library has):
-  - Inverted: the surface gets the other mode's `--popover`, `--popover-foreground`, `--accent`,
-    `--accent-foreground`, `--muted-foreground` and `--border`.
+  - Inverted: the surface gets the other mode's whole colour palette (every colour variable except `--sidebar*`,
+    `--chart-*` and `--radius`), so text, labels and highlights inside the menu stay readable. *Amendment (Part B
+    review):* this replaces the original list of six (`--popover`, `--popover-foreground`, `--accent`,
+    `--accent-foreground`, `--muted-foreground`, `--border`), which left command lists, labels, avatar initials,
+    destructive items and Bold's highlight in the page's mode.
   - Translucent: a see-through `--popover` background (`color-mix`) with a backdrop blur.
   - Bold: `--accent` and `--accent-foreground` on the surface point at `--primary` and `--primary-foreground`.
 - Output: one `:root{…}` block, one `.dark{…}` block, then the menu rules. Stable order, so tests can snapshot it.
@@ -212,6 +219,49 @@ The config moves to a tenant setting. `(main)/layout.tsx` reads it on the server
 `<style id="app-theme">{themeConfigToCss(config)}</style>` directly; the inline script and the `localStorage` code
 go away; Save calls a server action. The library modules do not change.
 
+## Amendment 2026-12-09: body font and sample dashboard
+
+The person tried the page and asked for a font option and a richer sample. Choices made with them: shadcn's 26 fonts,
+body font only, a dashboard of real parts.
+
+**Fonts (library).**
+
+- `ThemeConfig` gains `font: "default" | ThemeFontName`. `"default"` is the app's own font and emits nothing, so
+  `themeConfigToCss(DEFAULT_THEME_CONFIG) === ""` still holds. A stored config without `font` parses to `"default"`,
+  so `version` stays 1.
+- `THEME_FONTS` lists shadcn `/create`'s fonts in its order, each `{ name, label, category }`:
+  - sans: Geist, Inter, Noto Sans, Nunito Sans, Figtree, Roboto, Raleway, DM Sans, Public Sans, Outfit, Oxanium,
+    Manrope, Space Grotesk, Montserrat, IBM Plex Sans, Source Sans 3, Instrument Sans;
+  - mono: Geist Mono, JetBrains Mono;
+  - serif: Noto Serif, Roboto Slab, Merriweather, Lora, Playfair Display, EB Garamond, Instrument Serif.
+  The `name` is the label in kebab case (`source-sans-3`, `eb-garamond`).
+- **The library ships no font files.** The app loads each font it offers and declares it as the CSS variable
+  `--font-<name>` on `<body>` or above (with Next.js: `next/font` with `variable: "--font-<name>"`).
+- A chosen font emits one rule, unlayered like the rest:
+  `:root:root body{--font-sans:var(--font-<name>,"<label>"),<category fallback>;font-family:var(--font-sans)}`.
+  The selector beats a `next/font` variable class on `<body>`; text inherits the font, and `font-sans` utilities read
+  the overridden variable. Fallbacks: sans `ui-sans-serif, system-ui, sans-serif`; mono `ui-monospace, SFMono-Regular,
+  Menlo, Monaco, Consolas, monospace`; serif `ui-serif, Georgia, Cambria, "Times New Roman", Times, serif`. If the app
+  did not load the font, the page falls back to a locally installed copy, then the category's system font.
+- `ThemeConfigurator` takes `fonts?: readonly ThemeFontName[]`, the fonts the app loaded. The Font select shows only
+  when it is given: "Default" first, then the fonts grouped Sans, Mono, Serif, each name drawn in its own font. An app
+  that loads no fonts sees no font option. Its labels (`font`, `fontDefault`, `fontSans`, `fontMono`, `fontSerif`) are
+  props with English defaults; font names are proper names and are not translated.
+- `randomThemeConfig` always draws `font: "default"`; the panel's Shuffle keeps the chosen font. Reset goes back to
+  `"default"`.
+
+**Fonts (core-web).** One module declares the 26 fonts with `next/font/google` (`subsets: ["latin", "latin-ext"]` for
+Turkish, `display: "swap"`, `preload: false`, a `weight` list only for fonts that are not variable); Geist reuses the
+local `GeistVariable.woff2` the app already ships. Their variable classes go on `<body>`. `next/font/google` downloads
+the files at build time and serves them from the app, so browsers never contact Google; the build needs to reach Google
+Fonts. A browser downloads only the font in use.
+
+**Sample dashboard (core-web).** The Appearance page's preview column shows three stat cards, an area chart and a
+chart that uses all five chart colours (the library's chart cards, series coloured `var(--chart-1)` … `var(--chart-5)`),
+the core table with five sample rows, status badges and a row menu, and a small form (input, select, switch, buttons).
+Sample data only; every label is a text in `en` and `tr`. Save and Discard sit in the page header, so they stay in
+view however tall the preview grows.
+
 ## Tests and checks
 
 - Library (Jest): `parseThemeConfig` (valid, partial, garbage, a base gray as theme); `themeConfigToCss` (the default
@@ -243,3 +293,44 @@ go away; Save calls a server action. The library modules do not change.
 - The exact list of menu surfaces that get the menu rules, read from the library's components.
 - How the panel takes its `data-testid`s (a prefix prop, so core-web's ESLint rule is satisfied).
 - Whether the palette data is one module or two.
+
+## Amendment 2026-12-09: one theme per app, kept in the repository
+
+Supersedes the storage parts above (`localStorage`, the per-tenant key, the pre-paint script and "Later: the backend
+step"). The person decided this after trying the page.
+
+**Intent.** Each app made from core-web has one theme, chosen by its team and shipped with every deploy. No tenant or
+host variants, no backend, and nothing saved while the app runs. It must survive deployments without anyone redoing it.
+
+**Approaches.** The app is a Docker image that is rebuilt and replaced on every deploy, so the theme has to live outside
+what the running app writes.
+
+| Approach | Trade-off |
+|---|---|
+| File on a Coolify persistent volume, written by Save | Changes apply without a deploy, but needs a volume and a variable per environment, and only fits one container. |
+| `APP_THEME` variable in Coolify | No commit, but not in git and set once per environment. |
+| **`theme.config.ts` in the repository** (chosen) | Reviewed in PRs, nothing to set up; each change needs a commit and a deploy. |
+
+**Design.**
+
+- core-web `apps/web/src/theme.config.ts` exports `themeConfig: ThemeConfig`. In the template it is
+  `DEFAULT_THEME_CONFIG`, so the template keeps the stock look; each product repo edits its own copy.
+- The root layout `apps/web/src/app/[lang]/layout.tsx` wraps the app in `BrandThemeProvider config={themeConfig}`, a
+  client provider that renders `<style id="app-theme">` with `themeConfigToCss` of its draft. The server renders it
+  too, so every user gets the theme in the first paint, signed-out pages included, with no script.
+- Management › Appearance becomes a designer. Its draft lives in that provider and starts from `themeConfig`, so the
+  app repaints live and React stays the only writer of the tag. "Copy config" copies the whole `theme.config.ts` file text to paste over that file; "Undo changes"
+  returns to the app's theme (the panel's own Reset still means the stock theme); leaving the page does the same. The page states where the theme lives. The side-panel layout
+  stays. The permission stays `SettingManagement.TimeZone` for now.
+- core-web drops the `localStorage` provider state, `brand-theme-key.ts`, `brand-theme-script.tsx` and the boot script
+  in `(main)/layout.tsx`.
+- Library (PR 2, not opened yet): drop `StoredTheme`, `toStoredTheme`, `parseStoredTheme` and `themeBootScript` with
+  their tests and docs. Nothing uses them, and once 0.6.0 is published, removing them would be a breaking change. Keep
+  `themeConfigToCss`, `parseThemeConfig`, `THEME_STYLE_ID` and `applyThemeCss` (for apps that cannot render the tag
+  themselves); the docs show the server-rendered pattern.
+
+**Non-goals.** Per-tenant themes; changing the theme without a deploy.
+
+**Checks.** core-web: the committed config parses to itself; the copied file text has the expected form and
+round-trips. Browser: the committed theme shows on the login page and signed in, with no flash; the designer previews,
+copies and resets.
