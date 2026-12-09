@@ -23,6 +23,7 @@ import { Platform, Pressable, View } from "react-native";
 import { Button } from "../primitives/button";
 import { Input } from "../primitives/input";
 import { Text } from "../primitives/text";
+import { loadPickerModule } from "./picker-module";
 
 export type DateTimePickerEvent = {
   type: "set" | "dismissed" | "neutralButtonPressed";
@@ -39,21 +40,9 @@ type DateTimePickerProps = {
 
 type PickerComponent = ComponentType<DateTimePickerProps>;
 
-/**
- * The optional peer, or null. Expo's Metro config allows an optional
- * `require` inside a `try` block (`allowOptionalDependencies`), so a missing
- * module is a runtime null here, not a bundling error.
- */
+/** The optional peer, or null (a missing module is a runtime null, see picker-module.ts). */
 export function loadDateTimePicker(): PickerComponent | null {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const mod = require("@react-native-community/datetimepicker") as {
-      default?: PickerComponent;
-    };
-    return mod.default ?? null;
-  } catch {
-    return null;
-  }
+  return (loadPickerModule()?.default as PickerComponent | undefined) ?? null;
 }
 
 const CALENDAR_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;

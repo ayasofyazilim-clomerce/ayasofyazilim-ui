@@ -14,14 +14,11 @@ import {
 import { loadDateTimePicker } from "../src/schema-form/widgets/date";
 
 // The workspace installs the picker (a devDependency, for the package's own
-// checks), so this file makes it absent: the widget must not depend on it.
-jest.mock(
-  "@react-native-community/datetimepicker",
-  () => {
-    throw new Error("Cannot find module '@react-native-community/datetimepicker'");
-  },
-  { virtual: true }
-);
+// checks), so this file makes it absent by replacing the one module that
+// requires it, by path: the widget must not depend on the picker being there.
+jest.mock("../src/schema-form/widgets/picker-module", () => ({
+  loadPickerModule: () => null,
+}));
 
 const settle = () =>
   act(async () => {

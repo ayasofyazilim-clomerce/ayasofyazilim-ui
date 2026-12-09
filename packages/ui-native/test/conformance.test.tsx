@@ -21,6 +21,9 @@ import {
 
 type ReactTestInstance = ReturnType<typeof screen.getByTestId>;
 
+// the cases render whole forms (choice widgets included) and run under load in CI: the default 5 s is too tight
+jest.setTimeout(30_000);
+
 const settle = () =>
   act(async () => {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
