@@ -105,7 +105,11 @@ async function run(c: ConformanceCase, withCore: boolean) {
   await settle();
 
   for (const step of c.steps ?? []) {
-    fireEvent.changeText(screen.getByTestId(step.id), step.text);
+    if (step.type === "input") {
+      fireEvent.changeText(screen.getByTestId(step.id), step.text);
+    } else {
+      fireEvent.press(screen.getByTestId(step.id));
+    }
     await settle();
   }
 
