@@ -293,3 +293,44 @@ view however tall the preview grows.
 - The exact list of menu surfaces that get the menu rules, read from the library's components.
 - How the panel takes its `data-testid`s (a prefix prop, so core-web's ESLint rule is satisfied).
 - Whether the palette data is one module or two.
+
+## Amendment 2026-12-09: one theme per app, kept in the repository
+
+Supersedes the storage parts above (`localStorage`, the per-tenant key, the pre-paint script and "Later: the backend
+step"). The person decided this after trying the page.
+
+**Intent.** Each app made from core-web has one theme, chosen by its team and shipped with every deploy. No tenant or
+host variants, no backend, and nothing saved while the app runs. It must survive deployments without anyone redoing it.
+
+**Approaches.** The app is a Docker image that is rebuilt and replaced on every deploy, so the theme has to live outside
+what the running app writes.
+
+| Approach | Trade-off |
+|---|---|
+| File on a Coolify persistent volume, written by Save | Changes apply without a deploy, but needs a volume and a variable per environment, and only fits one container. |
+| `APP_THEME` variable in Coolify | No commit, but not in git and set once per environment. |
+| **`theme.config.ts` in the repository** (chosen) | Reviewed in PRs, nothing to set up; each change needs a commit and a deploy. |
+
+**Design.**
+
+- core-web `apps/web/src/theme.config.ts` exports `themeConfig: ThemeConfig`. In the template it is
+  `DEFAULT_THEME_CONFIG`, so the template keeps the stock look; each product repo edits its own copy.
+- The root layout `apps/web/src/app/[lang]/layout.tsx` wraps the app in `BrandThemeProvider config={themeConfig}`, a
+  client provider that renders `<style id="app-theme">` with `themeConfigToCss` of its draft. The server renders it
+  too, so every user gets the theme in the first paint, signed-out pages included, with no script.
+- Management › Appearance becomes a designer. Its draft lives in that provider and starts from `themeConfig`, so the
+  app repaints live and React stays the only writer of the tag. "Copy config" copies the whole `theme.config.ts` file text to paste over that file; "Undo changes"
+  returns to the app's theme (the panel's own Reset still means the stock theme); leaving the page does the same. The page states where the theme lives. The side-panel layout
+  stays. The permission stays `SettingManagement.TimeZone` for now.
+- core-web drops the `localStorage` provider state, `brand-theme-key.ts`, `brand-theme-script.tsx` and the boot script
+  in `(main)/layout.tsx`.
+- Library (PR 2, not opened yet): drop `StoredTheme`, `toStoredTheme`, `parseStoredTheme` and `themeBootScript` with
+  their tests and docs. Nothing uses them, and once 0.6.0 is published, removing them would be a breaking change. Keep
+  `themeConfigToCss`, `parseThemeConfig`, `THEME_STYLE_ID` and `applyThemeCss` (for apps that cannot render the tag
+  themselves); the docs show the server-rendered pattern.
+
+**Non-goals.** Per-tenant themes; changing the theme without a deploy.
+
+**Checks.** core-web: the committed config parses to itself; the copied file text has the expected form and
+round-trips. Browser: the committed theme shows on the login page and signed in, with no flash; the designer previews,
+copies and resets.

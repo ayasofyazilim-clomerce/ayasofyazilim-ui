@@ -17,6 +17,18 @@ fixed colours or radii move to theme tokens first. core-web stores `{ version, c
 **Spec:** [`docs/plans/2026-12-08-theme-configurator-design.md`](2026-12-08-theme-configurator-design.md). Read it
 before any task.
 
+**Amended 2026-12-09:** core-web keeps one theme per app in a committed `theme.config.ts` (the design's last
+amendment). Order from here: B8 → C7 → B6 (with the refreshed PR 2 text) → C1 → C2 → C5. C3's storage key, provider
+state and pre-paint script are replaced by C7.
+
+Review focus for B8 and C7 (not covered by unit tests; check in review or the browser):
+- Server and client render the same `<style>`: no hydration warning on any page.
+- A hand-edited `theme.config.ts` with a value that does not fit (a theme colour the base does not offer): CI fails on
+  the parse test, and the provider still renders the parsed, fixed theme.
+- Leaving the designer mid-edit, by link or browser back: the committed theme is back.
+- Signed-out pages (login, register): the theme is in their server HTML.
+- No clipboard (an `http` host that is not localhost): Copy config shows the failure toast instead of throwing.
+
 **Three parts, one PR each:**
 
 | Part | Repository, branch | Ends with |
@@ -521,7 +533,36 @@ Spec: the design's "Amendment 2026-12-09", **Fonts (library)**.
 - [ ] **Step 4: Run** the three test files, then the library checks. Expected: green.
 - [ ] **Step 5: Commit** `feat(theme-configurator): add a body font option`.
 
+### Task B8: Drop the stored-theme and pre-paint helpers (added 2026-12-09, runs before B6)
+
+Spec: the design's "Amendment 2026-12-09: one theme per app", **Library** bullet.
+
+**Files:**
+- Modify: `src/lib/theme.ts` (delete `StoredTheme`, `toStoredTheme`, `parseStoredTheme`, `themeBootScript`; keep
+  `applyThemeCss` and `THEME_STYLE_ID`), `src/test/theme-apply.test.ts` (delete the `stored theme` and
+  `themeBootScript` describes; keep `applyThemeCss`), `src/custom/theme-configurator/index.tsx` (the doc comment at
+  ~298 that says the app saves with `toStoredTheme`), `docs/components/theme-configurator.md`
+
+**Interfaces:**
+- Produces: `lib/theme` without the four names. Nothing else in the library imports them.
+
+- [ ] **Step 1: Remove** the four exports and their tests.
+- [ ] **Step 2: Docs.** In `docs/components/theme-configurator.md`, replace the storage and pre-paint parts (the
+  usage example, the stored-theme section, the pre-paint section, the two "common mistakes" about storing) with the
+  server-rendered pattern: the app keeps a `ThemeConfig` (for example in a committed file), a client provider holds
+  the draft and renders `<style id={THEME_STYLE_ID}>` with `themeConfigToCss(draft)` (the server renders it too, so
+  the theme is in the first paint), and the panel edits that draft. Mention `applyThemeCss` for apps that cannot render
+  the tag. Keep the rest of the page.
+- [ ] **Step 3: Run** `git grep -n -E "StoredTheme|toStoredTheme|parseStoredTheme|themeBootScript" -- src docs/components README.md CHANGELOG.md`.
+  Expected: no output.
+- [ ] **Step 4: Run** the library checks (Global constraints). Expected: green; the test count drops by the removed
+  tests only.
+- [ ] **Step 5: Commit** `refactor(theme): drop the stored-theme and pre-paint helpers`.
+
 ### Task B6: Check, open PR 2
+
+> Amended 2026-12-09: before opening, refresh the PR 2 text for B8 and C7 (no stored theme or pre-paint script; the
+> real flow is C7's), re-run the checks for the new counts, and get the person's OK on the exact text.
 
 - [ ] **Step 1:** run the library checks. Expected: all green, including `theme-fixed-colours` (the panel's swatches
   use inline styles from palette data, not palette classes).
@@ -679,19 +720,86 @@ Spec: the design's "Amendment 2026-12-09", **Fonts (core-web)** and **Sample das
   `pnpm build`. Expected: green, or name the check that cannot run and why.
 - [ ] **Step 7: Commit** `feat(appearance): add the font option and a sample dashboard`.
 
+### Task C7: One theme per app in `theme.config.ts` (added 2026-12-09, runs before C5)
+
+Spec: the design's "Amendment 2026-12-09: one theme per app".
+
+**Files** (all under `apps/web/`):
+- Create: `src/theme.config.ts`,
+  `src/app/[lang]/(main)/(core)/management/appearance/_components/theme-config-file.ts`,
+  `test/theme-config.test.ts`
+- Modify: `src/providers/brand-theme.tsx`, `src/app/[lang]/layout.tsx`, `src/app/[lang]/(main)/layout.tsx`,
+  `…/appearance/_components/appearance-form.tsx`, `src/language-data/core/Default/resources/{en,tr}.json`,
+  `test/appearance.test.ts`
+- Delete: `src/providers/brand-theme-key.ts`, `src/providers/brand-theme-script.tsx`, `test/brand-theme-key.test.ts`
+
+**Interfaces:**
+- Consumes: library `ThemeConfig`, `DEFAULT_THEME_CONFIG`, `parseThemeConfig`, `themeConfigToCss`, `THEME_STYLE_ID`
+  (all in the pinned tarball already).
+- Produces:
+  - `theme.config.ts`: `export const themeConfig: ThemeConfig`, an object literal with all nine keys in `ThemeConfig`
+    order, holding `DEFAULT_THEME_CONFIG`'s values, under a doc comment saying it is rendered into every page and
+    changed by pasting from Management › Appearance › Copy config.
+  - `themeConfigFile(config: ThemeConfig): string`: the full text of `theme.config.ts` for `parseThemeConfig(config)`:
+    the same import and doc comment, then `export const themeConfig: ThemeConfig = {`, one `  key: value,` line per
+    key in `ThemeConfig` order (`version: 1,`; strings with `JSON.stringify`), `};` and a final newline. Prettier
+    leaves it unchanged.
+  - `BrandThemeProvider({ config, children })` (client): draft state starting from `parseThemeConfig(config)`; renders
+    `<style id={THEME_STYLE_ID} dangerouslySetInnerHTML={{ __html: css }} />` before `children` when `css` (from
+    `themeConfigToCss(draft)`) is non-empty. The CSS comes only from allow-listed values, which is why the inner HTML
+    is safe; say so in a comment. `useBrandTheme()` gives `{ draft, setDraft, reset, isDirty }`; `isDirty` is
+    `themeConfigToCss(draft) !== themeConfigToCss(config)`.
+
+- [ ] **Step 1: Write the failing tests.**
+  - `theme-config.test.ts`: `parseThemeConfig(themeConfig)` equals `themeConfig`; `themeConfigFile` of
+    `{ version: 1, baseColor: "mauve", theme: "blue", chartColor: "fuchsia", radius: "small", menuColor: "inverted",
+    menuAppearance: "translucent", menuAccent: "bold", font: "figtree" }` equals the exact expected text (write it out
+    in the test); `themeConfigFile` of a config with an unknown value writes the parsed (fixed) value.
+  - `appearance.test.ts`: the page texts are `Title`, `Description`, `ConfigNote`, `CopyConfig`, `Copied`,
+    `CopyFailed`, `UndoChanges`, `TogglePanel` in `en` and `tr`; `Save`, `Saved`, `Discard` and `LocalNote` are gone
+    from both.
+- [ ] **Step 2: Run** `pnpm --filter web test`. Expected: FAIL.
+- [ ] **Step 3: Theme file and provider.** Create `theme.config.ts` and `theme-config-file.ts`; rewrite
+  `brand-theme.tsx` per Interfaces (no `localStorage`, no `applyThemeCss`). In `[lang]/layout.tsx` wrap the body's
+  content (outside the `Suspense`) in `<BrandThemeProvider config={themeConfig}>`. In `(main)/layout.tsx` remove the
+  boot script, the provider and the key. Delete the key and script files and the key test.
+- [ ] **Step 4: Page.** In `appearance-form.tsx`: the draft comes from `useBrandTheme()`; leaving the page calls
+  `reset()` (keep the ref pattern). Header buttons: the panel toggle; **Copy config**
+  (`data-testid="appearance-copy-config"`, primary, always enabled) writes `themeConfigFile(draft)` with
+  `navigator.clipboard.writeText`, then `toast.success(Appearance.Copied)`, or `toast.error(Appearance.CopyFailed)` if
+  it rejects or the clipboard is missing; **Undo changes** (`data-testid="appearance-undo"`, outline, disabled unless
+  `isDirty`) calls `reset()`. The note under the description is `Appearance.ConfigNote`.
+- [ ] **Step 5: Texts** in `Default` `en` / `tr`, replacing `LocalNote`, `Save`, `Saved`, `Discard`:
+  - `Appearance.Description`: "Choose the colours, corners, menu style and font for this app." / "Bu uygulamanın
+    renklerini, köşelerini, menü stilini ve yazı tipini seçin."
+  - `Appearance.ConfigNote`: "The app's theme lives in apps/web/src/theme.config.ts. Copy the config, paste it over
+    that file and deploy." / "Uygulamanın teması apps/web/src/theme.config.ts dosyasındadır. Yapılandırmayı
+    kopyalayın, bu dosyanın yerine yapıştırın ve yayınlayın."
+  - `Appearance.CopyConfig`: "Copy config" / "Yapılandırmayı kopyala"
+  - `Appearance.Copied`: "Config copied" / "Yapılandırma kopyalandı"
+  - `Appearance.CopyFailed`: "Couldn't copy the config" / "Yapılandırma kopyalanamadı"
+  - `Appearance.UndoChanges`: "Undo changes" / "Değişiklikleri geri al"
+- [ ] **Step 6: Run** `pnpm --filter web test`, `pnpm lint`, `pnpm --filter web run init`, `pnpm type-check`,
+  `pnpm build`. Expected: green, or name the check that cannot run and why.
+- [ ] **Step 7: Browser** (controller, in the person's signed-in tab; never sign out). With `theme.config.ts`
+  temporarily set to a sample theme (not committed): the server HTML of a signed-in page and of `/en/login` fetched
+  with `credentials: "omit"` both contain `<style id="app-theme">`; no hydration warning in the console; the designer
+  previews, Copy config puts the expected text on the clipboard, Undo changes and leaving the page bring the file's
+  theme back. Then restore the default file.
+- [ ] **Step 8: Commit** `feat(appearance): keep one theme per app in theme.config.ts`.
+
 ### Task C5: Real flow, open the core-web PR
 
 - [ ] **Step 1:** `pnpm dev`. The person signs in; you check, with screenshots:
-  - as a **tenant** admin (not the host), Management › Appearance opens (with `SettingManagement.TimeZone` granted to
+  - as an admin, Management › Appearance opens (with `SettingManagement.TimeZone` granted to
     that tenant's admin role); picking Zinc, Blue, Large changes the sidebar, header, page and menus
     at once, in light and dark;
-  - Save, reload: no flash of the default theme; no React warning about the `<script>` in the console;
-  - change something, open another page without saving: the saved theme is back;
+  - reload: the committed theme is in the server HTML (no flash); change something and open another page without
+    copying: the committed theme is back (amended 2026-12-09);
   - fonts: every `--font-<name>` from `THEME_FONTS` is non-empty on `getComputedStyle(document.body)`; picking a font
     changes the computed `font-family` of body text, an element with its own `font-sans` class, an `input` and an
     open (portaled) menu, and the value names next/font's self-hosted family, not the bare font name; the sample
     dashboard's charts follow Chart colour;
   - `tr`: every label is Turkish except colour names;
   - a user without `SettingManagement.TimeZone`: no menu entry, and the URL goes to `/[lang]/unauthorized`;
-  - a second tenant (or the host) in the same browser: default theme.
 - [ ] **Step 2:** open the PR with the screenshots and what could not be checked.
