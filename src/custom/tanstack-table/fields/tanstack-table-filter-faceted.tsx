@@ -116,9 +116,11 @@ export function TanstackTableFacetedFilter<TData, TValue>({
                   >
                     <div
                       className={cn(
-                        "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary",
+                        // On the highlighted row the box takes the row's colours: with the bold menu accent the row is
+                        // `primary`, and a `primary` box would vanish into it.
+                        "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary in-data-[selected=true]:border-accent-foreground",
                         isSelected
-                          ? "bg-primary text-primary-foreground"
+                          ? "bg-primary text-primary-foreground in-data-[selected=true]:bg-accent-foreground in-data-[selected=true]:text-accent"
                           : "opacity-50 [&_svg]:invisible"
                       )}
                     >

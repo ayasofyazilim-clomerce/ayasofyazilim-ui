@@ -6,6 +6,7 @@ import { Combobox } from "../custom/combobox";
 import { CountrySelector } from "../custom/country-selector";
 import { MultiSelect } from "../custom/multi-select";
 import { Selectable } from "../custom/selectable";
+import { TanstackTableFacetedFilter } from "../custom/tanstack-table/fields/tanstack-table-filter-faceted";
 import { COMBOBOX_SURFACE } from "../lib/theme";
 
 /**
@@ -114,5 +115,63 @@ describe("COMBOBOX_SURFACE", () => {
 
     expect(popover().matches(COMBOBOX_SURFACE)).toBe(false);
     expect(document.querySelectorAll(COMBOBOX_COMMAND)).toHaveLength(0);
+  });
+});
+
+/**
+ * With the bold menu accent a highlighted row is `primary`, the colour of the option check boxes, so a box on that row
+ * vanished. On the highlighted row (`data-selected="true"`, set by cmdk) the box now takes the row's colours.
+ */
+describe("option check boxes on a highlighted row", () => {
+  const boxes = () =>
+    [...popover().querySelectorAll('[data-slot="command-item"]')]
+      .map((item) => item.querySelector("svg")?.parentElement)
+      .filter((box): box is HTMLElement => !!box?.className.includes("border"));
+
+  function expectHighlightColours(checked: boolean[]) {
+    const found = boxes();
+    expect(found.map((box) => box.className.includes("bg-primary"))).toEqual(
+      checked,
+    );
+    for (const box of found) {
+      expect(box).toHaveClass(
+        "border-primary",
+        "in-data-[selected=true]:border-accent-foreground",
+      );
+      if (box.classList.contains("bg-primary")) {
+        expect(box).toHaveClass(
+          "in-data-[selected=true]:bg-accent-foreground",
+          "in-data-[selected=true]:text-accent",
+        );
+      }
+    }
+  }
+
+  it("follow the row in MultiSelect", async () => {
+    render(
+      <MultiSelect
+        options={items.map(({ id, name }) => ({ value: id, label: name }))}
+        defaultValue={["2"]}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button"));
+
+    // "(Select all)", then One and Two.
+    expectHighlightColours([false, false, true]);
+  });
+
+  it("follow the row in the faceted table filter", async () => {
+    render(
+      <TanstackTableFacetedFilter
+        accessorKey="status"
+        title="Status"
+        options={items.map(({ id, name }) => ({ value: id, label: name }))}
+        params={new URLSearchParams("status=1")}
+        onFilter={() => {}}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Status/ }));
+
+    expectHighlightColours([true, false]);
   });
 });
