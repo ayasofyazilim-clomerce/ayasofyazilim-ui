@@ -122,7 +122,10 @@ Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tool
 - **Chart colour**: Default (the stylesheet's own chart colours), then the same list as Theme.
 - **Radius**: Default (the stylesheet's own), None, Small, Medium, Large.
 - **Menu colour** (Default or Inverted), **Menu appearance** (Solid or Translucent) and **Menu accent** (Subtle, or Bold
-  with the primary colour on hover): rules on the dropdown, context menu, menubar and select surfaces.
+  with the primary colour on hover): rules on the dropdown, context menu, menubar and select surfaces, and on the
+  comboboxes built from Popover + Command (`COMBOBOX_SURFACE`: a popover that holds a Command list, such as `Combobox`,
+  `AsyncSelect`, `MultiSelect`, `Selectable`, `CountrySelector` and the table filters). A plain popover (a date picker,
+  an info popover) keeps the stylesheet's look.
 - **Font**: Default (the app's own font), then the `fonts` the app passes, grouped Sans, Mono and Serif, each name
   drawn in its own font. Font names are proper names and are not translated. See Fonts.
 - **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
