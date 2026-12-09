@@ -3,7 +3,7 @@
 Parent plan: [2026-12-03-schema-form-react-native.md](2026-12-03-schema-form-react-native.md) (step 3, "the native
 registry"). Research: [the research note](../research/2026-12-03-schema-form-react-native.md) and the findings below.
 
-Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a done (see "3a results"); 3b–3d not started.
+Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a done (see "3a results"); 3b done (see "3b results"); 3c–3d not started.
 
 Decided before this plan: the native package lives **in this repository** as a third workspace package (D1 revised on
 2026-12-07, for the same reason as D2: a package in another repository would need a GitHub Packages token to install
@@ -104,6 +104,29 @@ then `chore(release)` for `ui-native` 0.1.0.
 | Labels passed in (`translateString`) | on the device and in a test; RJSF reads `translateString` at mount (its `deepEquals` treats functions as equal), so switching language needs a new `key` |
 | Dist check | fails a build whose JSX does not go through `nativewind/jsx-runtime` (checked by removing the setting) |
 | Gaps | in dark mode the placeholder (`placeholderClassName` does not colour it) and the off track of the `switch` widget are unreadable: fixed with the input and switch primitives in 3b |
+
+## 3b approach (2026-12-08)
+
+| Question | Finding (installed: NativeWind 4.2.7, react-native-css-interop 0.2.7, `@rn-primitives/*` 1.5.2, Expo SDK 54) | Choice |
+|---|---|---|
+| Why the dark placeholder stayed unreadable | css-interop 0.2.7 registers `TextInput` with `className` only; `placeholderClassName` is dropped (the NativeWind docs still list it). NativeWind's `placeholder:` variant moves `color` to `placeholderTextColor` | `placeholder:text-muted-foreground` in the input's `className`, as React Native Reusables' `Input` does on native |
+| Why the `switch` off track was invisible | React Native's `Switch` draws the system track, which ignores the app's tokens | the Reusables `Switch` on `@rn-primitives/switch`: off track `bg-input`, thumb `bg-foreground` in dark |
+| Which primitives | `@rn-primitives` has no input or button; Reusables' `Input`, `Textarea`, `Button`, `Text` are plain React Native components with classes; `Label` and `Switch` sit on `@rn-primitives/label` and `/switch` | Reusables "new-york" source adapted into `src/schema-form/primitives/` (MIT, credited in `LICENSE`); `@rn-primitives/label` and `/switch` `^1.5.0` as peers (apps on the stack have them); `clsx`, `tailwind-merge`, `class-variance-authority` as dependencies (the plan's list) |
+| How to test a colour | `react-native-css-interop/test` registers compiled CSS in Jest; Jest's Babel needs `jsxImportSource: "nativewind"` like an app | a test compiles Tailwind with the Reusables tokens and checks `placeholderTextColor` and the track colour, light and dark |
+| Templates | RJSF 6.11's item toolbar is `ArrayFieldItemButtonsTemplate` (move up / down, copy, remove) | native toolbar of outline buttons; an error list when an app turns `showErrorList` on |
+
+Out of 3b: the choice widgets keep their 3a look (3c); `checkbox` uses the same `Switch` primitive until 3c gives it a checkbox.
+
+## 3b results (2026-12-08)
+
+| Check | Result |
+|---|---|
+| Conformance cases, web / native | 16/16 / 32/32 |
+| Native tests | 50: conformance 32, labels 2, widgets 12 (keyboards, label links, toolbar, error list, switch), colours 4 |
+| Colour tests (placeholder, switch track; light and dark, from the tokens) | fail on the 3a theme, pass now |
+| Android phone (Android 13), packed tarballs | placeholders and the off switch readable in dark; light and dark switch at runtime; labels passed in on every button and the error list; move down keeps values; email keyboard |
+| Found on the way | jest-expo never read the package's `babel.config.cjs` (it looks for `babel.config.js`); RJSF's reorder handler blurs `event.currentTarget`, so the stand-in event has one |
+| Not checked | the tablet, iOS |
 
 ## Verification (every PR)
 

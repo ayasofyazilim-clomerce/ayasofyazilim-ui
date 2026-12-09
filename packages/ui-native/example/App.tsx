@@ -21,6 +21,9 @@ const schema: RJSFSchema = {
   properties: {
     name: { type: "string", title: "Name", minLength: 2 },
     email: { type: "string", title: "Email", format: "email" },
+    password: { type: "string", title: "Password" },
+    age: { type: "integer", title: "Age" },
+    notes: { type: "string", title: "Notes" },
     plan: { type: "string", title: "Plan", enum: ["free", "pro", "team"] },
     newsletter: { type: "boolean", title: "Newsletter" },
     contacts: {
@@ -36,15 +39,26 @@ const schema: RJSFSchema = {
 
 const uiSchema = {
   name: { "ui:placeholder": "Jane Doe" },
+  email: { "ui:placeholder": "jane@example.com" },
+  password: { "ui:widget": "password" },
+  age: { "ui:widget": "updown" },
+  notes: { "ui:widget": "textarea", "ui:placeholder": "Anything else" },
   plan: { "ui:enumNames": ["Free", "Pro", "Team"] },
   newsletter: { "ui:widget": "switch" },
-  contacts: { items: { phone: { "ui:widget": "phone" } } },
+  contacts: {
+    "ui:options": { copyable: true },
+    items: { phone: { "ui:widget": "phone", "ui:placeholder": "+90 555 000 00 00" } },
+  },
 };
 
 // "Labels passed in": an app's own strings for RJSF's translatable texts
 const own: Partial<Record<TranslatableString, string>> = {
   [TranslatableString.AddItemButton]: "Kişi ekle",
   [TranslatableString.RemoveButton]: "Kaldır",
+  [TranslatableString.MoveUpButton]: "Yukarı",
+  [TranslatableString.MoveDownButton]: "Aşağı",
+  [TranslatableString.CopyButton]: "Kopyala",
+  [TranslatableString.ErrorsLabel]: "Hatalar",
 };
 
 function Toggle(props: { label: string; onPress: () => void; testID: string }) {
@@ -94,7 +108,8 @@ export default function App() {
               ? { ...uiSchema, "ui:submitButtonOptions": { submitText: "Gönder" } }
               : uiSchema
           }
-          formData={{ contacts: [{ phone: "" }] }}
+          formData={{ contacts: [{ phone: "" }, { phone: "" }] }}
+          showErrorList="top"
           translateString={
             ownLabels
               ? (text, params) =>
