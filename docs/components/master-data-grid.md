@@ -136,6 +136,20 @@ For default grids, call `getGridUrlParams` without `pageSize`: they leave `maxRe
 
 In every mode, after a filter that returns zero rows, `emptyComponent` replaces the whole grid, including the filter bar and panel, so the user has no in-grid way to clear the filter. In default and prefix mode the filter is in the URL, so the user can still recover with Back or by editing the URL. In `"none"` mode they cannot: do not combine `"none"` with `emptyComponent`, or render your own reset next to it.
 
+## `loading`: placeholder rows, then dimmed rows
+
+`loading: true` has two looks, chosen by whether the grid has rows:
+
+- **No rows yet:** the frame and the real header over five placeholder rows. Each placeholder cell takes its
+  column's width and pinning, so nothing moves when the rows arrive. The frame carries `aria-busy="true"` and the
+  placeholder rows are `aria-hidden`; the grid announces no text, so a page that wants "Loading…" read out keeps its
+  own `role="status"` line. A string `cellClassName` applies to the placeholder cells too (a function needs a row,
+  so it does not). The toolbar and pager wait for the rows, as before.
+- **Rows on screen:** they stay, dimmed and not clickable, with `aria-busy` on the frame, after 150 ms (a quick read
+  shows no flash). `loadingComponent` replaces this treatment with an overlay of your own.
+
+`Skeleton` and `Spinner` stop animating under `prefers-reduced-motion: reduce`.
+
 ## Tree rows (`subRows`)
 
 With `subRows`, a row may carry child rows of the same shape. They are drawn under it, indented, with a toggle in one column. A grid without `subRows` renders the same rows as before (apart from the checkbox change listed under "Changed defaults"): `src/test/master-data-grid-unchanged-markup.test.tsx` pins its markup.

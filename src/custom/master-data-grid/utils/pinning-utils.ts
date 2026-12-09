@@ -1,4 +1,4 @@
-import type { Header, Cell } from "@tanstack/react-table";
+import type { Cell, Column, Header } from "@tanstack/react-table";
 import type { CSSProperties } from "react";
 
 export function getPinningHeaderStyles<TData>(
@@ -35,43 +35,53 @@ export function getPinningHeaderClassNames<TData>(
   return classes.join(" ");
 }
 
-export function getPinningCellStyles<TData>(
-  cell: Cell<TData, unknown>
+/**
+ * A body cell's width, bounds and sticky offset, read from its column alone, so
+ * a row that has no data yet (the loading skeleton) lines up with the header
+ * and with the rows that replace it.
+ */
+export function getPinningColumnStyles<TData>(
+  column: Column<TData, unknown>
 ): CSSProperties {
-  const pinned = cell.column.getIsPinned();
-  const isSelect = cell.column.id === "select";
+  const pinned = column.getIsPinned();
+  const isSelect = column.id === "select";
   if (isSelect) {
     return {
       width: "40px",
       minWidth: "40px",
       maxWidth: "40px",
-      left: pinned === "left" ? `${cell.column.getStart("left")}px` : undefined,
-      right:
-        pinned === "right" ? `${cell.column.getAfter("right")}px` : undefined,
+      left: pinned === "left" ? `${column.getStart("left")}px` : undefined,
+      right: pinned === "right" ? `${column.getAfter("right")}px` : undefined,
       position: pinned ? "sticky" : "relative",
       zIndex: pinned ? 1 : 0,
     };
   }
   return {
-    width: cell.column.getSize(),
+    width: column.getSize(),
     minWidth: pinned
-      ? cell.column.getSize()
-      : cell.column.columnDef.minSize || cell.column.getSize(),
+      ? column.getSize()
+      : column.columnDef.minSize || column.getSize(),
     maxWidth: pinned
-      ? cell.column.columnDef.maxSize
-      : cell.column.columnDef.maxSize || cell.column.getSize(),
-    left: pinned === "left" ? `${cell.column.getStart("left")}px` : undefined,
-    right:
-      pinned === "right" ? `${cell.column.getAfter("right")}px` : undefined,
+      ? column.columnDef.maxSize
+      : column.columnDef.maxSize || column.getSize(),
+    left: pinned === "left" ? `${column.getStart("left")}px` : undefined,
+    right: pinned === "right" ? `${column.getAfter("right")}px` : undefined,
     position: pinned ? "sticky" : "relative",
     zIndex: pinned ? 1 : 0,
   };
 }
 
-export function getPinningCellClassNames<TData>(
+export function getPinningCellStyles<TData>(
   cell: Cell<TData, unknown>
+): CSSProperties {
+  return getPinningColumnStyles(cell.column);
+}
+
+/** A body cell's pinned background and edge shadow, read from its column alone. */
+export function getPinningColumnClassNames<TData>(
+  column: Column<TData, unknown>
 ): string {
-  const pinned = cell.column.getIsPinned();
+  const pinned = column.getIsPinned();
   const classes: string[] = [];
 
   if (pinned) {
@@ -85,4 +95,10 @@ export function getPinningCellClassNames<TData>(
   }
 
   return classes.join(" ");
+}
+
+export function getPinningCellClassNames<TData>(
+  cell: Cell<TData, unknown>
+): string {
+  return getPinningColumnClassNames(cell.column);
 }

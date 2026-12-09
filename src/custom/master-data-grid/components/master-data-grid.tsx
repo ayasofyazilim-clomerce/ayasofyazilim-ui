@@ -13,7 +13,6 @@ import {
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { Skeleton } from "../../../components/skeleton";
 import { Table } from "../../../components/table";
 import { cn } from "../../../lib/utils";
 import {
@@ -52,6 +51,7 @@ import { Pagination } from "./pagination";
 import {
   GridFooter,
   GridHeader,
+  SkeletonBody,
   TableBodyRenderer,
   VirtualBody,
   WindowedBody,
@@ -530,11 +530,42 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     });
     return map;
   }, [data, configWithDefaults.grouping?.groupLabelField, enableGrouping]);
+  // Loading with no rows yet: the real frame and header over placeholder rows,
+  // so nothing moves when the rows arrive. The toolbar waits for them, as before.
   if (configWithDefaults.loading && data.length === 0) {
     return (
-      <div className={cn("space-y-4", configWithDefaults.containerClassName)}>
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-96 w-full" />
+      <div
+        className={cn(
+          "flex flex-col gap-2",
+          configWithDefaults.containerClassName
+        )}
+      >
+        <div
+          aria-busy="true"
+          className={cn(
+            "relative w-full border rounded-md overflow-hidden flex",
+            configWithDefaults.className
+          )}
+        >
+          <Table
+            className={cn("border-spacing-0", configWithDefaults.tableClassName)}
+            wrapperClassName="overflow-auto size-full"
+          >
+            <GridHeader
+              table={table}
+              mode="normal"
+              headerClassName={configWithDefaults.headerClassName}
+            />
+            <SkeletonBody
+              table={table}
+              cellClassName={
+                typeof configWithDefaults.cellClassName === "string"
+                  ? configWithDefaults.cellClassName
+                  : undefined
+              }
+            />
+          </Table>
+        </div>
       </div>
     );
   }

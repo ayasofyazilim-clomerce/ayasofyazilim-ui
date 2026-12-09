@@ -923,6 +923,10 @@
         "types": "./dist/custom/master-data-grid/components/table/header-cell.d.ts",
         "default": "./dist/custom/master-data-grid/components/table/header-cell.js"
       },
+      "./custom/master-data-grid/components/table/skeleton-body": {
+        "types": "./dist/custom/master-data-grid/components/table/skeleton-body.d.ts",
+        "default": "./dist/custom/master-data-grid/components/table/skeleton-body.js"
+      },
       "./custom/master-data-grid/components/table/table-body-renderer": {
         "types": "./dist/custom/master-data-grid/components/table/table-body-renderer.d.ts",
         "default": "./dist/custom/master-data-grid/components/table/table-body-renderer.js"
@@ -1599,6 +1603,7 @@
     "./custom/master-data-grid/components/table/grid-header": "./src/custom/master-data-grid/components/table/grid-header.tsx",
     "./custom/master-data-grid/components/table/grid-row": "./src/custom/master-data-grid/components/table/grid-row.tsx",
     "./custom/master-data-grid/components/table/header-cell": "./src/custom/master-data-grid/components/table/header-cell.tsx",
+    "./custom/master-data-grid/components/table/skeleton-body": "./src/custom/master-data-grid/components/table/skeleton-body.tsx",
     "./custom/master-data-grid/components/table/table-body-renderer": "./src/custom/master-data-grid/components/table/table-body-renderer.tsx",
     "./custom/master-data-grid/components/table/tree-cell": "./src/custom/master-data-grid/components/table/tree-cell.tsx",
     "./custom/master-data-grid/components/table/virtual-body": "./src/custom/master-data-grid/components/table/virtual-body.tsx",
