@@ -184,7 +184,7 @@ export interface BarcodeCameraLabels {
   permissionDenied?: string;
   /** Overlay shown when no camera is found. */
   noCamera?: string;
-  /** Placeholder for the camera-selector dropdown. */
+  /** Accessible name of the camera selector. */
   selectCamera?: string;
   /** Display name for the rear/environment-facing camera. */
   backCamera?: string;
@@ -196,6 +196,12 @@ export interface BarcodeCameraLabels {
   torch?: string;
   /** Label for the button that re-requests camera access after a failure. */
   retry?: string;
+  /** Title of the `debug` log, followed by its entry count. */
+  debugTitle?: string;
+  /** The `debug` log's clear button. */
+  debugClear?: string;
+  /** Shown in the `debug` log before the first entry. */
+  debugWaiting?: string;
 }
 
 export interface BarcodeCameraScannerProps {
@@ -243,7 +249,21 @@ const DEFAULT_LABELS: Required<BarcodeCameraLabels> = {
   camera: "Camera",
   torch: "Toggle flashlight",
   retry: "Try again",
+  debugTitle: "Scanner debug",
+  debugClear: "clear",
+  debugWaiting: "Waiting for events…",
 };
+
+/** Each key from `labels`, else its English default (a passed `undefined` keeps the default). */
+function resolveLabels(
+  labels: BarcodeCameraLabels | undefined
+): Required<BarcodeCameraLabels> {
+  const resolved = { ...DEFAULT_LABELS };
+  for (const key of Object.keys(resolved) as (keyof BarcodeCameraLabels)[]) {
+    resolved[key] = labels?.[key] ?? resolved[key];
+  }
+  return resolved;
+}
 
 export function BarcodeCameraScanner({
   onScan,
@@ -254,7 +274,7 @@ export function BarcodeCameraScanner({
   labels,
 }: BarcodeCameraScannerProps) {
   const resolvedLabels = useMemo<Required<BarcodeCameraLabels>>(
-    () => ({ ...DEFAULT_LABELS, ...labels }),
+    () => resolveLabels(labels),
     [labels]
   );
 

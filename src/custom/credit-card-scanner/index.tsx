@@ -446,6 +446,14 @@ export interface CreditCardScannerLabels {
   cardDetected?: string;
   /** Shown while a backend-extraction call is actually in flight. */
   extracting?: string;
+  /** Accessible name of the camera selector. */
+  selectCamera?: string;
+  /** Title of the `debug` log, followed by its entry count. */
+  debugTitle?: string;
+  /** The `debug` log's clear button. */
+  debugClear?: string;
+  /** Shown in the `debug` log before the first entry. */
+  debugWaiting?: string;
 }
 
 /** Result handed back by an `externalExtraction` callback. */
@@ -560,7 +568,24 @@ const DEFAULT_LABELS: Required<CreditCardScannerLabels> = {
   extractionFailed: "We couldn't read this card. Reposition and try again.",
   cardDetected: "Card detected…",
   extracting: "Reading card…",
+  selectCamera: "Select camera",
+  debugTitle: "Scanner debug",
+  debugClear: "clear",
+  debugWaiting: "Waiting for events…",
 };
+
+/** Each key from `labels`, else its English default (a passed `undefined` keeps the default). */
+function resolveLabels(
+  labels: CreditCardScannerLabels | undefined
+): Required<CreditCardScannerLabels> {
+  const resolved = { ...DEFAULT_LABELS };
+  for (const key of Object.keys(
+    resolved
+  ) as (keyof CreditCardScannerLabels)[]) {
+    resolved[key] = labels?.[key] ?? resolved[key];
+  }
+  return resolved;
+}
 
 const DEFAULT_EXTERNAL_EXTRACTION_AFTER_MS = 4000;
 
@@ -576,7 +601,7 @@ export function CreditCardScanner({
   externalExtractionAfterMs = DEFAULT_EXTERNAL_EXTRACTION_AFTER_MS,
 }: CreditCardScannerProps) {
   const resolvedLabels = useMemo<Required<CreditCardScannerLabels>>(
-    () => ({ ...DEFAULT_LABELS, ...labels }),
+    () => resolveLabels(labels),
     [labels]
   );
 
