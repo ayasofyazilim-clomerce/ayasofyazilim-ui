@@ -16,7 +16,10 @@ import {
 import { Selectable } from "../../../selectable";
 import { X, XCircle } from "lucide-react";
 import type { ServerFilterConfig } from "../../types";
-import type { ServerFilterValue } from "../../utils/server-filter-utils";
+import {
+  dateFilterDay,
+  type ServerFilterValue,
+} from "../../utils/server-filter-utils";
 
 export interface FilterValueEditorProps {
   filter: ServerFilterConfig;
@@ -49,6 +52,9 @@ export function FilterValueEditor({
 
   if (filter.type === "date") {
     const current = value as string | undefined;
+    // The picker writes midnight in its own zone but reads `defaultValue` in
+    // the browser's, so it gets the stored day as the browser's midnight.
+    const day = current ? dateFilterDay(current) : undefined;
     return (
       <Field
         key={`${filter.key}-${resetSignal}-${clearCount}`}
@@ -63,7 +69,9 @@ export function FilterValueEditor({
           <DatePicker
             id={filter.key}
             locale={locale}
-            defaultValue={current ? new Date(current) : undefined}
+            defaultValue={
+              day ? new Date(day.year, day.month - 1, day.day) : undefined
+            }
             onChange={(date) => {
               if (!userInteracted.current) return;
               const next = date ? date.toISOString() : undefined;
