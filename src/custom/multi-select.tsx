@@ -239,6 +239,7 @@ export const MultiSelect = React.forwardRef<
         <PopoverTrigger asChild className="w-full">
           <Button
             ref={ref}
+            id={props.id}
             data-testid={props.id}
             type="button"
             disabled={disabled}

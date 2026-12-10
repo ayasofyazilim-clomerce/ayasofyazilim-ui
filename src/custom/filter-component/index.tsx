@@ -92,6 +92,7 @@ export default function FilterComponent({
   filtersText = "Filters",
   searchText = "Search",
   applyFilterText = "Apply",
+  clearText = "Clear",
   className,
   cardClassName,
   defaultOpen = true,
@@ -107,6 +108,8 @@ export default function FilterComponent({
   filtersText?: string;
   applyFilterText?: string;
   searchText?: string;
+  /** Text of the button that clears a date filter. */
+  clearText?: string;
   className?: string;
   cardClassName?: string;
   defaultOpen?: boolean;
@@ -139,7 +142,7 @@ export default function FilterComponent({
         <CollapsibleTrigger asChild>
           <Button variant="outline" size="icon" disabled={!isCollapsible}>
             <FilterIcon className="h-4 w-4" />
-            <span className="sr-only">Filters</span>
+            <span className="sr-only">{filtersText}</span>
           </Button>
         </CollapsibleTrigger>
       )}
@@ -193,6 +196,7 @@ export default function FilterComponent({
                       key={filter.id}
                       filter={filter}
                       isPending={isPending || disabled}
+                      clearText={clearText}
                     />
                   );
                 }
