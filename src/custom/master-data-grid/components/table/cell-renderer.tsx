@@ -18,7 +18,10 @@ import { cn } from "../../../../lib/utils";
 import { LazyDatePicker as DatePicker } from "../../../date-picker/lazy";
 import DateTooltip from "../../../date-tooltip";
 import type { CellRendererProps } from "../../types";
-import { getTranslations } from "../../utils/translation-utils";
+import {
+  getColumnName,
+  getTranslations,
+} from "../../utils/translation-utils";
 import { createCellValidator } from "../../utils/cell-validation";
 import { EmptyCell } from "../helpers/empty-cell";
 
@@ -94,6 +97,7 @@ export function CellRenderer<TData = unknown>({
   value,
   row,
   column,
+  columnId,
   schemaProperty,
   editable = false,
   onUpdate,
@@ -177,6 +181,13 @@ export function CellRenderer<TData = unknown>({
   );
 
   if (editable && !schemaProperty?.readOnly) {
+    // Each edit control is named after its column, as the header shows it.
+    const fieldLabel = getColumnName(
+      columnId,
+      t,
+      schemaProperty?.title ?? columnId
+    );
+
     if (fieldName && customRenderers?.[fieldName]) {
       const customRenderer = customRenderers?.[fieldName];
       return (
@@ -202,6 +213,7 @@ export function CellRenderer<TData = unknown>({
         <ErrorWrapper error={validationError} mode={errorDisplayMode}>
           <div className="flex items-center px-2">
             <Switch
+              aria-label={fieldLabel}
               checked={!!localValue}
               onCheckedChange={handleChange}
               className={validationError ? "border-destructive" : ""}
@@ -218,6 +230,7 @@ export function CellRenderer<TData = unknown>({
             <Select value={String(localValue)} onValueChange={handleChange}>
               <SelectTrigger
                 size="sm"
+                aria-label={fieldLabel}
                 className={cn(
                   "h-[35px]! px-2 w-full shadow-none border-0 rounded-none focus:ring-0 focus:ring-offset-0",
                   validationError && "border border-destructive"
@@ -256,6 +269,7 @@ export function CellRenderer<TData = unknown>({
             <Input
               ref={inputRef}
               type="number"
+              aria-label={fieldLabel}
               value={String(localValue ?? "")}
               onChange={handleNumberChange}
               className={inputClassName}
@@ -299,6 +313,7 @@ export function CellRenderer<TData = unknown>({
           <DatePicker
             id={datePickerIdRef.current}
             showIcon={false}
+            translations={{ "DatePicker.label": fieldLabel }}
             defaultValue={
               dateValue instanceof Date && !Number.isNaN(dateValue.getTime())
                 ? dateValue
@@ -325,6 +340,7 @@ export function CellRenderer<TData = unknown>({
           <Input
             ref={inputRef}
             type={inputType}
+            aria-label={fieldLabel}
             value={String(localValue ?? "")}
             onChange={(e) => handleChange(e.target.value)}
             className={inputClassName}

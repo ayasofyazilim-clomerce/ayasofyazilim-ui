@@ -184,7 +184,7 @@ describe("MasterDataGrid server filters today (characterization)", () => {
     });
     expect(routerPushMock).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole("button", { name: /filter\.clear/ }));
+    await user.click(screen.getByRole("button", { name: "filter.clear" }));
     expect(routerPushMock).toHaveBeenLastCalledWith(PATH, { scroll: false });
     expect(routerPushMock).toHaveBeenCalledTimes(2);
   });

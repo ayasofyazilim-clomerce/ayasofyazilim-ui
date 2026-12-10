@@ -296,7 +296,9 @@ export function ServerFilterBar<TData>({
               <button
                 type="button"
                 data-testid={`server-filter-remove-${filter.key}`}
-                aria-label={filter.label}
+                aria-label={getTranslations("filter.removeAppliedFilter", t, {
+                  filter: filter.label,
+                })}
                 className="border-l px-1.5 text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
                 onClick={() => remove(filter)}
               >
@@ -310,6 +312,7 @@ export function ServerFilterBar<TData>({
                 locale={localization?.locale}
                 error={errors[filter.key]}
                 commitOnBlur
+                t={t}
                 onChange={(next) => writeDraft(filter.key, next)}
                 onCommit={
                   BATCH_ON_CLOSE_TYPES.has(filter.type)

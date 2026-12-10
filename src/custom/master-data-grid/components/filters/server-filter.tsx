@@ -276,6 +276,7 @@ export function ServerFilterContent<TData>({
                 locale={locale}
                 error={errors[filter.key]}
                 resetSignal={resetCount}
+                t={config.t}
                 onChange={(next) => onValueChange(filter, next as FilterValue)}
                 onCommit={
                   filter.type === "string" || filter.type === "number"

@@ -9,7 +9,7 @@ import {
   ChevronsRightIcon,
 } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { Button } from "../../../../components/button";
 import {
   Select,
@@ -51,6 +51,7 @@ export function Pagination<TData>({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const pagination = table.getState().pagination;
+  const rowsPerPageLabelId = useId();
 
   const allPageSizeOptions = pageSizeOptions.includes(pagination.pageSize)
     ? pageSizeOptions
@@ -109,7 +110,7 @@ export function Pagination<TData>({
 
       <div className="flex items-center flex-wrap gap-2 w-full sm:w-auto ml-auto">
         <div className="flex items-center w-full justify-between gap-2 sm:w-auto md:mr-4">
-          <p className="text-sm font-medium">
+          <p id={rowsPerPageLabelId} className="text-sm font-medium">
             {getTranslations("pagination.rowsPerPage", t)}
           </p>
           <Select
@@ -118,7 +119,11 @@ export function Pagination<TData>({
               table.setPageSize(Number(value));
             }}
           >
-            <SelectTrigger size="sm" className="w-18">
+            <SelectTrigger
+              size="sm"
+              className="w-18"
+              aria-labelledby={rowsPerPageLabelId}
+            >
               <SelectValue placeholder={pagination.pageSize} />
             </SelectTrigger>
             <SelectContent side="top">
