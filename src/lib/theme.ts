@@ -278,7 +278,7 @@ export function randomThemeConfig(
   };
 }
 
-/** The `data-slot` values of the menu surfaces the menu options restyle. */
+/** The `data-slot` values of the menu surfaces the menu options restyle; `COMBOBOX_SURFACE` is restyled too. */
 export const MENU_SURFACES: readonly string[] = [
   "dropdown-menu-content",
   "dropdown-menu-sub-content",
@@ -288,6 +288,14 @@ export const MENU_SURFACES: readonly string[] = [
   "menubar-sub-content",
   "select-content",
 ];
+
+/**
+ * The comboboxes built from Popover + Command (`Combobox`, `AsyncSelect`, `MultiSelect`, `Selectable`, the country
+ * selector, the table filters …): a popover that holds a Command list. A plain popover (a date picker, an info popover)
+ * has no list, so it keeps the stylesheet's look.
+ */
+export const COMBOBOX_SURFACE =
+  '[data-slot="popover-content"]:has([data-slot="command-list"])';
 
 type Mode = "light" | "dark";
 
@@ -373,20 +381,24 @@ function menuRules(
   config: ThemeConfig,
   colours: Record<Mode, CssVars>,
 ): string[] {
-  const surfaces = MENU_SURFACES.map((slot) => `[data-slot="${slot}"]`);
+  const menus = MENU_SURFACES.map((slot) => `[data-slot="${slot}"]`);
+  const surfaces = [...menus, COMBOBOX_SURFACE];
   const rules: string[] = [];
   // The whole palette, so text, labels and highlights inside the menu stay readable (and Bold's `var(--primary)`
-  // resolves to the flipped primary). One rule per mode, its selector listing every surface.
+  // resolves to the flipped primary). One rule per mode, its selector listing every menu surface. The combobox gets
+  // rules of its own: a browser that can't parse `:has()` drops the whole rule, and it must not take the menus along.
   if (config.menuColor === "inverted") {
-    for (const { other, selector } of MODES) {
-      rules.push(
-        rule(
-          surfaces.map((surface) => `${selector} ${surface}`).join(","),
-          Object.entries(colours[other]).filter(
-            ([name]) => !isSidebarVar(name),
+    for (const group of [menus, [COMBOBOX_SURFACE]]) {
+      for (const { other, selector } of MODES) {
+        rules.push(
+          rule(
+            group.map((surface) => `${selector} ${surface}`).join(","),
+            Object.entries(colours[other]).filter(
+              ([name]) => !isSidebarVar(name),
+            ),
           ),
-        ),
-      );
+        );
+      }
     }
   }
   // The blur sits on `::before` (as shadcn's `transform-menu`): a `backdrop-filter` on the surface would make it the
@@ -399,6 +411,10 @@ function menuRules(
         `${surface}::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;backdrop-filter:blur(12px);pointer-events:none}`,
       );
     }
+    // The combobox's Command paints its own `bg-popover` over the whole surface, which would hide the see-through one.
+    rules.push(
+      `${COMBOBOX_SURFACE} [data-slot="command"]{background-color:transparent}`,
+    );
   }
   // After the inverted rules: same specificity, so with both on, Bold's accent wins.
   if (config.menuAccent === "bold") {

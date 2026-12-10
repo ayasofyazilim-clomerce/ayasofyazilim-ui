@@ -31,6 +31,15 @@ import {
 } from "@ayasofyazilim-clomerce/ui/components/command";
 
 /**
+ * The check box in an option. On the highlighted row it takes the row's colours, as a menu's check icon does: with the
+ * theme's bold menu accent, the row itself is `primary`, and a `primary` box would vanish into it.
+ */
+const CHECK_BOX =
+  "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary in-data-[selected=true]:border-accent-foreground";
+const CHECK_BOX_CHECKED =
+  "bg-primary text-primary-foreground in-data-[selected=true]:bg-accent-foreground in-data-[selected=true]:text-accent";
+
+/**
  * Variants for the multi-select component to handle different styles.
  * Uses class-variance-authority (cva) to define different styles based on "variant" prop.
  */
@@ -342,9 +351,9 @@ export const MultiSelect = React.forwardRef<
                 >
                   <div
                     className={cn(
-                      "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary",
+                      CHECK_BOX,
                       selectedValues.length === options.length
-                        ? "bg-primary text-primary-foreground"
+                        ? CHECK_BOX_CHECKED
                         : "opacity-50 [&_svg]:invisible"
                     )}
                   >
@@ -364,9 +373,9 @@ export const MultiSelect = React.forwardRef<
                     >
                       <div
                         className={cn(
-                          "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary",
+                          CHECK_BOX,
                           isSelected
-                            ? "bg-primary text-primary-foreground"
+                            ? CHECK_BOX_CHECKED
                             : "opacity-50 [&_svg]:invisible"
                         )}
                       >
