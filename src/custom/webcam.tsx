@@ -93,18 +93,25 @@ export interface WebcamProps {
     startRecording?: string;
     stopRecording?: string;
     recording?: string;
+    /** Prefix of the message passed to `callbacks.onError` when recording cannot start. */
+    recordingFailed?: string;
 
     // Photo Capture
     capturePhoto?: string;
+    /** Alt text of the captured image preview. */
+    capturedImageAlt?: string;
 
     // Auto Capture
     startAutoCapture?: string;
+    /** Names the pause button shown while auto-capture runs. */
     stopAutoCapture?: string;
     autoCapturing?: string;
 
     // General
     switchCamera?: string;
+    /** @deprecated Not rendered; kept so existing callers still type-check. */
     cameraReady?: string;
+    /** @deprecated Not rendered; kept so existing callers still type-check. */
     cameraError?: string;
   };
 
@@ -160,19 +167,18 @@ export function Webcam(props: WebcamProps) {
     );
   }
 
-  // Default labels
+  // Labels: English defaults; a key passed as undefined keeps its default.
   const defaultLabels = {
-    startRecording: "Start Recording",
-    stopRecording: "Stop Recording",
-    recording: "Recording...",
-    capturePhoto: "Capture Photo",
-    startAutoCapture: "Start Auto Capture",
-    stopAutoCapture: "Stop Auto Capture",
-    autoCapturing: "Auto Capturing...",
-    switchCamera: "Switch Camera",
-    cameraReady: "Camera Ready",
-    cameraError: "Camera Error",
-    ...labels,
+    startRecording: labels.startRecording ?? "Start Recording",
+    stopRecording: labels.stopRecording ?? "Stop Recording",
+    recording: labels.recording ?? "Recording...",
+    recordingFailed: labels.recordingFailed ?? "Failed to start video recording",
+    capturePhoto: labels.capturePhoto ?? "Capture Photo",
+    capturedImageAlt: labels.capturedImageAlt ?? "Captured",
+    startAutoCapture: labels.startAutoCapture ?? "Start Auto Capture",
+    stopAutoCapture: labels.stopAutoCapture ?? "Stop Auto Capture",
+    autoCapturing: labels.autoCapturing ?? "Auto Capturing...",
+    switchCamera: labels.switchCamera ?? "Switch Camera",
   };
 
   // State
@@ -282,13 +288,14 @@ export function Webcam(props: WebcamProps) {
 
       callbacks?.onVideoStart?.();
     } catch (error) {
-      callbacks?.onError?.(`Failed to start video recording: ${error}`);
+      callbacks?.onError?.(`${defaultLabels.recordingFailed}: ${error}`);
     }
   }, [
     camera.stream,
     isRecording,
     videoRecording,
     callbacks,
+    defaultLabels.recordingFailed,
     recordingDuration,
     clearRecordingInterval,
     stopVideoRecording,
@@ -570,6 +577,7 @@ export function Webcam(props: WebcamProps) {
               onClick={stopVideoRecording}
             >
               <Square className="size-4" />
+              <span className="sr-only">{defaultLabels.stopRecording}</span>
             </Button>
             <div className="flex items-center space-x-2 text-white">
               <div className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
@@ -586,6 +594,7 @@ export function Webcam(props: WebcamProps) {
             onClick={startVideoRecording}
           >
             <Video className="size-4" />
+            <span className="sr-only">{defaultLabels.startRecording}</span>
           </Button>
         )}
       </div>
@@ -624,6 +633,7 @@ export function Webcam(props: WebcamProps) {
               onClick={stopAutoCapture}
             >
               <Pause className="size-4" />
+              <span className="sr-only">{defaultLabels.stopAutoCapture}</span>
             </Button>
             <div className="flex items-center space-x-2 text-white">
               <div className="h-2 w-2 animate-pulse rounded-full bg-green-500" />
@@ -668,7 +678,7 @@ export function Webcam(props: WebcamProps) {
       <div className={cn("captured size-10", classNames?.previewImage)}>
         <img
           src={capturedImage}
-          alt="Captured"
+          alt={defaultLabels.capturedImageAlt}
           className="size-10 rounded-md object-cover"
         />
       </div>
