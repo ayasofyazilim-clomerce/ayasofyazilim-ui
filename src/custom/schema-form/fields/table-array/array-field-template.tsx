@@ -14,6 +14,7 @@ import {
   getTemplate,
   getUiOptions,
   orderProperties,
+  resolveUiSchema,
   RJSFSchema,
   UiSchema,
 } from "@rjsf/utils";
@@ -139,25 +140,54 @@ function tableColumns(
     string,
     RJSFSchema
   >;
-  const itemsUiSchema = (
-    typeof uiSchema?.items === "function" ? undefined : uiSchema?.items
-  ) as UiSchema | undefined;
+  // A row's SchemaField merges in `ui:definitions` for a `$ref` item, which
+  // can set the row's `ui:order` and its parts' ui options.
+  const itemsUiSchema: UiSchema = resolveUiSchema(
+    itemSchema,
+    (typeof uiSchema?.items === "function" ? undefined : uiSchema?.items) as
+      | UiSchema
+      | undefined,
+    registry
+  );
   const order = getUiOptions(itemsUiSchema).order as string[] | undefined;
-  return orderProperties(Object.keys(properties), order)
-    .filter(
-      (key) => getUiOptions(itemsUiSchema?.[key] as UiSchema).widget !== "hidden"
-    )
-    .map((key) => {
-      const propertySchema =
-        typeof properties[key] === "object"
-          ? registry.schemaUtils.retrieveSchema(properties[key])
-          : undefined;
-      const title =
-        (getUiOptions(itemsUiSchema?.[key] as UiSchema).title as
-          | string
-          | undefined) ||
-        propertySchema?.title ||
-        key;
-      return { key, title };
-    });
+  return orderProperties(Object.keys(properties), order).flatMap((key) => {
+    const rawProperty: RJSFSchema = properties[key] ?? {};
+    // A boolean property schema (`true`) draws nothing, like an empty one.
+    const propertySchema: RJSFSchema =
+      typeof rawProperty === "object"
+        ? registry.schemaUtils.retrieveSchema(rawProperty)
+        : {};
+    // As SchemaField reads them: `ui:definitions` merged in for a `$ref`,
+    // over `ui:globalOptions`.
+    const uiOptions = getUiOptions(
+      resolveUiSchema(
+        rawProperty,
+        itemsUiSchema?.[key] as UiSchema | undefined,
+        registry
+      ),
+      registry.globalUiOptions
+    );
+    if (drawsNoCell(propertySchema, uiOptions)) return [];
+    const title =
+      (uiOptions.title as string | undefined) || propertySchema.title || key;
+    return [{ key, title }];
+  });
+}
+
+/**
+ * Whether RJSF's `SchemaField` (@rjsf/core 6.11) draws nothing for a
+ * property, so the header must leave its column out: an empty schema,
+ * `ui:widget: "hidden"`, or a `deprecated: true` schema whose
+ * `deprecatedHandling` (the field's ui options over `ui:globalOptions`,
+ * "label" by default) is "hide".
+ */
+function drawsNoCell(
+  propertySchema: RJSFSchema,
+  uiOptions: ReturnType<typeof getUiOptions>
+): boolean {
+  if (Object.keys(propertySchema).length === 0) return true;
+  const deprecatedHandling = propertySchema.deprecated
+    ? (uiOptions.deprecatedHandling ?? "label")
+    : undefined;
+  return uiOptions.widget === "hidden" || deprecatedHandling === "hide";
 }
