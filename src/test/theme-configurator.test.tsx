@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeConfigurator } from "../custom/theme-configurator";
+import { cssColorToHex } from "../lib/theme-custom-color";
 import {
   DEFAULT_THEME_CONFIG,
   parseThemeConfig,
@@ -40,6 +41,12 @@ function swatchOf(option: HTMLElement): HTMLElement {
   if (!swatch) throw new Error("option has no swatch");
   return swatch;
 }
+
+const CUSTOM: ThemeConfig = {
+  ...DEFAULT_THEME_CONFIG,
+  theme: "custom",
+  customColor: "#14213d",
+};
 
 function setup(value: ThemeConfig) {
   const user = userEvent.setup();
@@ -90,7 +97,7 @@ describe("ThemeConfigurator", () => {
     });
   });
 
-  it("lists 18 themes for zinc and none of the other base colours", async () => {
+  it("lists 19 themes (18 colours and Custom) for zinc and none of the other base colours", async () => {
     const { user } = setup({
       ...DEFAULT_THEME_CONFIG,
       baseColor: "zinc",
@@ -99,7 +106,7 @@ describe("ThemeConfigurator", () => {
 
     await user.click(screen.getByTestId("theme-configurator-theme"));
 
-    expect(await screen.findAllByRole("option")).toHaveLength(18);
+    expect(await screen.findAllByRole("option")).toHaveLength(19);
     expect(screen.getByRole("option", { name: "Zinc" })).toBeInTheDocument();
     for (const name of [
       "Neutral",
@@ -216,6 +223,227 @@ describe("ThemeConfigurator", () => {
     expect(screen.queryByText("Base colour")).not.toBeInTheDocument();
   });
 
+  it("shows the custom colour labels passed in instead of the English ones", async () => {
+    const user = userEvent.setup();
+    render(
+      <ThemeConfigurator
+        value={CUSTOM}
+        onChange={jest.fn()}
+        labels={{
+          custom: "Özel",
+          customColor: "Özel renk",
+          customColorArea: "Doygunluk ve parlaklık",
+          customColorHue: "Ton",
+          customColorHex: "Onaltılık",
+          exactColor: "Tam rengi her yerde kullan",
+          exactColorHint: "Koyu mod ve bağlantılar okunmaz olabilir.",
+        }}
+      />,
+    );
+
+    expect(screen.getByRole("group", { name: "Özel renk" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Onaltılık" }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("theme-configurator-custom-color-area")).getByRole(
+        "slider",
+        { name: /Doygunluk ve parlaklık/ },
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("theme-configurator-custom-color-hue")).getByRole(
+        "slider",
+        { name: /Ton/ },
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "Tam rengi her yerde kullan" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Koyu mod ve bağlantılar okunmaz olabilir."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByTestId("theme-configurator-theme"));
+    expect(
+      await screen.findByRole("option", { name: "Özel" }),
+    ).toBeInTheDocument();
+  });
+
+  describe("custom colour", () => {
+    it("lists Custom last in Theme", async () => {
+      const { user } = setup({
+        ...DEFAULT_THEME_CONFIG,
+        baseColor: "zinc",
+        theme: "blue",
+      });
+
+      await user.click(screen.getByTestId("theme-configurator-theme"));
+
+      const options = await screen.findAllByRole("option");
+      expect(options).toHaveLength(19);
+      expect(options[options.length - 1]).toHaveTextContent("Custom");
+    });
+
+    it("choosing Custom starts from the current theme's light primary", async () => {
+      const value: ThemeConfig = { ...DEFAULT_THEME_CONFIG, theme: "blue" };
+      const { user, onChange } = setup(value);
+
+      await choose(user, "theme", "Custom");
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith({
+        ...value,
+        theme: "custom",
+        customColor: cssColorToHex(lightVar("blue", "primary") ?? ""),
+      });
+    });
+
+    it("shows the picker and the exact-colour box only while Theme is Custom", () => {
+      const { unmount } = render(
+        <ThemeConfigurator value={CUSTOM} onChange={jest.fn()} />,
+      );
+      expect(
+        screen.getByTestId("theme-configurator-custom-color-area"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId("theme-configurator-custom-color-hue"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId("theme-configurator-custom-color-hex"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId("theme-configurator-exact-color"),
+      ).toBeInTheDocument();
+      unmount();
+
+      render(
+        <ThemeConfigurator
+          value={{ ...DEFAULT_THEME_CONFIG, theme: "blue" }}
+          onChange={jest.fn()}
+        />,
+      );
+      expect(
+        screen.queryByTestId("theme-configurator-custom-color-hex"),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("theme-configurator-exact-color"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("typing a hex in the picker sets customColor", async () => {
+      const { user, onChange } = setup(CUSTOM);
+
+      const field = screen.getByTestId("theme-configurator-custom-color-hex");
+      await user.clear(field);
+      await user.type(field, "#ffc300");
+      await user.tab();
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith({ ...CUSTOM, customColor: "#ffc300" });
+    });
+
+    it("ticking the box sets exactColor", async () => {
+      const { user, onChange } = setup(CUSTOM);
+      await user.click(screen.getByTestId("theme-configurator-exact-color"));
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith({ ...CUSTOM, exactColor: true });
+    });
+
+    it("unticking the box removes exactColor", async () => {
+      const { user, onChange } = setup({ ...CUSTOM, exactColor: true });
+
+      await user.click(screen.getByTestId("theme-configurator-exact-color"));
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      const next = onChange.mock.calls[0][0] as ThemeConfig;
+      expect(next).toEqual(CUSTOM);
+      expect("exactColor" in next).toBe(false);
+    });
+
+    it("links the box to its hint and its label", () => {
+      render(<ThemeConfigurator value={CUSTOM} onChange={jest.fn()} />);
+
+      const box = screen.getByRole("checkbox", {
+        name: "Use the exact colour everywhere",
+      });
+      expect(box).toHaveAccessibleDescription(
+        "Dark mode and links may be hard to read.",
+      );
+    });
+
+    it("lists Custom in Chart colour only while Theme is Custom", async () => {
+      const { user } = setup(CUSTOM);
+      await user.click(screen.getByTestId("theme-configurator-chart-color"));
+      const options = await screen.findAllByRole("option");
+      expect(options[options.length - 1]).toHaveTextContent("Custom");
+      expect(options[0]).toHaveTextContent("Default");
+    });
+
+    it("does not list Custom in Chart colour when Theme is an accent", async () => {
+      const { user } = setup({ ...DEFAULT_THEME_CONFIG, theme: "blue" });
+
+      await user.click(screen.getByTestId("theme-configurator-chart-color"));
+
+      await screen.findAllByRole("option");
+      expect(
+        screen.queryByRole("option", { name: "Custom" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("changing the base colour keeps the custom colour", async () => {
+      const value: ThemeConfig = { ...CUSTOM, exactColor: true };
+      const { user, onChange } = setup(value);
+
+      await choose(user, "base-color", "Zinc");
+
+      expect(onChange).toHaveBeenCalledWith({ ...value, baseColor: "zinc" });
+    });
+
+    it("changing the menu accent keeps the custom colour", async () => {
+      const value: ThemeConfig = { ...CUSTOM, exactColor: true };
+      const { user, onChange } = setup(value);
+
+      await choose(user, "menu-accent", "Bold");
+
+      expect(onChange).toHaveBeenCalledWith({ ...value, menuAccent: "bold" });
+    });
+
+    it("changing the radius keeps the custom colour", async () => {
+      const value: ThemeConfig = { ...CUSTOM, exactColor: true };
+      const { user, onChange } = setup(value);
+
+      await choose(user, "radius", "Large");
+
+      expect(onChange).toHaveBeenCalledWith({ ...value, radius: "large" });
+    });
+
+    it("shuffle keeps a custom theme, its colour and exactColor", async () => {
+      const value: ThemeConfig = { ...CUSTOM, exactColor: true };
+      const { user, onChange } = setup(value);
+
+      await user.click(screen.getByTestId("theme-configurator-shuffle"));
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      const next = onChange.mock.calls[0][0] as ThemeConfig;
+      expect(next).toMatchObject({
+        theme: "custom",
+        customColor: "#14213d",
+        exactColor: true,
+      });
+      expect(parseThemeConfig(next)).toEqual(next);
+    });
+
+    it("shuffle of a base-colour theme adds no custom colour", async () => {
+      const { user, onChange } = setup(DEFAULT_THEME_CONFIG);
+
+      await user.click(screen.getByTestId("theme-configurator-shuffle"));
+
+      const next = onChange.mock.calls[0][0] as ThemeConfig;
+      expect(next.theme).not.toBe("custom");
+      expect("customColor" in next).toBe(false);
+    });
+  });
+
   it("labels every control", () => {
     render(
       <ThemeConfigurator value={DEFAULT_THEME_CONFIG} onChange={jest.fn()} />,
@@ -230,6 +458,19 @@ describe("ThemeConfigurator", () => {
     for (const name of ["Shuffle", "Reset", "Copy CSS"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
+  });
+
+  it("labels every control of a custom theme", () => {
+    render(<ThemeConfigurator value={CUSTOM} onChange={jest.fn()} />);
+
+    expect(screen.getByRole("group", { name: "Custom colour" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Hex" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "Use the exact colour everywhere" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Dark mode and links may be hard to read."),
+    ).toBeInTheDocument();
   });
 
   it("shows colour names passed in instead of the palette titles", () => {

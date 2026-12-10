@@ -1,7 +1,7 @@
 # ThemeConfigurator
 
 `ThemeConfigurator` from `@ayasofyazilim-clomerce/ui/custom/theme-configurator` is the panel a tenant admin uses to
-pick the app's look: base colour, theme (the accent), chart colour, radius, three menu options and a body font, plus Shuffle, Reset
+pick the app's look: base colour, theme (the accent, or a custom colour), chart colour, radius, three menu options and a body font, plus Shuffle, Reset
 and Copy CSS. The helpers it works with live in `@ayasofyazilim-clomerce/ui/lib/theme`.
 
 ## When to use
@@ -91,7 +91,7 @@ Translated texts go in through `labels` and `colorLabels`:
 | `labels`       | `Partial<ThemeConfiguratorLabels>`        | `DEFAULT_THEME_CONFIGURATOR_LABELS` | Each key on its own; the defaults are below.                                                                                                                                                |
 | `colorLabels`  | `Partial<Record<ThemeColorName, string>>` | the palette titles                  | Colour names in the base colour, theme and chart colour selects ("Zinc", "Blue" …).                                                                                                         |
 | `fonts`        | `readonly ThemeFontName[]`                | none                                | The fonts the app loaded (see Fonts). The Font select shows only when this is given and not empty.                                                                                          |
-| `testIdPrefix` | `string`                                  | `"theme-configurator"`              | Every control gets `data-testid="<prefix>-<part>"`: `base-color`, `theme`, `chart-color`, `radius`, `menu-color`, `menu-appearance`, `menu-accent`, `font`, `shuffle`, `reset`, `copy-css`. |
+| `testIdPrefix` | `string`                                  | `"theme-configurator"`              | Every control gets `data-testid="<prefix>-<part>"`: `base-color`, `theme`, `custom-color-area`, `custom-color-hue`, `custom-color-hex` and `exact-color` (while Theme is Custom), `chart-color`, `radius`, `menu-color`, `menu-appearance`, `menu-accent`, `font`, `shuffle`, `reset`, `copy-css`. |
 | `className`    | `string`                                  |                                     | Applied to the panel.                                                                                                                                                                       |
 
 ### Labels
@@ -112,14 +112,18 @@ Translated texts go in through `labels` and `colorLabels`:
 | `menuColorDefault`  | `Default`         | `reset`           | `Reset`       |
 | `menuColorInverted` | `Inverted`        | `copyCss`         | `Copy CSS`    |
 | `menuAppearance`    | `Menu appearance` | `copied`          | `Copied`      |
+| `custom`            | `Custom`          | `customColorHex`  | `Hex`         |
+| `customColor`       | `Custom colour`   | `exactColor`      | `Use the exact colour everywhere` |
+| `customColorArea`   | `Saturation and brightness` | `exactColorHint` | `Dark mode and links may be hard to read.` |
+| `customColorHue`    | `Hue`             |                   |               |
 
 Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tooltip.
 
 ## The options
 
 - **Base colour**: the gray family (Neutral, Stone, Zinc, Mauve, Olive, Mist, Taupe).
-- **Theme**: the base colour itself or one of the 17 accents. Another base colour is never offered.
-- **Chart colour**: Default (the stylesheet's own chart colours), then the same list as Theme.
+- **Theme**: the base colour itself, one of the 17 accents, or Custom (last). Another base colour is never offered. Choosing Custom starts from the current theme's light primary and shows the colour picker and the exact-colour box (see Custom colour).
+- **Chart colour**: Default (the stylesheet's own chart colours), then the same list as Theme; Custom is listed only while Theme is Custom, and draws the five chart colours from the custom colour.
 - **Radius**: Default (the stylesheet's own), None, Small, Medium, Large.
 - **Menu colour** (Default or Inverted), **Menu appearance** (Solid or Translucent) and **Menu accent** (Subtle, or Bold
   with the primary colour on hover): rules on the dropdown, context menu, menubar and select surfaces, and on the
@@ -128,9 +132,44 @@ Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tool
   an info popover) keeps the stylesheet's look.
 - **Font**: Default (the app's own font), then the `fonts` the app passes, grouped Sans, Mono and Serif, each name
   drawn in its own font. Font names are proper names and are not translated. See Fonts.
-- **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
+- **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font, and a custom theme with its `customColor` and `exactColor`), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
   copies `themeConfigToCss(value)` to paste into an app's own `globals.css` (disabled for the default config, which
   needs no CSS).
+
+## Custom colour
+
+Choosing Custom in Theme lets the admin pick any primary colour, for a brand that is not among the accents. One
+colour is stored: `customColor`, a `"#rrggbb"` hex, in the config. The panel edits it with a picker (saturation and
+brightness area, hue slider and a hex field).
+
+```ts
+{ ...DEFAULT_THEME_CONFIG, theme: "custom", customColor: "#14213d" }
+// optionally: exactColor: true
+```
+
+From that one colour `themeConfigToCss` sets `--primary`, `--primary-foreground`, `--sidebar-primary`,
+`--sidebar-primary-foreground` and `--link` in light and dark, plus `--chart-1` … `--chart-5` when Chart colour is
+Custom. Readability rules adjust the colour unless `exactColor` is on:
+
+- In dark mode the primary is lightened until it reaches 3:1, and the link colour until it reaches 4.5:1, against the
+  lighter of the dark page and the dark card, so both read on cards, popovers and the sidebar too.
+- In light mode the link colour is darkened until it reaches 4.5:1 against the page. The light primary is the colour as
+  picked.
+
+The text on a primary button (and on the sidebar's primary) is near-white or near-black, whichever reads better (pure white or black when neither reaches 4.5:1), also with `exactColor` on.
+
+`exactColor: true` (the box "Use the exact colour everywhere") turns the colour adjustments off: the primary, the sidebar
+primary and the link are the colour as picked in both modes, and a dark or light brand colour may be hard to read. Only
+the button text rule and the chart colours stay as they were.
+
+The saved shape: `customColor` exists only while `theme` is `"custom"` and must be a valid `#rrggbb`; `exactColor` only
+as `true`, and only while custom; `chartColor: "custom"` only with a custom theme. `parseThemeConfig` drops or repairs
+anything else (a custom theme without a valid colour falls back to the base colour) and never throws.
+
+Known limit: ten places colour text or small marks with `text-primary` instead of `link`: Button's `link` variant,
+master-data-grid link cells, the link hover in `Empty`, `Field` and `Item`, the section-layout-v2 title, the radio dot,
+select-tabs, the email-input highlight and the annotated-document-viewer outlines. They keep the exact colour, so a
+light brand colour (a yellow) can be hard to read on a white page. Moving them to `link` is a follow-up.
 
 ## Fonts
 

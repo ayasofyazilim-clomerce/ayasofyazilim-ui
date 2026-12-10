@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { RotateCcw, Shuffle } from "lucide-react";
+import { InlineColorPicker } from "@ayasofyazilim-clomerce/ui/aria/inline-color-picker";
 import { Button } from "@ayasofyazilim-clomerce/ui/components/button";
+import { Checkbox } from "@ayasofyazilim-clomerce/ui/components/checkbox";
 import { Label } from "@ayasofyazilim-clomerce/ui/components/label";
 import {
   Select,
@@ -34,12 +36,20 @@ import {
   type ThemeColorName,
   type ThemeConfig,
 } from "@ayasofyazilim-clomerce/ui/lib/theme";
+import { cssColorToHex } from "@ayasofyazilim-clomerce/ui/lib/theme-custom-color";
 import { THEME_PALETTES } from "@ayasofyazilim-clomerce/ui/lib/theme-palettes";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
 export interface ThemeConfiguratorLabels {
   baseColor: string;
   theme: string;
+  custom: string;
+  customColor: string;
+  customColorArea: string;
+  customColorHue: string;
+  customColorHex: string;
+  exactColor: string;
+  exactColorHint: string;
   chartColor: string;
   chartDefault: string;
   radius: string;
@@ -71,6 +81,13 @@ export interface ThemeConfiguratorLabels {
 export const DEFAULT_THEME_CONFIGURATOR_LABELS: ThemeConfiguratorLabels = {
   baseColor: "Base colour",
   theme: "Theme",
+  custom: "Custom",
+  customColor: "Custom colour",
+  customColorArea: "Saturation and brightness",
+  customColorHue: "Hue",
+  customColorHex: "Hex",
+  exactColor: "Use the exact colour everywhere",
+  exactColorHint: "Dark mode and links may be hard to read.",
   chartColor: "Chart colour",
   chartDefault: "Default",
   radius: "Radius",
@@ -186,6 +203,42 @@ function SelectField({
           ))}
         </SelectContent>
       </Select>
+    </div>
+  );
+}
+
+function ExactColorField({
+  label,
+  hint,
+  checked,
+  onCheckedChange,
+  testId,
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  onCheckedChange: (next: boolean) => void;
+  testId: string;
+}) {
+  const id = React.useId();
+  const hintId = `${id}-hint`;
+  return (
+    <div className="flex items-start gap-2">
+      <Checkbox
+        id={id}
+        checked={checked}
+        // Only `true` is ticked; Radix may also pass "indeterminate".
+        onCheckedChange={(next) => onCheckedChange(next === true)}
+        aria-describedby={hintId}
+        data-testid={testId}
+        className="mt-0.5"
+      />
+      <div className="grid gap-1">
+        <Label htmlFor={id}>{label}</Label>
+        <p id={hintId} className="text-muted-foreground text-sm">
+          {hint}
+        </p>
+      </div>
     </div>
   );
 }
@@ -321,6 +374,46 @@ export function ThemeConfigurator({
     swatch: <Swatch color={swatchColor(name)} />,
   });
   const themeOptions = themeColorsFor(value.baseColor).map(colorOption);
+  const isCustom = value.theme === "custom";
+  const customOption: Option = {
+    value: "custom",
+    label: text.custom,
+    swatch: <Swatch color={isCustom ? value.customColor : undefined} />,
+  };
+
+  const changeTheme = (next: string) => {
+    if (next !== "custom") return change("theme", next);
+    // Custom starts from the colour the current theme shows in light mode.
+    const current = PALETTES.get(value.theme)?.light.primary;
+    onChange(
+      parseThemeConfig({
+        ...value,
+        theme: "custom",
+        customColor: (current && cssColorToHex(current)) ?? undefined,
+      }),
+    );
+  };
+  const changeCustomColor = (hex: string) =>
+    onChange(parseThemeConfig({ ...value, customColor: hex }));
+  const changeExactColor = (exact: boolean) => {
+    const next: ThemeConfig = { ...value };
+    if (exact) next.exactColor = true;
+    else delete next.exactColor;
+    onChange(parseThemeConfig(next));
+  };
+  const shuffle = () => {
+    const next = { ...randomThemeConfig(), font: value.font };
+    onChange(
+      isCustom
+        ? parseThemeConfig({
+            ...next,
+            theme: "custom",
+            customColor: value.customColor,
+            exactColor: value.exactColor,
+          })
+        : next,
+    );
+  };
   const radiusLabels: Record<RadiusName, string> = {
     default: text.radiusDefault,
     none: text.radiusNone,
@@ -341,16 +434,39 @@ export function ThemeConfigurator({
       <SelectField
         label={text.theme}
         value={value.theme}
-        options={themeOptions}
-        onValueChange={(next) => change("theme", next)}
+        options={[...themeOptions, customOption]}
+        onValueChange={changeTheme}
         testId={testId("theme")}
       />
+      {isCustom && value.customColor ? (
+        <>
+          <InlineColorPicker
+            value={value.customColor}
+            onChange={changeCustomColor}
+            labels={{
+              label: text.customColor,
+              area: text.customColorArea,
+              hue: text.customColorHue,
+              hex: text.customColorHex,
+            }}
+            testIdPrefix={testId("custom-color")}
+          />
+          <ExactColorField
+            label={text.exactColor}
+            hint={text.exactColorHint}
+            checked={value.exactColor === true}
+            onCheckedChange={changeExactColor}
+            testId={testId("exact-color")}
+          />
+        </>
+      ) : null}
       <SelectField
         label={text.chartColor}
         value={value.chartColor}
         options={[
           { value: "default", label: text.chartDefault, swatch: <Swatch /> },
           ...themeOptions,
+          ...(isCustom ? [customOption] : []),
         ]}
         onValueChange={(next) => change("chartColor", next)}
         testId={testId("chart-color")}
@@ -415,7 +531,7 @@ export function ThemeConfigurator({
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => onChange({ ...randomThemeConfig(), font: value.font })}
+          onClick={shuffle}
           data-testid={testId("shuffle")}
         >
           <Shuffle aria-hidden="true" />

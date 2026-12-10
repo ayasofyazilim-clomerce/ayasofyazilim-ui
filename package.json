@@ -95,6 +95,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
+    "culori": "4.0.2",
     "date-fns": "^4.1.0",
     "docx-preview": "0.4.1",
     "embla-carousel-react": "^8.6.0",
@@ -135,6 +136,7 @@
     "@testing-library/jest-dom": "^6.5.0",
     "@testing-library/react": "^16.1.0",
     "@testing-library/user-event": "^14.5.2",
+    "@types/culori": "^4.0.1",
     "@types/jest": "^29.5.14",
     "@types/jsdom": "^21.1.7",
     "@types/node": "^20.19.9",
@@ -198,6 +200,10 @@
       "./aria": {
         "types": "./dist/aria/index.d.ts",
         "default": "./dist/aria/index.js"
+      },
+      "./aria/inline-color-picker": {
+        "types": "./dist/aria/inline-color-picker.d.ts",
+        "default": "./dist/aria/inline-color-picker.js"
       },
       "./aria/number-field": {
         "types": "./dist/aria/number-field.d.ts",
@@ -1423,6 +1429,10 @@
         "types": "./dist/lib/theme.d.ts",
         "default": "./dist/lib/theme.js"
       },
+      "./lib/theme-custom-color": {
+        "types": "./dist/lib/theme-custom-color.d.ts",
+        "default": "./dist/lib/theme-custom-color.js"
+      },
       "./lib/theme-palettes": {
         "types": "./dist/lib/theme-palettes.d.ts",
         "default": "./dist/lib/theme-palettes.js"
@@ -1442,6 +1452,7 @@
     "./globals.css": "./src/styles/globals.css",
     "./postcss.config": "./postcss.config.mjs",
     "./aria": "./src/aria/index.tsx",
+    "./aria/inline-color-picker": "./src/aria/inline-color-picker.tsx",
     "./aria/number-field": "./src/aria/number-field.tsx",
     "./components/accordion": "./src/components/accordion.tsx",
     "./components/alert": "./src/components/alert.tsx",
@@ -1748,6 +1759,7 @@
     "./lib/chart-series-color": "./src/lib/chart-series-color.ts",
     "./lib/format-date": "./src/lib/format-date.ts",
     "./lib/theme": "./src/lib/theme.ts",
+    "./lib/theme-custom-color": "./src/lib/theme-custom-color.ts",
     "./lib/theme-palettes": "./src/lib/theme-palettes.ts",
     "./lib/utils": "./src/lib/utils.ts",
     "./lib/zod": "./src/lib/zod.ts"
