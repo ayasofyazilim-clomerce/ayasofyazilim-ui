@@ -528,7 +528,12 @@ export function Toolbar<TData>({
       </ButtonGroup>
       <Drawer open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
         <DrawerTrigger asChild>
-          <Button variant="outline" size="icon-sm" className="md:hidden">
+          <Button
+            variant="outline"
+            size="icon-sm"
+            className="md:hidden"
+            aria-label={getTranslations("toolbar.actions", t)}
+          >
             <Menu className="h-4 w-4" />
           </Button>
         </DrawerTrigger>

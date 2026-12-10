@@ -10,7 +10,8 @@ import type { MasterDataGridResources } from "./types";
  *
  * Besides the keys MasterDataGridResources requires, it holds the dynamic keys
  * the grid builds at run time (`filter.operator.<op>`, `toolbar.export.<format>`)
- * and `filter.invalidValue`, which apps may define in their resources too.
+ * and the optional `filter.invalidValue` and `filter.removeFilter`, which apps
+ * may define in their resources too.
  *
  * Two lookups deliberately do not fall back to this table:
  * - `column.<columnId>` labels (getColumnName): a column whose id matches a
@@ -64,6 +65,7 @@ export const DEFAULT_MASTER_DATA_GRID_RESOURCES: Readonly<MasterDataGridResource
     "filter.operator.notEquals": "Does not equal",
     "filter.operator.notInList": "Not in list",
     "filter.operator.startsWith": "Starts with",
+    "filter.removeFilter": "Remove filter",
     "filter.resetFilters": "Reset filters",
     "filter.selectColumn": "Select column",
     "filter.title": "Filters",
