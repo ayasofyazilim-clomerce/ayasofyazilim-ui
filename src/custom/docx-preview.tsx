@@ -46,7 +46,11 @@ export function DocxPreview({
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
-  const text = { ...DEFAULT_LABELS, ...labels };
+  // A key passed as `undefined` keeps its English default.
+  const text = {
+    loading: labels?.loading ?? DEFAULT_LABELS.loading,
+    error: labels?.error ?? DEFAULT_LABELS.error,
+  };
 
   useEffect(() => {
     const body = bodyRef.current;

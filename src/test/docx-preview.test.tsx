@@ -98,6 +98,12 @@ describe("DocxPreview", () => {
     expect(await screen.findByText("Yükleniyor")).toBeTruthy();
   });
 
+  it("keeps the English default for a label passed as undefined", async () => {
+    mockRenderAsync.mockReturnValue(new Promise(() => {}));
+    render(<DocxPreview file={bytes(1)} labels={{ loading: undefined }} />);
+    expect(await screen.findByText("Rendering preview…")).toBeTruthy();
+  });
+
   it("shows the error label and calls onError on a rejection", async () => {
     const boom = new Error("corrupt");
     mockRenderAsync.mockRejectedValue(boom);
