@@ -20,10 +20,12 @@ import DateTooltip from "../../../date-tooltip";
 import type { CellRendererProps } from "../../types";
 import { getTranslations } from "../../utils/translation-utils";
 import { createCellValidator } from "../../utils/cell-validation";
+import { dateFilterDay } from "../../utils/server-filter-utils";
 import { EmptyCell } from "../helpers/empty-cell";
 
 const DEBOUNCE_DELAY = 150;
 const MAX_STRING_LENGTH = 100;
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 const BADGE_VARIANT_MAP: Record<
   string,
@@ -116,7 +118,9 @@ export function CellRenderer<TData = unknown>({
     `date-${schemaProperty?.title || "field"}-${Date.now()}`
   );
   const datePickerMountedRef = useRef<boolean>(false);
-  const handleDateChangeRef = useRef<((date: Date) => void) | null>(null);
+  const handleDateChangeRef = useRef<((date: Date | string) => void) | null>(
+    null
+  );
 
   const validate = useMemo(
     () => createCellValidator(schemaProperty, t),
@@ -269,28 +273,39 @@ export function CellRenderer<TData = unknown>({
       schemaProperty?.format === "date" ||
       schemaProperty?.format === "date-time"
     ) {
+      const isDateTime = schemaProperty?.format === "date-time";
+
+      // The picker reads `defaultValue` in the browser's zone. A `yyyy-MM-dd`
+      // value is a calendar day, so it goes in as the browser's midnight of
+      // that day: `new Date("2026-12-10")` is UTC midnight, the day before in
+      // a browser behind UTC. Other forms are read as before.
+      const day =
+        !isDateTime &&
+        typeof localValue === "string" &&
+        DAY_ONLY.test(localValue)
+          ? dateFilterDay(localValue)
+          : undefined;
       const dateValue =
         localValue instanceof Date
           ? localValue
-          : localValue
-            ? new Date(String(localValue))
-            : undefined;
-
-      const isDateTime = schemaProperty?.format === "date-time";
+          : day
+            ? new Date(day.year, day.month - 1, day.day)
+            : localValue
+              ? new Date(String(localValue))
+              : undefined;
 
       if (!handleDateChangeRef.current) {
-        handleDateChangeRef.current = (date: Date) => {
+        // A moment from `onChange` (date-time), or the picked day as
+        // `yyyy-MM-dd` from `onCalendarDateChange` (date). Without `useTime`,
+        // `onChange` gives midnight in the tenant's zone, which is the day
+        // before in UTC for a zone ahead of UTC.
+        handleDateChangeRef.current = (date: Date | string) => {
           if (!datePickerMountedRef.current) {
             datePickerMountedRef.current = true;
             return;
           }
 
-          if (schemaProperty?.format === "date-time") {
-            handleChange(date?.toISOString());
-          } else {
-            const isoDate = date?.toISOString().split("T")[0];
-            handleChange(isoDate);
-          }
+          handleChange(typeof date === "string" ? date : date?.toISOString());
         };
       }
 
@@ -304,7 +319,10 @@ export function CellRenderer<TData = unknown>({
                 ? dateValue
                 : undefined
             }
-            onChange={handleDateChangeRef.current}
+            onChange={isDateTime ? handleDateChangeRef.current : undefined}
+            onCalendarDateChange={
+              isDateTime ? undefined : handleDateChangeRef.current
+            }
             classNames={{
               dateInput: cn(
                 "shadow-none border-0 h-8! rounded-none",

@@ -108,6 +108,8 @@ Export headers: Excel and JSON use the `column.<id>` resource, else a string `he
 - A `date-range` filter's `keyFrom` / `keyTo` values are ISO moments: the start of each picked day in the user's browser zone, so 1 Jan picked on UTC+3 is `2026-12-31T21:00:00.000Z`. The filter chip shows them in the browser's zone too, whatever `localization.timeZone` is, so it shows the days that were picked.
 - A `date` filter's value is an ISO moment too: midnight of the picked day in `localStorage.tenantTimeZone`, or in UTC when that is unset, as `DatePicker` writes it, so 15 Sep with no tenant zone is `2026-09-15T00:00:00.000Z`. The chip and the reopened picker read the day back in that zone, whatever the browser's zone and `localization.timeZone` are. A `yyyy-MM-dd` value in the URL is taken as that day.
 
+Inline editing of a `format: "date"` cell saves the picked day as `yyyy-MM-dd`, and a stored `yyyy-MM-dd` value opens on that day, whatever the browser's zone and `localStorage.tenantTimeZone` are. A `format: "date-time"` cell saves an ISO moment.
+
 ## Text and translations
 
 Every text the grid shows or reads to a screen reader is a resource key. Without `t` (and without a
