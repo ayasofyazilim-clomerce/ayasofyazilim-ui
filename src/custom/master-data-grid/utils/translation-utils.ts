@@ -1,12 +1,17 @@
 import type { Column } from "@tanstack/react-table";
+import { DEFAULT_MASTER_DATA_GRID_RESOURCES } from "../default-resources";
 import type { MasterDataGridResources } from "../types";
 
+/**
+ * The text for `key`: the app's resource when `t` defines it, else the English
+ * default from DEFAULT_MASTER_DATA_GRID_RESOURCES, else the key itself.
+ */
 export function getTranslations(
   key: string,
   t?: MasterDataGridResources,
   replacements?: Record<string, string>
 ): string {
-  let text = t?.[key] ?? key;
+  let text = t?.[key] ?? DEFAULT_MASTER_DATA_GRID_RESOURCES[key] ?? key;
 
   if (replacements) {
     Object.entries(replacements).forEach(([placeholder, value]) => {
@@ -22,10 +27,13 @@ export function getColumnName<TData>(
   t?: MasterDataGridResources,
   fallback?: string
 ): string {
+  // Column labels come from the app's resources only: the English defaults
+  // hold static keys such as `column.edit`, which must not rename a column
+  // whose id happens to be `edit`.
   if (typeof column === "string") {
     const translationKey = `column.${column}`;
-    const translated = getTranslations(translationKey, t);
-    if (translated !== translationKey) {
+    const translated = t?.[translationKey];
+    if (translated !== undefined && translated !== translationKey) {
       return translated;
     }
     return fallback ?? column;

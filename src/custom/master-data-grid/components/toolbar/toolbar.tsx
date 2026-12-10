@@ -54,12 +54,6 @@ import { getColumnName, getTranslations } from "../../utils/translation-utils";
 import { MultiFilterDialog } from "../filters";
 import { RowCountSummary } from "../row-count-summary";
 
-const EXPORT_FORMAT_LABELS = {
-  csv: "CSV",
-  excel: "Excel",
-  json: "JSON",
-} as const;
-
 interface ToolbarProps<TData> {
   table: TanStackTable<TData>;
   config: MasterDataGridConfig<TData>;
@@ -280,7 +274,7 @@ export function Toolbar<TData>({
                   if (isMobile) setMobileMenuOpen(false);
                 }}
               >
-                {t?.[`toolbar.export.${format}`] ?? EXPORT_FORMAT_LABELS[format]}
+                {getTranslations(`toolbar.export.${format}`, t)}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>

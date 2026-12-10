@@ -18,6 +18,7 @@ import { cn } from "../../../../lib/utils";
 import { LazyDatePicker as DatePicker } from "../../../date-picker/lazy";
 import DateTooltip from "../../../date-tooltip";
 import type { CellRendererProps } from "../../types";
+import { getTranslations } from "../../utils/translation-utils";
 import { createCellValidator } from "../../utils/cell-validation";
 import { EmptyCell } from "../helpers/empty-cell";
 
@@ -354,8 +355,8 @@ export function CellRenderer<TData = unknown>({
   }
 
   if (schemaProperty?.type === "boolean" || typeof value === "boolean") {
-    const yesLabel = t?.["cell.boolean.yes"] ?? "Yes";
-    const noLabel = t?.["cell.boolean.no"] ?? "No";
+    const yesLabel = getTranslations("cell.boolean.yes", t);
+    const noLabel = getTranslations("cell.boolean.no", t);
     return (
       <Badge variant={value ? "success" : "destructive"} className={className}>
         {value ? yesLabel : noLabel}

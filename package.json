@@ -973,6 +973,10 @@
         "types": "./dist/custom/master-data-grid/context/resources.d.ts",
         "default": "./dist/custom/master-data-grid/context/resources.js"
       },
+      "./custom/master-data-grid/default-resources": {
+        "types": "./dist/custom/master-data-grid/default-resources.d.ts",
+        "default": "./dist/custom/master-data-grid/default-resources.js"
+      },
       "./custom/master-data-grid/hooks": {
         "types": "./dist/custom/master-data-grid/hooks/index.d.ts",
         "default": "./dist/custom/master-data-grid/hooks/index.js"
@@ -1645,6 +1649,7 @@
     "./custom/master-data-grid/components/toolbar/toolbar": "./src/custom/master-data-grid/components/toolbar/toolbar.tsx",
     "./custom/master-data-grid/context/local-server-filters": "./src/custom/master-data-grid/context/local-server-filters.tsx",
     "./custom/master-data-grid/context/resources": "./src/custom/master-data-grid/context/resources.tsx",
+    "./custom/master-data-grid/default-resources": "./src/custom/master-data-grid/default-resources.ts",
     "./custom/master-data-grid/hooks": "./src/custom/master-data-grid/hooks/index.ts",
     "./custom/master-data-grid/hooks/use-columns": "./src/custom/master-data-grid/hooks/use-columns.tsx",
     "./custom/master-data-grid/hooks/use-delayed-flag": "./src/custom/master-data-grid/hooks/use-delayed-flag.ts",
