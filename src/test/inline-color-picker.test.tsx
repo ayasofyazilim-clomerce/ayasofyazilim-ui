@@ -1,4 +1,6 @@
 import * as React from "react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { InlineColorPicker } from "../aria/inline-color-picker";
@@ -38,6 +40,33 @@ describe("InlineColorPicker", () => {
     render(<InlineColorPicker value="#14213d" onChange={onChange} />);
     await typeHex("#FF0000");
     expect(onChange).toHaveBeenCalledWith("#ff0000");
+  });
+
+  it("typing a hex and pressing Enter emits it without leaving the field", async () => {
+    const onChange = jest.fn();
+    render(<InlineColorPicker value="#14213d" onChange={onChange} />);
+    const user = userEvent.setup();
+    const field = screen.getByRole("textbox", { name: "Hex" });
+    await user.clear(field);
+    await user.type(field, "#7B1E1E{Enter}");
+    expect(field).toHaveFocus();
+    expect(onChange).toHaveBeenCalledWith("#7b1e1e");
+  });
+
+  it("requires a React Aria whose ColorField applies the hex on Enter", () => {
+    // react-aria-components 1.22.1 pins react-aria 3.53.1, whose ColorField
+    // commits on Enter; 1.13.0 with react-aria 3.44.0 commits only on blur. An
+    // app's lockfile can hold any version the range allows, so the floor is the
+    // version these tests run on.
+    const pkg = JSON.parse(
+      readFileSync(resolve(__dirname, "..", "..", "package.json"), "utf8"),
+    );
+    const range: string = pkg.dependencies["react-aria-components"];
+    const floor = /^\^(\d+)\.(\d+)\.(\d+)$/.exec(range);
+    expect(floor).not.toBeNull();
+    const [major, minor, patch] = floor!.slice(1).map(Number);
+    expect(major).toBe(1);
+    expect(minor * 1000 + patch).toBeGreaterThanOrEqual(22 * 1000 + 1);
   });
 
   it("an incomplete hex emits nothing and shows the colour again", async () => {
