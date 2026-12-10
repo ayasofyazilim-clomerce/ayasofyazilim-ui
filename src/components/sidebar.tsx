@@ -30,25 +30,38 @@ const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
+/** The width where the mobile sheet ends, as in `hooks/use-mobile`. */
+const SIDEBAR_NARROW_MIN_WIDTH = 768;
 
 type SidebarState = {
+  /** The saved (wide-screen) state: written to the cookie and reported by `onOpenChange`. */
   open: boolean;
   openMobile: boolean;
+  /** The state while the screen is narrow (see `collapseBelow`); never saved. */
+  openNarrow: boolean;
 };
+
+type SidebarStateUpdate =
+  | Partial<SidebarState>
+  | ((prev: SidebarState) => Partial<SidebarState>);
 
 type SidebarContextProps = {
   sidebars: Record<string, SidebarState>;
   registerSidebar: (name: string, initialState?: Partial<SidebarState>) => void;
   unregisterSidebar: (name: string) => void;
+  /**
+   * Changes a sidebar's state. With `persist` (the default) the change is
+   * saved to the cookie and reported through `onOpenChange` once it commits.
+   */
   setSidebarState: (
     name: string,
-    state:
-      | Partial<SidebarState>
-      | ((prev: SidebarState) => Partial<SidebarState>)
+    state: SidebarStateUpdate,
+    persist?: boolean
   ) => void;
   toggleSidebar: (name: string) => void;
   getInitialOpen: (name: string) => boolean;
   isMobile: boolean;
+  isNarrow: boolean;
 };
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
@@ -73,26 +86,92 @@ function useSidebar(name: string) {
   const sidebarState = context.sidebars[name] ?? {
     open: context.getInitialOpen(name),
     openMobile: false,
+    openNarrow: false,
   };
 
-  const state = sidebarState.open ? "expanded" : "collapsed";
+  // On a narrow screen the sidebar follows its own unsaved state, so the
+  // saved one keeps the wide-screen choice.
+  const open = context.isNarrow ? sidebarState.openNarrow : sidebarState.open;
+  const state = open ? "expanded" : "collapsed";
 
   return {
     state,
-    open: sidebarState.open,
-    setOpen: (open: boolean) => context.setSidebarState(name, { open }),
+    open,
+    setOpen: (next: boolean) =>
+      context.isNarrow
+        ? context.setSidebarState(name, { openNarrow: next }, false)
+        : context.setSidebarState(name, { open: next }),
     openMobile: sidebarState.openMobile,
     setOpenMobile: (openMobile: boolean) =>
       context.setSidebarState(name, { openMobile }),
     isMobile: context.isMobile,
+    /** Between the mobile breakpoint and the provider's `collapseBelow`. */
+    isNarrow: context.isNarrow,
     toggleSidebar: () => context.toggleSidebar(name),
   };
+}
+
+/**
+ * Whether the screen is narrow: from the mobile breakpoint (768px) up to just
+ * below `collapseBelow`. False without `collapseBelow`, on the server and on
+ * the first client render; `undefined` comes back until the first
+ * measurement. `matchMedia` is only called with `collapseBelow`.
+ */
+function useNarrowScreen(collapseBelow: number | undefined) {
+  const [narrow, setNarrow] = React.useState<boolean | undefined>(undefined);
+
+  React.useLayoutEffect(() => {
+    if (collapseBelow === undefined) return;
+    const mql = window.matchMedia(
+      `(min-width: ${SIDEBAR_NARROW_MIN_WIDTH}px) and (max-width: ${collapseBelow - 1}px)`
+    );
+    // Like `useIsMobile`, the width decides; the query only says when to look.
+    const onChange = () => {
+      const width = window.innerWidth;
+      setNarrow(width >= SIDEBAR_NARROW_MIN_WIDTH && width < collapseBelow);
+    };
+    mql.addEventListener("change", onChange);
+    onChange();
+    return () => mql.removeEventListener("change", onChange);
+  }, [collapseBelow]);
+
+  return collapseBelow === undefined ? false : narrow;
+}
+
+/**
+ * True from the first render until two frames after the first narrow
+ * measurement, with `collapseBelow` only. The server renders the saved state;
+ * on a narrow screen hydration then collapses the sidebar, and its width
+ * transitions stay off for that one change.
+ */
+function useNarrowSettling(
+  collapseBelow: number | undefined,
+  measured: boolean
+) {
+  const [settled, setSettled] = React.useState(false);
+
+  React.useEffect(() => {
+    if (collapseBelow === undefined || settled || !measured) return;
+    // The collapsed width is painted, without a transition, in the frame
+    // after the first one; the transitions come back after that.
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setSettled(true));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [collapseBelow, measured, settled]);
+
+  return collapseBelow !== undefined && !settled;
 }
 
 function SidebarProvider({
   defaultOpen = true,
   open: openProp,
   onOpenChange: setOpenProp,
+  collapseBelow,
   className,
   style,
   children,
@@ -101,8 +180,22 @@ function SidebarProvider({
   defaultOpen?: boolean | string[];
   open?: string[];
   onOpenChange?: (open: string[]) => void;
+  /**
+   * A width in px. From the mobile breakpoint (768px) up to just below it,
+   * every sidebar in the provider starts collapsed (an icon rail with
+   * `collapsible="icon"`), whatever the saved state. Opening one there is not
+   * saved: the cookie and `onOpenChange` keep the wide-screen state, which
+   * comes back when the screen grows past `collapseBelow`.
+   */
+  collapseBelow?: number;
 }) {
   const isMobile = useIsMobile();
+  const narrowScreen = useNarrowScreen(collapseBelow);
+  const isNarrow = narrowScreen === true && !isMobile;
+  const settling = useNarrowSettling(
+    collapseBelow,
+    narrowScreen !== undefined
+  );
   const [sidebars, setSidebars] = React.useState<Record<string, SidebarState>>(
     {}
   );
@@ -133,6 +226,7 @@ function SidebarProvider({
           [name]: {
             open,
             openMobile: false,
+            openNarrow: false,
             ...initialState,
           },
         };
@@ -168,17 +262,13 @@ function SidebarProvider({
   }, [openProp]);
 
   const setSidebarState = React.useCallback(
-    (
-      name: string,
-      state:
-        | Partial<SidebarState>
-        | ((prev: SidebarState) => Partial<SidebarState>)
-    ) => {
-      pendingNotify.current = true;
+    (name: string, state: SidebarStateUpdate, persist = true) => {
+      if (persist) pendingNotify.current = true;
       setSidebars((prev) => {
         const currentState = prev[name] ?? {
           open: getInitialOpen(name),
           openMobile: false,
+          openNarrow: false,
         };
         const newState =
           typeof state === "function" ? state(currentState) : state;
@@ -208,14 +298,37 @@ function SidebarProvider({
 
   const toggleSidebar = React.useCallback(
     (name: string) => {
+      if (isNarrow) {
+        setSidebarState(
+          name,
+          (prev: SidebarState) => ({ openNarrow: !prev.openNarrow }),
+          false
+        );
+        return;
+      }
       setSidebarState(name, (prev: SidebarState) => {
         return isMobile
           ? { openMobile: !prev.openMobile }
           : { open: !prev.open };
       });
     },
-    [isMobile, setSidebarState]
+    [isMobile, isNarrow, setSidebarState]
   );
+
+  // A narrow screen starts with every sidebar collapsed, and leaving the
+  // narrow range drops what was opened there. Nothing is saved.
+  React.useEffect(() => {
+    setSidebars((prev) => {
+      if (!Object.values(prev).some((sidebar) => sidebar.openNarrow)) {
+        return prev;
+      }
+      const next: Record<string, SidebarState> = {};
+      Object.entries(prev).forEach(([name, sidebar]) => {
+        next[name] = { ...sidebar, openNarrow: false };
+      });
+      return next;
+    });
+  }, [isNarrow]);
 
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -247,6 +360,7 @@ function SidebarProvider({
       toggleSidebar,
       getInitialOpen,
       isMobile,
+      isNarrow,
     }),
     [
       sidebars,
@@ -256,6 +370,7 @@ function SidebarProvider({
       toggleSidebar,
       getInitialOpen,
       isMobile,
+      isNarrow,
     ]
   );
 
@@ -264,6 +379,7 @@ function SidebarProvider({
       <TooltipProvider delayDuration={0}>
         <div
           data-slot="sidebar-wrapper"
+          data-sidebar-settling={settling ? "true" : undefined}
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH,
@@ -273,6 +389,10 @@ function SidebarProvider({
           }
           className={cn(
             "group/sidebar-wrapper has-data-[variant=inset]:bg-sidebar flex min-h-svh w-full",
+            // While settling, the sidebar's parts take their size without a
+            // transition (see `useNarrowSettling`).
+            collapseBelow !== undefined &&
+              "data-[sidebar-settling=true]:[&_[data-slot=sidebar]_*]:transition-none",
             className
           )}
           {...props}
@@ -571,7 +691,8 @@ function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="sidebar-content"
       data-sidebar="content"
       className={cn(
-        "flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
+        // The icon rail scrolls (wheel, touch, keyboard) without a scrollbar.
+        "flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-x-hidden group-data-[collapsible=icon]:[scrollbar-width:none] group-data-[collapsible=icon]:[&::-webkit-scrollbar]:hidden",
         className
       )}
       {...props}

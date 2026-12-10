@@ -10,6 +10,10 @@ import { AppShell, type AppShellNavGroup } from "../custom/app-shell";
  * diff here means a flat nav renders differently: the change has to go, not
  * the snapshot.
  *
+ * One approved change since: the primitive's `SidebarContent` lets the icon
+ * rail scroll (`overflow-x-hidden` and a hidden scrollbar instead of
+ * `overflow-hidden`), for every sidebar, flat navs included.
+ *
  * Two normalisations keep the strings exact but stable:
  * - React's `useId` values (`_r_3_`) count up across every render in the file,
  *   so they depend on test order; they become `_r_ID_`.
@@ -118,7 +122,7 @@ describe("AppShell: markup without the opt-in nav features", () => {
 <div data-slot="sidebar-header" data-sidebar="header" class="flex flex-col gap-2 p-2 min-h-16 justify-center border-b">
 <span>Brand</span>
 </div>
-<div data-slot="sidebar-content" data-sidebar="content" class="flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden">
+<div data-slot="sidebar-content" data-sidebar="content" class="flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-x-hidden group-data-[collapsible=icon]:[scrollbar-width:none] group-data-[collapsible=icon]:[&amp;::-webkit-scrollbar]:hidden">
 <nav aria-label="Main navigation" class="flex flex-col gap-2">
 <div data-slot="sidebar-group" data-sidebar="group" class="relative flex w-full min-w-0 flex-col p-2">
 <div data-slot="sidebar-group-label" data-sidebar="group-label" class="text-sidebar-foreground/70 ring-sidebar-ring flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium outline-hidden transition-[margin,opacity] duration-200 ease-linear focus-visible:ring-2 [&amp;>svg]:size-4 [&amp;>svg]:shrink-0 group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0" id="_r_ID_-group-0">Workspace</div>
@@ -304,7 +308,7 @@ describe("AppShell: markup without the opt-in nav features", () => {
 <div data-slot="sidebar-header" data-sidebar="header" class="flex flex-col gap-2 p-2 min-h-16 justify-center border-b">
 <span>Brand</span>
 </div>
-<div data-slot="sidebar-content" data-sidebar="content" class="flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden">
+<div data-slot="sidebar-content" data-sidebar="content" class="flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-x-hidden group-data-[collapsible=icon]:[scrollbar-width:none] group-data-[collapsible=icon]:[&amp;::-webkit-scrollbar]:hidden">
 <nav aria-label="Main navigation" class="flex flex-col gap-2">
 <div data-slot="sidebar-group" data-sidebar="group" class="relative flex w-full min-w-0 flex-col p-2">
 <div data-slot="sidebar-group-label" data-sidebar="group-label" class="text-sidebar-foreground/70 ring-sidebar-ring flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium outline-hidden transition-[margin,opacity] duration-200 ease-linear focus-visible:ring-2 [&amp;>svg]:size-4 [&amp;>svg]:shrink-0 group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0" id="_r_ID_-group-0">Workspace</div>
