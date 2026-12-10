@@ -38,7 +38,7 @@ const [color, setColor] = useState("#14213d");
 ## Notes
 
 - Hex in and out. Internally the picker keeps the colour in HSB, so the hue survives when the colour passes through black or grey. It only adopts a new `value` when that differs from its current hex.
-- A hex that is incomplete or invalid is dropped when the field loses focus and the current colour is shown again.
+- The hex field accepts 3- and 4-digit hex as well as 6 digits and expands them (`#1234` gives `#112233`; the alpha is ignored, the picker is always opaque). Anything else is rejected when the field loses focus, and the field shows the current colour again.
 - React Aria words its channel names (the area's and slider's value text) itself, from the app's `I18nProvider` locale.
 
 ## Common mistakes

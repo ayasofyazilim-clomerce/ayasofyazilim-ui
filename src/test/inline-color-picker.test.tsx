@@ -48,7 +48,7 @@ describe("InlineColorPicker", () => {
     expect((field as HTMLInputElement).value).toMatch(/^#14213d$/i);
   });
 
-  it("the hue slider moves with the arrow keys", async () => {
+  it("the hue slider moves with PageUp", async () => {
     const onChange = jest.fn();
     render(<InlineColorPicker value="#ff0000" onChange={onChange} />);
     const slider = within(screen.getByTestId("color-picker-hue")).getByRole(
@@ -59,6 +59,14 @@ describe("InlineColorPicker", () => {
     await user.keyboard("{PageUp}");
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange.mock.calls[0][0]).not.toBe("#ff0000");
+  });
+
+  it("a 4-digit hex is expanded and its alpha dropped", async () => {
+    const onChange = jest.fn();
+    render(<InlineColorPicker value="#14213d" onChange={onChange} />);
+    await typeHex("#1234");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith("#112233");
   });
 
   it("emits nothing when the hex doesn't change", async () => {

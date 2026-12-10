@@ -77,7 +77,9 @@ export function InlineColorPicker({
     );
   }, [value]);
 
-  function handleChange(next: Color) {
+  function handleChange(picked: Color) {
+    // The hex field also accepts #rgba; the picker is opaque.
+    const next = picked.withChannelValue("alpha", 1);
     setColor(next.toFormat("hsb"));
     const hex = hexOf(next);
     if (hex !== lastHex.current) {
