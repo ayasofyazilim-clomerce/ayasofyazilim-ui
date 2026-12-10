@@ -17,6 +17,9 @@ theme configurator while Theme is Custom.
 
 ## Global Constraints
 
+- Focused test runs use `pnpm exec jest <path>`: `pnpm test` also runs the native package's tests and passes
+  extra arguments to them, not to Jest.
+
 - Dependencies: `culori` `^4.0.2` in `dependencies`; `@types/culori` `^4.0.1` in `devDependencies`. Import only from
   `culori/fn`, registering `modeRgb`, `modeLrgb` and `modeOklch` (`wcagContrast` throws without `lrgb`: checked).
   No culori type in any exported signature.
@@ -133,7 +136,7 @@ theme configurator while Theme is Custom.
 
 - [ ] **Step 2: Run them to see them fail**
 
-  Run: `pnpm test -- src/test/theme-custom-color.test.ts`
+  Run: `pnpm exec jest src/test/theme-custom-color.test.ts`
   Expected: FAIL, cannot find module `../lib/theme-custom-color`.
 
 - [ ] **Step 3: Implement `src/lib/theme-custom-color.ts`**
@@ -166,7 +169,7 @@ theme configurator while Theme is Custom.
 
 - [ ] **Step 4: Run them to see them pass**
 
-  Run: `pnpm test -- src/test/theme-custom-color.test.ts`
+  Run: `pnpm exec jest src/test/theme-custom-color.test.ts`
   Expected: PASS.
 
 - [ ] **Step 5: Regenerate the exports, type-check, commit**
@@ -237,7 +240,7 @@ theme configurator while Theme is Custom.
 
 - [ ] **Step 2: Run them to see them fail**
 
-  Run: `pnpm test -- src/test/theme-config.test.ts src/test/theme-css.test.ts`
+  Run: `pnpm exec jest src/test/theme-config.test.ts src/test/theme-css.test.ts`
   Expected: FAIL on the new tests (custom falls back to the base colour); the existing tests pass.
 
 - [ ] **Step 3: Implement in `src/lib/theme.ts`**
@@ -254,7 +257,7 @@ theme configurator while Theme is Custom.
 
 - [ ] **Step 4: Run all theme tests to see them pass**
 
-  Run: `pnpm test -- src/test/theme`
+  Run: `pnpm exec jest src/test/theme`
   Expected: PASS, the existing ones included.
 
 - [ ] **Step 5: Type-check and commit**
@@ -307,8 +310,8 @@ with React Aria's own `ColorPicker`, which `aria/index` re-exports.
   - `"the hue slider moves with the arrow keys"`: value `#ff0000`; focus the slider inside `color-picker-hue`,
     PageUp → `onChange` called once with a hex other than `#ff0000`. (From a dark colour one 1° step can round to
     the same hex.)
-  - `"emits nothing when the hex doesn't change"`: value `#14213d`; ArrowRight on the hue slider → `onChange` is
-    called only if the lower-case hex differs from `#14213d`, never with `#14213d` itself.
+  - `"emits nothing when the hex doesn't change"`: value `#14213d`; clear the hex field, type `#14213D`, Tab →
+    `onChange` not called.
   - `"keeps the hue when the colour passes through black"`: a controlled wrapper (`useState`) starting at `#14213d`
     (hue ≈ 221°); PageDown on the area's brightness slider until the value is `#000000`; the hue slider's
     `aria-valuenow` (or input value) is still above 200.
@@ -316,7 +319,7 @@ with React Aria's own `ColorPicker`, which `aria/index` re-exports.
 
 - [ ] **Step 2: Run them to see them fail**
 
-  Run: `pnpm test -- src/test/inline-color-picker.test.tsx`
+  Run: `pnpm exec jest src/test/inline-color-picker.test.tsx`
   Expected: FAIL, module not found.
 
 - [ ] **Step 3: Implement `src/aria/inline-color-picker.tsx`**
@@ -331,7 +334,7 @@ with React Aria's own `ColorPicker`, which `aria/index` re-exports.
 
 - [ ] **Step 4: Run them to see them pass**
 
-  Run: `pnpm test -- src/test/inline-color-picker.test.tsx`
+  Run: `pnpm exec jest src/test/inline-color-picker.test.tsx`
   Expected: PASS.
 
 - [ ] **Step 5: Docs, exports, commit**
@@ -378,7 +381,7 @@ with React Aria's own `ColorPicker`, which `aria/index` re-exports.
 
 - [ ] **Step 2: Run them to see them fail**
 
-  Run: `pnpm test -- src/test/theme-configurator.test.tsx`
+  Run: `pnpm exec jest src/test/theme-configurator.test.tsx`
   Expected: FAIL on the new tests.
 
 - [ ] **Step 3: Implement**
