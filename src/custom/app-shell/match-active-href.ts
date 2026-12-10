@@ -1,5 +1,5 @@
 /** Drops the query string and hash, and any trailing slash except the root's. */
-function pathOf(url: string): string {
+export function pathOf(url: string): string {
   const end = url.search(/[?#]/);
   let path = end === -1 ? url : url.slice(0, end);
   while (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
