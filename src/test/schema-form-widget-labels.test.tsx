@@ -8,9 +8,9 @@ import { SchemaForm } from "../custom/schema-form";
 
 /**
  * PasswordInput, PhoneInput and DatePicker had English aria text with no way
- * to replace it ("Show password", "Select country", "Time", and an aria-label
- * of "x" on the picker). Each now takes the text as an optional prop with the
- * old English default, and SchemaForm's widgets pass it from
+ * to replace it ("Show password", "Select country", "Time", and the picker's
+ * aria-label, "Date" since #1170). Each now takes the text as an optional prop
+ * with an English default, and SchemaForm's widgets pass it from
  * `ui:options.labels`.
  */
 async function settle() {
@@ -77,7 +77,7 @@ describe("PhoneInput labels", () => {
 describe("DatePicker labels", () => {
   it("keeps the defaults", () => {
     render(<DatePicker id="due" useTime />);
-    expect(screen.getByRole("group", { name: "x" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Date" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Time" })).toBeInTheDocument();
   });
 
