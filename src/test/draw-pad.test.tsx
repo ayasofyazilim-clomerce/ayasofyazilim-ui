@@ -86,7 +86,7 @@ describe("DrawPad", () => {
       expect(screen.queryByTestId("draw-pad-clear")).not.toBeInTheDocument();
       expect(screen.queryByTestId("draw-pad-download")).not.toBeInTheDocument();
       expect(
-        screen.queryByTestId("draw-pad-fullscreen")
+        screen.queryByTestId("draw-pad-fullscreen"),
       ).not.toBeInTheDocument();
     });
 
@@ -196,7 +196,7 @@ describe("DrawPad", () => {
       await user.click(screen.getByTestId("draw-pad-clear"));
       await waitFor(() => {
         expect(
-          screen.getByTestId("draw-pad-confirm-dialog")
+          screen.getByTestId("draw-pad-confirm-dialog"),
         ).toBeInTheDocument();
       });
       expect(fakePad.clear).not.toHaveBeenCalled();
@@ -210,16 +210,16 @@ describe("DrawPad", () => {
       await user.click(screen.getByTestId("draw-pad-clear"));
       await waitFor(() =>
         expect(
-          screen.getByTestId("draw-pad-confirm-confirm")
-        ).toBeInTheDocument()
+          screen.getByTestId("draw-pad-confirm-confirm"),
+        ).toBeInTheDocument(),
       );
       await user.click(screen.getByTestId("draw-pad-confirm-confirm"));
       expect(fakePad.clear).toHaveBeenCalledTimes(1);
       expect(onClear).toHaveBeenCalledTimes(1);
       await waitFor(() =>
         expect(
-          screen.queryByTestId("draw-pad-confirm-dialog")
-        ).not.toBeInTheDocument()
+          screen.queryByTestId("draw-pad-confirm-dialog"),
+        ).not.toBeInTheDocument(),
       );
     });
 
@@ -230,15 +230,15 @@ describe("DrawPad", () => {
       await user.click(screen.getByTestId("draw-pad-clear"));
       await waitFor(() =>
         expect(
-          screen.getByTestId("draw-pad-confirm-cancel")
-        ).toBeInTheDocument()
+          screen.getByTestId("draw-pad-confirm-cancel"),
+        ).toBeInTheDocument(),
       );
       await user.click(screen.getByTestId("draw-pad-confirm-cancel"));
       expect(fakePad.clear).not.toHaveBeenCalled();
       await waitFor(() =>
         expect(
-          screen.queryByTestId("draw-pad-confirm-dialog")
-        ).not.toBeInTheDocument()
+          screen.queryByTestId("draw-pad-confirm-dialog"),
+        ).not.toBeInTheDocument(),
       );
     });
   });
@@ -264,8 +264,8 @@ describe("DrawPad", () => {
       await user.click(screen.getByTestId("draw-pad-download"));
       await waitFor(() =>
         expect(
-          screen.getByTestId("draw-pad-download-png-transparent")
-        ).toBeInTheDocument()
+          screen.getByTestId("draw-pad-download-png-transparent"),
+        ).toBeInTheDocument(),
       );
     });
 
@@ -277,13 +277,13 @@ describe("DrawPad", () => {
       await user.click(screen.getByTestId("draw-pad-download"));
       await waitFor(() =>
         expect(
-          screen.getByTestId("draw-pad-download-png-transparent")
-        ).toBeInTheDocument()
+          screen.getByTestId("draw-pad-download-png-transparent"),
+        ).toBeInTheDocument(),
       );
       await user.click(screen.getByTestId("draw-pad-download-png-transparent"));
       expect(onDownload).toHaveBeenCalledWith(
         "png-transparent",
-        expect.any(String)
+        expect.any(String),
       );
     });
 
@@ -294,7 +294,7 @@ describe("DrawPad", () => {
       simulateBeginStroke();
       await user.click(screen.getByTestId("draw-pad-download"));
       await waitFor(() =>
-        expect(screen.getByTestId("draw-pad-download-svg")).toBeInTheDocument()
+        expect(screen.getByTestId("draw-pad-download-svg")).toBeInTheDocument(),
       );
       await user.click(screen.getByTestId("draw-pad-download-svg"));
       expect(onDownload).toHaveBeenCalledWith("svg", "<svg></svg>");
@@ -326,7 +326,7 @@ describe("DrawPad", () => {
       render(<DrawPad showClear translations={customTranslations} />);
       expect(screen.getByTestId("draw-pad-clear")).toHaveAttribute(
         "aria-label",
-        "Temizle"
+        "Temizle",
       );
     });
 
@@ -334,7 +334,7 @@ describe("DrawPad", () => {
       render(<DrawPad showDownload translations={customTranslations} />);
       expect(screen.getByTestId("draw-pad-download")).toHaveAttribute(
         "aria-label",
-        "İndir"
+        "İndir",
       );
     });
 
@@ -342,7 +342,7 @@ describe("DrawPad", () => {
       render(<DrawPad showFullscreen translations={customTranslations} />);
       expect(screen.getByTestId("draw-pad-fullscreen")).toHaveAttribute(
         "aria-label",
-        "Tam Ekran"
+        "Tam Ekran",
       );
     });
 
@@ -350,7 +350,7 @@ describe("DrawPad", () => {
       render(<DrawPad showPenColor translations={customTranslations} />);
       expect(screen.getByTestId("draw-pad-pen-color")).toHaveAttribute(
         "aria-label",
-        "Kalem rengi"
+        "Kalem rengi",
       );
     });
 
@@ -358,39 +358,118 @@ describe("DrawPad", () => {
       render(<DrawPad showPenThickness translations={customTranslations} />);
       expect(screen.getByTestId("draw-pad-pen-thickness")).toHaveAttribute(
         "aria-label",
-        "Kalem kalınlığı"
+        "Kalem kalınlığı",
       );
     });
 
     it("shows custom dialog title in clear confirmation", async () => {
       const user = userEvent.setup();
       render(
-        <DrawPad showClear clearConfirm translations={customTranslations} />
+        <DrawPad showClear clearConfirm translations={customTranslations} />,
       );
       simulateBeginStroke();
       await user.click(screen.getByTestId("draw-pad-clear"));
       await waitFor(() =>
         expect(screen.getByTestId("draw-pad-confirm-title")).toHaveTextContent(
-          "Silmek istiyor musunuz?"
-        )
+          "Silmek istiyor musunuz?",
+        ),
       );
     });
 
     it("shows custom confirm/cancel labels in dialog", async () => {
       const user = userEvent.setup();
       render(
-        <DrawPad showClear clearConfirm translations={customTranslations} />
+        <DrawPad showClear clearConfirm translations={customTranslations} />,
       );
       simulateBeginStroke();
       await user.click(screen.getByTestId("draw-pad-clear"));
       await waitFor(() => {
         expect(
-          screen.getByTestId("draw-pad-confirm-confirm")
+          screen.getByTestId("draw-pad-confirm-confirm"),
         ).toHaveTextContent("Evet");
         expect(screen.getByTestId("draw-pad-confirm-cancel")).toHaveTextContent(
-          "Hayır"
+          "Hayır",
         );
       });
+    });
+
+    it("names the custom colour input with the customColor translation", async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(<DrawPad showPenColor />);
+      await user.click(screen.getByTestId("draw-pad-pen-color"));
+      await waitFor(() =>
+        expect(
+          screen.getByTestId("draw-pad-color-custom"),
+        ).toHaveAccessibleName("Custom color"),
+      );
+      rerender(
+        <DrawPad
+          showPenColor
+          translations={{
+            ...DEFAULT_DRAW_PAD_TRANSLATIONS,
+            "DrawPad.customColor": "Özel renk",
+          }}
+        />,
+      );
+      expect(screen.getByTestId("draw-pad-color-custom")).toHaveAccessibleName(
+        "Özel renk",
+      );
+    });
+
+    it("uses English defaults for the thickness labels", async () => {
+      const user = userEvent.setup();
+      render(<DrawPad showPenThickness />);
+      await user.click(screen.getByTestId("draw-pad-pen-thickness"));
+      await waitFor(() =>
+        expect(
+          screen.getByTestId("draw-pad-thickness-preset-4"),
+        ).toHaveAccessibleName("4px"),
+      );
+      expect(
+        screen.getByTestId("draw-pad-thickness-custom"),
+      ).toHaveAccessibleName("Custom (4.0px)");
+    });
+
+    it("translates the thickness labels", async () => {
+      const user = userEvent.setup();
+      render(
+        <DrawPad
+          showPenThickness
+          translations={{
+            ...DEFAULT_DRAW_PAD_TRANSLATIONS,
+            "DrawPad.customThickness": "Özel ({width} piksel)",
+            "DrawPad.thicknessOption": "{width} piksel",
+          }}
+        />,
+      );
+      await user.click(screen.getByTestId("draw-pad-pen-thickness"));
+      await waitFor(() =>
+        expect(
+          screen.getByTestId("draw-pad-thickness-preset-4"),
+        ).toHaveAccessibleName("4 piksel"),
+      );
+      expect(
+        screen.getByTestId("draw-pad-thickness-custom"),
+      ).toHaveAccessibleName("Özel (4.0 piksel)");
+    });
+
+    it("falls back to English for keys missing from a translations object", async () => {
+      const user = userEvent.setup();
+      // A translations object written before the thickness keys existed.
+      const olderTranslations = Object.fromEntries(
+        Object.entries(DEFAULT_DRAW_PAD_TRANSLATIONS).filter(
+          ([key]) =>
+            key !== "DrawPad.customThickness" &&
+            key !== "DrawPad.thicknessOption",
+        ),
+      ) as DrawPadTranslations;
+      render(<DrawPad showPenThickness translations={olderTranslations} />);
+      await user.click(screen.getByTestId("draw-pad-pen-thickness"));
+      await waitFor(() =>
+        expect(
+          screen.getByTestId("draw-pad-thickness-preset-4"),
+        ).toHaveAccessibleName("4px"),
+      );
     });
   });
 
@@ -400,7 +479,7 @@ describe("DrawPad", () => {
     beforeEach(() => {
       (document as any).fullscreenElement = null;
       HTMLDivElement.prototype.requestFullscreen = jest.fn(() =>
-        Promise.resolve()
+        Promise.resolve(),
       );
       document.exitFullscreen = jest.fn(() => Promise.resolve());
     });
@@ -410,7 +489,7 @@ describe("DrawPad", () => {
       render(<DrawPad showFullscreen />);
       await user.click(screen.getByTestId("draw-pad-fullscreen"));
       expect(HTMLDivElement.prototype.requestFullscreen).toHaveBeenCalledTimes(
-        1
+        1,
       );
     });
 
@@ -448,11 +527,11 @@ describe("DrawPad", () => {
       render(<DrawPad showClear />);
       // Before drawing - no opacity-0
       expect(
-        screen.getByTestId("draw-pad-clear").closest("div")
+        screen.getByTestId("draw-pad-clear").closest("div"),
       ).not.toHaveClass("opacity-0");
       simulateBeginStroke();
       expect(screen.getByTestId("draw-pad-clear").closest("div")).toHaveClass(
-        "opacity-0"
+        "opacity-0",
       );
     });
 
@@ -461,7 +540,7 @@ describe("DrawPad", () => {
       simulateBeginStroke();
       simulateEndStroke();
       expect(screen.getByTestId("draw-pad-clear").closest("div")).toHaveClass(
-        "opacity-100"
+        "opacity-100",
       );
     });
   });
@@ -520,7 +599,7 @@ describe("DrawPad", () => {
       render(<DrawPad ref={ref} />);
       ref.current!.fromDataURL("data:image/png;base64,TEST");
       expect(fakePad.fromDataURL).toHaveBeenCalledWith(
-        "data:image/png;base64,TEST"
+        "data:image/png;base64,TEST",
       );
     });
 
@@ -540,14 +619,14 @@ describe("DrawPad", () => {
 
     it("exposes toggleFullscreen via ref", () => {
       HTMLDivElement.prototype.requestFullscreen = jest.fn(() =>
-        Promise.resolve()
+        Promise.resolve(),
       );
       (document as any).fullscreenElement = null;
       const ref = createRef<DrawPadHandle>();
       render(<DrawPad ref={ref} showFullscreen />);
       ref.current!.toggleFullscreen();
       expect(HTMLDivElement.prototype.requestFullscreen).toHaveBeenCalledTimes(
-        1
+        1,
       );
     });
 
@@ -578,7 +657,7 @@ describe("DrawPad", () => {
     it("does not show pen color button by default", () => {
       render(<DrawPad />);
       expect(
-        screen.queryByTestId("draw-pad-pen-color")
+        screen.queryByTestId("draw-pad-pen-color"),
       ).not.toBeInTheDocument();
     });
 
@@ -588,8 +667,8 @@ describe("DrawPad", () => {
       await user.click(screen.getByTestId("draw-pad-pen-color"));
       await waitFor(() =>
         expect(
-          screen.getByTestId("draw-pad-pen-color-popover")
-        ).toBeInTheDocument()
+          screen.getByTestId("draw-pad-pen-color-popover"),
+        ).toBeInTheDocument(),
       );
     });
 
@@ -599,8 +678,8 @@ describe("DrawPad", () => {
       await user.click(screen.getByTestId("draw-pad-pen-color"));
       await waitFor(() =>
         expect(
-          screen.getByTestId("draw-pad-pen-color-popover")
-        ).toBeInTheDocument()
+          screen.getByTestId("draw-pad-pen-color-popover"),
+        ).toBeInTheDocument(),
       );
       [
         "#000000",
@@ -611,7 +690,7 @@ describe("DrawPad", () => {
         "#7c3aed",
       ].forEach((c) => {
         expect(
-          screen.getByTestId(`draw-pad-color-preset-${c}`)
+          screen.getByTestId(`draw-pad-color-preset-${c}`),
         ).toBeInTheDocument();
       });
     });
@@ -621,7 +700,7 @@ describe("DrawPad", () => {
       render(<DrawPad showPenColor />);
       await user.click(screen.getByTestId("draw-pad-pen-color"));
       await waitFor(() =>
-        expect(screen.getByTestId("draw-pad-color-custom")).toBeInTheDocument()
+        expect(screen.getByTestId("draw-pad-color-custom")).toBeInTheDocument(),
       );
     });
 
@@ -631,8 +710,8 @@ describe("DrawPad", () => {
       await user.click(screen.getByTestId("draw-pad-pen-color"));
       await waitFor(() =>
         expect(
-          screen.getByTestId("draw-pad-color-preset-#2563eb")
-        ).toBeInTheDocument()
+          screen.getByTestId("draw-pad-color-preset-#2563eb"),
+        ).toBeInTheDocument(),
       );
       await user.click(screen.getByTestId("draw-pad-color-preset-#2563eb"));
       expect((fakePad as any).penColor).toBe("#2563eb");
@@ -644,12 +723,12 @@ describe("DrawPad", () => {
       await user.click(screen.getByTestId("draw-pad-pen-color"));
       await waitFor(() =>
         expect(
-          screen.getByTestId("draw-pad-color-preset-#ffffff")
-        ).toBeInTheDocument()
+          screen.getByTestId("draw-pad-color-preset-#ffffff"),
+        ).toBeInTheDocument(),
       );
       await user.click(screen.getByTestId("draw-pad-color-preset-#ffffff"));
       expect(screen.getByTestId("draw-pad-color-custom")).toHaveValue(
-        "#ffffff"
+        "#ffffff",
       );
     });
 
@@ -670,7 +749,7 @@ describe("DrawPad", () => {
     it("does not show pen thickness button by default", () => {
       render(<DrawPad />);
       expect(
-        screen.queryByTestId("draw-pad-pen-thickness")
+        screen.queryByTestId("draw-pad-pen-thickness"),
       ).not.toBeInTheDocument();
     });
 
@@ -680,8 +759,8 @@ describe("DrawPad", () => {
       await user.click(screen.getByTestId("draw-pad-pen-thickness"));
       await waitFor(() =>
         expect(
-          screen.getByTestId("draw-pad-pen-thickness-popover")
-        ).toBeInTheDocument()
+          screen.getByTestId("draw-pad-pen-thickness-popover"),
+        ).toBeInTheDocument(),
       );
     });
 
@@ -691,12 +770,12 @@ describe("DrawPad", () => {
       await user.click(screen.getByTestId("draw-pad-pen-thickness"));
       await waitFor(() =>
         expect(
-          screen.getByTestId("draw-pad-pen-thickness-popover")
-        ).toBeInTheDocument()
+          screen.getByTestId("draw-pad-pen-thickness-popover"),
+        ).toBeInTheDocument(),
       );
       [1.5, 2.5, 4, 6, 9, 13].forEach((t) => {
         expect(
-          screen.getByTestId(`draw-pad-thickness-preset-${t}`)
+          screen.getByTestId(`draw-pad-thickness-preset-${t}`),
         ).toBeInTheDocument();
       });
     });
@@ -707,8 +786,8 @@ describe("DrawPad", () => {
       await user.click(screen.getByTestId("draw-pad-pen-thickness"));
       await waitFor(() =>
         expect(
-          screen.getByTestId("draw-pad-thickness-custom")
-        ).toBeInTheDocument()
+          screen.getByTestId("draw-pad-thickness-custom"),
+        ).toBeInTheDocument(),
       );
     });
 
@@ -718,8 +797,8 @@ describe("DrawPad", () => {
       await user.click(screen.getByTestId("draw-pad-pen-thickness"));
       await waitFor(() =>
         expect(
-          screen.getByTestId("draw-pad-thickness-preset-6")
-        ).toBeInTheDocument()
+          screen.getByTestId("draw-pad-thickness-preset-6"),
+        ).toBeInTheDocument(),
       );
       await user.click(screen.getByTestId("draw-pad-thickness-preset-6"));
       expect((fakePad as any).maxWidth).toBe(6);

@@ -35,6 +35,8 @@ const TR_TRANSLATIONS: DrawPadTranslations = {
   "DrawPad.penColor": "Kalem rengi",
   "DrawPad.penThickness": "Kalem kalınlığı",
   "DrawPad.customColor": "Özel renk",
+  "DrawPad.customThickness": "Özel ({width}px)",
+  "DrawPad.thicknessOption": "{width}px",
 };
 
 // --- Types ---
@@ -266,7 +268,7 @@ function RefDemo() {
             className="gap-1.5"
             onClick={() =>
               act(`setPenColor("${c.value}")`, () =>
-                padRef.current?.setPenColor(c.value)
+                padRef.current?.setPenColor(c.value),
               )
             }
           >
@@ -284,7 +286,7 @@ function RefDemo() {
             size="sm"
             onClick={() =>
               act(`setPenThickness(${t})`, () =>
-                padRef.current?.setPenThickness(t)
+                padRef.current?.setPenThickness(t),
               )
             }
           >
