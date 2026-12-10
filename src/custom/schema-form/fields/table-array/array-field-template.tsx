@@ -145,7 +145,7 @@ function tableColumns(
   ) as UiSchema | undefined;
   const order = getUiOptions(itemsUiSchema).order as string[] | undefined;
   return orderProperties(Object.keys(properties), order).flatMap((key) => {
-    const rawProperty = properties[key];
+    const rawProperty: RJSFSchema = properties[key] ?? {};
     // A boolean property schema (`true`) draws nothing, like an empty one.
     const propertySchema: RJSFSchema =
       typeof rawProperty === "object"

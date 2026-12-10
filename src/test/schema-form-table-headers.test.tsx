@@ -86,7 +86,9 @@ describe("SchemaForm table-mode array headers: fields RJSF does not draw", () =>
             oldAmount: { type: "number", title: "Old amount", deprecated: true },
             code: { $ref: "#/definitions/legacyCode" },
             amount: { type: "number", title: "Amount" },
-            note: {}, // an empty schema: RJSF draws nothing for it
+            // Empty schemas: RJSF draws nothing for either.
+            note: {},
+            extra: true,
           },
         },
       },
