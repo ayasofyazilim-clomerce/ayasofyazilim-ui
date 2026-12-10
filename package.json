@@ -1301,6 +1301,10 @@
         "types": "./dist/custom/tanstack-table/fields/tanstack-table-view-options.d.ts",
         "default": "./dist/custom/tanstack-table/fields/tanstack-table-view-options.js"
       },
+      "./custom/tanstack-table/labels": {
+        "types": "./dist/custom/tanstack-table/labels.d.ts",
+        "default": "./dist/custom/tanstack-table/labels.js"
+      },
       "./custom/tanstack-table/types": {
         "types": "./dist/custom/tanstack-table/types/index.d.ts",
         "default": "./dist/custom/tanstack-table/types/index.js"
@@ -1727,6 +1731,7 @@
     "./custom/tanstack-table/fields/tanstack-table-table-actions-schemaform-dialog": "./src/custom/tanstack-table/fields/tanstack-table-table-actions-schemaform-dialog.tsx",
     "./custom/tanstack-table/fields/tanstack-table-toolbar": "./src/custom/tanstack-table/fields/tanstack-table-toolbar.tsx",
     "./custom/tanstack-table/fields/tanstack-table-view-options": "./src/custom/tanstack-table/fields/tanstack-table-view-options.tsx",
+    "./custom/tanstack-table/labels": "./src/custom/tanstack-table/labels.tsx",
     "./custom/tanstack-table/types": "./src/custom/tanstack-table/types/index.ts",
     "./custom/tanstack-table/utils": "./src/custom/tanstack-table/utils/index.tsx",
     "./custom/tanstack-table/utils/cell-with-actions": "./src/custom/tanstack-table/utils/cell-with-actions.tsx",

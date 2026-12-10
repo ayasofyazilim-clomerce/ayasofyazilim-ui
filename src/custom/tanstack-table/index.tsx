@@ -18,6 +18,7 @@ import {
   TanstackTablePlainTable,
   TanstackTableToolbar,
 } from "./fields";
+import { TanstackTableLabelsProvider } from "./labels";
 
 import {
   TanstackBaseProps,
@@ -50,8 +51,10 @@ export default function TanstackTable<TData, TValue>({
   title,
   resizeable = true,
   showPagination = true,
+  labels,
 }: TanstackTablePropsType<TData, TValue>) {
   const commonProps = {
+    labels,
     pinColumns,
     columnOrder,
     columnVisibility,
@@ -111,6 +114,7 @@ function TanstackBase<TData, TValue>(props: TanstackBaseProps<TData, TValue>) {
     showPagination,
     title,
     resizeable,
+    labels,
   } = props;
   const [sorting, setSorting] = useState<SortingState>([]);
   const [colVisibility, setColumnVisibility] = useState<VisibilityState>(
@@ -203,36 +207,38 @@ function TanstackBase<TData, TValue>(props: TanstackBaseProps<TData, TValue>) {
   });
   tableRef.current = table;
   return (
-    <div className="flex flex-col gap-2 overflow-hidden">
-      <TanstackTableToolbar<TData>
-        title={title}
-        table={table}
-        filters={filters}
-        selectedRowAction={selectedRowAction}
-        tableActions={tableActions}
-        tableData={data}
-        setTableAction={setTableAction}
-        editable={editable}
-      />
-      <div className="rounded-md border overflow-auto flex-1 h-0 max-h-max">
-        <TanstackTablePlainTable
-          resizeable={resizeable}
+    <TanstackTableLabelsProvider value={labels}>
+      <div className="flex flex-col gap-2 overflow-hidden">
+        <TanstackTableToolbar<TData>
+          title={title}
           table={table}
-          columns={tableColumns}
+          filters={filters}
+          selectedRowAction={selectedRowAction}
+          tableActions={tableActions}
+          tableData={data}
+          setTableAction={setTableAction}
           editable={editable}
-          expandedRowComponent={expandedRowComponent}
-          fillerColumn={fillerColumn}
+        />
+        <div className="rounded-md border overflow-auto flex-1 h-0 max-h-max">
+          <TanstackTablePlainTable
+            resizeable={resizeable}
+            table={table}
+            columns={tableColumns}
+            editable={editable}
+            expandedRowComponent={expandedRowComponent}
+            fillerColumn={fillerColumn}
+          />
+        </div>
+        {pagination && showPagination && (
+          <TanstackTablePagination table={table} pagination={pagination} />
+        )}
+        <TanstackTableActionDialogs
+          tableAction={tableAction}
+          setTableAction={setTableAction}
+          rowAction={rowAction}
+          setRowAction={setRowAction}
         />
       </div>
-      {pagination && showPagination && (
-        <TanstackTablePagination table={table} pagination={pagination} />
-      )}
-      <TanstackTableActionDialogs
-        tableAction={tableAction}
-        setTableAction={setTableAction}
-        rowAction={rowAction}
-        setRowAction={setRowAction}
-      />
-    </div>
+    </TanstackTableLabelsProvider>
   );
 }

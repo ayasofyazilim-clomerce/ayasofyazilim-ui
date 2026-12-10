@@ -17,6 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ayasofyazilim-clomerce/ui/components/select";
+import { useTanstackTableLabels } from "../labels";
+import { TanstackTableLabels } from "../types";
 
 interface TanstackTablePaginationProps<TData> {
   pagination: {
@@ -24,12 +26,23 @@ interface TanstackTablePaginationProps<TData> {
     pageSize: number;
   };
   table: Table<TData>;
+  labels?: Pick<
+    TanstackTableLabels,
+    | "goToFirstPage"
+    | "goToPreviousPage"
+    | "goToNextPage"
+    | "goToLastPage"
+    | "rowsPerPage"
+    | "pageOf"
+    | "rowsSelected"
+  >;
 }
 
 export function TanstackTablePagination<TData>(
   props: TanstackTablePaginationProps<TData>
 ) {
   const { table, pagination } = props;
+  const labels = useTanstackTableLabels(props.labels);
   const { replace } = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -63,13 +76,15 @@ export function TanstackTablePagination<TData>(
     <div className="flex items-center flex-wrap">
       {table.getIsSomeRowsSelected() && (
         <div className="text-sm text-muted-foreground text-nowrap">
-          {table.getFilteredSelectedRowModel().rows.length} of{" "}
-          {table.getFilteredRowModel().rows.length} row(s) selected.
+          {labels.rowsSelected(
+            table.getFilteredSelectedRowModel().rows.length,
+            table.getFilteredRowModel().rows.length
+          )}
         </div>
       )}
       <div className="flex items-center flex-wrap gap-2 w-full sm:w-auto ml-auto">
         <div className="flex items-center w-full justify-between gap-2 sm:w-auto md:mr-4">
-          <p className="text-sm font-medium">Rows per page</p>
+          <p className="text-sm font-medium">{labels.rowsPerPage}</p>
           <Select
             value={`${table.getState().pagination.pageSize}`}
             onValueChange={(value) => {
@@ -89,8 +104,10 @@ export function TanstackTablePagination<TData>(
           </Select>
         </div>
         <div className="flex items-center justify-center text-sm font-medium mr-auto">
-          Page {table.getState().pagination.pageIndex + 1} of{" "}
-          {table.getPageCount()}
+          {labels.pageOf(
+            table.getState().pagination.pageIndex + 1,
+            table.getPageCount()
+          )}
         </div>
         <div className="flex items-center gap-x-2">
           <Button
@@ -99,7 +116,7 @@ export function TanstackTablePagination<TData>(
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
           >
-            <span className="sr-only">Go to first page</span>
+            <span className="sr-only">{labels.goToFirstPage}</span>
             <ChevronsLeftIcon className="h-4 w-4" />
           </Button>
           <Button
@@ -108,7 +125,7 @@ export function TanstackTablePagination<TData>(
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
-            <span className="sr-only">Go to previous page</span>
+            <span className="sr-only">{labels.goToPreviousPage}</span>
             <ChevronLeftIcon className="h-4 w-4" />
           </Button>
           <Button
@@ -117,7 +134,7 @@ export function TanstackTablePagination<TData>(
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
-            <span className="sr-only">Go to next page</span>
+            <span className="sr-only">{labels.goToNextPage}</span>
             <ChevronRightIcon className="h-4 w-4" />
           </Button>
           <Button
@@ -126,7 +143,7 @@ export function TanstackTablePagination<TData>(
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
           >
-            <span className="sr-only">Go to last page</span>
+            <span className="sr-only">{labels.goToLastPage}</span>
             <ChevronsRightIcon className="h-4 w-4" />
           </Button>
         </div>
