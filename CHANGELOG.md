@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- `custom/navigation-guard`: `NavigationGuardProvider`, `useNavigationGuard({ when, message })` and `useGuardedNavigation()` ask "Leave this page?" before a client navigation leaves a page with unsaved changes, and register `beforeunload` while a guard is on. Links use `onNavigate={onNavigate(href)}` (Next's `Link onNavigate`); code uses `push(href)`. `router.refresh()` and server actions are not affected; Back and Forward are not intercepted. Texts come as `labels` with English defaults; the buttons carry `data-testid="navigation-guard-leave"` and `"navigation-guard-stay"`.
+- `AppShell` asks through those guards when it is inside a `NavigationGuardProvider`: sidebar links and actions, breadcrumb links, ⌘K and shortcuts (`useAppShellNavigate` now goes through `useGuardedNavigation`). Without a provider nothing changes.
+
 ### Fixed
 
 - `InlineColorPicker` (and so the theme configurator's custom colour): pressing Enter in the hex field applies the colour, not only leaving the field. The package now requires `react-aria-components` `^1.22.1`, the version its tests run on, instead of `^1.6.0`; an app whose lockfile held an older 1.x (for example 1.13.0 with `react-aria` 3.44.0) got a ColorField that applied the hex only on blur. Installing this version moves such an app's React Aria to 1.22.1 or later for every `aria/*` component, so check its date pickers, comboboxes and other React Aria screens in light and dark when bumping.

@@ -1,10 +1,13 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback } from "react";
+import { useGuardedNavigation } from "@ayasofyazilim-clomerce/ui/custom/navigation-guard";
 
-/** Client-side navigation for the ⌘K menu: `router.push(href)`. */
+/**
+ * Client-side navigation for the ⌘K menu and shortcuts: `router.push(href)`,
+ * after asking while a `NavigationGuardProvider` guard is on.
+ */
 export function useAppShellNavigate(): (href: string) => void {
-  const router = useRouter();
-  return useCallback((href: string) => router.push(href), [router]);
+  const { push } = useGuardedNavigation();
+  return useCallback((href: string) => push(href), [push]);
 }

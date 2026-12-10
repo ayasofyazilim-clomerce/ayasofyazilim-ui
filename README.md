@@ -143,6 +143,7 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [ThemeConfigurator](docs/components/theme-configurator.md)
 - [Breadcrumbs](docs/components/breadcrumbs.md)
 - [InlineColorPicker](docs/components/inline-color-picker.md)
+- [NavigationGuard](docs/components/navigation-guard.md)
 
 ## Using the source in a monorepo
 
