@@ -10,6 +10,7 @@ export const CornerHandle = memo<CornerHandleProps>(
     isDragging,
     cornerColor,
     cornerTouchAreaSize,
+    label,
     onDragStart,
   }) => {
     const percentX = (corner.x / videoDimensions.width) * 100;
@@ -21,8 +22,8 @@ export const CornerHandle = memo<CornerHandleProps>(
         tabIndex={0}
         className={cn(
           "block border rounded-full min-w-5 min-h-5 absolute cursor-grab active:cursor-grabbing select-none",
-          isDragging ? "bg-blue-500/80 scale-125" : cornerColor,
-          isDragging ? "z-20" : "z-10"
+          isDragging ? "bg-primary/80 scale-125" : cornerColor,
+          isDragging ? "z-20" : "z-10",
         )}
         style={{
           left: `${percentX}%`,
@@ -34,10 +35,10 @@ export const CornerHandle = memo<CornerHandleProps>(
         }}
         onPointerDown={(e) => onDragStart(cornerKey, e)}
       >
-        <span className="sr-only">{`Drag ${cornerKey} corner`}</span>
+        <span className="sr-only">{label ?? cornerKey}</span>
       </div>
     );
-  }
+  },
 );
 
 CornerHandle.displayName = "CornerHandle";

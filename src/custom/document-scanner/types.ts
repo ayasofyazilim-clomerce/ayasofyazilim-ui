@@ -24,7 +24,7 @@ export interface DocumentScannerCallbacks {
   onDocumentCropped?: (croppedImage: string) => void;
   onDocumentDetected?: (
     corners: DocumentCorners,
-    capturedImage: string
+    capturedImage: string,
   ) => void;
   onCornersChanged?: (corners: DocumentCorners) => void;
   onError?: (error: string) => void;
@@ -35,16 +35,28 @@ export interface DocumentScannerCallbacks {
 }
 
 export type ScannerStatus =
-  | "scanning"
-  | "detected"
-  | "cropped"
-  | "error"
-  | "processing";
+  "scanning" | "detected" | "cropped" | "error" | "processing";
 
 export interface DetectionSettings {
   minDocumentSize: number;
   maxDocumentSize: number;
   detectionConfidence: number;
+}
+
+// Labels for translation
+export interface DocumentScannerLabels {
+  /** Accessible name of the top-left corner handle. */
+  dragTopLeftCorner?: string;
+  /** Accessible name of the top-right corner handle. */
+  dragTopRightCorner?: string;
+  /** Accessible name of the bottom-right corner handle. */
+  dragBottomRightCorner?: string;
+  /** Accessible name of the bottom-left corner handle. */
+  dragBottomLeftCorner?: string;
+  /** Alt text of the faded, uncropped captured image. */
+  originalImage?: string;
+  /** Alt text of the image clipped to the detected corners. */
+  documentPreview?: string;
 }
 
 // Main component props
@@ -53,7 +65,7 @@ export interface DocumentScannerProps {
   onDocumentCropped?: (croppedImage: string) => void;
   onDocumentDetected?: (
     corners: DocumentCorners,
-    capturedImage: string
+    capturedImage: string,
   ) => void;
   onCornersChanged?: (corners: DocumentCorners) => void;
   onError?: (error: string) => void;
@@ -76,6 +88,8 @@ export interface DocumentScannerProps {
   // UI Text customization
   cropButtonText?: string;
   retryButtonText?: string;
+  /** Names and alt texts of the corner adjustment step; English by default. */
+  labels?: DocumentScannerLabels;
 
   // Visual styling
   cornerColor?: string;
@@ -97,7 +111,7 @@ export interface DocumentScannerProps {
   // Advanced settings
   customDetectionAlgorithm?: (
     image: string,
-    dimensions: Dimensions
+    dimensions: Dimensions,
   ) => Promise<DocumentCorners | null>;
 
   // Custom components
@@ -129,6 +143,7 @@ export interface CornerAdjustmentProps {
   // Text customization
   cropButtonText?: string;
   retryButtonText?: string;
+  labels?: DocumentScannerLabels;
 
   // Magnifier settings
   showMagnifier?: boolean;
@@ -148,6 +163,8 @@ export interface CornerHandleProps {
   isDragging: boolean;
   cornerColor: string;
   cornerTouchAreaSize: number;
+  /** Accessible name of the handle. */
+  label?: string;
   onDragStart: (cornerKey: string, event: PointerEvent) => void;
 }
 
@@ -189,7 +206,7 @@ export interface UseDocumentCaptureProps {
   callbacks: DocumentScannerCallbacks;
   customDetectionAlgorithm?: (
     image: string,
-    dimensions: Dimensions
+    dimensions: Dimensions,
   ) => Promise<DocumentCorners | null>;
   detectionSettings: DetectionSettings;
   setCapturedImage: (image: string | null) => void;
