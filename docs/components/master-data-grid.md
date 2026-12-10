@@ -122,9 +122,10 @@ const t: MasterDataGridResources = {
 
 Besides the `MasterDataGridResources` keys, the table holds keys the grid builds at run time: `filter.operator.<operator>`,
 `toolbar.export.<csv|excel|json>` and `filter.invalidValue` (a server filter's validator error with no message). It also
-holds optional accessible names: `toolbar.searchLabel` (the search box, "Search"), `filter.removeAppliedFilter` (a filter
-chip's remove button, "Remove filter: {filter}") and `filter.removeValue` (a tag's remove button, "Remove {value}"); the
-filter clear buttons read `filter.clearFilter`. Inline edit fields are named after their column, like the header. Two
+holds optional accessible names: `filter.removeFilter` (each client filter row's remove button, "Remove filter"),
+`filter.removeAppliedFilter` (a server filter chip's remove button, "Remove filter: {filter}"), `filter.removeValue` (a
+tag's remove button, "Remove {value}") and `toolbar.searchLabel` (the search box, "Search"); the filter clear buttons
+read `filter.clearFilter`. Inline edit fields are named after their column, like the header. Two
 lookups use only your resources: `column.<columnId>` labels, so a column whose id is `edit` keeps its own header, and the
 row count's `pagination.totalItems` label, which stays off until you define it.
 
