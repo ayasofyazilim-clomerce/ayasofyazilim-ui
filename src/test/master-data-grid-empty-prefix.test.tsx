@@ -82,7 +82,7 @@ describe.each(blankPrefixes)(
         target: { value: "jane" },
       });
       await user.click(screen.getByRole("button", { name: /filter\.apply/ }));
-      await user.click(screen.getByRole("button", { name: /filter\.clear/ }));
+      await user.click(screen.getByRole("button", { name: "filter.clear" }));
 
       expect(routerPushMock).toHaveBeenNthCalledWith(
         1,

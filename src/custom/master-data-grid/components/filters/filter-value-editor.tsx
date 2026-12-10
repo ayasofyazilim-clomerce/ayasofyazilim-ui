@@ -15,11 +15,12 @@ import {
 } from "../../../date-picker/lazy";
 import { Selectable } from "../../../selectable";
 import { X, XCircle } from "lucide-react";
-import type { ServerFilterConfig } from "../../types";
+import type { MasterDataGridResources, ServerFilterConfig } from "../../types";
 import {
   dateFilterDay,
   type ServerFilterValue,
 } from "../../utils/server-filter-utils";
+import { getTranslations } from "../../utils/translation-utils";
 
 export interface FilterValueEditorProps {
   filter: ServerFilterConfig;
@@ -28,6 +29,8 @@ export interface FilterValueEditorProps {
   error?: string;
   resetSignal?: number;
   commitOnBlur?: boolean;
+  /** The grid's resources: the clear and remove buttons read their names here. */
+  t?: MasterDataGridResources;
   onChange: (value: ServerFilterValue | undefined) => void;
   onCommit?: (value: ServerFilterValue | undefined) => void;
 }
@@ -39,6 +42,7 @@ export function FilterValueEditor({
   error,
   resetSignal = 0,
   commitOnBlur = false,
+  t,
   onChange,
   onCommit,
 }: FilterValueEditorProps) {
@@ -49,6 +53,7 @@ export function FilterValueEditor({
   };
   const label = <FieldLabel htmlFor={filter.key}>{filter.label}</FieldLabel>;
   const err = error ? <FieldError>{error}</FieldError> : null;
+  const clearLabel = getTranslations("filter.clearFilter", t);
 
   if (filter.type === "date") {
     const current = value as string | undefined;
@@ -82,6 +87,7 @@ export function FilterValueEditor({
           {current && (
             <button
               type="button"
+              aria-label={clearLabel}
               className="absolute right-9 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               onClick={() => {
                 setClearCount((prev) => prev + 1);
@@ -131,6 +137,7 @@ export function FilterValueEditor({
           {(range.from || range.to) && (
             <button
               type="button"
+              aria-label={clearLabel}
               className="absolute right-9 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               onClick={() => {
                 setClearCount((prev) => prev + 1);
@@ -179,6 +186,9 @@ export function FilterValueEditor({
                 {tag}
                 <button
                   type="button"
+                  aria-label={getTranslations("filter.removeValue", t, {
+                    value: tag,
+                  })}
                   className="ml-1 rounded-full hover:bg-muted"
                   onClick={() => {
                     const next = tags.filter((t) => t !== tag);
@@ -262,7 +272,10 @@ export function FilterValueEditor({
         />
         {text !== "" && (
           <InputGroupAddon align="inline-end">
-            <InputGroupButton onClick={() => onChange(undefined)}>
+            <InputGroupButton
+              aria-label={clearLabel}
+              onClick={() => onChange(undefined)}
+            >
               <XCircle />
             </InputGroupButton>
           </InputGroupAddon>

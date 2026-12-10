@@ -139,7 +139,7 @@ describe("default mode is unchanged", () => {
       target: { value: "john" },
     });
     await user.click(screen.getByRole("button", { name: /filter\.apply/ }));
-    await user.click(screen.getByRole("button", { name: /filter\.clear/ }));
+    await user.click(screen.getByRole("button", { name: "filter.clear" }));
 
     expect(routerPushMock).toHaveBeenNthCalledWith(1, `${PATH}?userName=john`, {
       scroll: false,
@@ -300,7 +300,7 @@ describe("prefix mode", () => {
       { scroll: false }
     );
 
-    await user.click(screen.getByRole("button", { name: /filter\.clear/ }));
+    await user.click(screen.getByRole("button", { name: "filter.clear" }));
     expect(routerPushMock).toHaveBeenNthCalledWith(
       2,
       `${PATH}?userName=root&b.skipCount=10`,
@@ -391,7 +391,7 @@ describe("none mode", () => {
       userName: "john",
     });
 
-    await user.click(screen.getByRole("button", { name: /filter\.clear/ }));
+    await user.click(screen.getByRole("button", { name: "filter.clear" }));
     expect(onServerFiltersChange).toHaveBeenNthCalledWith(2, {});
     expect(onServerFiltersChange).toHaveBeenCalledTimes(2);
 

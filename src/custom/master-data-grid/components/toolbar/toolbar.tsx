@@ -500,6 +500,7 @@ export function Toolbar<TData>({
     <div className="flex items-center gap-2 w-full">
       {config.enableSearch && (
         <Input
+          aria-label={getTranslations("toolbar.searchLabel", t)}
           placeholder={getTranslations("toolbar.search", t)}
           value={searchValue}
           onChange={(event) => handleSearchChange(event.target.value)}
