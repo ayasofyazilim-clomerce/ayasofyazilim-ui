@@ -10,6 +10,7 @@ import {
   Group,
   I18nProvider,
   Label,
+  Text,
   useLocale,
   // Popover,
 } from "react-aria-components";
@@ -48,11 +49,13 @@ function toCalendarDateString(date: {
 const defaultTranslations = {
   "DatePicker.from": "From",
   "DatePicker.to": "To",
-  /** aria-label of the picker. */
-  "DatePicker.label": "x",
+  /** aria-label of the picker, when it has no visible `label`. */
+  "DatePicker.label": "Date",
   /** aria-label of the time field (with `useTime`). */
   "DatePicker.time": "Time",
 };
+/** aria-label of DateRangePicker with no visible `label`; `"DatePicker.label"` replaces it. */
+const defaultRangeLabel = "Date range";
 export type DatePickerTranslations = {
   "DatePicker.from"?: string;
   "DatePicker.to"?: string;
@@ -158,10 +161,24 @@ export function DatePicker({
   }, [dateValue, timeValue, useTime]);
 
   const [isOpen, setIsOpen] = useState(false);
+  const formatDay = (date: Date) =>
+    date.toLocaleDateString(effectiveLocale, { dateStyle: "medium" });
+  const rangeHint =
+    minDate && maxDate
+      ? `${formatDay(minDate)} – ${formatDay(maxDate)}`
+      : minDate
+        ? `${translations["DatePicker.from"]} ${formatDay(minDate)}`
+        : maxDate
+          ? `${translations["DatePicker.to"]} ${formatDay(maxDate)}`
+          : undefined;
   return (
     <I18nProvider locale={effectiveLocale}>
       <DefaultDatePicker
-        aria-label={translations["DatePicker.label"]}
+        aria-label={
+          // A visible label names the picker; the default would be read before it.
+          translationsProp?.["DatePicker.label"] ??
+          (label ? undefined : translations["DatePicker.label"])
+        }
         minValue={createDate({ date: minDate, offset: offsetAt(minDate) })}
         maxValue={createDate({ date: maxDate, offset: offsetAt(maxDate) })}
         className="space-y-2"
@@ -190,7 +207,7 @@ export function DatePicker({
               classNames?.dateInput
             )}
           >
-            {(minDate || maxDate) && (
+            {rangeHint && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <InfoIcon
@@ -198,13 +215,7 @@ export function DatePicker({
                     className="shrink-0 cursor-help text-muted-foreground"
                   />
                 </TooltipTrigger>
-                <TooltipContent>
-                  {minDate && maxDate
-                    ? `${minDate.toLocaleDateString(effectiveLocale, { dateStyle: "medium" })} – ${maxDate.toLocaleDateString(effectiveLocale, { dateStyle: "medium" })}`
-                    : minDate
-                      ? `${translations["DatePicker.from"]} ${minDate.toLocaleDateString(effectiveLocale, { dateStyle: "medium" })}`
-                      : `${translations["DatePicker.to"]} ${maxDate!.toLocaleDateString(effectiveLocale, { dateStyle: "medium" })}`}
-                </TooltipContent>
+                <TooltipContent>{rangeHint}</TooltipContent>
               </Tooltip>
             )}
             <DateInput
@@ -256,6 +267,12 @@ export function DatePicker({
             </PopoverContent>
           </Popover>
         </div>
+        {/* The tooltip is hover-only; this describes the range on the field. */}
+        {rangeHint && (
+          <Text slot="description" className="sr-only">
+            {rangeHint}
+          </Text>
+        )}
       </DefaultDatePicker>
     </I18nProvider>
   );
@@ -283,7 +300,10 @@ export function DateRangePicker({
   onChange?: (date: DateRange) => void;
   /** Formatting locale. Omit to inherit the nearest react-aria I18nProvider. */
   locale?: string;
-  /** Text for the picker; a key left out keeps its default. */
+  /**
+   * Text for the picker; `"DatePicker.label"` is its aria-label (left out, the
+   * visible `label` names it, or "Date range" without one).
+   */
   translations?: Pick<DatePickerTranslations, "DatePicker.label">;
 }) {
   const inheritedLocale = useLocale().locale;
@@ -320,7 +340,10 @@ export function DateRangePicker({
   return (
     <I18nProvider locale={effectiveLocale}>
       <DefaultDateRangePicker
-        aria-label={withDefaultTranslations(translations)["DatePicker.label"]}
+        aria-label={
+          translations?.["DatePicker.label"] ??
+          (label ? undefined : defaultRangeLabel)
+        }
         startName="start"
         endName="end"
         className="space-y-2"
