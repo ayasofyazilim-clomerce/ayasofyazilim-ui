@@ -52,7 +52,7 @@ No `validator` is needed: SchemaForm uses RJSF's ajv8 validator unless you pass 
 | Prop | Default | Purpose |
 | --- | --- | --- |
 | `filter` | none | `{ type: "include" \| "exclude" \| "fullExclude", keys }`: keep or drop properties by dotted path (`"address.city"`). With `include`, list nested paths too: `"address"` alone keeps an empty object. `required` follows. `fullExclude` currently behaves like `exclude` |
-| `useTableForArrayFields` | `false` | Renders arrays of objects as a table: one column per item property in `ui:order`, leaving out what RJSF draws no cell for (`ui:widget: "hidden"`, a `deprecated` field with `deprecatedHandling: "hide"` in its ui options or `ui:globalOptions`, an empty schema), headings from `ui:title`, then the schema `title`, then the key. `ui:options.rowClassName(row, index)` styles rows |
+| `useTableForArrayFields` | `false` | Renders arrays of objects as a table: one column per item property in `ui:order`, leaving out what RJSF draws no cell for (`ui:widget: "hidden"`, a `deprecated` field with `deprecatedHandling: "hide"` in its ui options or `ui:globalOptions`, an empty schema), headings from `ui:title`, then the schema `title`, then the key. `ui:options.rowClassName(row, index)` styles rows. The add, remove, copy and move buttons are named by the array's `ui:options.labels` (`add`, `remove`, `copy`, `moveUp`, `moveDown`), else the form's `translateString` (RJSF's English: "Add Item", "Remove", "Copy", "Move up", "Move down"); `labels.actions` names the row menu ("Row actions" by default) |
 | `stripSchemaKeys` | none | Keys removed from the schema at any depth before rendering and validation. `LEGACY_STRIP_SCHEMA_KEYS` (`extraProperties`, `additionalProperties`) restores the behaviour before 0.5.0 |
 | `fieldDependencies` | none | `{ [field]: { HIDES?: Rule[], REQUIRES?: Rule[] } }` with `Rule = { when(value), targets, fieldCondition? }`: hide or require other fields from one field's value. Hidden fields are removed from the submitted data |
 | `runtimeDependencyConfig` | none | `{ [objectPath]: { triggerFields, requiredFields, minFilledCount = 2, errorMessage = "Required", emptyChecks?, removeFromSubmit? } }`: a nested object stays optional until `minFilledCount` trigger fields are filled, then all `requiredFields` are required. Follows the live value. With `removeFromSubmit`, an untriggered object is dropped from the submitted data |
@@ -104,10 +104,16 @@ import {
 `AsyncComboboxWidget` finds the items behind saved ids with `resolveAction(ids)` when you pass it; without it, only
 the first page of `fetchAction("")` is searched, so a saved id outside it shows empty.
 
+`CustomStringArrayWidget` names its buttons with `addButtonLabel` and `removeButtonLabel`, else the form's
+`translateString` for `AddItemButton` and `RemoveButton` ("Add Item", "Remove"). Its `errorMessages` (duplicate,
+invalid, max items) show in a tooltip and are tied to the input and announced to screen readers.
+
 All of these follow RJSF's widget contract: `readonly` locks them, they follow the form value (a new seed, `reset()`,
 `setFieldValue`), a cleared field reports the field's `emptyValue`, and the field id is on the element the label points
-at. RJSF's own widgets (`textarea`, `radio`, `checkboxes`, `range`, `updown`, `hidden`, `file`, `color`, …) come from the
-shadcn theme or RJSF core.
+at. The exception is `date` / `date-time`: the id is on the picker's group, which a `<label for>` cannot name, so the
+picker is named by its own aria-label (`ui:options.labels.date`, the field label by default). RJSF's own widgets
+(`textarea`, `radio`, `checkboxes`, `range`, `updown`, `hidden`, `file`, `color`, …) come from the shadcn theme or RJSF
+core.
 
 ## Templates
 
@@ -152,4 +158,4 @@ React Native SchemaForm uses the same core with native widgets.
 - Expecting `ui:required` to validate. It only marks the field; put the field in the schema's `required`.
 - Side effects in `customValidate` or `transformErrors` (setting state, calling APIs). RJSF 6.11 may call them several times per change.
 - A `ui:order` list that misses a property and has no `"*"`: RJSF throws.
-- Hard-coded English in a localized app: pass `ui:submitButtonOptions.submitText`, `languageData` for the comboboxes, `ui:placeholder`s, and `ui:options.labels` for the password, phone, date and select widgets.
+- Hard-coded English in a localized app: pass `ui:submitButtonOptions.submitText`, `languageData` for the comboboxes, `ui:placeholder`s, `ui:options.labels` for the password, phone, date and select widgets and for table-mode arrays, and `addButtonLabel` / `removeButtonLabel` for `CustomStringArrayWidget`.
