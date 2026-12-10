@@ -34,6 +34,13 @@
 - Conformance cases (in `schema-form-core`, run by the web and the native runner): checkbox and switch flip, radio and
   checkboxes store the chosen options, a select with one or several values, and the phone. The runners press controls
   with a new `toggle` and `choose` step.
+- `useTableForArrayFields` on `NativeSchemaForm`, the web SchemaForm's prop: arrays of objects as a table that scrolls
+  sideways. A header row holds the property titles (`ui:order` applied, hidden fields left out, `ui:title`, then the
+  schema `title`, then the key), each item is a row with one borderless cell per property, a cell shows its own
+  validation errors, and the add button and each item's move, copy and remove buttons are the last cells. Off by
+  default: arrays stay cards. No new texts: the buttons use the same `translateString` keys.
+- Conformance cases (run by the web and the native runner) for table mode, and a new optional `formProps` on a case
+  that sets the form props every platform has.
 
 ### Fixed
 

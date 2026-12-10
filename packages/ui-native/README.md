@@ -27,6 +27,12 @@ import { NativeSchemaForm } from "@ayasofyazilim-clomerce/ui-native/schema-form"
 replace any part of the theme. There is no `<form>`: the theme's submit button submits; to submit from your own button,
 pass `formRef` and call `formRef.current.onSubmit(standInSubmitEvent())`.
 
+**Arrays as a table.** `useTableForArrayFields` (off by default, the web SchemaForm's prop) draws an array of objects
+as a table: a header row of property titles (in `ui:order`, hidden fields left out, headings from `ui:title`, then the
+schema `title`, then the key), a row per item, a borderless cell per property that shows its own errors, and the add,
+move, copy and remove buttons as the last cells. The table scrolls sideways when it is wider than the screen. A
+`templates` entry of your own still wins.
+
 **Text.** Every button and label goes through RJSF's `translateString` (`Add Item`, `Remove`, `Move up`, `Copy`,
 `Errors`, `%1 Key`, …);
 pass your own with the `translateString` prop. RJSF reads it when the form mounts: to switch language on a mounted form,

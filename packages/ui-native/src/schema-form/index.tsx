@@ -31,6 +31,12 @@ export type NativeSchemaFormProps<T = unknown> = SchemaFormCoreProps<T> & {
   /** Templates merged over the native ones. */
   templates?: Partial<TemplatesType>;
   fields?: RegistryFieldsType;
+  /**
+   * Arrays of objects as a table: a header row of property titles, one row per
+   * item, one cell per property (with its errors), scrolling sideways when wide.
+   * Off (the default), arrays are cards. The web SchemaForm's prop of the same name.
+   */
+  useTableForArrayFields?: boolean;
 };
 
 /** What RJSF's Form.onSubmit needs from an event when there is no <form>. */
@@ -46,7 +52,14 @@ export function standInSubmitEvent() {
 }
 
 export function NativeSchemaForm<T = unknown>(props: NativeSchemaFormProps<T>) {
-  const { formRef: outerRef, widgets, templates, fields, ...coreProps } = props;
+  const {
+    formRef: outerRef,
+    widgets,
+    templates,
+    fields,
+    useTableForArrayFields,
+    ...coreProps
+  } = props;
   const innerRef = useRef<NativeSchemaFormHandle | null>(null);
   const ref = outerRef ?? innerRef;
   const formProps = useSchemaForm<T>(coreProps);
@@ -64,6 +77,7 @@ export function NativeSchemaForm<T = unknown>(props: NativeSchemaFormProps<T>) {
       fields={fields}
       formContext={{
         ...formProps.formContext,
+        useTableForArrayFields,
         submit: () => ref.current?.onSubmit(standInSubmitEvent()),
       }}
     />

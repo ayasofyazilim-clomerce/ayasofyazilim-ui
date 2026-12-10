@@ -9,6 +9,7 @@
  */
 import type { WidgetProps } from "@rjsf/utils";
 import { Input } from "../primitives/input";
+import { useCellInputClass } from "../table-cell";
 
 /** The stored form of what was typed: digits, with a leading "+" if the text starts with one. */
 export function normalizePhone(text: string): string {
@@ -19,9 +20,11 @@ export function normalizePhone(text: string): string {
 export function PhoneWidget(props: WidgetProps) {
   const { id, value, onChange, options, label, hideLabel, placeholder, disabled, readonly, rawErrors = [] } = props;
   const locked = Boolean(disabled || readonly);
+  const cellClass = useCellInputClass();
   return (
     <Input
       testID={id}
+      className={cellClass}
       {...(hideLabel || !label
         ? { accessibilityLabel: label || undefined }
         : { "aria-labelledby": `${id}_label` })}

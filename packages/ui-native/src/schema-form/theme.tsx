@@ -19,7 +19,8 @@
  * Test ids (used by the conformance runner, harmless in apps): `<id>` on the
  * control or the option group, `<id>_label`, `<id>__error`, `<id>-<n>` per
  * option, `<id>__add`, `<itemId>__remove` / `__moveUp` / `__moveDown` /
- * `__copy`, "submit", "error-list", "grid-row" / "grid-col".
+ * `__copy`, "submit", "error-list", "grid-row" / "grid-col", and "table-header"
+ * (the header row of a table-mode array).
  */
 import { withTheme } from "@rjsf/core";
 import {
@@ -29,6 +30,8 @@ import {
   getSubmitButtonOptions,
   getTemplate,
   getUiOptions,
+  orderProperties,
+  resolveUiSchema,
   TranslatableString,
   type ArrayFieldItemButtonsTemplateProps,
   type ArrayFieldItemTemplateProps,
@@ -37,10 +40,12 @@ import {
   type FieldTemplateProps,
   type ObjectFieldTemplateProps,
   type Registry,
+  type RJSFSchema,
+  type UiSchema,
   type WidgetProps,
 } from "@rjsf/utils";
 import { forwardRef, Fragment, type ReactNode } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 import { Button } from "./primitives/button";
 import { Input, Textarea } from "./primitives/input";
 import { Label } from "./primitives/label";
@@ -53,11 +58,36 @@ import {
   SwitchWidget,
 } from "./widgets/choice";
 import { DateTimeWidget, DateWidget } from "./widgets/date";
+import { InTableCell, useCellInputClass } from "./table-cell";
 import { PhoneWidget } from "./widgets/phone";
 
-/** What the native submit button needs from the Form (set by NativeSchemaForm). */
+/**
+ * What the native templates read from the Form's context: the submit handler
+ * (set by NativeSchemaForm) and `useTableForArrayFields`, which draws arrays
+ * of objects as a table (the web prop of the same name).
+ */
 export interface NativeFormContext {
   submit?: () => void;
+  useTableForArrayFields?: boolean;
+}
+
+/** Table mode: every cell is this wide, so the header and each row line up without measuring. */
+const TABLE_CELL_WIDTH = 176;
+/**
+ * Table mode: the last column holds the item buttons (move, copy, remove) or the array's add button.
+ * It is a minimum: the buttons stay on one line and the column grows with longer (translated) labels.
+ */
+const TABLE_TOOLBAR_WIDTH = 340;
+
+function tableMode(registry: Registry): boolean {
+  return Boolean(
+    (registry.formContext as NativeFormContext | undefined)?.useTableForArrayFields
+  );
+}
+
+/** A table-mode array item: its property cells are the row's children. */
+function inArrayItem(fieldPathId: { path: (string | number)[] }): boolean {
+  return fieldPathId.path.some((part) => typeof part === "number");
 }
 
 const FormView = forwardRef<View, { children?: ReactNode }>(
@@ -97,14 +127,37 @@ function FieldTemplate(props: FieldTemplateProps) {
     schema,
     registry,
     uiSchema,
+    fieldPathId,
   } = props;
   if (hidden) return null;
+  const showErrors = !hideError && rawErrors.length > 0;
+  // Table mode: an item's property is a cell of its row, and the header
+  // above the table holds the title, so the cell carries only the control
+  // and its errors. An object item draws its properties itself (ObjectFieldTemplate).
+  if (inArrayItem(fieldPathId) && tableMode(registry)) {
+    if (schema.type === "object") return <>{children}</>;
+    return (
+      <InTableCell.Provider value>
+        <View className="justify-center gap-1 px-2 py-2" style={{ width: TABLE_CELL_WIDTH }}>
+          {children}
+          {showErrors ? (
+            <Text
+              testID={`${id}__error`}
+              role="alert"
+              className="text-sm text-destructive"
+            >
+              {rawErrors.join("\n")}
+            </Text>
+          ) : null}
+        </View>
+      </InTableCell.Provider>
+    );
+  }
   const WrapIfAdditional = getTemplate(
     "WrapIfAdditionalTemplate",
     registry,
     getUiOptions(uiSchema)
   );
-  const showErrors = !hideError && rawErrors.length > 0;
   const body = (
     <View className="gap-2">
       {displayLabel && label && schema.type !== "boolean" ? (
@@ -138,8 +191,27 @@ function FieldTemplate(props: FieldTemplateProps) {
 }
 
 function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
-  const { title, description, properties, schema, uiSchema, formData, registry } =
-    props;
+  const {
+    title,
+    description,
+    properties,
+    schema,
+    uiSchema,
+    formData,
+    registry,
+    fieldPathId,
+  } = props;
+  // A table-mode row holds only its property cells: a title or an add button
+  // here would sit in the row outside any cell.
+  if (inArrayItem(fieldPathId) && tableMode(registry)) {
+    return (
+      <>
+        {properties.map((p) => (
+          <Fragment key={p.name}>{p.content}</Fragment>
+        ))}
+      </>
+    );
+  }
   const { AddButton } = registry.templates.ButtonTemplates;
   return (
     <View className="gap-4">
@@ -164,7 +236,137 @@ function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
   );
 }
 
+/**
+ * The header's columns, in the order RJSF renders an item's cells: `$ref`
+ * items resolved, `ui:order` applied, hidden fields left out, each heading
+ * from `ui:title`, then the schema `title`, then the key (the web's rules).
+ */
+function tableColumns(
+  schema: ArrayFieldTemplateProps["schema"],
+  uiSchema: ArrayFieldTemplateProps["uiSchema"],
+  registry: Registry
+): { key: string; title: string }[] {
+  const rawItems = schema.items;
+  if (!rawItems || typeof rawItems !== "object" || Array.isArray(rawItems)) {
+    return [];
+  }
+  const itemSchema = registry.schemaUtils.retrieveSchema(rawItems as RJSFSchema);
+  const properties = (itemSchema.properties ?? {}) as Record<string, RJSFSchema>;
+  // A row's SchemaField merges in `ui:definitions` for a `$ref` item, which
+  // can set the row's `ui:order` and its parts' ui options.
+  const itemsUiSchema: UiSchema = resolveUiSchema(
+    itemSchema,
+    (typeof uiSchema?.items === "function" ? undefined : uiSchema?.items) as
+      | UiSchema
+      | undefined,
+    registry
+  );
+  const order = getUiOptions(itemsUiSchema).order as string[] | undefined;
+  return orderProperties(Object.keys(properties), order).flatMap((key) => {
+    const rawProperty: RJSFSchema = properties[key] ?? {};
+    // A boolean property schema (`true`) draws nothing, like an empty one.
+    const propertySchema: RJSFSchema =
+      typeof rawProperty === "object"
+        ? registry.schemaUtils.retrieveSchema(rawProperty)
+        : {};
+    // As SchemaField reads them: `ui:definitions` merged in for a `$ref`,
+    // over `ui:globalOptions`.
+    const uiOptions = getUiOptions(
+      resolveUiSchema(
+        rawProperty,
+        itemsUiSchema?.[key] as UiSchema | undefined,
+        registry
+      ),
+      registry.globalUiOptions
+    );
+    if (drawsNoCell(propertySchema, uiOptions)) return [];
+    const heading =
+      (uiOptions.title as string | undefined) || propertySchema.title || key;
+    return [{ key, title: heading }];
+  });
+}
+
+/**
+ * Whether RJSF's `SchemaField` draws nothing for a property, so the header
+ * leaves its column out: an empty schema, `ui:widget: "hidden"`, or a
+ * `deprecated: true` schema whose `deprecatedHandling` ("label" by default)
+ * is "hide".
+ */
+function drawsNoCell(
+  propertySchema: RJSFSchema,
+  uiOptions: ReturnType<typeof getUiOptions>
+): boolean {
+  if (Object.keys(propertySchema).length === 0) return true;
+  const deprecatedHandling = propertySchema.deprecated
+    ? (uiOptions.deprecatedHandling ?? "label")
+    : undefined;
+  return uiOptions.widget === "hidden" || deprecatedHandling === "hide";
+}
+
+/**
+ * Table mode: a header row of property titles and one row per item, in a
+ * horizontal ScrollView so a wide table scrolls sideways. The add button is
+ * the header's last cell; each item's buttons are its row's last cell.
+ */
+function TableArrayFieldTemplate(props: ArrayFieldTemplateProps) {
+  const {
+    title,
+    items,
+    canAdd,
+    disabled,
+    readonly,
+    onAddClick,
+    uiSchema,
+    registry,
+    fieldPathId,
+    schema,
+  } = props;
+  const { AddButton } = registry.templates.ButtonTemplates;
+  const columns = tableColumns(schema, uiSchema, registry);
+  return (
+    <View className="gap-3">
+      {title ? <Text variant="large">{title}</Text> : null}
+      <View className="overflow-hidden rounded-md border border-border">
+        <ScrollView horizontal showsHorizontalScrollIndicator>
+          <View>
+            <View
+              testID="table-header"
+              className="flex-row items-center border-b border-border bg-muted"
+            >
+              {columns.map(({ key, title: heading }) => (
+                <View
+                  key={key}
+                  className="justify-center px-2 py-2"
+                  style={{ width: TABLE_CELL_WIDTH }}
+                >
+                  <Text className="text-sm font-medium">{heading}</Text>
+                </View>
+              ))}
+              <View
+                className="flex-row justify-end px-2 py-1"
+                style={{ minWidth: TABLE_TOOLBAR_WIDTH }}
+              >
+                {canAdd ? (
+                  <AddButton
+                    id={`${fieldPathId.$id}__add`}
+                    onClick={onAddClick as never}
+                    disabled={disabled || readonly}
+                    uiSchema={uiSchema}
+                    registry={registry}
+                  />
+                ) : null}
+              </View>
+            </View>
+            {items}
+          </View>
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
 function ArrayFieldTemplate(props: ArrayFieldTemplateProps) {
+  if (tableMode(props.registry)) return <TableArrayFieldTemplate {...props} />;
   const { title, items, canAdd, onAddClick, uiSchema, registry, fieldPathId } =
     props;
   const { AddButton } = registry.templates.ButtonTemplates;
@@ -193,6 +395,19 @@ function ArrayFieldItemTemplate(props: ArrayFieldItemTemplateProps) {
     registry,
     getUiOptions(uiSchema)
   );
+  if (tableMode(registry)) {
+    return (
+      <View className="flex-row items-center border-b border-border">
+        {children}
+        <View
+          className="flex-row items-center justify-end gap-2 px-2 py-1"
+          style={{ minWidth: TABLE_TOOLBAR_WIDTH }}
+        >
+          {hasToolbar ? <ButtonsTemplate {...buttonsProps} /> : null}
+        </View>
+      </View>
+    );
+  }
   return (
     <View className="gap-3 rounded-lg border border-border p-3">
       {children}
@@ -526,9 +741,11 @@ function TextWidget(props: WidgetProps) {
   const { inputType } = options;
   const verbatim = inputType === "email" || inputType === "url" || inputType === "password";
   const Control = options.widget === "textarea" ? Textarea : Input;
+  const cellClass = useCellInputClass();
   return (
     <Control
       testID={id}
+      className={cellClass}
       {...labelledBy(id, label, hideLabel)}
       invalid={rawErrors.length > 0}
       value={value === undefined || value === null ? "" : String(value)}

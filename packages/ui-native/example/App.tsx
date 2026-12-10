@@ -46,6 +46,20 @@ const schema: RJSFSchema = {
         zip: { type: "string", title: "ZIP" },
       },
     },
+    lines: {
+      type: "array",
+      title: "Order lines",
+      items: {
+        type: "object",
+        properties: {
+          sku: { type: "string", title: "SKU", minLength: 3 },
+          description: { type: "string", title: "Description" },
+          qty: { type: "integer", title: "Qty" },
+          price: { type: "number", title: "Unit price" },
+          gift: { type: "boolean", title: "Gift" },
+        },
+      },
+    },
     contacts: {
       type: "array",
       title: "Contacts",
@@ -81,6 +95,7 @@ const uiSchema = {
       },
     },
   },
+  lines: { "ui:options": { copyable: true } },
   contacts: {
     "ui:options": { copyable: true },
     items: { phone: { "ui:widget": "phone", "ui:placeholder": "+90 555 000 00 00" } },
@@ -112,6 +127,7 @@ function Toggle(props: { label: string; onPress: () => void; testID: string }) {
 export default function App() {
   const { colorScheme, setColorScheme } = useColorScheme();
   const [ownLabels, setOwnLabels] = useState(false);
+  const [table, setTable] = useState(true);
   const [submitted, setSubmitted] = useState<string>("");
   return (
     <View className="flex-1 bg-background">
@@ -119,7 +135,7 @@ export default function App() {
       {/* the select's list opens here, above the form */}
       <PortalHost />
       <ScrollView contentContainerClassName="gap-4 p-6 pt-14">
-        <View className="flex-row gap-2">
+        <View className="flex-row flex-wrap gap-2">
           <Toggle
             testID="toggle-theme"
             label={`Theme: ${colorScheme}`}
@@ -132,13 +148,19 @@ export default function App() {
             label={ownLabels ? "Labels: passed in" : "Labels: default"}
             onPress={() => setOwnLabels((v) => !v)}
           />
+          <Toggle
+            testID="toggle-table"
+            label={table ? "Arrays: table" : "Arrays: cards"}
+            onPress={() => setTable((v) => !v)}
+          />
         </View>
         <Text testID="scheme" className="text-xs text-muted-foreground">
           {`nativewind: ${colorScheme} · system: ${Appearance.getColorScheme()}`}
         </Text>
         <NativeSchemaForm
           // RJSF builds its registry (and translateString) once; remount to switch
-          key={ownLabels ? "own" : "default"}
+          key={`${ownLabels ? "own" : "default"}-${table ? "table" : "cards"}`}
+          useTableForArrayFields={table}
           schema={schema}
           // the submit text is not a translatable string: it comes from uiSchema
           uiSchema={
@@ -146,7 +168,14 @@ export default function App() {
               ? { ...uiSchema, "ui:submitButtonOptions": { submitText: "Gönder" } }
               : uiSchema
           }
-          formData={{ contacts: [{ phone: "" }, { phone: "" }] }}
+          formData={{
+            // the first SKU is too short: submit shows the error in its cell
+            lines: [
+              { sku: "A1", description: "Cable", qty: 2, price: 4.5 },
+              { sku: "B200", description: "Adapter", qty: 1, price: 12 },
+            ],
+            contacts: [{ phone: "" }, { phone: "" }],
+          }}
           showErrorList="top"
           translateString={
             ownLabels
