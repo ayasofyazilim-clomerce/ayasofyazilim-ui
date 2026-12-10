@@ -18,11 +18,11 @@ describe("PasswordInput", () => {
   it("shows password when toggle clicked", async () => {
     render(<PasswordInput />);
     const input = getInput();
-    const toggle = document.getElementById("toggle-password-visibility-button");
+    const toggle = screen.getByRole("button", { name: "Show password" });
     expect(input.type).toBe("password");
-    await userEvent.click(toggle!);
+    await userEvent.click(toggle);
     expect(input.type).toBe("text");
-    await userEvent.click(toggle!);
+    await userEvent.click(toggle);
     expect(input.type).toBe("password");
   });
 
@@ -38,15 +38,15 @@ describe("PasswordInput", () => {
   it("shows generator button if showGenerator", () => {
     render(<PasswordInput showGenerator />);
     expect(
-      document.getElementById("generate-password-button")
+      screen.getByRole("button", { name: "Generate password" })
     ).toBeInTheDocument();
   });
 
   it("generates password when generator clicked", async () => {
     render(<PasswordInput showGenerator />);
     const input = getInput();
-    const generator = document.getElementById("generate-password-button");
-    await userEvent.click(generator!);
+    const generator = screen.getByRole("button", { name: "Generate password" });
+    await userEvent.click(generator);
     await new Promise((r) => setTimeout(r, 100)); // Wait for async updates
     expect(input.value.length).toBeGreaterThan(0);
   });
@@ -61,17 +61,17 @@ describe("PasswordInput", () => {
     render(<PasswordInput disabled showGenerator />);
     expect(getInput()).toBeDisabled();
     expect(
-      document.getElementById("toggle-password-visibility-button")
+      screen.getByRole("button", { name: "Show password" })
     ).toBeDisabled();
-    expect(document.getElementById("generate-password-button")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Generate password" })).toBeDisabled();
   });
 
   it("generates password with correct length", async () => {
     const passwordLength = 16;
     render(<PasswordInput showGenerator passwordLength={passwordLength} />);
     const input = getInput();
-    const generator = document.getElementById("generate-password-button");
-    await userEvent.click(generator!);
+    const generator = screen.getByRole("button", { name: "Generate password" });
+    await userEvent.click(generator);
     await new Promise((r) => setTimeout(r, 100));
     expect(input.value.length).toBe(passwordLength);
   });
@@ -79,8 +79,8 @@ describe("PasswordInput", () => {
   it("generated password contains required character types", async () => {
     render(<PasswordInput showGenerator />);
     const input = getInput();
-    const generator = document.getElementById("generate-password-button");
-    await userEvent.click(generator!);
+    const generator = screen.getByRole("button", { name: "Generate password" });
+    await userEvent.click(generator);
     await new Promise((r) => setTimeout(r, 100));
     const password = input.value;
     // Check for lowercase, uppercase, numbers, and symbols
@@ -88,5 +88,22 @@ describe("PasswordInput", () => {
     expect(/[A-Z]/.test(password)).toBe(true);
     expect(/[0-9]/.test(password)).toBe(true);
     expect(/[!@#$%^&*()_+\-=[\]{}|;:,.<>?]/.test(password)).toBe(true);
+  });
+
+  // Issue #1182: the buttons had fixed ids, repeated by every PasswordInput.
+  it("gives each input's buttons their own ids", () => {
+    render(
+      <>
+        <PasswordInput showGenerator />
+        <PasswordInput showGenerator />
+      </>
+    );
+
+    const ids = screen
+      .getAllByRole("button")
+      .map((button) => button.id)
+      .filter(Boolean);
+    expect(ids).toHaveLength(4);
+    expect(new Set(ids).size).toBe(4);
   });
 });

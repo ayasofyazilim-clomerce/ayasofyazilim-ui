@@ -84,4 +84,21 @@ describe("TabLayout active tab", () => {
   it("falls back to the first tab when nothing matches", () => {
     expect(activeTabs(nested, "/elsewhere")).toEqual(["Parent"]);
   });
+
+  // Issue #1182: the active tab was marked only with data-state.
+  it("marks the active tab with aria-selected", () => {
+    mockPathname = "/a/b";
+    mockQuery = "";
+    const { getByRole } = render(
+      <TabLayout tabList={nested}>
+        <div />
+      </TabLayout>
+    );
+
+    expect(getByRole("tab", { selected: true })).toHaveTextContent("Child");
+    expect(getByRole("tab", { name: "Parent" })).toHaveAttribute(
+      "aria-selected",
+      "false"
+    );
+  });
 });

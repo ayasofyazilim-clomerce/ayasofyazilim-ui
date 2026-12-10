@@ -42,7 +42,9 @@ export function ActionButton({
     <Button disabled={loading} onClick={onClick} variant={variant}>
       <Icon className="mr-2 size-4" />
       <span className="sr-only">{text}</span>
-      <span className="sm:hidden md:block">{text}</span>
+      <span aria-hidden="true" className="sm:hidden md:block">
+        {text}
+      </span>
     </Button>
   );
 }
