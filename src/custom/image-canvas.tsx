@@ -3,8 +3,22 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
+export type ImageCanvasLabels = {
+  /** Accessible name of the canvas that shows the image. */
+  image?: string;
+  /** Shown, and announced, when the image cannot be loaded. */
+  loadError?: string;
+};
+
+const DEFAULT_IMAGE_CANVAS_LABELS: Required<ImageCanvasLabels> = {
+  image: "Image",
+  loadError: "Failed to load image",
+};
+
 type Props = {
   imageUrl: string;
+  /** Names and messages; English by default. */
+  labels?: ImageCanvasLabels;
   zoom?: number;
   classNames?: {
     container?: string;
@@ -22,51 +36,24 @@ export default function ImageCanvas({
   onZoomChange,
   minZoom = 0.1,
   maxZoom = 5,
+  labels,
 }: Props) {
+  const resolvedLabels = { ...DEFAULT_IMAGE_CANVAS_LABELS, ...labels };
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [currentZoom, setCurrentZoom] = useState(zoom);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [error, setError] = useState<string | null>(null);
-
-  const renderError = useCallback((errorMessage: string) => {
-    if (!canvasRef.current) return;
-
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    // Clear canvas
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Set styling for the error message
-    ctx.fillStyle = "rgba(220, 53, 69, 0.1)"; // Light red background
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.font = "16px Arial";
-    ctx.fillStyle = "#dc3545"; // Bootstrap danger color
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-
-    // Split message by newlines and render each line
-    const lines = errorMessage.split("\n");
-    const lineHeight = 20;
-    const startY = canvas.height / 2 - (lines.length * lineHeight) / 2;
-
-    lines.forEach((line, index) => {
-      ctx.fillText(line, canvas.width / 2, startY + index * lineHeight);
-    });
-  }, []);
+  const [hasError, setHasError] = useState(false);
 
   // Memoized rendering function
   const renderCanvas = useCallback(() => {
     if (!canvasRef.current) return;
     if (!image) {
-      if (error) {
-        renderError(error);
-      }
+      // The load error is shown as text over the canvas, not painted on it.
+      const ctx = canvasRef.current.getContext("2d");
+      ctx?.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
       return;
     }
     const canvas = canvasRef.current;
@@ -94,9 +81,11 @@ export default function ImageCanvas({
 
     // Draw the image with the current zoom and position
     ctx.drawImage(image, x, y, scaledWidth, scaledHeight);
-  }, [image, currentZoom, position, error, renderError]); // Load the image - optimized to properly clean up
+  }, [image, currentZoom, position]); // Load the image - optimized to properly clean up
   useEffect(() => {
     const img = new Image();
+
+    setHasError(false);
 
     const onLoad = () => {
       setImage(img);
@@ -105,9 +94,8 @@ export default function ImageCanvas({
       setTimeout(() => renderCanvas(), 0);
     };
 
-    const onError = (e: ErrorEvent) => {
-      const errorMsg = e.message || "Failed to load image";
-      setError(`Failed to load image: ${errorMsg}`);
+    const onError = () => {
+      setHasError(true);
       setImage(null);
       setTimeout(() => renderCanvas(), 0);
     };
@@ -119,9 +107,8 @@ export default function ImageCanvas({
       img.src = imageUrl;
       img.crossOrigin = "anonymous"; // Handle CORS if needed
       img.className = "border rounded-md";
-    } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : "Invalid image URL";
-      setError(`Image error: ${errorMsg}`);
+    } catch {
+      setHasError(true);
     }
     return () => {
       img.removeEventListener("load", onLoad);
@@ -182,7 +169,7 @@ export default function ImageCanvas({
       setIsDragging(true);
       setDragStart({ x: e.clientX - position.x, y: e.clientY - position.y });
     },
-    [position]
+    [position],
   );
 
   const handleMouseMove = useCallback(
@@ -195,7 +182,7 @@ export default function ImageCanvas({
         y: e.clientY - dragStart.y,
       });
     },
-    [isDragging, dragStart]
+    [isDragging, dragStart],
   );
 
   const handleMouseUp = useCallback(() => {
@@ -228,7 +215,7 @@ export default function ImageCanvas({
         }
       }
     },
-    [currentZoom, minZoom, maxZoom, onZoomChange]
+    [currentZoom, minZoom, maxZoom, onZoomChange],
   ); // Add non-passive wheel event listener
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -245,10 +232,12 @@ export default function ImageCanvas({
     <div className={cn(`relative w-full h-full`, classNames?.container)}>
       <canvas
         ref={canvasRef}
+        role="img"
+        aria-label={resolvedLabels.image}
         className={cn(
           "w-full h-full cursor-grab",
           isDragging ? "cursor-grabbing" : "",
-          classNames?.canvas
+          classNames?.canvas,
         )}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
@@ -256,6 +245,14 @@ export default function ImageCanvas({
         onMouseLeave={handleMouseLeave}
         // onWheel handler removed and replaced with addEventListener above
       />
+      {hasError && (
+        <div
+          role="alert"
+          className="absolute inset-0 flex items-center justify-center bg-destructive/10 p-4 text-center text-sm text-destructive"
+        >
+          {resolvedLabels.loadError}
+        </div>
+      )}
     </div>
   );
 }
