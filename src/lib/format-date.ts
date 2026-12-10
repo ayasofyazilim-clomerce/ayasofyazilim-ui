@@ -8,6 +8,10 @@ export type Localization = {
   dateLocale?: string;
 };
 
+// `new Date("2025-03-05")` is UTC midnight, the day before in every zone
+// behind UTC. A date-only value is a calendar day, not a moment.
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
 export function formatToLocalizedDate({
   localization,
   date,
@@ -27,9 +31,11 @@ export function formatToLocalizedDate({
   timeZone?: string;
 }) {
   const _date = typeof date === "string" ? new Date(date) : date;
+  // Read a date-only value in the zone it was parsed in, so every zone shows that day.
+  const dateOnly = typeof date === "string" && DATE_ONLY.test(date);
   const dateString = _date.toLocaleDateString(
     localization.dateLocale || localization.lang,
-    { ...dateOptions, timeZone }
+    { ...dateOptions, timeZone: dateOnly ? "UTC" : timeZone }
   );
   return dateString;
 }
