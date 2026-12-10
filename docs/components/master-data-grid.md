@@ -96,6 +96,7 @@ Export headers: Excel and JSON use the `column.<id>` resource, else a string `he
 
 - `query` is what to send to the API. It holds the given filters' URL params, un-prefixed and raw, as a default grid's URL would have them: a date range as its `keyFrom` / `keyTo` strings, an `array` or `string-array` filter as `string[]`, anything else as a string. It holds nothing else (no `skipCount`, no other grid's keys), so spread it: `api.list({ ...query, skipCount, maxResultCount })`.
 - `filters` holds the parsed values, keyed by each filter's `key`: a date range as `{ from, to }` (under `key`, not `keyFrom` / `keyTo`), an array as `string[]`, a `number` filter as a number, a `boolean` filter as a boolean, anything else as a string. Use it to read or show values; spreading it into an API call sends the date range as one object.
+- A `date-range` filter's `keyFrom` / `keyTo` values are ISO moments: the start of each picked day in the user's browser zone, so 1 Jan picked on UTC+3 is `2026-12-31T21:00:00.000Z`. The filter chip shows them in the browser's zone too, whatever `localization.timeZone` is, so it shows the days that were picked.
 
 ## Column order and widths
 
@@ -135,6 +136,8 @@ For default grids, call `getGridUrlParams` without `pageSize`: they leave `maxRe
 ## `emptyComponent` hides the filters
 
 In every mode, after a filter that returns zero rows, `emptyComponent` replaces the whole grid, including the filter bar and panel, so the user has no in-grid way to clear the filter. In default and prefix mode the filter is in the URL, so the user can still recover with Back or by editing the URL. In `"none"` mode they cannot: do not combine `"none"` with `emptyComponent`, or render your own reset next to it.
+
+To keep the toolbar and filters on an empty result, leave `emptyComponent` out and pass the empty text as `t["table.noResults"]`. The grid shows it inside the table body.
 
 ## `loading`: placeholder rows, then dimmed rows
 
