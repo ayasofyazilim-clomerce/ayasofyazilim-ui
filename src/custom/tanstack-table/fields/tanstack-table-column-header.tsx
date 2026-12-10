@@ -10,18 +10,23 @@ import {
   DropdownMenuTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/dropdown-menu";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
+import { useTanstackTableLabels } from "../labels";
+import { TanstackTableLabels } from "../types";
 
 interface TanstackTableColumnHeaderProps<TData, TValue>
   extends HTMLAttributes<HTMLDivElement> {
   column: Column<TData, TValue>;
   title: string;
+  labels?: Pick<TanstackTableLabels, "sortAscending" | "sortDescending">;
 }
 
 export function TanstackTableColumnHeader<TData, TValue>({
   column,
   title,
   className,
+  labels: _labels,
 }: TanstackTableColumnHeaderProps<TData, TValue>) {
+  const labels = useTanstackTableLabels(_labels);
   if (!column.getCanSort()) {
     return <div className={cn(className)}>{title}</div>;
   }
@@ -48,11 +53,11 @@ export function TanstackTableColumnHeader<TData, TValue>({
         <DropdownMenuContent align="start">
           <DropdownMenuItem onClick={() => column.toggleSorting(false)}>
             <ArrowUpIcon className="mr-2 h-3.5 w-3.5 text-muted-foreground/70" />
-            Asc
+            {labels.sortAscending}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => column.toggleSorting(true)}>
             <ArrowDownIcon className="mr-2 h-3.5 w-3.5 text-muted-foreground/70" />
-            Desc
+            {labels.sortDescending}
           </DropdownMenuItem>
           {/* <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => column.toggleVisibility(false)}>

@@ -10,7 +10,8 @@ import {
   DropdownMenuTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/dropdown-menu";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
-import { TanstackTableRowActionsType } from "../types";
+import { useTanstackTableLabels } from "../labels";
+import { TanstackTableLabels, TanstackTableRowActionsType } from "../types";
 
 interface TanstackTableRowActionsProps<TData> {
   actions: TanstackTableRowActionsType<TData>[];
@@ -19,6 +20,7 @@ interface TanstackTableRowActionsProps<TData> {
     actions: TanstackTableRowActionsType<TData> & { row: TData }
   ) => void;
   table: Table<TData>;
+  labels?: Pick<TanstackTableLabels, "actions" | "openMenu">;
 }
 
 export const TanstackTableRowActions = <TData,>({
@@ -26,7 +28,9 @@ export const TanstackTableRowActions = <TData,>({
   setRowAction,
   actions,
   table,
+  labels: _labels,
 }: TanstackTableRowActionsProps<TData>) => {
+  const labels = useTanstackTableLabels(_labels);
   const availableActions = actions.filter(
     (i) => !i.condition || (i.condition && i.condition?.(row.original))
   );
@@ -51,8 +55,8 @@ export const TanstackTableRowActions = <TData,>({
           type="button"
           className="flex bg-background rounded-none"
         >
-          Actions
-          <span className="sr-only">Open Menu</span>
+          {labels.actions}
+          <span className="sr-only">{labels.openMenu}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

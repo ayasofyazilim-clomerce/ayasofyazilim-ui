@@ -14,6 +14,8 @@ import {
   TableHeader,
   TableRow,
 } from "@ayasofyazilim-clomerce/ui/components/table";
+import { useTanstackTableLabels } from "../labels";
+import { TanstackTableLabels } from "../types";
 import { getCommonPinningStyles } from "../utils";
 
 export function TanstackTablePlainTable<TData, TValue>({
@@ -23,6 +25,7 @@ export function TanstackTablePlainTable<TData, TValue>({
   editable,
   resizeable,
   expandedRowComponent,
+  labels: _labels,
 }: {
   columns: ColumnDef<TData, TValue>[];
   fillerColumn?: keyof TData;
@@ -33,7 +36,9 @@ export function TanstackTablePlainTable<TData, TValue>({
   ) => JSX.Element;
   table: TableType<TData>;
   resizeable?: boolean;
+  labels?: Pick<TanstackTableLabels, "noResults" | "resizeColumn">;
 }) {
+  const labels = useTanstackTableLabels(_labels);
   return (
     <Table style={{ width: table.getCenterTotalSize(), minWidth: "100%" }}>
       <TableHeader>
@@ -79,7 +84,7 @@ export function TanstackTablePlainTable<TData, TValue>({
                       onTouchStart={header.getResizeHandler()}
                       role="button"
                       tabIndex={0}
-                      aria-label="Resize column"
+                      aria-label={labels.resizeColumn}
                       className="resizer w-0.5 hidden group-hover:flex absolute right-0 bg-muted-foreground top-0 h-10 z-10 items-center cursor-col-resize select-none touch-none"
                     />
                   )}
@@ -132,7 +137,7 @@ export function TanstackTablePlainTable<TData, TValue>({
         ) : (
           <TableRow>
             <TableCell colSpan={columns.length} className="h-auto text-center">
-              No data results
+              {labels.noResults}
             </TableCell>
           </TableRow>
         )}

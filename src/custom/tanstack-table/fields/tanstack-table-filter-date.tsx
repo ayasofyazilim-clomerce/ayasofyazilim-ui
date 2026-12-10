@@ -9,7 +9,8 @@ import {
   PopoverTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/popover";
 import { Separator } from "@ayasofyazilim-clomerce/ui/components/separator";
-import { TanstackTableDateFilterType } from "../types";
+import { useTanstackTableLabels } from "../labels";
+import { TanstackTableDateFilterType, TanstackTableLabels } from "../types";
 import {
   DatePicker,
   DateRangePicker,
@@ -65,6 +66,7 @@ interface TanstackTableDateFilterProps<TData, TValue> {
     }[]
   ) => void;
   params: URLSearchParams;
+  labels?: Pick<TanstackTableLabels, "cleanFilter">;
 }
 
 export function TanstackTableDateFilter<TData, TValue>({
@@ -75,8 +77,10 @@ export function TanstackTableDateFilter<TData, TValue>({
   onFilterMultiple,
   dateItem,
   locale,
+  labels: _labels,
 }: TanstackTableDateFilterProps<TData, TValue>) {
   const title = column?.columnDef?.meta?.toString() || accessorKey;
+  const labels = useTanstackTableLabels(_labels);
 
   // If endAccessorKey is provided, then it is a date range. Otherwise it is a single date.
   const [date, setDate] = useState<Date | DateRange | undefined>(
@@ -214,7 +218,7 @@ export function TanstackTableDateFilter<TData, TValue>({
             variant="ghost"
             className="justify-center text-center w-full hover:bg-accent text-accent-foreground"
           >
-            Clean Filter
+            {labels.cleanFilter}
           </Button>
         </div>
       </PopoverContent>

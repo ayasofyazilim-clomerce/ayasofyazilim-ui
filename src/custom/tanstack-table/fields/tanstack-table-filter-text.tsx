@@ -14,6 +14,8 @@ import {
 } from "@ayasofyazilim-clomerce/ui/components/popover";
 import { Separator } from "@ayasofyazilim-clomerce/ui/components/separator";
 import { useDebounce } from "@ayasofyazilim-clomerce/ui/hooks/use-debounce";
+import { useTanstackTableLabels } from "../labels";
+import { TanstackTableLabels } from "../types";
 
 interface TanstackTableTextFilterProps<TData, TValue> {
   accessorKey: string;
@@ -21,6 +23,7 @@ interface TanstackTableTextFilterProps<TData, TValue> {
   onFilter: (accessorKey: string, selectedValues: string) => void;
   params: URLSearchParams;
   title?: string;
+  labels?: Pick<TanstackTableLabels, "cleanFilter">;
 }
 
 export function TanstackTableTextFilter<TData, TValue>({
@@ -29,7 +32,9 @@ export function TanstackTableTextFilter<TData, TValue>({
   accessorKey,
   params,
   onFilter,
+  labels: _labels,
 }: TanstackTableTextFilterProps<TData, TValue>) {
+  const labels = useTanstackTableLabels(_labels);
   const title = _title || column?.columnDef?.meta?.toString() || accessorKey;
   const [searchInput, setSearchInput] = useState("");
   const filterValue = useDebounce(searchInput || "", 500);
@@ -67,7 +72,7 @@ export function TanstackTableTextFilter<TData, TValue>({
             variant="ghost"
             className="justify-center text-center w-full hover:bg-accent text-accent-foreground"
           >
-            Clean Filter
+            {labels.cleanFilter}
           </Button>
         </div>
       </PopoverContent>
