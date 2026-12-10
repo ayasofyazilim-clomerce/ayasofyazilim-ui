@@ -14,8 +14,9 @@ function MultiSelectField({
 }) {
   return (
     <div className="grid items-center gap-1.5" key={filter.title}>
-      <Label htmlFor="refund-point">{filter.title}</Label>
+      <Label htmlFor={filter.id}>{filter.title}</Label>
       <MultiSelect
+        id={filter.id}
         onValueChange={filter.onChange}
         options={filter.options}
         defaultValue={filter.value}
