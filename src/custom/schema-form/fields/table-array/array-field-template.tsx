@@ -11,15 +11,55 @@ import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import {
   ArrayFieldTemplateProps,
   buttonId,
+  FormContextType,
+  GenericObjectType,
   getTemplate,
   getUiOptions,
   orderProperties,
+  Registry,
   resolveUiSchema,
   RJSFSchema,
+  StrictRJSFSchema,
+  TranslatableString,
   UiSchema,
 } from "@rjsf/utils";
 import { PlusCircle } from "lucide-react";
 import { type RowClassName, RowClassNameContext } from "./row-class-name";
+
+/**
+ * The accessible names of a table-mode array's icon-only buttons, set with
+ * the array's `ui:options.labels`. Each falls back to the form's
+ * `translateString` (RJSF's English); `actions`, the row menu trigger, has no
+ * RJSF string and defaults to "Row actions".
+ */
+export type TableArrayLabels = {
+  add?: string;
+  actions?: string;
+  copy?: string;
+  moveUp?: string;
+  moveDown?: string;
+  remove?: string;
+};
+
+export function tableArrayLabels<
+  T = unknown,
+  S extends StrictRJSFSchema = RJSFSchema,
+  F extends FormContextType = GenericObjectType,
+>(
+  uiSchema: UiSchema<T, S, F> | undefined,
+  registry: Registry<T, S, F>
+): Required<TableArrayLabels> {
+  const labels = getUiOptions(uiSchema).labels as TableArrayLabels | undefined;
+  const t = registry.translateString;
+  return {
+    add: labels?.add ?? t(TranslatableString.AddItemButton),
+    actions: labels?.actions ?? "Row actions",
+    copy: labels?.copy ?? t(TranslatableString.CopyButton),
+    moveUp: labels?.moveUp ?? t(TranslatableString.MoveUpButton),
+    moveDown: labels?.moveDown ?? t(TranslatableString.MoveDownButton),
+    remove: labels?.remove ?? t(TranslatableString.RemoveButton),
+  };
+}
 
 export function ArrayFieldTemplate(props: ArrayFieldTemplateProps) {
   const {
@@ -95,6 +135,7 @@ export function ArrayFieldTemplate(props: ArrayFieldTemplateProps) {
                   disabled={disabled || readonly}
                   className="rounded-none h-full"
                   variant="ghost"
+                  aria-label={tableArrayLabels(uiSchema, registry).add}
                 >
                   <PlusCircle className="size-4" />
                 </Button>

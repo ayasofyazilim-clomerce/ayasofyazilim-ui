@@ -25,6 +25,7 @@ import {
   MoreHorizontal,
   Trash2,
 } from "lucide-react";
+import { tableArrayLabels } from "./array-field-template";
 import { useRowClassName } from "./row-class-name";
 
 export function ArrayFieldItemTemplate<
@@ -32,7 +33,11 @@ export function ArrayFieldItemTemplate<
   S extends StrictRJSFSchema = RJSFSchema,
   F extends FormContextType = GenericObjectType,
 >(props: ArrayFieldItemTemplateProps<T, S, F>) {
-  const { children, buttonsProps, hasToolbar, index } = props;
+  const { children, buttonsProps, hasToolbar, index, parentUiSchema, registry } =
+    props;
+  // The names come from the array's `ui:options.labels`, else the form's
+  // translateString, so every icon-only button is named.
+  const labels = tableArrayLabels(parentUiSchema, registry);
   const rowClassName = useRowClassName(index);
   const locked = buttonsProps.disabled || buttonsProps.readonly;
   const {
@@ -64,6 +69,7 @@ export function ArrayFieldItemTemplate<
             type="button"
             disabled={locked}
             onClick={buttonsProps.onRemoveItem}
+            aria-label={labels.remove}
           >
             <Trash2 className="size-4" />
           </Button>
@@ -76,6 +82,7 @@ export function ArrayFieldItemTemplate<
                 type="button"
                 className=""
                 disabled={locked}
+                aria-label={labels.actions}
               >
                 <MoreHorizontal className="size-4" />
               </Button>
@@ -87,6 +94,7 @@ export function ArrayFieldItemTemplate<
                     id={idOf("copy")}
                     variant="outline"
                     onClick={onCopyItem}
+                    aria-label={labels.copy}
                   >
                     <ClipboardCheck className="size-4" />
                   </Button>
@@ -96,6 +104,7 @@ export function ArrayFieldItemTemplate<
                     id={idOf("moveUp")}
                     variant="outline"
                     onClick={onMoveUpItem}
+                    aria-label={labels.moveUp}
                   >
                     <ArrowUpIcon className="size-4" />
                   </Button>
@@ -105,6 +114,7 @@ export function ArrayFieldItemTemplate<
                     id={idOf("remove")}
                     variant="outline"
                     onClick={onRemoveItem}
+                    aria-label={labels.remove}
                   >
                     <Trash2 className="size-4" />
                   </Button>
@@ -114,6 +124,7 @@ export function ArrayFieldItemTemplate<
                     id={idOf("moveDown")}
                     variant="outline"
                     onClick={onMoveDownItem}
+                    aria-label={labels.moveDown}
                   >
                     <ArrowDownIcon className="size-4" />
                   </Button>
