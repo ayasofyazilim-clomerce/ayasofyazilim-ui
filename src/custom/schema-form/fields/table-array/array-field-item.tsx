@@ -5,10 +5,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/popover";
-import { TableCell, TableRow } from "@ayasofyazilim-clomerce/ui/components/table";
+import {
+  TableCell,
+  TableRow,
+} from "@ayasofyazilim-clomerce/ui/components/table";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import {
   ArrayFieldItemTemplateProps,
+  buttonId,
   FormContextType,
   GenericObjectType,
   RJSFSchema,
@@ -41,6 +45,10 @@ export function ArrayFieldItemTemplate<
     onMoveUpItem,
     onRemoveItem,
   } = buttonsProps;
+  // The ids RJSF's own item buttons carry (`root_rows_0__remove`), so a row's
+  // buttons can be found by id, as the add button is.
+  const idOf = (name: "copy" | "moveUp" | "moveDown" | "remove") =>
+    buttonId(buttonsProps.fieldPathId, name);
   const isMultipleToolbar = hasRemove && (hasCopy || hasMoveDown || hasMoveUp);
   return (
     <TableRow
@@ -51,6 +59,7 @@ export function ArrayFieldItemTemplate<
       <TableCell className="p-0">
         {hasToolbar && hasRemove && !isMultipleToolbar && (
           <Button
+            id={idOf("remove")}
             variant="ghost"
             type="button"
             disabled={locked}
@@ -74,22 +83,38 @@ export function ArrayFieldItemTemplate<
             <PopoverContent className="p-0 border-0 min-w-max">
               <ButtonGroup>
                 {hasCopy && (
-                  <Button variant="outline" onClick={onCopyItem}>
+                  <Button
+                    id={idOf("copy")}
+                    variant="outline"
+                    onClick={onCopyItem}
+                  >
                     <ClipboardCheck className="size-4" />
                   </Button>
                 )}
                 {hasMoveUp && (
-                  <Button variant="outline" onClick={onMoveUpItem}>
+                  <Button
+                    id={idOf("moveUp")}
+                    variant="outline"
+                    onClick={onMoveUpItem}
+                  >
                     <ArrowUpIcon className="size-4" />
                   </Button>
                 )}
                 {hasRemove && (
-                  <Button variant="outline" onClick={onRemoveItem}>
+                  <Button
+                    id={idOf("remove")}
+                    variant="outline"
+                    onClick={onRemoveItem}
+                  >
                     <Trash2 className="size-4" />
                   </Button>
                 )}
                 {hasMoveDown && (
-                  <Button variant="outline" onClick={onMoveDownItem}>
+                  <Button
+                    id={idOf("moveDown")}
+                    variant="outline"
+                    onClick={onMoveDownItem}
+                  >
                     <ArrowDownIcon className="size-4" />
                   </Button>
                 )}

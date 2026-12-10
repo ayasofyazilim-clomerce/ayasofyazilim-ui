@@ -503,6 +503,7 @@ export const cases: ConformanceCase[] = [
     expect: {
       fields: ["root_lines_0_name", "root_lines_0_qty", "root_lines_0_done"],
       canAdd: { root_lines: true },
+      canRemove: { root_lines: true },
       submit: { data: { lines: [{ name: "B", qty: 1, done: true }] } },
     },
   },
