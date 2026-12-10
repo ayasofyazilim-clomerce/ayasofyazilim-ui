@@ -119,6 +119,14 @@ export interface MrzCameraLabels {
   captured?: string;
   /** "Scan again" button label. */
   scanAgain?: string;
+  /** Accessible name of the camera selector. */
+  selectCamera?: string;
+  /** Title of the `debug` log, followed by its entry count. */
+  debugTitle?: string;
+  /** The `debug` log's clear button. */
+  debugClear?: string;
+  /** Shown in the `debug` log before the first entry. */
+  debugWaiting?: string;
 }
 
 export interface MrzCameraScannerProps {
@@ -179,7 +187,22 @@ const DEFAULT_LABELS: Required<MrzCameraLabels> = {
   capture: "Capture",
   captured: "Photo captured",
   scanAgain: "Scan again",
+  selectCamera: "Select camera",
+  debugTitle: "Scanner debug",
+  debugClear: "clear",
+  debugWaiting: "Waiting for events…",
 };
+
+/** Each key from `labels`, else its English default (a passed `undefined` keeps the default). */
+function resolveLabels(
+  labels: MrzCameraLabels | undefined
+): Required<MrzCameraLabels> {
+  const resolved = { ...DEFAULT_LABELS };
+  for (const key of Object.keys(resolved) as (keyof MrzCameraLabels)[]) {
+    resolved[key] = labels?.[key] ?? resolved[key];
+  }
+  return resolved;
+}
 
 export function MrzCameraScanner({
   onCapture,
@@ -196,7 +219,7 @@ export function MrzCameraScanner({
   labels,
 }: MrzCameraScannerProps) {
   const resolvedLabels = useMemo<Required<MrzCameraLabels>>(
-    () => ({ ...DEFAULT_LABELS, ...labels }),
+    () => resolveLabels(labels),
     [labels]
   );
 

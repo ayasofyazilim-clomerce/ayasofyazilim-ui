@@ -50,6 +50,14 @@ export interface CameraSurfaceLabels {
   camera: string;
   torch: string;
   retry: string;
+  /** Accessible name of the camera selector. @default "Select camera" */
+  selectCamera?: string;
+  /** Title of the debug log, followed by its entry count. @default "Scanner debug" */
+  debugTitle?: string;
+  /** The debug log's clear button. @default "clear" */
+  debugClear?: string;
+  /** Shown in the debug log before the first entry. @default "Waiting for events…" */
+  debugWaiting?: string;
 }
 
 export interface CameraSurfaceProps {
@@ -160,6 +168,7 @@ export function CameraSurface({
             >
               <SelectTrigger
                 data-testid={`${testIdPrefix}-select`}
+                aria-label={labels.selectCamera ?? "Select camera"}
                 className={cn(
                   buttonVariants({ size: "icon-xs", variant: "outline" }),
                   "aspect-square max-h-7 rounded-full border-white/20 bg-black/60 backdrop-blur-sm [&>.lucide-chevron-down]:hidden"
@@ -182,18 +191,22 @@ export function CameraSurface({
         {debugLogs && (
           <div className="absolute inset-x-0 top-0 z-30 max-h-[55%] overflow-y-auto bg-black/40 p-2 pt-0 font-mono text-[10px] leading-snug text-emerald-300">
             <div className="sticky top-0 -mx-2 -mt-2 mb-1 flex items-center justify-between bg-black/50 px-2 py-1 text-[9px] font-semibold uppercase tracking-wide text-emerald-400/90">
-              <span>Scanner debug · {debugLogs.length}</span>
+              <span>
+                {labels.debugTitle ?? "Scanner debug"} · {debugLogs.length}
+              </span>
               <button
                 type="button"
                 data-testid={`${testIdPrefix}-debug-clear`}
                 className="rounded bg-white/10 px-1.5 py-0.5 text-emerald-200"
                 onClick={onClearDebugLogs}
               >
-                clear
+                {labels.debugClear ?? "clear"}
               </button>
             </div>
             {debugLogs.length === 0 ? (
-              <div className="text-emerald-300/60">Waiting for events…</div>
+              <div className="text-emerald-300/60">
+                {labels.debugWaiting ?? "Waiting for events…"}
+              </div>
             ) : (
               debugLogs.map((entry) => (
                 <div
