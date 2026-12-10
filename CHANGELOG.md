@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- `custom/app-shell/page-sidebar`: `PageSidebar`, a page's own section menu (a record's tabs, a settings page's groups) nested in AppShell's content area. It renders no second `main`, scrolls only its content area (the inset clips and stays the frame for floating triggers), marks the best-matching item by whole path segments (`isActive` overrides it) and, on phones, becomes a sheet that closes when an item is chosen. Items are links (`href`) or buttons (`onSelect`) with icons as elements; the app filters them. Texts are `labels` with English defaults. See [PageSidebar](docs/components/page-sidebar.md).
+- `custom/app-shell/item-icon`: `ItemIcon` and `hasContent`, moved out of AppShell so PageSidebar shares them; AppShell renders the same markup.
+
 ### Fixed
 
 - `InlineColorPicker` (and so the theme configurator's custom colour): pressing Enter in the hex field applies the colour, not only leaving the field. The package now requires `react-aria-components` `^1.22.1`, the version its tests run on, instead of `^1.6.0`; an app whose lockfile held an older 1.x (for example 1.13.0 with `react-aria` 3.44.0) got a ColorField that applied the hex only on blur. Installing this version moves such an app's React Aria to 1.22.1 or later for every `aria/*` component, so check its date pickers, comboboxes and other React Aria screens in light and dark when bumping.
