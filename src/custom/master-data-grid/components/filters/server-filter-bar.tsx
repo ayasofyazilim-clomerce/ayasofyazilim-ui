@@ -286,6 +286,7 @@ export function ServerFilterBar<TData>({
                 filter={filter}
                 value={draft}
                 locale={localization?.locale}
+                timeZone={localization?.timeZone}
                 error={errors[filter.key]}
                 commitOnBlur
                 onChange={(next) => writeDraft(filter.key, next)}

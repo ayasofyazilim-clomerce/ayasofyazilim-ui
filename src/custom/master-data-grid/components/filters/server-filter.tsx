@@ -272,6 +272,7 @@ export function ServerFilterContent<TData>({
                 filter={filter}
                 value={localValues[filter.key] as ServerFilterValue | undefined}
                 locale={locale}
+                timeZone={config.localization?.timeZone}
                 error={errors[filter.key]}
                 resetSignal={resetCount}
                 onChange={(next) => onValueChange(filter, next as FilterValue)}

@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- `MasterDataGrid` `date` server filter: it reopened on the day before the picked day when the browser's zone was behind the tenant's, and its chip showed the day before when `localization.timeZone` was behind the zone the picker wrote in. The filter now writes, reads back and shows the day in `localization.timeZone`; its value is midnight of the picked day there, as an ISO moment. That is the value it sent before when `localStorage.tenantTimeZone` holds the same zone as `localization.timeZone`. An app where the two differ, or that leaves `tenantTimeZone` unset (the picker then wrote UTC midnights), now sends midnight in `localization.timeZone`. `FilterValueEditor` has a new optional `timeZone` prop for this. (#1167)
+
 - `InlineColorPicker` (and so the theme configurator's custom colour): pressing Enter in the hex field applies the colour, not only leaving the field. The package now requires `react-aria-components` `^1.22.1`, the version its tests run on, instead of `^1.6.0`; an app whose lockfile held an older 1.x (for example 1.13.0 with `react-aria` 3.44.0) got a ColorField that applied the hex only on blur. Installing this version moves such an app's React Aria to 1.22.1 or later for every `aria/*` component, so check its date pickers, comboboxes and other React Aria screens in light and dark when bumping.
 
 ## 0.7.0 (2026-12-10)

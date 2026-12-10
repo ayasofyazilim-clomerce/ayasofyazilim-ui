@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  fromDate,
+  getLocalTimeZone,
+  parseDate,
+  toCalendarDate,
+} from "@internationalized/date";
 import { useRef, useState } from "react";
 import { Badge } from "../../../../components/badge";
 import { Field, FieldError, FieldLabel } from "../../../../components/field";
@@ -18,10 +24,37 @@ import { X, XCircle } from "lucide-react";
 import type { ServerFilterConfig } from "../../types";
 import type { ServerFilterValue } from "../../utils/server-filter-utils";
 
+/** The zone DatePicker's `onChange` writes a picked day in. */
+function pickerTimeZone(): string {
+  return (
+    (typeof localStorage !== "undefined" &&
+      localStorage.getItem("tenantTimeZone")) ||
+    "UTC"
+  );
+}
+
+/**
+ * The calendar day `value` falls on in `timeZone`, as local midnight, which
+ * DatePicker shows as that day. Reading the moment in the browser's zone
+ * instead showed the day before whenever the browser was behind `timeZone`.
+ */
+function dayInZone(value: string, timeZone: string): Date | undefined {
+  const moment = new Date(value);
+  if (Number.isNaN(moment.getTime())) return undefined;
+  return toCalendarDate(fromDate(moment, timeZone)).toDate(getLocalTimeZone());
+}
+
 export interface FilterValueEditorProps {
   filter: ServerFilterConfig;
   value: ServerFilterValue | undefined;
   locale?: string;
+  /**
+   * The zone a `date` filter's value is written and read back in: midnight of
+   * the picked day there, as an ISO moment. Pass the grid's
+   * `localization.timeZone`, which the filter chip formats in. Omitted, it is
+   * the zone DatePicker writes in (`localStorage.tenantTimeZone`, else UTC).
+   */
+  timeZone?: string;
   error?: string;
   resetSignal?: number;
   commitOnBlur?: boolean;
@@ -33,6 +66,7 @@ export function FilterValueEditor({
   filter,
   value,
   locale,
+  timeZone,
   error,
   resetSignal = 0,
   commitOnBlur = false,
@@ -49,6 +83,10 @@ export function FilterValueEditor({
 
   if (filter.type === "date") {
     const current = value as string | undefined;
+    // Write and read the day in one zone. DatePicker's `onChange` writes in
+    // the tenant's zone but reads `defaultValue` in the browser's, so a value
+    // passed back through it reopened on the day before.
+    const zone = timeZone || pickerTimeZone();
     return (
       <Field
         key={`${filter.key}-${resetSignal}-${clearCount}`}
@@ -63,10 +101,10 @@ export function FilterValueEditor({
           <DatePicker
             id={filter.key}
             locale={locale}
-            defaultValue={current ? new Date(current) : undefined}
-            onChange={(date) => {
+            defaultValue={current ? dayInZone(current, zone) : undefined}
+            onCalendarDateChange={(day) => {
               if (!userInteracted.current) return;
-              const next = date ? date.toISOString() : undefined;
+              const next = parseDate(day).toDate(zone).toISOString();
               onChange(next);
               onCommit?.(next);
             }}
