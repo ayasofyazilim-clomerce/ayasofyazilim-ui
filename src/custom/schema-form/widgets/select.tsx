@@ -9,6 +9,7 @@ import {
   OptionValueFormat,
   RJSFSchema,
   StrictRJSFSchema,
+  TranslatableString,
   WidgetProps,
 } from "@rjsf/utils";
 
@@ -39,8 +40,9 @@ interface MappedItem {
  * aria-describedby.
  *
  * An optional single select with a value shows a clear button that reports
- * the field's emptyValue; its aria-label is `ui:options.labels.clear`
- * ("Clear selection" by default).
+ * the field's emptyValue. Its aria-label is `ui:options.labels.clear`, or else
+ * the form's `translateString` for `TranslatableString.ClearLabel` ("Clear" in
+ * RJSF's English strings), so an app's translator names it in every language.
  *
  * `optionValueFormat` defaults to "realValue" (RJSF's own default is
  * "indexed"): the option values in the DOM stay the enum values themselves, as
@@ -66,11 +68,12 @@ export function SelectWidget<
   placeholder,
   readonly,
   rawErrors = [],
+  registry,
 }: WidgetProps<T, S, F>) {
   const { enumDisabled, emptyValue: optEmptyValue } = options;
   const clearLabel =
     (options.labels as { clear?: string } | undefined)?.clear ??
-    "Clear selection";
+    registry.translateString(TranslatableString.ClearLabel);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const enumOptions = options.enumOptions as EnumOptionsType<S>[] | undefined;
   const format: OptionValueFormat =

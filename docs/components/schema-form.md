@@ -65,7 +65,7 @@ SchemaForm registers these under `ui:widget` names. RJSF picks some of them on i
 | `ui:widget` | Notes |
 | --- | --- |
 | `checkbox`, `switch` | Description shown next to the label. `ui:required` adds the HTML attribute and the asterisk only |
-| `select` | Single (Radix select) or multiple (Selectable). `ui:placeholder`, `enumDisabled`, `ui:enumNames`, `optionValueFormat` (default `"realValue"`: number and boolean enums come back typed). An optional single select with a value has a clear button (`ui:options.labels.clear`, default "Clear selection") |
+| `select` | Single (Radix select) or multiple (Selectable). `ui:placeholder`, `enumDisabled`, `ui:enumNames`, `optionValueFormat` (default `"realValue"`: number and boolean enums come back typed). An optional single select with a value has a clear button, named by `ui:options.labels.clear`, else the form's `translateString` for `TranslatableString.ClearLabel` (RJSF's English: "Clear") |
 | `date`, `date-time` | `format: "date"` stores the picked calendar day as `YYYY-MM-DD` (no time-zone shift), otherwise an ISO string. `formatMinimum` / `formatMaximum` set the range. `formContext.locale` sets the display locale. `ui:options.labels`: `date` (the picker's name, the field label by default), `time`, `from`, `to` |
 | `email` | Domain suggestions from `ui:baseList` |
 | `password` | `ui:showGenerator`, `ui:passwordLength` (default 10), `ui:autocomplete`. `ui:options.labels`: `show`, `hide`, `generate` |
