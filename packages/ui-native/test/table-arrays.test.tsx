@@ -112,6 +112,82 @@ describe("table-mode arrays", () => {
     expect(screen.queryByTestId("root_rows_0_name")).toBeNull();
   });
 
+  it("resolves $ref items, uses the schema title, and follows ui:order and hidden (the web's headers)", () => {
+    const refSchema: RJSFSchema = {
+      type: "object",
+      definitions: {
+        row: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            amount: { type: "number", title: "Amount" },
+            currency: { type: "string" },
+          },
+        },
+      },
+      properties: {
+        rows: { type: "array", items: { $ref: "#/definitions/row" } },
+      },
+    };
+    render(
+      <NativeSchemaForm
+        schema={refSchema}
+        formData={{ rows: [{ id: "1", amount: 5, currency: "EUR" }] }}
+        uiSchema={{
+          rows: {
+            items: {
+              "ui:order": ["currency", "*"],
+              id: { "ui:widget": "hidden" },
+              currency: { "ui:title": "Currency" },
+            },
+          },
+        }}
+        useTableForArrayFields
+      />
+    );
+
+    const header = textOf(screen.getByTestId("table-header"));
+    expect(header).toContain("Currency");
+    expect(header.indexOf("Currency")).toBeLessThan(header.indexOf("Amount"));
+    expect(header).not.toMatch(/\bid\b/i);
+    expect(controlIds()).toEqual(["root_rows_0_currency", "root_rows_0_amount"]);
+  });
+
+  it("leaves out the columns RJSF draws no cell for: empty schemas and deprecated fields set to hide", () => {
+    const depSchema: RJSFSchema = {
+      type: "object",
+      properties: {
+        rows: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              old: { type: "number", title: "Old amount", deprecated: true },
+              kept: { type: "string", title: "Kept", deprecated: true },
+              amount: { type: "number", title: "Amount" },
+              note: {},
+              extra: true,
+            },
+          },
+        },
+      },
+    };
+    render(
+      <NativeSchemaForm
+        schema={depSchema}
+        formData={{ rows: [{ old: 4, kept: "x", amount: 5 }] }}
+        uiSchema={{ rows: { items: { old: { "ui:deprecatedHandling": "hide" } } } }}
+        useTableForArrayFields
+      />
+    );
+
+    const header = textOf(screen.getByTestId("table-header"));
+    expect(header).toContain("Kept");
+    expect(header).toContain("Amount");
+    expect(header).not.toContain("Old amount");
+    expect(controlIds()).toEqual(["root_rows_0_kept", "root_rows_0_amount"]);
+  });
+
   it("shows an error in its own cell, and not in the other cells", async () => {
     render(
       <NativeSchemaForm
