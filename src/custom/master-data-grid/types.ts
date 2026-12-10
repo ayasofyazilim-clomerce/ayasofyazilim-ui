@@ -277,9 +277,14 @@ export interface PinningConfig {
 }
 
 export interface ExportConfig<TData = unknown> {
+  /** `false` hides export, like `enableExport: false`. Export shows only when
+   *  neither turns it off. Default `true`. */
   enabled?: boolean;
   formats?: Array<"csv" | "excel" | "json">;
+  /** The downloaded file's name without its extension. Default `"export"`. */
   filename?: string;
+  /** Replaces the built-in export: called with the grid's `data` and the
+   *  picked format (`"csv"`, `"excel"` or `"json"`). */
   customExport?: (data: TData[], format: string) => void | Promise<void>;
 }
 

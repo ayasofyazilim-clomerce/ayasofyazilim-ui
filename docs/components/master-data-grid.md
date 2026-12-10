@@ -90,6 +90,15 @@ New:
 | `windowedRows` | Opt-in: only the body rows on screen are in the DOM, in the normal markup, for a table scrolled by an ancestor. `{ estimateSize?, overscan?, scrollElement?, keepMountedIds? }`; the presence of the object turns it on. See "Windowed rows (`windowedRows`)" below. |
 | `selection.rowLabel(row)` | Opt-in: each row checkbox's accessible name, such as `` (row) => `Select ${row.name}` ``, so a screen reader can tell the rows apart. Without it, every row's checkbox reads the `column.selectRow` resource (English default: "Select row"). Keep it stable (memoize it on its inputs): like `getRowId`, a new function rebuilds the columns, which remounts every cell and drops keyboard focus. |
 
+Export options (`config.export`):
+
+| Option | Purpose |
+| --- | --- |
+| `enabled` | `false` hides export. It and `enableExport` are both on by default, and export shows only when neither is `false`: `enableExport: false` is the shorthand for `export: { enabled: false }`. |
+| `formats` | `Array<"csv" \| "excel" \| "json">`, see above. |
+| `filename` | The downloaded file's name without its extension. Default `"export"`. |
+| `customExport(data, format)` | `(data: TData[], format: string) => void \| Promise<void>`. Replaces the built-in export: called with the grid's `data` prop and the picked format (`"csv"`, `"excel"` or `"json"`; `"csv"` from the single Export button). |
+
 Export headers: Excel and JSON use the `column.<id>` resource, else a string `header`, else the schema property's `title`, else the column id, so a schema column's header matches the screen. CSV keeps its legacy headers (a string `header`, else the column id).
 
 `getGridUrlParams(searchParams, { prefix?, filters?, pageSize? })` returns `{ skipCount, maxResultCount, filters, query }` for the server page. It accepts `URLSearchParams` or a Next.js `searchParams` record.
@@ -98,6 +107,8 @@ Export headers: Excel and JSON use the `column.<id>` resource, else a string `he
 - `filters` holds the parsed values, keyed by each filter's `key`: a date range as `{ from, to }` (under `key`, not `keyFrom` / `keyTo`), an array as `string[]`, a `number` filter as a number, a `boolean` filter as a boolean, anything else as a string. Use it to read or show values; spreading it into an API call sends the date range as one object.
 - A `date-range` filter's `keyFrom` / `keyTo` values are ISO moments: the start of each picked day in the user's browser zone, so 1 Jan picked on UTC+3 is `2026-12-31T21:00:00.000Z`. The filter chip shows them in the browser's zone too, whatever `localization.timeZone` is, so it shows the days that were picked.
 - A `date` filter's value is an ISO moment too: midnight of the picked day in `localStorage.tenantTimeZone`, or in UTC when that is unset, as `DatePicker` writes it, so 15 Sep with no tenant zone is `2026-09-15T00:00:00.000Z`. The chip and the reopened picker read the day back in that zone, whatever the browser's zone and `localization.timeZone` are. A `yyyy-MM-dd` value in the URL is taken as that day.
+
+Inline editing of a `format: "date"` cell saves the picked day as `yyyy-MM-dd`, and a stored `yyyy-MM-dd` value opens on that day, whatever the browser's zone and `localStorage.tenantTimeZone` are. A `format: "date-time"` cell saves an ISO moment.
 
 ## Text and translations
 

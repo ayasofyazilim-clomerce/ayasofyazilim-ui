@@ -235,4 +235,38 @@ describe("Toolbar export", () => {
     expect(screen.getByRole("menuitem", { name: "Excel" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "JSON" })).toBeNull();
   });
+
+  it("hides export when export.enabled is false", () => {
+    render(
+      <MasterDataGrid
+        data={data}
+        config={{ ...baseConfig, export: { enabled: false } }}
+      />
+    );
+    expect(screen.queryByRole("button", { name: /export/i })).toBeNull();
+  });
+
+  it("hides export when enableExport is false, even with export.enabled true", () => {
+    render(
+      <MasterDataGrid
+        data={data}
+        config={{
+          ...baseConfig,
+          enableExport: false,
+          export: { enabled: true, formats: ["csv"] },
+        }}
+      />
+    );
+    expect(screen.queryByRole("button", { name: /export/i })).toBeNull();
+  });
+
+  it("shows export when export.enabled is true and enableExport is unset", () => {
+    render(
+      <MasterDataGrid
+        data={data}
+        config={{ ...baseConfig, export: { enabled: true } }}
+      />
+    );
+    expect(screen.getAllByRole("button", { name: /export/i }).length).toBeGreaterThan(0);
+  });
 });
