@@ -489,9 +489,21 @@ function SidebarRail({
   );
 }
 
-function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
+/**
+ * The content area next to a `Sidebar`; a `<main>` landmark by default. A page
+ * has one `main` landmark, so a sidebar nested inside another sidebar's inset
+ * (a record's section menu inside the app shell) passes `asChild` with a
+ * `<div>` (or a `<section>`) child to keep the outer inset the only one.
+ */
+function SidebarInset({
+  className,
+  asChild = false,
+  ...props
+}: React.ComponentProps<"main"> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot : "main";
+
   return (
-    <main
+    <Comp
       data-slot="sidebar-inset"
       className={cn(
         "bg-background relative flex w-full flex-1 flex-col",
