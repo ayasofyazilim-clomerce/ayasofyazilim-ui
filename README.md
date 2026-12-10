@@ -141,6 +141,7 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [DocumentViewer](docs/components/document-viewer.md)
 - [Primitive labels](docs/components/primitive-labels.md)
 - [ThemeConfigurator](docs/components/theme-configurator.md)
+- [Breadcrumbs](docs/components/breadcrumbs.md)
 
 ## Using the source in a monorepo
 
