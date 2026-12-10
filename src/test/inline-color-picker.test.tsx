@@ -68,6 +68,18 @@ describe("InlineColorPicker", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("emits nothing when a change keeps the same hex", async () => {
+    const onChange = jest.fn();
+    render(<InlineColorPicker value="#000000" onChange={onChange} />);
+    const slider = within(screen.getByTestId("color-picker-hue")).getByRole(
+      "slider",
+    );
+    const user = userEvent.setup();
+    act(() => slider.focus());
+    await user.keyboard("{PageUp}");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("keeps the hue when the colour passes through black", async () => {
     render(<Controlled start="#14213d" />);
     const area = screen.getByTestId("color-picker-area");
@@ -95,6 +107,16 @@ describe("InlineColorPicker", () => {
     expect(screen.getByRole("group", { name: "Renk" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Onaltılık" })).toBeInTheDocument();
     expect(screen.getByText("Renk")).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("color-picker-hue")).getByRole("slider", {
+        name: /Ton/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("color-picker-area")).getByRole("slider", {
+        name: /Alan/,
+      }),
+    ).toBeInTheDocument();
   });
 
   it("prefixes the test ids with testIdPrefix", () => {
