@@ -4,6 +4,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   AppShell,
+  APP_SHELL_SIDEBAR_NAME,
   type AppShellCommand,
   type AppShellLabels,
   type AppShellNavGroup,
@@ -11,6 +12,7 @@ import {
 } from "../custom/app-shell";
 import {
   Sidebar,
+  useSidebar,
   SidebarInset,
   SidebarProvider,
 } from "../components/sidebar";
@@ -612,5 +614,19 @@ describe("AppShell: labels", () => {
     expect(
       screen.getByRole("dialog", { name: "Navigation" })
     ).toBeInTheDocument();
+  });
+});
+
+describe("APP_SHELL_SIDEBAR_NAME", () => {
+  it("names the shell's sidebar, so a user menu can read its state", () => {
+    expect(APP_SHELL_SIDEBAR_NAME).toBe("app-shell");
+
+    function ShellState() {
+      const { state } = useSidebar(APP_SHELL_SIDEBAR_NAME);
+      return <p>shell is {state}</p>;
+    }
+
+    renderShell({ userMenu: <ShellState /> });
+    expect(screen.getByText("shell is expanded")).toBeInTheDocument();
   });
 });

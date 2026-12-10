@@ -99,7 +99,8 @@ import type {
 import { useAppShellNavigate } from "./use-app-shell-navigate";
 
 /** The sidebar's name in the provider; its state cookie is `sidebar_state_app-shell`. */
-const SIDEBAR_NAME = "app-shell";
+/** The name of AppShell's sidebar in its provider; `useSidebar` takes it to read the shell's state from `userMenu`. */
+export const APP_SHELL_SIDEBAR_NAME = "app-shell";
 
 function resolveLabels(
   labels: AppShellLabels | undefined
@@ -343,7 +344,7 @@ function NavLinkRow({
     return (
       <SidebarMenuItem>
         <SidebarMenuButton
-          name={SIDEBAR_NAME}
+          name={APP_SHELL_SIDEBAR_NAME}
           asChild
           isActive={active}
           tooltip={item.label}
@@ -435,7 +436,7 @@ function NavFolderRow({
         <CollapsibleTrigger asChild>
           <SidebarMenuButton
             {...item.dataAttributes}
-            name={SIDEBAR_NAME}
+            name={APP_SHELL_SIDEBAR_NAME}
             tooltip={item.label}
             className={TURN_CHEVRON}
           >
@@ -480,7 +481,7 @@ function NavFolderRow({
       <>
         {depth === 0 ? (
           <SidebarMenuButton
-            name={SIDEBAR_NAME}
+            name={APP_SHELL_SIDEBAR_NAME}
             asChild
             isActive={active}
             tooltip={item.label}
@@ -675,7 +676,7 @@ function AppShellNav({
   const router = useRouter();
   const pathname = usePathname();
   const idPrefix = React.useId();
-  const { isMobile, setOpenMobile, state, setOpen } = useSidebar(SIDEBAR_NAME);
+  const { isMobile, setOpenMobile, state, setOpen } = useSidebar(APP_SHELL_SIDEBAR_NAME);
   const [query, setQuery] = React.useState("");
   // Folders the user opened or closed while filtering; the filter itself
   // opens every folder it shows, without touching `folders`.
@@ -1348,7 +1349,7 @@ export function AppShell({
     () =>
       onOpenChange
         ? (openNames: string[]) =>
-            onOpenChange(openNames.includes(SIDEBAR_NAME))
+            onOpenChange(openNames.includes(APP_SHELL_SIDEBAR_NAME))
         : undefined,
     [onOpenChange]
   );
@@ -1360,7 +1361,7 @@ export function AppShell({
       className={className}
     >
       <Sidebar
-        name={SIDEBAR_NAME}
+        name={APP_SHELL_SIDEBAR_NAME}
         collapsible="icon"
         mobileTitle={text.mobileTitle}
         mobileDescription={text.navigation}
@@ -1381,7 +1382,7 @@ export function AppShell({
           />
         </SidebarContent>
         <SidebarFooter>{userMenu}</SidebarFooter>
-        <SidebarRail name={SIDEBAR_NAME} label={text.toggleSidebar} />
+        <SidebarRail name={APP_SHELL_SIDEBAR_NAME} label={text.toggleSidebar} />
       </Sidebar>
       <div data-slot="app-shell-frame" className="flex min-w-0 flex-1 flex-col">
         <header
@@ -1392,7 +1393,7 @@ export function AppShell({
           )}
         >
           <SidebarTrigger
-            name={SIDEBAR_NAME}
+            name={APP_SHELL_SIDEBAR_NAME}
             label={text.toggleSidebar}
             className="-ml-1"
           />
