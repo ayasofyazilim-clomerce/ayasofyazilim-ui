@@ -1,4 +1,5 @@
 import { THEME_PALETTES, type ThemePalette } from "../lib/theme-palettes";
+import { customChartVars, customColorVars } from "../lib/theme-custom-color";
 import {
   BASE_COLORS,
   COMBOBOX_SURFACE,
@@ -214,6 +215,16 @@ describe("themeConfigToCss", () => {
         withConfig({ baseColor, theme, chartColor: theme }),
       ),
     );
+    configs.push(
+      ...BASE_COLORS.map((baseColor) =>
+        withConfig({
+          baseColor,
+          theme: "custom",
+          customColor: "#14213d",
+          chartColor: "custom",
+        }),
+      ),
+    );
 
     for (const config of configs) {
       expect({ ...config, lightOnly: lightOnly(config) }).toEqual({
@@ -231,6 +242,90 @@ describe("themeConfigToCss", () => {
     expect(block(css, LIGHT).get("--chart-5")).toBe(
       palette("amber").light["chart-5"],
     );
+  });
+
+  describe("custom colour", () => {
+    const COLOUR = "#14213d";
+    const backgroundsOf = (name: string) => ({
+      light: palette(name).light.background!,
+      dark: palette(name).dark.background!,
+    });
+    const tokens = [
+      "primary",
+      "primary-foreground",
+      "sidebar-primary",
+      "sidebar-primary-foreground",
+      "link",
+    ];
+
+    const expectTokens = (
+      overrides: Partial<ThemeConfig>,
+      base: string,
+      exact = false,
+    ) => {
+      const css = themeConfigToCss(
+        withConfig({ theme: "custom", customColor: COLOUR, ...overrides }),
+      );
+      const vars = customColorVars(COLOUR, backgroundsOf(base), { exact });
+      for (const [mode, selector] of [
+        ["light", LIGHT],
+        ["dark", DARK],
+      ] as const) {
+        const declared = block(css, selector);
+        for (const token of tokens) {
+          expect(declared.get(`--${token}`)).toBe(vars[mode][token]);
+        }
+      }
+      expect(css).not.toContain("link:var(--primary)");
+      return css;
+    };
+
+    it("sets the custom colour's tokens in both blocks", () => {
+      expectTokens({}, "neutral");
+    });
+
+    it("measures the custom colour against the base colour's backgrounds", () => {
+      expectTokens({ baseColor: "zinc" }, "zinc");
+    });
+
+    it("uses the exact colour in dark mode and for links when exactColor is on", () => {
+      const css = expectTokens({ exactColor: true }, "neutral", true);
+
+      expect(block(css, DARK).get("--primary")).toBe(COLOUR);
+      expect(block(css, LIGHT).get("--link")).toBe(COLOUR);
+      expect(block(css, DARK).get("--link")).toBe(COLOUR);
+    });
+
+    it("takes the chart colours from the custom colour when Chart colour is Custom", () => {
+      const css = themeConfigToCss(
+        withConfig({
+          theme: "custom",
+          customColor: COLOUR,
+          chartColor: "custom",
+        }),
+      );
+
+      for (const selector of [LIGHT, DARK]) {
+        const declared = block(css, selector);
+        for (const [name, value] of Object.entries(customChartVars(COLOUR))) {
+          expect(declared.get(`--${name}`)).toBe(value);
+        }
+      }
+    });
+
+    it("gives an inverted menu the other mode's custom tokens", () => {
+      const css = themeConfigToCss(
+        withConfig({
+          theme: "custom",
+          customColor: COLOUR,
+          menuColor: "inverted",
+        }),
+      );
+      const dark = customColorVars(COLOUR, backgroundsOf("neutral")).dark;
+
+      expect(invertedRule(css, LIGHT).get("--primary")).toBe(dark.primary);
+      expect(invertedRule(css, LIGHT).get("--link")).toBe(dark.link);
+    });
   });
 
   it("sets the radius in the light block only", () => {

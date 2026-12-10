@@ -139,6 +139,109 @@ describe("theme config", () => {
     });
   });
 
+  describe("custom colour", () => {
+    const custom = { ...DEFAULT_THEME_CONFIG, theme: "custom", customColor: "#14213D" };
+
+    it("keeps a custom theme with a valid colour, normalised", () => {
+      expect(parseThemeConfig(custom)).toEqual({
+        ...DEFAULT_THEME_CONFIG,
+        theme: "custom",
+        customColor: "#14213d",
+      });
+    });
+
+    it.each(["14213d", "#14213d80", 42, undefined])(
+      "falls back to the base colour for custom without a valid colour (%p)",
+      (customColor) => {
+        const result = parseThemeConfig({
+          baseColor: "zinc",
+          theme: "custom",
+          customColor,
+        });
+        expect(result.theme).toBe("zinc");
+        expect(result).not.toHaveProperty("customColor");
+      },
+    );
+
+    it("drops customColor and exactColor when the theme isn't custom", () => {
+      expect(
+        parseThemeConfig({
+          theme: "blue",
+          customColor: "#14213d",
+          exactColor: true,
+        }),
+      ).toEqual({ ...DEFAULT_THEME_CONFIG, theme: "blue" });
+    });
+
+    it("keeps exactColor only as true, only with custom", () => {
+      expect(parseThemeConfig({ ...custom, exactColor: true }).exactColor).toBe(
+        true,
+      );
+      for (const exactColor of [false, "true", 1]) {
+        expect(parseThemeConfig({ ...custom, exactColor })).not.toHaveProperty(
+          "exactColor",
+        );
+      }
+    });
+
+    it("allows Chart colour Custom only with a custom theme", () => {
+      expect(parseThemeConfig({ ...custom, chartColor: "custom" }).chartColor).toBe(
+        "custom",
+      );
+      expect(
+        parseThemeConfig({
+          theme: "blue",
+          customColor: "#14213d",
+          chartColor: "custom",
+        }).chartColor,
+      ).toBe("default");
+    });
+
+    it("keeps custom on every base colour", () => {
+      for (const baseColor of BASE_COLORS) {
+        const parsed = parseThemeConfig({ ...custom, baseColor });
+        expect(parsed.baseColor).toBe(baseColor);
+        expect(parsed.theme).toBe("custom");
+        expect(parsed.customColor).toBe("#14213d");
+      }
+    });
+
+    it("parses a JSON string with a custom theme", () => {
+      expect(
+        parseThemeConfig(
+          '{"theme":"custom","customColor":"#ABC","exactColor":true,"chartColor":"custom"}',
+        ),
+      ).toEqual({
+        ...DEFAULT_THEME_CONFIG,
+        theme: "custom",
+        customColor: "#aabbcc",
+        exactColor: true,
+        chartColor: "custom",
+      });
+    });
+
+    it("is idempotent for custom configs", () => {
+      const input = {
+        ...custom,
+        baseColor: "stone",
+        exactColor: true,
+        chartColor: "custom",
+      };
+      expect(parseThemeConfig(parseThemeConfig(input))).toEqual(
+        parseThemeConfig(input),
+      );
+    });
+
+    it("never draws custom in a shuffle", () => {
+      const random = seeded(7);
+      for (let i = 0; i < 200; i += 1) {
+        const draw = randomThemeConfig(random);
+        expect(draw.theme).not.toBe("custom");
+        expect(draw.chartColor).not.toBe("custom");
+      }
+    });
+  });
+
   it("only draws combinations parseThemeConfig keeps", () => {
     const random = seeded(42);
     for (let i = 0; i < 200; i += 1) {

@@ -1,9 +1,14 @@
 /**
- * The theme configuration a tenant admin picks (base colour, theme, chart colour, radius, menu style, body font), its option
- * lists, a forgiving parser, a shuffle and the CSS it turns into, and applying and storing it. No React, and DOM access
+ * The theme configuration a tenant admin picks (base colour, theme or a custom primary colour, chart colour, radius, menu
+ * style, body font), its option lists, a forgiving parser, a shuffle and the CSS it turns into, and applying and storing it. No React, and DOM access
  * only inside `applyThemeCss` (guarded), so it is safe to import on the server.
  */
 
+import {
+  customChartVars,
+  customColorVars,
+  normalizeHexColor,
+} from "./theme-custom-color";
 import {
   THEME_PALETTES,
   type CssVars,
@@ -31,7 +36,9 @@ export type AccentName =
   | "violet"
   | "yellow";
 export type ThemeColorName = BaseColorName | AccentName;
-export type ChartColorName = "default" | ThemeColorName;
+/** A palette name, or "custom": the primary colour comes from `ThemeConfig.customColor`. */
+export type ThemeName = ThemeColorName | "custom";
+export type ChartColorName = "default" | ThemeColorName | "custom";
 export type RadiusName = "default" | "none" | "small" | "medium" | "large";
 export type MenuColor = "default" | "inverted";
 export type MenuAppearance = "solid" | "translucent";
@@ -71,7 +78,11 @@ export type FontName = "default" | ThemeFontName;
 export interface ThemeConfig {
   version: 1;
   baseColor: BaseColorName;
-  theme: ThemeColorName;
+  theme: ThemeName;
+  /** "#rrggbb"; present only while theme is "custom". */
+  customColor?: string;
+  /** Skip the readability adjustment; present (as true) only while theme is "custom". */
+  exactColor?: boolean;
   chartColor: ChartColorName;
   radius: RadiusName;
   menuColor: MenuColor;
@@ -205,6 +216,9 @@ function oneOf<T extends string>(
  * Each field is validated on its own and an invalid or missing one takes its default (`version` is always 1).
  * `theme` and `chartColor` must come from `themeColorsFor(baseColor)` (`chartColor` may also be "default"); a
  * different base colour falls back to `baseColor`, an unknown chart colour to "default".
+ * `theme: "custom"` needs a valid `customColor` (`#rgb` or `#rrggbb`, kept as lower-case `#rrggbb`); without one the
+ * theme falls back to `baseColor`. `chartColor: "custom"` is kept only with a custom theme, else it becomes "default".
+ * `customColor` and `exactColor` (kept only as `true`) are dropped unless the theme is "custom".
  */
 export function parseThemeConfig(value: unknown): ThemeConfig {
   let source: unknown = value;
@@ -229,11 +243,18 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
       ? baseColor
       : defaults.chartColor;
 
+  const customColor = normalizeHexColor(raw.customColor);
+  const isCustom = raw.theme === "custom" && customColor !== null;
+
   return {
     version: 1,
     baseColor,
-    theme: oneOf(colors, raw.theme, baseColor),
-    chartColor: oneOf(colors, raw.chartColor, chartFallback),
+    theme: isCustom ? "custom" : oneOf(colors, raw.theme, baseColor),
+    chartColor: oneOf<ChartColorName>(
+      isCustom ? [...colors, "custom"] : colors,
+      raw.chartColor,
+      chartFallback,
+    ),
     radius: oneOf(
       RADII.map((radius) => radius.name),
       raw.radius,
@@ -247,6 +268,12 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
     ),
     menuAccent: oneOf(MENU_ACCENTS, raw.menuAccent, defaults.menuAccent),
     font: oneOf(FONT_NAMES, raw.font, defaults.font),
+    ...(isCustom
+      ? {
+          customColor,
+          ...(raw.exactColor === true ? { exactColor: true } : {}),
+        }
+      : {}),
   };
 }
 
@@ -333,10 +360,19 @@ function colourVars(vars: CssVars): CssVars {
 
 /** The base colour's variables, then the accent's on top when Theme is not the base colour (as shadcn's `buildTheme`). */
 function effectiveVars(config: ThemeConfig, mode: Mode): CssVars {
+  const base = palette(config.baseColor);
   const accent =
-    config.theme === config.baseColor ? {} : palette(config.theme)[mode];
+    config.theme === "custom" && config.customColor
+      ? customColorVars(
+          config.customColor,
+          { light: base.light.background!, dark: base.dark.background! },
+          { exact: config.exactColor },
+        )[mode]
+      : config.theme === config.baseColor
+        ? {}
+        : palette(config.theme as ThemeColorName)[mode];
   return {
-    ...colourVars(palette(config.baseColor)[mode]),
+    ...colourVars(base[mode]),
     ...colourVars(accent),
   };
 }
@@ -360,7 +396,9 @@ function modeDeclarations(
   if (config.baseColor !== "neutral" || config.theme !== "neutral") {
     declarations.push(...Object.entries(colours));
   }
-  if (config.chartColor !== "default") {
+  if (config.chartColor === "custom" && config.customColor) {
+    declarations.push(...Object.entries(customChartVars(config.customColor)));
+  } else if (config.chartColor !== "default" && config.chartColor !== "custom") {
     declarations.push(
       ...Object.entries(palette(config.chartColor)[mode]).filter(([name]) =>
         isChartVar(name),
