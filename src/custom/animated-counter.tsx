@@ -11,9 +11,8 @@ const cn = (...args: any[]) => {
   return twMerge(clsx(args));
 };
 
-const fontSize = 40;
-const padding = 10;
-const height = fontSize + padding;
+/** Each digit row is this many times the font size: the glyph plus room between rolling digits. */
+const ROW_HEIGHT_RATIO = 1.25;
 
 interface AnimatedCounterProps
   extends React.DetailedHTMLProps<
@@ -44,6 +43,7 @@ export const AnimatedCounter = ({
   const [internalValue, setInternalValue] = useState(start);
   const displayValue =
     controlledValue !== undefined ? controlledValue : internalValue;
+  const height = fontSize * ROW_HEIGHT_RATIO;
 
   useEffect(() => {
     if (controlledValue !== undefined) return;
@@ -69,27 +69,40 @@ export const AnimatedCounter = ({
         className
       )}
     >
-      {(displayValue >= 100000 || minDigits >= 6) && (
-        <Digit place={100000} value={displayValue} />
-      )}
-      {(displayValue >= 10000 || minDigits >= 5) && (
-        <Digit place={10000} value={displayValue} />
-      )}
-      {(displayValue >= 1000 || minDigits >= 4) && (
-        <Digit place={1000} value={displayValue} />
-      )}
-      {(displayValue >= 100 || minDigits >= 3) && (
-        <Digit place={100} value={displayValue} />
-      )}
-      {(displayValue >= 10 || minDigits >= 2) && (
-        <Digit place={10} value={displayValue} />
-      )}
-      <Digit place={1} value={displayValue} />
+      <span className="sr-only">
+        {String(displayValue).padStart(minDigits, "0")}
+      </span>
+      <span aria-hidden="true" className="flex">
+        {(displayValue >= 100000 || minDigits >= 6) && (
+          <Digit place={100000} value={displayValue} height={height} />
+        )}
+        {(displayValue >= 10000 || minDigits >= 5) && (
+          <Digit place={10000} value={displayValue} height={height} />
+        )}
+        {(displayValue >= 1000 || minDigits >= 4) && (
+          <Digit place={1000} value={displayValue} height={height} />
+        )}
+        {(displayValue >= 100 || minDigits >= 3) && (
+          <Digit place={100} value={displayValue} height={height} />
+        )}
+        {(displayValue >= 10 || minDigits >= 2) && (
+          <Digit place={10} value={displayValue} height={height} />
+        )}
+        <Digit place={1} value={displayValue} height={height} />
+      </span>
     </div>
   );
 };
 
-function Digit({ place, value }: { place: number; value: number }) {
+function Digit({
+  place,
+  value,
+  height,
+}: {
+  place: number;
+  value: number;
+  height: number;
+}) {
   const valueRoundedToPlace = Math.floor(value / place);
   const animatedValue = useSpring(valueRoundedToPlace);
 
@@ -100,13 +113,21 @@ function Digit({ place, value }: { place: number; value: number }) {
   return (
     <div style={{ height }} className="relative w-[1ch] tabular-nums">
       {[...Array(10)].map((_, i) => (
-        <Number key={i} mv={animatedValue} number={i} />
+        <Number key={i} mv={animatedValue} number={i} height={height} />
       ))}
     </div>
   );
 }
 
-function Number({ mv, number }: { mv: MotionValue; number: number }) {
+function Number({
+  mv,
+  number,
+  height,
+}: {
+  mv: MotionValue;
+  number: number;
+  height: number;
+}) {
   const y = useTransform(mv, (latest) => {
     const placeValue = latest % 10;
     const offset = (10 + number - placeValue) % 10;
