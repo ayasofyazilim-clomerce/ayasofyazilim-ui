@@ -7,10 +7,11 @@
 - `ThemeConfigurator`: a custom primary colour. Theme lists Custom last; it shows a colour picker and the box "Use the exact colour everywhere" (`exactColor`), and Chart colour gains Custom. The config stores one hex, `customColor`; `themeConfigToCss` derives the primary, sidebar primary, link and chart colours from it for light and dark, keeping the primary and the link readable unless `exactColor` is on (button text is near-white or near-black either way). Ten places that colour text with `text-primary` instead of `link` keep the exact colour (see the docs).
 - `lib/theme-custom-color`: `cssColorToHex`, `normalizeHexColor`, `contrastRatio`, `customColorVars` and `customChartVars`.
 - `aria/inline-color-picker`: `InlineColorPicker`, a colour area, hue slider and hex field built on React Aria Components.
-- `culori` dependency: converts the palettes' `oklch()` colours and works out lightness and contrast for the custom colour.
+- `culori` dependency: converts the palettes' `oklch()` colours and works out lightness and contrast for the custom colour. It is pinned exactly (`4.0.2`) so the computed hex does not shift between installs. `culori/fn` is ESM-only: a consumer that runs Jest over `lib/theme` or the configurator must add `culori` to `transformIgnorePatterns` (Vitest and Node ESM need nothing).
 
 ### Changed
 
+- `ThemeConfiguratorLabels` has seven new keys: `custom`, `customColor`, `customColorArea`, `customColorHue`, `customColorHex`, `exactColor` and `exactColorHint`. They are required members of the interface, so code that builds a full labels object must add them; apps that pass `Partial<ThemeConfiguratorLabels>` are unaffected (the English defaults fill in). `DEFAULT_THEME_CONFIGURATOR_LABELS` has them.
 - `lib/theme`: `ThemeConfig.theme` widens to `ThemeName` (`ThemeColorName | "custom"`) and `ChartColorName` gains `"custom"`, so code that passes `config.theme` where a `ThemeColorName` is expected must handle `"custom"`.
 
 ## 0.6.2 (2026-12-10)
