@@ -14,7 +14,9 @@ function referenceSchema(
   let schema: z.ZodType;
   switch (p.type) {
     case "string":
-      schema = z.string({ message: t?.["validation.invalidString"] ?? "validation.invalidString" });
+      // The one change from the original: without t it read the raw key, now the
+      // English default (#1164).
+      schema = z.string({ message: t?.["validation.invalidString"] ?? "Must be text" });
       if (p.minLength !== undefined)
         schema = (schema as z.ZodString).min(
           p.minLength,

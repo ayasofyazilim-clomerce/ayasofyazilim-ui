@@ -30,8 +30,8 @@ function typeCheck(
   t?: MasterDataGridResources
 ): CellValidator {
   // An empty app message falls back to the English default too, as it always has.
-  const textFor = (key: string) =>
-    t?.[key] || DEFAULT_MASTER_DATA_GRID_RESOURCES[key];
+  const textFor = (key: string): string =>
+    t?.[key] || DEFAULT_MASTER_DATA_GRID_RESOURCES[key] || key;
 
   if (property.enum && Array.isArray(property.enum)) {
     const allowed: unknown[] = property.enum;
