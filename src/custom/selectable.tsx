@@ -2,7 +2,15 @@
 
 import { Check, ChevronDown, ChevronsUpDown, XIcon } from "lucide-react";
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Badge } from "../components/badge";
 import { Button } from "../components/button";
 import {
@@ -42,6 +50,8 @@ export type SelectableProps<T> = {
   searchPlaceholderText?: string;
   makeAChoiceText?: string;
   typeToSearchText?: string;
+  /** Accessible name of a chip's remove button. Defaults to `Remove ${label}`. */
+  removeLabel?: (label: string) => string;
   renderOption?: (option: T) => React.ReactNode;
   renderTrigger?: ({
     children,
@@ -51,6 +61,9 @@ export type SelectableProps<T> = {
     disabled: boolean;
   }) => React.ReactNode;
 };
+
+/** The English default of `removeLabel`, kept stable across renders. */
+const defaultRemoveLabel = (label: string) => `Remove ${label}`;
 
 export function Selectable<T>({
   id,
@@ -70,11 +83,15 @@ export function Selectable<T>({
   searchPlaceholderText = "Search...",
   makeAChoiceText = "Make a choice...",
   typeToSearchText = "Type to search...",
+  removeLabel = defaultRemoveLabel,
   disabled = false,
   renderOption,
   renderTrigger: Trigger,
 }: SelectableProps<T>) {
   const [open, setOpen] = useState(false);
+  const baseId = useId();
+  const triggerId = id ?? `${baseId}-trigger`;
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const [searchInput, setSearchInput] = useState("");
   const searchValue = useDebounce(searchInput, 500);
@@ -197,7 +214,7 @@ export function Selectable<T>({
                   }}
                 >
                   {label}
-                  <XIcon className="size-4" />
+                  <XIcon className="size-4" aria-hidden />
                 </Badge>
               );
             })}
@@ -215,27 +232,95 @@ export function Selectable<T>({
       <ChevronsUpDown className="opacity-50" />
     </>
   );
+  // The default trigger shows the chips in a layer over it (below), outside the
+  // trigger button, so each chip can be a remove button of its own.
+  const chips =
+    !Trigger && !singular && !singleLine && selectedOptions?.length
+      ? selectedOptions
+      : undefined;
+  const chipLabelId = (index: number) => `${baseId}-chip-${index}`;
+  // With chips the trigger is empty: it takes its own label (if any) and the
+  // chips' text as its name, leaving the remove buttons' names out.
+  const triggerLabelledBy = chips
+    ? [triggerId, ...chips.map((_, index) => chipLabelId(index))].join(" ")
+    : undefined;
+
   return (
     <Popover open={open} onOpenChange={onPopoverOpenChange}>
-      <PopoverTrigger
-        id={id}
-        className={cn(
-          "w-full justify-between h-max hover:bg-accent/30",
-          className
-        )}
-        disabled={disabled}
-        asChild
-      >
-        {Trigger ? (
+      {Trigger ? (
+        <PopoverTrigger
+          id={id}
+          className={cn(
+            "w-full justify-between h-max hover:bg-accent/30",
+            className
+          )}
+          disabled={disabled}
+          asChild
+        >
           <span>
             <Trigger disabled={disabled}>{TriggerContent}</Trigger>
           </span>
-        ) : (
-          <Button variant="outline" disabled={disabled}>
-            {TriggerContent}
-          </Button>
-        )}
-      </PopoverTrigger>
+        </PopoverTrigger>
+      ) : (
+        <div className="grid w-full">
+          <PopoverTrigger
+            id={triggerId}
+            className={cn(
+              "col-start-1 row-start-1 w-full justify-between h-max hover:bg-accent/30",
+              chips && "h-auto min-h-9",
+              className
+            )}
+            disabled={disabled}
+            asChild
+          >
+            <Button
+              ref={triggerRef}
+              variant="outline"
+              disabled={disabled}
+              aria-labelledby={triggerLabelledBy}
+            >
+              {chips ? null : TriggerContent}
+            </Button>
+          </PopoverTrigger>
+          {chips && (
+            <div
+              className={cn(
+                "pointer-events-none relative col-start-1 row-start-1 flex w-full items-center justify-between gap-2 rounded-md border border-transparent px-3 py-2 text-sm font-medium",
+                disabled && "opacity-50"
+              )}
+            >
+              <div className="flex flex-wrap gap-1 overflow-hidden w-full">
+                {chips.map((option, index) => {
+                  const label = getLabel(option);
+                  return (
+                    <Badge
+                      key={getKey(option)}
+                      asChild
+                      variant={"secondary"}
+                      className="pointer-events-auto cursor-pointer hover:animate-pulse outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none"
+                    >
+                      <button
+                        type="button"
+                        aria-label={removeLabel(label)}
+                        disabled={disabled || (getDisabled?.(option) ?? false)}
+                        onClick={() => {
+                          toggleSelection(option, false);
+                          // The chip goes away, so focus returns to the trigger.
+                          triggerRef.current?.focus();
+                        }}
+                      >
+                        <span id={chipLabelId(index)}>{label}</span>
+                        <XIcon className="size-4" aria-hidden />
+                      </button>
+                    </Badge>
+                  );
+                })}
+              </div>
+              <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+            </div>
+          )}
+        </div>
+      )}
       <PopoverContent className="p-0">
         <Command shouldFilter={!onSearch}>
           <CommandInput
