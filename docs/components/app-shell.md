@@ -87,7 +87,7 @@ export function Frame({
       labels={{
         search: t("Search…"),
         commandTitle: t("Command menu"),
-        // …and the other seven keys, so no English default shows
+        // …and the other 15 keys, so no English default shows
       }}
     >
       {children}
@@ -249,7 +249,7 @@ Also exported from the same path:
 - `matchActiveHref(hrefs, pathname)`: the default active-item rule. It returns the `href` (exactly as given) that is the longest whole-segment prefix of `pathname`, or `null`. `/playground` matches `/playground/x` but not `/playground-x`; query strings, hashes and trailing slashes are ignored; `/` matches only `/`.
 - `useAppShellNavigate()`: `(href) => router.push(href)`, the navigation the ⌘K menu uses when no `onNavigate` is given. An `onNavigate` that decides to go ahead calls it (or its own `router.push`).
 - `foldersAbove(nav, pathname, isActive?)`: the ids of the folders above the active page, outermost first. `filterNav(nav, query)`: the nav as the sidebar filter shows it, or `null` below two characters. Both are pure; a Server Component imports them from `@ayasofyazilim-clomerce/ui/custom/app-shell/nav-tree`, which also has `pruneNav`, `walkNav`, `navHrefs`, `navFolderIds`, `isNavFolder` and `foldNavText`.
-- `pathOf(url)`: the path of a URL, without its query string, hash or trailing slash (the helper `matchActiveHref` uses).
+- `pathOf(url)`, from `@ayasofyazilim-clomerce/ui/custom/app-shell/match-active-href` only (not this path): the path of a URL, without its query string, hash or trailing slash (the helper `matchActiveHref` uses).
 - `useStoredShortcuts(storageKey?)` and `DEFAULT_SHORTCUTS_STORAGE_KEY` (see [Shortcuts](#shortcuts)), and the pure helpers `shortcutFromEvent`, `normalizeShortcut`, `isReservedShortcut`, `formatShortcut` and `RESERVED_SHORTCUTS`. The helpers are also importable from a Server Component through `@ayasofyazilim-clomerce/ui/custom/app-shell/shortcuts`, with `ariaKeyShortcut`, `itemShortcutKey` and `actionShortcutKey`.
 - The types `AppShellProps`, `AppShellShortcuts`, `AppShellNavGroup`, `AppShellNavItem`, `AppShellNavAction`, `AppShellCommand`, `AppShellBreadcrumb` and `AppShellLabels`.
 
