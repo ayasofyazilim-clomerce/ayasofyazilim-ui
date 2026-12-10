@@ -12,6 +12,8 @@ interface EmailInputProps
   label?: string;
   suggestions?: string[];
   onValueChange?: (value: string) => void;
+  /** `aria-label` of the suggestion list. Defaults to "Email suggestions". */
+  dropdownAriaLabel?: string;
 }
 
 const EmailInput = React.forwardRef<HTMLInputElement, EmailInputProps>(
@@ -22,6 +24,9 @@ const EmailInput = React.forwardRef<HTMLInputElement, EmailInputProps>(
       label,
       suggestions = [],
       onValueChange,
+      onChange,
+      onKeyDown,
+      dropdownAriaLabel = "Email suggestions",
       disabled,
       required,
       ...props
@@ -39,6 +44,9 @@ const EmailInput = React.forwardRef<HTMLInputElement, EmailInputProps>(
       string[]
     >([]);
     const [selectedIndex, setSelectedIndex] = React.useState(-1);
+
+    const generatedId = React.useId();
+    const inputId = id ?? generatedId;
 
     const inputRef = React.useRef<HTMLInputElement>(null);
     const containerRef = React.useRef<HTMLDivElement>(null);
@@ -88,6 +96,7 @@ const EmailInput = React.forwardRef<HTMLInputElement, EmailInputProps>(
     );
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      onChange?.(e);
       const newValue = e.target.value;
       setValue(newValue);
       onValueChange?.(newValue);
@@ -103,6 +112,9 @@ const EmailInput = React.forwardRef<HTMLInputElement, EmailInputProps>(
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      onKeyDown?.(e);
+      if (e.defaultPrevented) return;
+
       if (!open || filteredSuggestions.length === 0) {
         if (e.key === "Escape") {
           setOpen(false);
@@ -168,6 +180,7 @@ const EmailInput = React.forwardRef<HTMLInputElement, EmailInputProps>(
       <div className="w-full" ref={containerRef}>
         {label && (
           <Label
+            htmlFor={inputId}
             className={cn(
               "mb-2 block",
               required &&
@@ -181,7 +194,7 @@ const EmailInput = React.forwardRef<HTMLInputElement, EmailInputProps>(
         <div className="relative">
           <Input
             type="email"
-            id={id}
+            id={inputId}
             data-testid={id}
             className={className}
             ref={inputRef}
@@ -194,10 +207,15 @@ const EmailInput = React.forwardRef<HTMLInputElement, EmailInputProps>(
           />
 
           {open && filteredSuggestions.length > 0 && (
-            <div className="absolute top-full left-0 right-0 z-999 mt-1 bg-popover border border-border rounded-md shadow-md">
+            <div
+              role="group"
+              aria-label={dropdownAriaLabel}
+              className="absolute top-full left-0 right-0 z-999 mt-1 bg-popover border border-border rounded-md shadow-md"
+            >
               <div className="p-1 flex flex-col">
                 {filteredSuggestions.map((suggestion, index) => (
                   <Button
+                    type="button"
                     variant="ghost"
                     data-testid={`${id}_suggestion_${index}`}
                     key={suggestion}
