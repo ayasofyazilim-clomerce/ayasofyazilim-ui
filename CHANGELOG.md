@@ -4,7 +4,7 @@
 
 ### Added
 
-- `TabLayout`: an optional `badge` per tab, a `ReactNode` shown after the label, such as a count or a "needs attention" mark (`badge: <Badge variant="destructive">2</Badge>`). The app picks the component, colour and number. On a tab with a badge the label truncates and the badge stays visible. `false`, `null` and `undefined` show nothing, so `badge: count > 0 && <Badge>…</Badge>` works. Tabs without a badge render exactly as before, and the active tab is picked as before.
+- `TabLayout`: an optional `badge` per tab, a `ReactNode` shown after the label, such as a count or a "needs attention" mark (`badge: <Badge variant="destructive">2</Badge>`). The app picks the component, colour and number. On a tab with a badge the label truncates and the badge stays visible. `false`, `null` and `undefined` show nothing, so `badge: count > 0 && <Badge>…</Badge>` works. Tabs without a badge render exactly as before, and the active tab is picked as before. (#1220)
 
 ### Fixed
 
