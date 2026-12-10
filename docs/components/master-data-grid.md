@@ -121,7 +121,8 @@ const t: MasterDataGridResources = {
 ```
 
 Besides the `MasterDataGridResources` keys, the table holds keys the grid builds at run time: `filter.operator.<operator>`,
-`toolbar.export.<csv|excel|json>` and `filter.invalidValue` (a server filter's validator error with no message). Two
+`toolbar.export.<csv|excel|json>`, `filter.invalidValue` (a server filter's validator error with no message) and
+`filter.removeFilter` (the name of each client filter row's remove button). Two
 lookups use only your resources: `column.<columnId>` labels, so a column whose id is `edit` keeps its own header, and the
 row count's `pagination.totalItems` label, which stays off until you define it.
 
