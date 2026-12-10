@@ -1,11 +1,15 @@
 import React from "react";
-import { render } from "@testing-library/react";
+import { render, within } from "@testing-library/react";
+import { Badge } from "../components/badge";
 import { TabLayout } from "../custom/tab-layout";
 
 /**
- * Pins the exact markup of tabs without a badge. The strings were captured on
- * `main` at 0.7.0, before tabs could have a badge, so a diff here means a tab
- * without a badge renders differently: the change has to go, not the string.
+ * The optional `badge` on a tab, in both orientations.
+ *
+ * The exact markup of tabs without a badge is pinned. The strings were
+ * captured on `main` at 0.7.0, before tabs could have a badge, so a diff there
+ * means a tab without a badge renders differently: the change has to go, not
+ * the string.
  */
 
 jest.mock("next/navigation", () => ({
@@ -73,6 +77,97 @@ describe.each(["horizontal", "vertical"] as const)(
     it("renders a tab without a badge as before", () => {
       expect(tabMarkup(plainTabs, orientation)).toEqual(
         pinnedMarkup(orientation)
+      );
+    });
+
+    it.each([false, null, undefined])(
+      "renders a badge of %s as no badge",
+      (badge) => {
+        const tabs = plainTabs.map((tab) => ({ ...tab, badge }));
+        expect(tabMarkup(tabs, orientation)).toEqual(
+          pinnedMarkup(orientation)
+        );
+      }
+    );
+
+    it("renders the badge inside a link tab, after the label", () => {
+      const { getByRole } = render(
+        <TabLayout
+          orientation={orientation}
+          tabList={[
+            { href: "/overview", label: "Overview", icon: Dot },
+            {
+              href: "/tasks",
+              label: "Tasks",
+              badge: <Badge variant="destructive">2</Badge>,
+            },
+          ]}
+        >
+          <div />
+        </TabLayout>
+      );
+
+      const tab = getByRole("tab", { name: /Tasks/ });
+      const link = within(tab).getByRole("link");
+      expect(link).toHaveAttribute("href", "/tasks");
+      expect(link).toHaveTextContent(/^Tasks2$/);
+
+      const label = within(link).getByText("Tasks");
+      const badge = within(link).getByText("2");
+      expect(label).toHaveClass("truncate");
+      expect(badge).toHaveAttribute("data-slot", "badge");
+      expect(badge.parentElement).toHaveClass("shrink-0");
+      expect(
+        label.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+
+      expect(getByRole("tab", { name: "Overview" })).not.toHaveTextContent(
+        "2"
+      );
+    });
+
+    it("renders the badge inside a disabled tab", () => {
+      const { getByRole } = render(
+        <TabLayout
+          orientation={orientation}
+          tabList={[
+            { href: "/overview", label: "Overview" },
+            {
+              href: "/archive",
+              label: "Archive",
+              disabled: true,
+              badge: <Badge>!</Badge>,
+            },
+          ]}
+        >
+          <div />
+        </TabLayout>
+      );
+
+      const tab = getByRole("tab", { name: /Archive/ });
+      expect(within(tab).queryByRole("link")).not.toBeInTheDocument();
+      expect(tab).toHaveTextContent(/^Archive!$/);
+      expect(within(tab).getByText("Archive")).toHaveClass("truncate");
+      expect(within(tab).getByText("!").parentElement).toHaveClass(
+        "shrink-0"
+      );
+    });
+
+    it("keeps the active tab when a tab has a badge", () => {
+      const { getByRole } = render(
+        <TabLayout
+          orientation={orientation}
+          tabList={[
+            { href: "/tasks", label: "Tasks", badge: <Badge>3</Badge> },
+            { href: "/overview", label: "Overview", badge: <Badge>1</Badge> },
+          ]}
+        >
+          <div />
+        </TabLayout>
+      );
+
+      expect(getByRole("tab", { selected: true })).toHaveTextContent(
+        /^Overview1$/
       );
     });
   }
