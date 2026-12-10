@@ -38,6 +38,10 @@
 - `MasterDataGrid` with `loading` and no rows shows its frame and real header over five placeholder rows in the table's columns, each cell with its column's width and pinning, instead of two bare grey blocks; nothing jumps when the rows arrive. `Skeleton` and `Spinner` stop animating under `prefers-reduced-motion`, so call sites no longer add `motion-reduce:animate-none` themselves. (#1143)
 - `SchemaForm` with `useTableForArrayFields`: a table row holds only its cells. Since `ObjectFieldTemplate` draws a title and description (#1122), every row started with a `<div>` holding the item title (`rows-1`, `rows-2`) inside the `<tr>`: invalid table markup and a stray heading. Objects outside a table and stacked rows keep their title and description. (#1144)
 
+### Fixed
+
+- SchemaForm `useTableForArrayFields`: the remove, copy and move buttons of a table row now carry RJSF's ids (`root_rows_0__remove`, `__copy`, `__moveUp`, `__moveDown`), as the add button and the card buttons do, so they can be found by id.
+
 ## 0.6.0 (2026-12-09)
 
 ### Added
