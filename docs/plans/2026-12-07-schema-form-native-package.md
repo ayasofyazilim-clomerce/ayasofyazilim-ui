@@ -3,7 +3,7 @@
 Parent plan: [2026-12-03-schema-form-react-native.md](2026-12-03-schema-form-react-native.md) (step 3, "the native
 registry"). Research: [the research note](../research/2026-12-03-schema-form-react-native.md) and the findings below.
 
-Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a done (see "3a results"); 3b done (see "3b results"); 3c done, in review (see "3c results"); 3d not started.
+Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a done (see "3a results"); 3b done (see "3b results"); 3c done, in review (see "3c results"); 3c-2 in progress (table-mode arrays, see "3c-2 approach"); 3d not started.
 
 Decided before this plan: the native package lives **in this repository** as a third workspace package (D1 revised on
 2026-12-07, for the same reason as D2: a package in another repository would need a GitHub Packages token to install
@@ -89,6 +89,11 @@ and aria text a prop with an English default.
 (N3); `phone` (`phone-pad`, same stored string as the web); `ui:layoutGrid` through a native `GridTemplate`. New
 conformance cases for each portable widget the 16 do not reach, run on both registries.
 
+### 3c-2: table-mode arrays (added 2026-12-09, confirmed 2026-12-10)
+
+The web's `useTableForArrayFields` on the native SchemaForm, so ui-native 0.1.0 ships with it. Default off; with it off,
+arrays keep the cards. Details in "3c-2 approach" below.
+
 ### 3d: release
 
 `Publish ui-native` workflow on `ui-native-v*` tags (the core workflow's safeguards), README and CHANGELOG, docs page
@@ -158,6 +163,31 @@ tests and by the round-trip case.
 | Date picker on the device | the Android dialog opens from "Start day" and stores the picked day; the optional clear control then shows |
 | Found on the device and fixed | the picker was never bundled: esbuild rewrites a bundled ESM `require` into `__require`, which Metro cannot see, so the date fields fell back to text and Metro logged an unknown module. The build now keeps the literal `require` in the ESM dist, and `check-dist` fails on `__require` calls |
 | Not checked | iOS (no Mac), the tablet, the phone field's country behaviour, the web phone-with-spaces question above |
+
+## 3c-2 approach (2026-12-10)
+
+Web reference: `src/custom/schema-form/fields/field.tsx` (cells), `fields/object.tsx` (rows),
+`fields/table-array/array-field-template.tsx` and `array-field-item.tsx` (header and row), and #1144 (rows hold only
+their cells). The native cards are `theme.tsx` `ArrayFieldTemplate` and `ArrayFieldItemTemplate`.
+
+| Question | Choice |
+|---|---|
+| Layout | a table that scrolls sideways (the layout recommended and accepted): one header row, one row per item, one cell per property, each cell a borderless input with its own errors. A horizontal `ScrollView` holds the table; the array's title and description sit above it, as the cards do |
+| Column width | fixed (one constant in `theme.tsx`), so the header and every row line up without measuring; the toolbar cell is wider, for the native item buttons |
+| Header | the property titles in `ui:order`, `$ref` items resolved, hidden fields left out, the title from `ui:title`, then the schema `title`, then the key: the web's `tableColumns` rules. The add button is the header's last cell |
+| Required marks | the web table header shows **no** required mark (its `TableHead` holds the title only), so the native header does not either. Flagged for a decision: adding one would change web and native together |
+| Prop | `useTableForArrayFields` on `NativeSchemaFormProps`, put into `formContext` like the web. Not in `SchemaFormCoreProps`: the core does not render arrays, so **no core change and no `schema-form-core` release** |
+| Where the switch lives | the four templates (`FieldTemplate`, `ObjectFieldTemplate`, `ArrayFieldTemplate`, `ArrayFieldItemTemplate`) read `formContext.useTableForArrayFields`, as the web's `FieldTemplate` does. So `NativeForm` alone behaves the same, and a caller's own template still wins |
+| Text | no new user-facing strings: the add and toolbar buttons use the existing `translateString` keys; the header is the schema's text |
+| Conformance | `ConformanceCase` gets an optional `formProps` (plain data, `useTableForArrayFields`); both runners pass it. New cases: table rows with text input, a toggle and a select in cells, submit data and cell errors; a table with a `ui:order` and a hidden column. Add and remove are not steps in the runner, so they are native tests |
+| Tests | web suites unchanged; native: header titles and order, cell errors, add, remove, move, the horizontal scroll, the cards still rendering with the flag off |
+
+Out of 3c-2: a sticky first column, column resizing, row selection, the "more" popover the web uses for three or more
+buttons (the native toolbar keeps its outline buttons).
+
+## 3c-2 results
+
+_To be written after the device check._
 
 ## Verification (every PR)
 
