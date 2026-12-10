@@ -6,6 +6,7 @@ import { EyeIcon, EyeOffIcon, RotateCcwKey } from "lucide-react";
 import {
   forwardRef,
   useCallback,
+  useId,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -58,6 +59,7 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
     };
     const [showPassword, setShowPassword] = useState(false);
     const internalRef = useRef<HTMLInputElement>(null);
+    const buttonIdBase = useId();
     const { disabled } = props;
 
     useImperativeHandle(ref, () => internalRef.current!, []);
@@ -187,7 +189,7 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
         />
         <InputGroupAddon align="inline-end">
           <InputGroupButton
-            id="toggle-password-visibility-button"
+            id={`${buttonIdBase}-toggle-visibility`}
             variant="ghost"
             aria-label={showPassword ? labels.hide : labels.show}
             size="icon-xs"
@@ -200,7 +202,7 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
         {showGenerator && (
           <InputGroupAddon align="inline-start">
             <InputGroupButton
-              id="generate-password-button"
+              id={`${buttonIdBase}-generate`}
               variant="ghost"
               size="icon-xs"
               onClick={handleGeneratePassword}
