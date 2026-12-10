@@ -64,7 +64,9 @@ describe("InlineColorPicker", () => {
     const range: string = pkg.dependencies["react-aria-components"];
     const floor = /^\^(\d+)\.(\d+)\.(\d+)$/.exec(range);
     expect(floor).not.toBeNull();
-    const [major, minor, patch] = floor!.slice(1).map(Number);
+    const major = Number(floor![1]);
+    const minor = Number(floor![2]);
+    const patch = Number(floor![3]);
     expect(major).toBe(1);
     expect(minor * 1000 + patch).toBeGreaterThanOrEqual(22 * 1000 + 1);
   });
