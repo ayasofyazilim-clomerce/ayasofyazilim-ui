@@ -16,19 +16,21 @@ import type { DateSelectType } from "..";
 function DateField({
   filter,
   isPending,
+  clearText = "Clear",
 }: {
   filter: DateSelectType;
   isPending: boolean;
+  clearText?: string;
 }) {
   return (
     <div className="grid items-center gap-1.5" key={filter.title}>
-      <Label htmlFor="refund-point">{filter.title}</Label>
+      <Label htmlFor={filter.id}>{filter.title}</Label>
       <Select
         onValueChange={filter.onChange}
         value={filter.value}
         disabled={isPending}
       >
-        <SelectTrigger className="w-full">
+        <SelectTrigger id={filter.id} className="w-full">
           <SelectValue placeholder={filter.placeholder || "Select a date"} />
         </SelectTrigger>
         <SelectContent>
@@ -49,7 +51,7 @@ function DateField({
               filter.onChange("");
             }}
           >
-            Clear
+            {clearText}
           </Button>
         </SelectContent>
       </Select>

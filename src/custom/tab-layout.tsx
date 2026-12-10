@@ -182,6 +182,7 @@ export function TabLayout({
           <span
             role="tab"
             key={tab.href}
+            aria-selected={tab.href === active}
             data-state={tab.href === active ? "active" : "inactive"}
             className={cn(
               tabTriggerClassNames,
@@ -190,14 +191,14 @@ export function TabLayout({
             )}
           >
             {tab.disabled ? (
-              <span className="w-full overflow-hidden text-elipsis data-[state=active]:sticky data-[state=active]:left-0 data-[state=active]:right-0">
+              <span className="w-full overflow-hidden text-ellipsis data-[state=active]:sticky data-[state=active]:left-0 data-[state=active]:right-0">
                 {tab.icon && <tab.icon className="block md:hidden" />}
                 {tab.label}
               </span>
             ) : (
               <Link
                 href={tab.href}
-                className="w-full overflow-hidden text-elipsis data-[state=active]:sticky data-[state=active]:left-0 data-[state=active]:right-0"
+                className="w-full overflow-hidden text-ellipsis data-[state=active]:sticky data-[state=active]:left-0 data-[state=active]:right-0"
               >
                 {tab.icon && <tab.icon className="block md:hidden" />}
                 {tab.label}
