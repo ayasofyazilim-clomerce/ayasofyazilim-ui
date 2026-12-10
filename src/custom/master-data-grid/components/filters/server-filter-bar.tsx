@@ -2,7 +2,14 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { Plus, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Button } from "../../../../components/button";
 import {
   Command,
@@ -23,6 +30,7 @@ import {
   clearFiltersFromParams,
 } from "../../utils/server-filter-url";
 import {
+  datePickerTimeZone,
   formatFilterValue,
   readFilterValue,
   visibleFilters,
@@ -44,6 +52,15 @@ const BATCH_ON_CLOSE_TYPES = new Set<ServerFilterConfig["type"]>([
   "string-array",
   "date-range",
 ]);
+
+// The date picker's zone sits in localStorage, which the server cannot read:
+// the server and the hydrating render use UTC, then the chips re-render in the
+// stored zone.
+function subscribeToStorage(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
+const serverDateTimeZone = () => "UTC";
 
 function normalizedParams(
   params: URLSearchParams,
@@ -71,6 +88,11 @@ export function ServerFilterBar<TData>({
   const searchParams = useSearchParams();
   const { navigate: ownNavigate } = useGridNavigation();
   const navigate = navigateProp ?? ownNavigate;
+  const dateTimeZone = useSyncExternalStore(
+    subscribeToStorage,
+    datePickerTimeZone,
+    serverDateTimeZone
+  );
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -228,7 +250,7 @@ export function ServerFilterBar<TData>({
         const text =
           value === undefined
             ? ""
-            : formatFilterValue(filter, value, localization);
+            : formatFilterValue(filter, value, localization, dateTimeZone);
         return (
           <Popover
             key={filter.key}

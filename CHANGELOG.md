@@ -5,6 +5,7 @@
 ### Fixed
 
 - `InlineColorPicker` (and so the theme configurator's custom colour): pressing Enter in the hex field applies the colour, not only leaving the field. The package now requires `react-aria-components` `^1.22.1`, the version its tests run on, instead of `^1.6.0`; an app whose lockfile held an older 1.x (for example 1.13.0 with `react-aria` 3.44.0) got a ColorField that applied the hex only on blur. Installing this version moves such an app's React Aria to 1.22.1 or later for every `aria/*` component, so check its date pickers, comboboxes and other React Aria screens in light and dark when bumping.
+- SchemaForm `useTableForArrayFields`: the remove, copy and move buttons of a table row now carry RJSF's ids (`root_rows_0__remove`, `__copy`, `__moveUp`, `__moveDown`), as the add button and the card buttons do, so they can be found by id.
 
 ## 0.7.0 (2026-12-10)
 

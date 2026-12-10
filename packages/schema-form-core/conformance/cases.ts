@@ -69,6 +69,11 @@ export interface ConformanceCase {
   schema: Record<string, unknown>;
   uiSchema?: Record<string, unknown>;
   formData?: unknown;
+  /**
+   * Form props the case sets, as plain data: each runner passes them to its
+   * SchemaForm. Only the props every platform has (`useTableForArrayFields`).
+   */
+  formProps?: { useTableForArrayFields?: boolean };
   steps?: Step[];
   expect: Expectations;
 }
@@ -467,6 +472,99 @@ export const cases: ConformanceCase[] = [
     expect: {
       fields: ["root_a", "root_b", "root_c"],
       rows: [["root_a", "root_b"], ["root_c"]],
+    },
+  },
+  {
+    name: "table-mode arrays: a row per item, a cell per property",
+    covers: ["useTableForArrayFields"],
+    schema: {
+      type: "object",
+      properties: {
+        lines: {
+          type: "array",
+          title: "Lines",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string", title: "Name" },
+              qty: { type: "number", title: "Qty" },
+              done: { type: "boolean", title: "Done" },
+            },
+          },
+        },
+      },
+    },
+    formProps: { useTableForArrayFields: true },
+    formData: { lines: [{ name: "A", qty: 1, done: false }] },
+    steps: [
+      { type: "input", id: "root_lines_0_name", text: "B" },
+      { type: "toggle", id: "root_lines_0_done" },
+    ],
+    expect: {
+      fields: ["root_lines_0_name", "root_lines_0_qty", "root_lines_0_done"],
+      canAdd: { root_lines: true },
+      canRemove: { root_lines: true },
+      submit: { data: { lines: [{ name: "B", qty: 1, done: true }] } },
+    },
+  },
+  {
+    name: "table-mode arrays: a cell's error is shown in that cell",
+    covers: ["useTableForArrayFields"],
+    schema: {
+      type: "object",
+      properties: {
+        lines: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string", title: "Name", minLength: 2 },
+              qty: { type: "number", title: "Qty" },
+            },
+          },
+        },
+      },
+    },
+    formProps: { useTableForArrayFields: true },
+    formData: { lines: [{ name: "A", qty: 1 }, { name: "Bo", qty: 2 }] },
+    expect: {
+      submit: {
+        errors: ["lines.0.name:minLength"],
+        errorShown: {
+          root_lines_0_name: true,
+          root_lines_0_qty: false,
+          root_lines_1_name: false,
+        },
+      },
+    },
+  },
+  {
+    name: "table-mode arrays: ui:order and a hidden column",
+    covers: ["useTableForArrayFields", "ui:order", "ui:widget: hidden"],
+    schema: {
+      type: "object",
+      properties: {
+        lines: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              a: { type: "string", title: "A" },
+              b: { type: "string", title: "B" },
+              c: { type: "string", title: "C" },
+            },
+          },
+        },
+      },
+    },
+    uiSchema: {
+      lines: { items: { "ui:order": ["c", "*"], b: { "ui:widget": "hidden" } } },
+    },
+    formProps: { useTableForArrayFields: true },
+    formData: { lines: [{ a: "1", b: "2", c: "3" }] },
+    expect: {
+      fields: ["root_lines_0_c", "root_lines_0_a"],
+      absent: ["root_lines_0_b"],
     },
   },
 ];

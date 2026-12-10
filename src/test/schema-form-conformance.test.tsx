@@ -81,6 +81,7 @@ async function run(c: ConformanceCase) {
       schema={c.schema}
       uiSchema={c.uiSchema as never}
       formData={c.formData as never}
+      useTableForArrayFields={c.formProps?.useTableForArrayFields}
       onSubmit={onSubmit}
       onError={onError}
     />
