@@ -37,6 +37,7 @@ interface RowOptions<TData> {
   editingRows?: Record<string, Record<string, unknown>>;
   getRowId?: (row: TData, index: number) => string;
   editingEnabled?: boolean;
+  markEditedRows?: boolean;
   expansionEnabled?: boolean;
   expansionRenderContent?: (row: TData) => React.ReactNode;
   /** Set only when the grid has tree rows (`subRows`). */
@@ -435,6 +436,7 @@ function renderWindow<TData>(
       editingRows: rowOptions.editingRows,
       getRowId: rowOptions.getRowId,
       editingEnabled: rowOptions.editingEnabled,
+      markEditedRows: rowOptions.markEditedRows,
       expansionEnabled: rowOptions.expansionEnabled,
       expansionRenderContent: rowOptions.expansionRenderContent,
       tree: rowOptions.tree,

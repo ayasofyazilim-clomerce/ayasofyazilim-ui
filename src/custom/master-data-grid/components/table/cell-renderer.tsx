@@ -1,6 +1,7 @@
 import { Switch } from "@ayasofyazilim-clomerce/ui/components/switch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "../../../../components/badge";
+import { Checkbox } from "../../../../components/checkbox";
 import { Input } from "../../../../components/input";
 import {
   Select,
@@ -111,8 +112,14 @@ export function CellRenderer<TData = unknown>({
   fieldName,
   customRenderers,
   errorDisplayMode = "tooltip",
+  booleanEditor = "switch",
+  ariaLabel,
 }: CellRendererProps<TData>) {
   const [localValue, setLocalValue] = useState(value);
+  // The last value this cell sent up. While the cell stays editable, a `value`
+  // that differs from it came from outside (Cancel, a save, new data), so the
+  // editor follows it; the echo of the cell's own change does not reset it.
+  const sentValueRef = useRef<unknown>(value);
   const [validationError, setValidationError] = useState<string | null>(
     error || null
   );
@@ -134,7 +141,11 @@ export function CellRenderer<TData = unknown>({
   useEffect(() => {
     if (!editable) {
       setLocalValue(value);
+      sentValueRef.current = value;
       datePickerMountedRef.current = false;
+    } else if (!Object.is(value, sentValueRef.current)) {
+      setLocalValue(value);
+      sentValueRef.current = value;
     }
   }, [value, editable]);
 
@@ -153,12 +164,27 @@ export function CellRenderer<TData = unknown>({
       }
       updateTimeoutRef.current = setTimeout(() => {
         if (onUpdate) {
+          sentValueRef.current = newValue;
           onUpdate(newValue);
         }
       }, DEBOUNCE_DELAY);
     },
     [onUpdate]
   );
+
+  // A toggle is one deliberate change: it goes up at once, so a Save clicked
+  // right after it can't miss it.
+  const handleToggle = useCallback(
+    (checked: boolean) => {
+      setLocalValue(checked);
+      sentValueRef.current = checked;
+      onUpdate?.(checked);
+    },
+    [onUpdate]
+  );
+
+  const isBoolean =
+    schemaProperty?.type === "boolean" || typeof value === "boolean";
 
   const handleChange = useCallback(
     (newValue: unknown) => {
@@ -184,14 +210,12 @@ export function CellRenderer<TData = unknown>({
     [validationError]
   );
 
-  if (editable && !schemaProperty?.readOnly) {
-    // Each edit control is named after its column, as the header shows it.
-    const fieldLabel = getColumnName(
-      columnId,
-      t,
-      schemaProperty?.title ?? columnId
-    );
+  // Each edit control is named after its column, as the header shows it,
+  // unless `editing.cellLabel` names it.
+  const fieldLabel =
+    ariaLabel ?? getColumnName(columnId, t, schemaProperty?.title ?? columnId);
 
+  if (editable && !schemaProperty?.readOnly) {
     if (fieldName && customRenderers?.[fieldName]) {
       const customRenderer = customRenderers?.[fieldName];
       return (
@@ -202,6 +226,7 @@ export function CellRenderer<TData = unknown>({
             column,
             onUpdate: (val: unknown) => {
               setLocalValue(val);
+              sentValueRef.current = val;
               onUpdate?.(val);
             },
             error: validationError || undefined,
@@ -212,14 +237,26 @@ export function CellRenderer<TData = unknown>({
       );
     }
 
-    if (schemaProperty?.type === "boolean" || typeof value === "boolean") {
+    if (isBoolean && booleanEditor === "checkbox") {
+      return (
+        <div className="flex items-center px-2">
+          <Checkbox
+            aria-label={fieldLabel}
+            checked={!!localValue}
+            onCheckedChange={(checked) => handleToggle(checked === true)}
+          />
+        </div>
+      );
+    }
+
+    if (isBoolean) {
       return (
         <ErrorWrapper error={validationError} mode={errorDisplayMode}>
           <div className="flex items-center px-2">
             <Switch
               aria-label={fieldLabel}
               checked={!!localValue}
-              onCheckedChange={handleChange}
+              onCheckedChange={handleToggle}
               className={validationError ? "border-destructive" : ""}
             />
           </div>
@@ -384,6 +421,15 @@ export function CellRenderer<TData = unknown>({
       </>
     );
   }
+  // A checkbox column reads as one even where it can't be edited.
+  if (booleanEditor === "checkbox" && schemaProperty?.type === "boolean") {
+    return (
+      <div className="flex items-center px-2">
+        <Checkbox aria-label={fieldLabel} checked={value === true} disabled />
+      </div>
+    );
+  }
+
   if (value === null || value === undefined) {
     return <EmptyCell />;
   }

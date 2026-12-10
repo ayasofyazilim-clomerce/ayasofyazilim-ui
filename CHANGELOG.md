@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Added
+
+- `MasterDataGrid` cell editing: `editing.mode: "cell"`, typed before but never read, now edits every editable cell at once, with no Edit button. Changes collect per row. A changed row shows Save and Cancel, and carries `data-dirty` and a `bg-warning/10` tint. Changing a value back clears it. See [Cell editing](docs/components/master-data-grid.md#cell-editing-editingmode-cell).
+- `editing.booleanEditor: "checkbox"` edits boolean cells with a checkbox, and shows a boolean cell that can't be edited as a disabled checkbox.
+- `editing.cellLabel(columnLabel, row)` names each editor.
+- `editing.onDirtyChange(rowIds)` reports the rows with changes in cell mode.
+
+### Changed
+
+- `MasterDataGrid` `editing.isColumnEditable`, typed before but never read, now applies in both modes: an open row in row mode shows a column it rejects as read-only.
+- `editing.onRowSave` may return `false` or reject to keep the row's changes. Save is disabled while it runs, and a rejection no longer escapes the click handler. Its type widens to `void | boolean | Promise<void | boolean>`.
+- In both modes, changing a cell back to its loaded value drops that key from the changes `onRowSave` gets.
+- A boolean editor (switch or checkbox) sends its change at once instead of after the 150 ms text delay, so a Save clicked right after a toggle can't miss it.
+
 ### Fixed
 
 - `InlineColorPicker` (and so the theme configurator's custom colour): pressing Enter in the hex field applies the colour, not only leaving the field. The package now requires `react-aria-components` `^1.22.1`, the version its tests run on, instead of `^1.6.0`; an app whose lockfile held an older 1.x (for example 1.13.0 with `react-aria` 3.44.0) got a ColorField that applied the hex only on blur. Installing this version moves such an app's React Aria to 1.22.1 or later for every `aria/*` component, so check its date pickers, comboboxes and other React Aria screens in light and dark when bumping.

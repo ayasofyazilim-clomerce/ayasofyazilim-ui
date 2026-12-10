@@ -29,6 +29,8 @@ export interface GridRowProps<TData> {
   editingRows?: Record<string, Record<string, unknown>>;
   getRowId?: (row: TData, index: number) => string;
   editingEnabled?: boolean;
+  /** With `editing.mode: "cell"`: a row with changes carries `data-dirty` and a tint. */
+  markEditedRows?: boolean;
   expansionEnabled?: boolean;
   expansionRenderContent?: (row: TData) => React.ReactNode;
   /** Set only when the grid has tree rows (`subRows`). */
@@ -101,6 +103,7 @@ export function GridRow<TData>({
   editingRows,
   getRowId,
   editingEnabled,
+  markEditedRows,
   expansionEnabled,
   expansionRenderContent,
   tree,
@@ -109,6 +112,9 @@ export function GridRow<TData>({
   windowed,
 }: GridRowProps<TData>) {
   const isVirtual = mode === "virtual";
+  const rowId = editingRowId(row, tree, getRowId);
+  const isEditing = editingRows?.[rowId] !== undefined;
+  const isDirty = markEditedRows && isEditing;
   return (
     <>
       <TableRow
@@ -119,11 +125,13 @@ export function GridRow<TData>({
           "aria-rowindex": windowed.ariaRowIndex,
         })}
         {...rowEventProps(row.original, rowEvents)}
+        data-dirty={isDirty ? "true" : undefined}
         className={cn(
           renderState
             ? renderState.rowClass
             : resolveRowClass(rowClassName, row.original),
-          "group"
+          "group",
+          isDirty && "bg-warning/10"
         )}
       >
         {row.getVisibleCells().map((cell, index) => {
@@ -131,8 +139,6 @@ export function GridRow<TData>({
             ? renderState.cellClasses[index]
             : resolveCellClass(cellClassName, row.original, cell.column.id);
 
-          const rowId = editingRowId(row, tree, getRowId);
-          const isEditing = editingRows?.[rowId] !== undefined;
           const treeCell =
             tree && tree.expanderColumn === cell.column.id ? tree : undefined;
           const renderContent = () => {
@@ -250,6 +256,7 @@ function sameRowRender<TData>(
     prev.windowed?.index === next.windowed?.index &&
     prev.windowed?.ariaRowIndex === next.windowed?.ariaRowIndex &&
     prev.editingEnabled === next.editingEnabled &&
+    prev.markEditedRows === next.markEditedRows &&
     prev.expansionEnabled === next.expansionEnabled &&
     prev.expansionRenderContent === next.expansionRenderContent &&
     prev.rowEvents?.onRowHover === next.rowEvents?.onRowHover &&

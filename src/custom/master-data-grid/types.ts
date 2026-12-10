@@ -82,12 +82,47 @@ export interface ColumnFilter {
 
 export interface CellEditConfig<TData = unknown> {
   enabled?: boolean;
+  /**
+   * `"row"`: a row's Edit button opens its cells, and Save or Cancel closes them.
+   *
+   * `"cell"`: every editable cell shows its editor at once, with no Edit button. Changes collect
+   * per row. A changed row shows Save and Cancel, and carries `data-dirty` and a tint. Changing a
+   * value back to the one the row was loaded with clears it, and a row with no change left is
+   * clean again.
+   */
   mode?: "cell" | "row";
   errorDisplayMode?: "tooltip" | "inline" | "both";
-  onRowSave?: (row: TData, changes: Partial<TData>) => void | Promise<void>;
+  /**
+   * Saves a row's changes: only the changed keys. Return `false`, or reject, to keep the changes,
+   * for example when the save failed; show the error yourself. Save is disabled while it runs.
+   */
+  onRowSave?: (
+    row: TData,
+    changes: Partial<TData>
+  ) => void | boolean | Promise<void | boolean>;
   onRowCancel?: (row: TData) => void;
   isRowEditable?: (row: TData) => boolean;
+  /**
+   * Whether a column's cell can be edited for this row, in both modes. It gets the row as loaded,
+   * not as edited, so a column that a row may only clear can be set again before saving.
+   */
   isColumnEditable?: (columnId: string, row: TData) => boolean;
+  /**
+   * How boolean cells are edited. `"checkbox"` also shows a boolean cell that can't be edited as
+   * a disabled checkbox rather than the yes and no badges. Default `"switch"`.
+   */
+  booleanEditor?: "switch" | "checkbox";
+  /**
+   * Opt-in: the accessible name of each editor, such as "Write, Viewer", so a screen reader tells
+   * the rows apart. Without it an editor is named after its column. Keep it stable (memoize it),
+   * like `getRowId`.
+   */
+  cellLabel?: (columnLabel: string, row: TData) => string;
+  /**
+   * With `mode: "cell"`: called with the ids of the changed rows, sorted, whenever that set
+   * changes, for example to warn before leaving the page.
+   */
+  onDirtyChange?: (rowIds: string[]) => void;
 }
 
 interface BaseRowAction<TData = unknown> {
@@ -644,6 +679,10 @@ export interface CellRendererProps<TData = unknown> {
   localization?: Localization;
   fieldName?: keyof TData & string;
   customRenderers?: CustomRenderers<TData>;
+  /** `editing.booleanEditor`. */
+  booleanEditor?: "switch" | "checkbox";
+  /** The editor's accessible name, from `editing.cellLabel`; the column's name without it. */
+  ariaLabel?: string;
 }
 
 /**

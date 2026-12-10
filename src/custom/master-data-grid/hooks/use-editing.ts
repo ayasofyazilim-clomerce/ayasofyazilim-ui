@@ -11,18 +11,33 @@ export interface UseEditingProps<TData> {
     ) => Record<string, Record<string, unknown>>
   ) => void;
   editing?: {
+    mode?: "cell" | "row";
     isRowEditable?: (row: TData) => boolean;
-    onRowSave?: (row: TData, changes: Partial<TData>) => void | Promise<void>;
+    onRowSave?: (
+      row: TData,
+      changes: Partial<TData>
+    ) => void | boolean | Promise<void | boolean>;
     onRowCancel?: (row: TData) => void;
   };
+}
+
+/** A cell's change, with the value the row was loaded with when the cell knows it. */
+export interface CellUpdateOptions {
+  original: unknown;
 }
 
 export interface UseEditingReturn<TData> {
   editingRowsRef: React.RefObject<Record<string, Record<string, unknown>>>;
   startEditingRow: (rowId: string, row: TData) => void;
   cancelEditingRow: (rowId: string, row: TData) => void;
-  saveEditingRow: (rowId: string, row: TData) => Promise<void>;
-  updateCellValue: (rowId: string, columnId: string, value: unknown) => void;
+  /** Resolves `true` when the changes were saved, `false` when they were kept. */
+  saveEditingRow: (rowId: string, row: TData) => Promise<boolean>;
+  updateCellValue: (
+    rowId: string,
+    columnId: string,
+    value: unknown,
+    options?: CellUpdateOptions
+  ) => void;
 }
 
 export function useEditing<TData>({
@@ -71,7 +86,14 @@ export function useEditing<TData>({
       const typedChanges = changes as Partial<TData>;
 
       if (editing?.onRowSave) {
-        await editing.onRowSave(row, typedChanges);
+        // A rejection or `false` keeps the changes; the app shows its own error.
+        try {
+          if ((await editing.onRowSave(row, typedChanges)) === false) {
+            return false;
+          }
+        } catch {
+          return false;
+        }
       }
       if (onDataChange && Object.keys(changes).length > 0) {
         const data = dataRef.current;
@@ -89,21 +111,37 @@ export function useEditing<TData>({
         const { [rowId]: removed, ...rest } = prev;
         return rest;
       });
+      return true;
     },
     [onDataChange, getRowId, editing, setEditingRows]
   );
 
+  const cellMode = editing?.mode === "cell";
   const updateCellValue = useCallback(
-    (rowId: string, columnId: string, value: unknown) => {
-      setEditingRows((prev) => ({
-        ...prev,
-        [rowId]: {
-          ...prev[rowId],
-          [columnId]: value,
-        },
-      }));
+    (
+      rowId: string,
+      columnId: string,
+      value: unknown,
+      options?: CellUpdateOptions
+    ) => {
+      setEditingRows((prev) => {
+        const current = prev[rowId];
+        if (options && Object.is(value, options.original)) {
+          // Back to the loaded value: drop the change. In cell mode a row with
+          // no change left is clean again; in row mode it stays open.
+          if (!current || !(columnId in current)) return prev;
+          /* eslint-disable */
+          const { [columnId]: dropped, ...remaining } = current;
+          if (cellMode && Object.keys(remaining).length === 0) {
+            const { [rowId]: removed, ...rest } = prev;
+            return rest;
+          }
+          return { ...prev, [rowId]: remaining };
+        }
+        return { ...prev, [rowId]: { ...current, [columnId]: value } };
+      });
     },
-    [setEditingRows]
+    [setEditingRows, cellMode]
   );
 
   return {

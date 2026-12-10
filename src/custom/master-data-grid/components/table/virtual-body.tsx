@@ -17,6 +17,7 @@ interface VirtualBodyProps<TData> {
   editingRows?: Record<string, Record<string, unknown>>;
   getRowId?: (row: TData, index: number) => string;
   editingEnabled?: boolean;
+  markEditedRows?: boolean;
   expansionEnabled?: boolean;
   expansionRenderContent?: (row: TData) => React.ReactNode;
   /** Set only when the grid has tree rows (`subRows`). */
@@ -36,6 +37,7 @@ export function VirtualBody<TData>({
   editingRows,
   getRowId,
   editingEnabled,
+  markEditedRows,
   expansionEnabled,
   expansionRenderContent,
   tree,
@@ -84,6 +86,7 @@ export function VirtualBody<TData>({
           editingRows,
           getRowId,
           editingEnabled,
+          markEditedRows,
           expansionEnabled,
           expansionRenderContent,
           tree,

@@ -294,7 +294,7 @@ A TanStack row object is reused while its selection or expansion changes inside 
 **Callbacks a skipped row does not call again.** These run while a row draws, so for a row the memo skips they are not called at all. Each must return the same thing for the same row, or its containing object must be a new one when what it returns changes: a new `rowActions` array, `editing` object, `expansion` object or `customRenderers` object rebuilds the columns and re-renders every row, whereas a new function inside an unchanged object does not, and the memoized rows keep what they drew:
 
 - `rowActions[].hidden`, `rowActions[].disabled`, `rowActions[].label` and `rowActions[].render`;
-- `editing.isRowEditable`;
+- `editing.isRowEditable`, `editing.isColumnEditable` and `editing.cellLabel`;
 - `expansion.renderContent`;
 - `customRenderers`.
 
@@ -366,6 +366,55 @@ the problem.
 - The server renders the spacer only; rows draw once the client has found the scroller.
 - The header sticks to the nearest scroll container, the table wrapper. When an ancestor scrolls, it does not stick,
   as without `windowedRows`.
+
+## Cell editing (`editing.mode: "cell"`)
+
+In cell mode every editable cell shows its editor at once, with no Edit button. Changes collect per row, and each changed row saves on its own. It fits a matrix, such as roles × permissions:
+
+```tsx
+const schema = {
+  type: "object",
+  properties: {
+    role: { type: "string", title: "Role" },
+    read: { type: "boolean", title: "Read" },
+    write: { type: "boolean", title: "Write" },
+    export: { type: "boolean", title: "Export" }, // retired
+  },
+};
+
+const [rows, setRows] = useState(initialRows); // keep the rows in state
+
+<MasterDataGrid
+  data={rows}
+  onDataChange={setRows}
+  config={{
+    schema,
+    getRowId: (row) => row.id,
+    pinning: { left: ["role"] },
+    columns: [
+      // a greyed header for the retired column
+      { id: "export", extendHeader: false, header: () => <span className="text-muted-foreground">Export</span> },
+    ],
+    editing: {
+      enabled: true,
+      mode: "cell",
+      booleanEditor: "checkbox",
+      cellLabel: (column, row) => `${column}, ${row.role}`,
+      // A role may drop the retired permission but not gain it.
+      isColumnEditable: (columnId, row) => columnId !== "role" && (columnId !== "export" || row.export),
+      onRowSave: async (row, changes) => (await save(row.id, changes)).ok, // false keeps the changes
+      onDirtyChange: (rowIds) => setUnsaved(rowIds.length > 0),
+    },
+  }}
+/>
+```
+
+- **A changed row** shows Save and Cancel, and carries `data-dirty="true"` and the `bg-warning/10` tint. An unchanged row shows neither. Changing a value back to the one the row was loaded with drops that change. A row with no change left is clean again, and `onDirtyChange` hears about it.
+- **Saving.** `onRowSave` gets only the changed keys. Save is disabled while it runs. Return `false`, or reject, to keep the changes (for example when the save failed), and show the error yourself. After a save the grid writes the changes into the rows through `onDataChange`. Without `onDataChange`, a cell shows the old value until your data refreshes.
+- **What can be edited.** `isRowEditable(row)` and `isColumnEditable(columnId, row)` decide it per cell. Both get the row as it was loaded, not as edited, so a box a row may only clear can be ticked again before saving. `isColumnEditable` applies in row mode too: an open row shows a column it rejects as read-only.
+- **Checkboxes.** `booleanEditor: "checkbox"` edits every boolean cell of the grid with a checkbox instead of a switch. A boolean cell that can't be edited shows a disabled checkbox rather than the yes and no badges. A toggle, checkbox or switch, reaches the row at once. Text and number cells keep their short delay.
+- **Names.** `cellLabel(columnLabel, row)` names each editor, so a screen reader, and a test, tells the rows apart. Without it an editor is named after its column. Keep it stable, like `getRowId`.
+- **Leaving the page.** The grid doesn't block navigation. Use `onDirtyChange` to turn on your app's navigation guard while rows have changes.
 
 ## Common mistakes
 

@@ -303,6 +303,24 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     editing: configWithDefaults.editing,
   });
 
+  // Cell mode: tell the app which rows have changes, once per change of that set.
+  const cellEditing =
+    Boolean(configWithDefaults.editing?.enabled) &&
+    configWithDefaults.editing?.mode === "cell";
+  const dirtyKey = cellEditing
+    ? Object.keys(tableState.editingRows || {})
+        .sort()
+        .join("\n")
+    : "";
+  const onDirtyChangeRef = useRef(configWithDefaults.editing?.onDirtyChange);
+  onDirtyChangeRef.current = configWithDefaults.editing?.onDirtyChange;
+  const reportedDirtyKeyRef = useRef(dirtyKey);
+  useEffect(() => {
+    if (dirtyKey === reportedDirtyKeyRef.current) return;
+    reportedDirtyKeyRef.current = dirtyKey;
+    onDirtyChangeRef.current?.(dirtyKey ? dirtyKey.split("\n") : []);
+  }, [dirtyKey]);
+
   const globalFilterFn = useMemo<FilterFn<TData>>(
     () => (row, _, filterValue) => {
       const search = String(filterValue).toLowerCase();
@@ -658,6 +676,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
                 editingRows={tableState.editingRows}
                 getRowId={getRowId}
                 editingEnabled={configWithDefaults.editing?.enabled}
+                markEditedRows={cellEditing}
                 expansionEnabled={configWithDefaults.expansion?.enabled}
                 expansionRenderContent={
                   configWithDefaults.expansion?.renderContent
@@ -696,6 +715,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
                   editingRows={tableState.editingRows}
                   getRowId={getRowId}
                   editingEnabled={configWithDefaults.editing?.enabled}
+                  markEditedRows={cellEditing}
                   emptyMessage={getTranslations("table.noResults", t)}
                   expansionEnabled={configWithDefaults.expansion?.enabled}
                   expansionRenderContent={
@@ -715,6 +735,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
                   editingRows={tableState.editingRows}
                   getRowId={getRowId}
                   editingEnabled={configWithDefaults.editing?.enabled}
+                  markEditedRows={cellEditing}
                   emptyMessage={getTranslations("table.noResults", t)}
                   expansionEnabled={configWithDefaults.expansion?.enabled}
                   expansionRenderContent={

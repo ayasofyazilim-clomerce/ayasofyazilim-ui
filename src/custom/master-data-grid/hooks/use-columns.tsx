@@ -39,6 +39,7 @@ import {
   mergeColumns,
 } from "../utils/column-generator";
 import { getTranslations } from "../utils/translation-utils";
+import type { UseEditingReturn } from "./use-editing";
 import {
   activeSubRows,
   selectablePageTreeRows,
@@ -253,6 +254,74 @@ function InlineDialogActionItem<TData>({
   );
 }
 
+/**
+ * A row's Edit, or its Save and Cancel. Save is disabled while it runs; the
+ * row keeps its changes when the save is refused (see CellEditConfig.onRowSave).
+ */
+function EditActions({
+  isEditing,
+  onStart,
+  onSave,
+  onCancel,
+  t,
+}: {
+  isEditing: boolean;
+  onStart: () => void;
+  onSave: () => Promise<boolean>;
+  onCancel: () => void;
+  t?: MasterDataGridResources;
+}) {
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    setSaving(true);
+    try {
+      await onSave();
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="flex gap-1 px-2">
+      {isEditing ? (
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={save}
+            disabled={saving}
+            className="h-7 px-2"
+            aria-label={getTranslations("column.save", t)}
+          >
+            <Save className="size-3.5" />
+            {getTranslations("column.save", t)}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onCancel}
+            className="h-7 px-2"
+            aria-label={getTranslations("column.cancel", t)}
+          >
+            <X className="size-3.5" />
+            {getTranslations("column.cancel", t)}
+          </Button>
+        </>
+      ) : (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onStart}
+          className="h-7 px-2"
+          aria-label={getTranslations("column.edit", t)}
+        >
+          <Pencil className="size-3.5" />
+          {getTranslations("column.edit", t)}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export interface UseColumnsProps<TData> {
   config: MasterDataGridConfig<TData>;
   configRef: RefObject<MasterDataGridConfig<TData>>;
@@ -260,12 +329,12 @@ export interface UseColumnsProps<TData> {
   customColumns?: ColumnConfig<TData>[];
   enableColumnVisibility: boolean;
   editingRowsRef: RefObject<Record<string, Record<string, unknown>>>;
-  updateCellValue: (rowId: string, columnId: string, value: unknown) => void;
+  updateCellValue: UseEditingReturn<TData>["updateCellValue"];
   getRowId?: (row: TData, index: number) => string;
   t?: MasterDataGridResources;
   startEditingRow: (rowId: string, row: TData) => void;
   cancelEditingRow: (rowId: string, row: TData) => void;
-  saveEditingRow: (rowId: string, row: TData) => Promise<void>;
+  saveEditingRow: (rowId: string, row: TData) => Promise<boolean>;
 }
 
 export function useColumns<TData>({
@@ -289,7 +358,8 @@ export function useColumns<TData>({
   const treeRows = activeSubRows(config) !== undefined;
   const rowLabel = config.selection?.rowLabel;
   return useMemo<ColumnDef<TData>[]>(() => {
-    const editingContext = config.editing?.enabled
+    const editing = config.editing;
+    const editingContext = editing?.enabled
       ? {
           get editingRows() {
             return editingRowsRef.current;
@@ -297,6 +367,11 @@ export function useColumns<TData>({
           onCellUpdate: updateCellValue,
           getRowId: getRowId || ((row: TData, index: number) => String(index)),
           ...(treeRows && { treeRows }),
+          mode: editing.mode,
+          isRowEditable: editing.isRowEditable,
+          isColumnEditable: editing.isColumnEditable,
+          booleanEditor: editing.booleanEditor,
+          cellLabel: editing.cellLabel,
         }
       : undefined;
 
@@ -354,6 +429,9 @@ export function useColumns<TData>({
           },
           getRowId: editingContext.getRowId,
           ...(treeRows && { treeRows }),
+          mode: editingContext.mode,
+          isRowEditable: editingContext.isRowEditable,
+          isColumnEditable: editingContext.isColumnEditable,
         }
       : undefined;
 
@@ -643,7 +721,8 @@ export function useColumns<TData>({
       });
     }
 
-    if (config.editing?.enabled && config.editing.mode === "row") {
+    const editMode = config.editing?.enabled ? config.editing.mode : undefined;
+    if (editMode === "row" || editMode === "cell") {
       trailingColumns.push({
         id: "edit-actions",
         header: getTranslations("column.edit", t),
@@ -659,45 +738,17 @@ export function useColumns<TData>({
             config.editing.isRowEditable(row.original);
 
           if (!isRowEditable) return null;
+          // In cell mode a clean row has nothing to save or cancel.
+          if (editMode === "cell" && !isEditing) return null;
 
           return (
-            <div className="flex gap-1 px-2">
-              {isEditing ? (
-                <>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => saveEditingRow(rowId, row.original)}
-                    className="h-7 px-2"
-                    aria-label={getTranslations("column.save", t)}
-                  >
-                    <Save className="size-3.5" />
-                    {getTranslations("column.save", t)}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => cancelEditingRow(rowId, row.original)}
-                    className="h-7 px-2"
-                    aria-label={getTranslations("column.cancel", t)}
-                  >
-                    <X className="size-3.5" />
-                    {getTranslations("column.cancel", t)}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => startEditingRow(rowId, row.original)}
-                  className="h-7 px-2"
-                  aria-label={getTranslations("column.edit", t)}
-                >
-                  <Pencil className="size-3.5" />
-                  {getTranslations("column.edit", t)}
-                </Button>
-              )}
-            </div>
+            <EditActions
+              isEditing={isEditing}
+              onStart={() => startEditingRow(rowId, row.original)}
+              onSave={() => saveEditingRow(rowId, row.original)}
+              onCancel={() => cancelEditingRow(rowId, row.original)}
+              t={t}
+            />
           );
         },
         enableSorting: false,
