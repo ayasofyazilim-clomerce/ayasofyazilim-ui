@@ -1,3 +1,4 @@
+import { DEFAULT_MASTER_DATA_GRID_RESOURCES } from "../default-resources";
 import type { JSONSchemaProperty, MasterDataGridResources } from "../types";
 import { getTranslations } from "./translation-utils";
 
@@ -20,34 +21,33 @@ function isUrl(value: string): boolean {
   }
 }
 
-function bound(
-  template: string | undefined,
-  placeholder: string,
-  limit: number,
-  fallback: string
-): string {
-  return template ? template.replace(placeholder, String(limit)) : fallback;
+function bound(template: string, placeholder: string, limit: number): string {
+  return template.replace(placeholder, String(limit));
 }
 
 function typeCheck(
   property: JSONSchemaProperty,
   t?: MasterDataGridResources
 ): CellValidator {
+  // An empty app message falls back to the English default too, as it always has.
+  const textFor = (key: string): string =>
+    t?.[key] || DEFAULT_MASTER_DATA_GRID_RESOURCES[key] || key;
+
   if (property.enum && Array.isArray(property.enum)) {
     const allowed: unknown[] = property.enum;
-    const message = t?.["validation.invalidEnum"] || "Invalid value";
+    const message = textFor("validation.invalidEnum");
     return (value) => (allowed.includes(value) ? null : message);
   }
 
   switch (property.type) {
     case "string": {
       if (property.format === "uri" || property.format === "url") {
-        const message = t?.["validation.invalidUrl"] || "Must be a valid URL";
+        const message = textFor("validation.invalidUrl");
         return (value) =>
           typeof value === "string" && isUrl(value) ? null : message;
       }
       if (property.format === "uuid") {
-        const message = t?.["validation.invalidUuid"] || "Must be a valid UUID";
+        const message = textFor("validation.invalidUuid");
         return (value) =>
           typeof value === "string" && UUID.test(value) ? null : message;
       }
@@ -56,21 +56,11 @@ function typeCheck(
         if (typeof value !== "string")
           return getTranslations("validation.invalidString", t);
         if (minLength !== undefined && value.length < minLength)
-          return bound(
-            t?.["validation.minLength"],
-            "{min}",
-            minLength,
-            `Must be at least ${minLength} characters`
-          );
+          return bound(textFor("validation.minLength"), "{min}", minLength);
         if (maxLength !== undefined && value.length > maxLength)
-          return bound(
-            t?.["validation.maxLength"],
-            "{max}",
-            maxLength,
-            `Must be at most ${maxLength} characters`
-          );
+          return bound(textFor("validation.maxLength"), "{max}", maxLength);
         if (format === "email" && !EMAIL.test(value))
-          return t?.["validation.invalidEmail"] || "Must be a valid email address";
+          return textFor("validation.invalidEmail");
         return null;
       };
     }
@@ -82,30 +72,20 @@ function typeCheck(
       return (value) => {
         if (typeof value !== "number" || !Number.isFinite(value))
           return integer
-            ? t?.["validation.invalidInteger"] || "Must be a valid integer"
-            : t?.["validation.invalidNumber"] || "Must be a valid number";
+            ? textFor("validation.invalidInteger")
+            : textFor("validation.invalidNumber");
         if (integer && !Number.isSafeInteger(value))
-          return t?.["validation.mustBeInteger"] || "Must be an integer";
+          return textFor("validation.mustBeInteger");
         if (minimum !== undefined && value < minimum)
-          return bound(
-            t?.["validation.minValue"],
-            "{min}",
-            minimum,
-            `Must be at least ${minimum}`
-          );
+          return bound(textFor("validation.minValue"), "{min}", minimum);
         if (maximum !== undefined && value > maximum)
-          return bound(
-            t?.["validation.maxValue"],
-            "{max}",
-            maximum,
-            `Must be at most ${maximum}`
-          );
+          return bound(textFor("validation.maxValue"), "{max}", maximum);
         return null;
       };
     }
 
     case "boolean": {
-      const message = t?.["validation.invalidBoolean"] || "Must be true or false";
+      const message = textFor("validation.invalidBoolean");
       return (value) => (typeof value === "boolean" ? null : message);
     }
 

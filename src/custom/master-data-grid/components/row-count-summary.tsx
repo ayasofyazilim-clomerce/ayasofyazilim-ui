@@ -5,6 +5,7 @@ import type { Table } from "@tanstack/react-table";
 import { Loader2 } from "lucide-react";
 import { cn } from "../../../lib/utils";
 import type { Localization, MasterDataGridResources } from "../types";
+import { getTranslations } from "../utils/translation-utils";
 import { Badge } from "@ayasofyazilim-clomerce/ui/components/badge";
 
 interface RowCountSummaryProps<TData> {
@@ -43,11 +44,9 @@ export function RowCountSummary<TData>({
   const format = (value: number) =>
     new Intl.NumberFormat(locale).format(value);
 
-  // "of" is defined in the resources, so the literal only shows up on a grid
-  // rendered without them, where every other string is a raw key anyway.
   const count =
     unfiltered != null && unfiltered !== total
-      ? `${format(total)} ${t?.["pagination.of"] ?? "of"} ${format(unfiltered)}`
+      ? `${format(total)} ${getTranslations("pagination.of", t)} ${format(unfiltered)}`
       : format(total);
 
   // Left unlabelled until the resources define a label, so a missing key shows

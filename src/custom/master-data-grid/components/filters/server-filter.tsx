@@ -149,7 +149,8 @@ export function ServerFilterContent<TData>({
             ...prev,
             [filter.key]: result.success
               ? ""
-              : result.error.issues[0]?.message || "Hata",
+              : result.error.issues[0]?.message ||
+                getTranslations("filter.invalidValue", config.t),
           }));
         } else {
           setErrors((prev) => ({ ...prev, [filter.key]: "" }));
@@ -158,7 +159,7 @@ export function ServerFilterContent<TData>({
 
       setLocalValues((prev) => ({ ...prev, [filter.key]: processedValue }));
     },
-    []
+    [config.t]
   );
 
   if (!serverFilters) return null;
@@ -199,7 +200,8 @@ export function ServerFilterContent<TData>({
             hasValidationError = true;
             setErrors((prev) => ({
               ...prev,
-              [filter.key]: result.error.issues[0]?.message || "Hata",
+              [filter.key]: result.error.issues[0]?.message ||
+                getTranslations("filter.invalidValue", config.t),
             }));
             return;
           }

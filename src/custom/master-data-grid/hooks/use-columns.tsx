@@ -38,6 +38,7 @@ import {
   generateColumnsFromSchema,
   mergeColumns,
 } from "../utils/column-generator";
+import { getTranslations } from "../utils/translation-utils";
 import {
   activeSubRows,
   selectablePageTreeRows,
@@ -433,7 +434,7 @@ export function useColumns<TData>({
                     )
                   )
                 }
-                aria-label={t?.["column.selectAll"]}
+                aria-label={getTranslations("column.selectAll", t)}
               />
             );
           }
@@ -454,7 +455,7 @@ export function useColumns<TData>({
               onCheckedChange={(value) =>
                 table.toggleAllPageRowsSelected(!!value)
               }
-              aria-label={t?.["column.selectAll"]}
+              aria-label={getTranslations("column.selectAll", t)}
             />
           );
         },
@@ -464,7 +465,10 @@ export function useColumns<TData>({
               checked={row.getIsSelected()}
               disabled={!row.getCanSelect()}
               onCheckedChange={(value) => row.toggleSelected(!!value)}
-              aria-label={rowLabel?.(row.original) ?? t?.["column.selectRow"]}
+              aria-label={
+                rowLabel?.(row.original) ??
+                getTranslations("column.selectRow", t)
+              }
             />
           ),
         enableSorting: false,
@@ -478,7 +482,7 @@ export function useColumns<TData>({
       const isResponsive = displayMode === "responsive";
       trailingColumns.push({
         id: "actions",
-        header: t?.["column.actions"],
+        header: getTranslations("column.actions", t),
         size: isInline || isResponsive ? 120 : 40,
         minSize: isInline || isResponsive ? 80 : 40,
         maxSize: isInline || isResponsive ? undefined : 40,
@@ -551,7 +555,7 @@ export function useColumns<TData>({
                   variant="ghost"
                   size="icon-xs"
                   className="w-full h-full rounded-none"
-                  aria-label={t?.["column.openMenu"]}
+                  aria-label={getTranslations("column.openMenu", t)}
                 >
                   <MoreHorizontal />
                 </Button>
@@ -642,7 +646,7 @@ export function useColumns<TData>({
     if (config.editing?.enabled && config.editing.mode === "row") {
       trailingColumns.push({
         id: "edit-actions",
-        header: t?.["column.edit"] || "Edit",
+        header: getTranslations("column.edit", t),
         cell: ({ row }) => {
           const rowId = treeRows
             ? row.id
@@ -665,20 +669,20 @@ export function useColumns<TData>({
                     size="sm"
                     onClick={() => saveEditingRow(rowId, row.original)}
                     className="h-7 px-2"
-                    aria-label={t?.["column.save"]}
+                    aria-label={getTranslations("column.save", t)}
                   >
                     <Save className="size-3.5" />
-                    {t?.["column.save"]}
+                    {getTranslations("column.save", t)}
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => cancelEditingRow(rowId, row.original)}
                     className="h-7 px-2"
-                    aria-label={t?.["column.cancel"]}
+                    aria-label={getTranslations("column.cancel", t)}
                   >
                     <X className="size-3.5" />
-                    {t?.["column.cancel"]}
+                    {getTranslations("column.cancel", t)}
                   </Button>
                 </>
               ) : (
@@ -687,10 +691,10 @@ export function useColumns<TData>({
                   size="sm"
                   onClick={() => startEditingRow(rowId, row.original)}
                   className="h-7 px-2"
-                  aria-label={t?.["column.edit"]}
+                  aria-label={getTranslations("column.edit", t)}
                 >
                   <Pencil className="size-3.5" />
-                  {t?.["column.edit"]}
+                  {getTranslations("column.edit", t)}
                 </Button>
               )}
             </div>

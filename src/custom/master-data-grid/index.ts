@@ -5,6 +5,7 @@ export {
   MasterDataGridResourcesProvider,
   useMasterDataGridResources,
 } from "./context/resources";
+export { DEFAULT_MASTER_DATA_GRID_RESOURCES } from "./default-resources";
 export { getGridUrlParams } from "./utils/grid-url-params";
 export type { GridUrlParams } from "./utils/grid-url-params";
 export type {
