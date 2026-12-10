@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `TabLayout`: an optional `badge` per tab, a `ReactNode` shown after the label, such as a count or a "needs attention" mark (`badge: <Badge variant="destructive">2</Badge>`). The app picks the component, colour and number. On a tab with a badge the label truncates and the badge stays visible. `false`, `null` and `undefined` show nothing, so `badge: count > 0 && <Badge>…</Badge>` works. Tabs without a badge render exactly as before, and the active tab is picked as before.
+
 ### Fixed
 
 - `InlineColorPicker` (and so the theme configurator's custom colour): pressing Enter in the hex field applies the colour, not only leaving the field. The package now requires `react-aria-components` `^1.22.1`, the version its tests run on, instead of `^1.6.0`; an app whose lockfile held an older 1.x (for example 1.13.0 with `react-aria` 3.44.0) got a ColorField that applied the hex only on blur. Installing this version moves such an app's React Aria to 1.22.1 or later for every `aria/*` component, so check its date pickers, comboboxes and other React Aria screens in light and dark when bumping.
