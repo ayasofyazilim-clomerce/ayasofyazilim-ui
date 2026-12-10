@@ -3,7 +3,7 @@
 Parent plan: [2026-12-03-schema-form-react-native.md](2026-12-03-schema-form-react-native.md) (step 3, "the native
 registry"). Research: [the research note](../research/2026-12-03-schema-form-react-native.md) and the findings below.
 
-Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a done (see "3a results"); 3b done (see "3b results"); 3c done, in review (see "3c results"); 3c-2 in progress (table-mode arrays, see "3c-2 approach"); 3d not started.
+Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a done (see "3a results"); 3b done (see "3b results"); 3c done (see "3c results"); 3c-2 done, in review (table-mode arrays, see "3c-2 results"); 3d not started.
 
 Decided before this plan: the native package lives **in this repository** as a third workspace package (D1 revised on
 2026-12-07, for the same reason as D2: a package in another repository would need a GitHub Packages token to install
@@ -185,9 +185,18 @@ their cells). The native cards are `theme.tsx` `ArrayFieldTemplate` and `ArrayFi
 Out of 3c-2: a sticky first column, column resizing, row selection, the "more" popover the web uses for three or more
 buttons (the native toolbar keeps its outline buttons).
 
-## 3c-2 results
+## 3c-2 results (2026-12-10)
 
-_To be written after the device check._
+| Check | Result |
+|---|---|
+| Frozen install, lint (0 errors; the 22 warnings are in files outside 3c-2), type-check, build (tsup, declarations, dist check) | green |
+| Tests: web / native | 130 suites, 1545 tests / 9 suites, 108 tests (`table-arrays.test.tsx`: 11). A full web run under load timed out in one suite (`schema-form-table-errors`), which passes alone |
+| Conformance cases, web / native | 23/23 / 46/46 (the 20 cases plus 3 table-mode ones, each run alone and through `NativeSchemaForm` on native) |
+| gitleaks | no leaks |
+| Android phone V3, packed tarballs, light and dark, default and passed-in labels | the order-lines table scrolls sideways; the header lists the titles; Add item adds a row and Remove takes it away; submitting with the short SKU shows "must NOT have fewer than 3 characters" in that cell only; the Turkish labels show on the add, move, copy and remove buttons and the submit |
+| Found on the device and fixed | the item buttons wrapped to a second line in the fixed 280 toolbar column: the column is now a 340 minimum and the buttons stay on one line (longer translations widen it); the phone widget and dark mode kept a cell input's border or fill: the phone widget now shares the cell style (`table-cell.ts`), which also clears the dark fill |
+| Found on the way | the worktree path is too long for the Android build (CMake's 250-character object path limit, then lld errors): the example was built from a short copy. The web table's row buttons had no ids, so `canRemove` could not be asserted on the web: they now carry RJSF's ids. `main` moved on while this was in progress (#1146 changed the web header rules: `ui:definitions`, `ui:globalOptions`, empty and deprecated fields); the native header follows the new rules, with tests |
+| Not checked | iOS (no Mac), the tablet, required marks in the header (none on the web either; a decision for both) |
 
 ## Verification (every PR)
 
