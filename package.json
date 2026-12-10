@@ -201,6 +201,10 @@
         "types": "./dist/aria/index.d.ts",
         "default": "./dist/aria/index.js"
       },
+      "./aria/inline-color-picker": {
+        "types": "./dist/aria/inline-color-picker.d.ts",
+        "default": "./dist/aria/inline-color-picker.js"
+      },
       "./aria/number-field": {
         "types": "./dist/aria/number-field.d.ts",
         "default": "./dist/aria/number-field.js"
@@ -1448,6 +1452,7 @@
     "./globals.css": "./src/styles/globals.css",
     "./postcss.config": "./postcss.config.mjs",
     "./aria": "./src/aria/index.tsx",
+    "./aria/inline-color-picker": "./src/aria/inline-color-picker.tsx",
     "./aria/number-field": "./src/aria/number-field.tsx",
     "./components/accordion": "./src/components/accordion.tsx",
     "./components/alert": "./src/components/alert.tsx",
