@@ -81,7 +81,7 @@ export function useDocumentViewerLabels(
   return { ...DEFAULT_DOCUMENT_VIEWER_LABELS, ...fromContext, ...labels };
 }
 
-/** Steps `zoom` by `delta`, rounded to two decimals and kept within `[min, max]`. */
+/** Steps `zoom` by `delta` to two decimals, kept within `[min, max]`. */
 export function stepZoom(
   zoom: number,
   delta: number,

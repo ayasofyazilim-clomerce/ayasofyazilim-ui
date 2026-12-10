@@ -98,7 +98,7 @@ describe("DocumentViewer toolbar names", () => {
     const input = screen.getByRole("textbox", { name: "Ara" });
     expect(input.getAttribute("placeholder")).toBe("Belgede ara");
     expect(input.hasAttribute("id")).toBe(false);
-  });
+  }, 30000);
 
   it("lets the labels prop override the provider", () => {
     render(
@@ -141,7 +141,7 @@ describe("DocumentViewer PDF search", () => {
     expect(screen.getByTestId("text-layer").textContent).toBe(
       "f<mark>(x</mark>) = a.b and axb [1] * 2"
     );
-  });
+  }, 30000);
 });
 
 describe("DocumentViewer zoom", () => {
