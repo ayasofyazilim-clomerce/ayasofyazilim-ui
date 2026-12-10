@@ -140,9 +140,15 @@ function tableColumns(
     string,
     RJSFSchema
   >;
-  const itemsUiSchema = (
-    typeof uiSchema?.items === "function" ? undefined : uiSchema?.items
-  ) as UiSchema | undefined;
+  // A row's SchemaField merges in `ui:definitions` for a `$ref` item, which
+  // can set the row's `ui:order` and its parts' ui options.
+  const itemsUiSchema: UiSchema = resolveUiSchema(
+    itemSchema,
+    (typeof uiSchema?.items === "function" ? undefined : uiSchema?.items) as
+      | UiSchema
+      | undefined,
+    registry
+  );
   const order = getUiOptions(itemsUiSchema).order as string[] | undefined;
   return orderProperties(Object.keys(properties), order).flatMap((key) => {
     const rawProperty: RJSFSchema = properties[key] ?? {};

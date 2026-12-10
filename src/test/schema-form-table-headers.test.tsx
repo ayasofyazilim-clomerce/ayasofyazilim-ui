@@ -62,6 +62,30 @@ describe("SchemaForm table-mode array headers", () => {
       "root_rows_0_amount",
     ]);
   });
+
+  it("reads the row's ui:definitions entry, as RJSF does for a $ref item", () => {
+    const { container } = render(
+      <SchemaForm
+        schema={schema}
+        formData={{ rows: [{ id: "1", amount: 5, currency: "EUR" }] }}
+        uiSchema={{
+          "ui:definitions": {
+            "#/definitions/row": {
+              "ui:order": ["currency", "*"],
+              id: { "ui:widget": "hidden" },
+            },
+          },
+        }}
+        useTableForArrayFields
+      />
+    );
+
+    expect(cellIds(container)).toEqual([
+      "root_rows_0_currency",
+      "root_rows_0_amount",
+    ]);
+    expect(headings(container)).toEqual(["currency", "Amount"]);
+  });
 });
 
 /**
