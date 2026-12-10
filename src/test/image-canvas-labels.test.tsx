@@ -22,8 +22,10 @@ afterEach(() => {
 });
 
 function failLoad() {
+  const img = created.at(-1);
+  if (!img) throw new Error("ImageCanvas did not create an image");
   act(() => {
-    created[created.length - 1].dispatchEvent(new Event("error"));
+    img.dispatchEvent(new Event("error"));
   });
 }
 
