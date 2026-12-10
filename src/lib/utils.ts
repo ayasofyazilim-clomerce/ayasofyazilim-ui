@@ -13,17 +13,32 @@ export function formatBytes(
   opts: {
     decimals?: number;
     sizeType?: "accurate" | "normal";
+    /**
+     * Unit names from bytes upwards, one per power of 1024, replacing the
+     * English defaults (`Bytes`, `KB` … or `Bytes`, `KiB` … for `accurate`).
+     * Sizes past the last unit stay in the last unit.
+     * @example units={["Bayt", "KB", "MB", "GB", "TB"]}
+     */
+    units?: readonly string[];
   } = {}
 ) {
   const { decimals = 0, sizeType = "normal" } = opts;
 
   const sizes = ["Bytes", "KB", "MB", "GB", "TB"];
   const accurateSizes = ["Bytes", "KiB", "MiB", "GiB", "TiB"];
-  if (bytes === 0) return "0 Byte";
-  const i = Math.floor(Math.log(bytes) / Math.log(1024));
-  return `${(bytes / Math.pow(1024, i)).toFixed(decimals)} ${
-    sizeType === "accurate" ? accurateSizes[i] ?? "Bytest" : sizes[i] ?? "Bytes"
-  }`;
+  const units = opts.units?.length
+    ? opts.units
+    : sizeType === "accurate"
+      ? accurateSizes
+      : sizes;
+  const i =
+    bytes > 0
+      ? Math.min(
+          Math.max(Math.floor(Math.log(bytes) / Math.log(1024)), 0),
+          units.length - 1
+        )
+      : 0;
+  return `${(bytes / Math.pow(1024, i)).toFixed(decimals)} ${units[i]}`;
 }
 
 export function replacePlaceholders(

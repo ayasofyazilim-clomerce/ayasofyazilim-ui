@@ -214,7 +214,7 @@ export const MultiSelect = React.forwardRef<
     ref
   ) => {
     const baseId = React.useId();
-    const triggerId = `${baseId}-trigger`;
+    const triggerId = props.id ?? `${baseId}-trigger`;
     const triggerRef = React.useRef<HTMLButtonElement | null>(null);
     const setTriggerRef = React.useCallback(
       (node: HTMLButtonElement | null) => {

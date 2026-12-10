@@ -1,3 +1,4 @@
+import React from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SelectTabs, { SelectTabsContent } from "../custom/select-tabs";
@@ -297,6 +298,78 @@ describe("SelectTabs", () => {
       await user.keyboard(" ");
 
       expect(onValueChange).toHaveBeenCalledWith("tab1");
+    });
+  });
+
+  // Issue #1182: options submitted a surrounding form, had no pressed state
+  // and ignored later changes of `value`.
+  describe("Form, pressed state and controlled value", () => {
+    it("does not submit a surrounding form", async () => {
+      const user = userEvent.setup();
+      const onSubmit = jest.fn((event: React.FormEvent) =>
+        event.preventDefault()
+      );
+      render(
+        <form onSubmit={onSubmit}>
+          <SelectTabs>
+            <SelectTabsContent value="tab1">Tab 1</SelectTabsContent>
+          </SelectTabs>
+        </form>
+      );
+
+      await user.click(screen.getByRole("button", { name: "Tab 1" }));
+
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it("marks the selected option with aria-pressed", async () => {
+      const user = userEvent.setup();
+      renderSelectTabs({ value: "tab1" });
+
+      expect(screen.getByRole("button", { name: "Tab 1" })).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
+      expect(screen.getByRole("button", { name: "Tab 2" })).toHaveAttribute(
+        "aria-pressed",
+        "false"
+      );
+
+      await user.click(screen.getByRole("button", { name: "Tab 2" }));
+
+      expect(screen.getByRole("button", { name: "Tab 2" })).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
+      expect(screen.getByRole("button", { name: "Tab 1" })).toHaveAttribute(
+        "aria-pressed",
+        "false"
+      );
+    });
+
+    it("follows a new value from the parent", () => {
+      const children = [
+        <SelectTabsContent key="tab1" value="tab1">
+          Tab 1
+        </SelectTabsContent>,
+        <SelectTabsContent key="tab2" value="tab2">
+          Tab 2
+        </SelectTabsContent>,
+      ];
+      const { rerender } = render(
+        <SelectTabs value="tab1">{children}</SelectTabs>
+      );
+
+      rerender(<SelectTabs value="tab2">{children}</SelectTabs>);
+
+      expect(screen.getByRole("button", { name: "Tab 2" })).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
+      expect(screen.getByRole("button", { name: "Tab 1" })).toHaveAttribute(
+        "aria-pressed",
+        "false"
+      );
     });
   });
 });

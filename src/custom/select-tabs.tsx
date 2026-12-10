@@ -39,6 +39,8 @@ export function SelectTabsContent({
   return (
     <Button
       key={value}
+      type="button"
+      aria-pressed={activeTab === value}
       className={activeTab === value ? variants.active : variants.default}
       variant="ghost"
       onClick={() => onChange(value)}
@@ -89,6 +91,12 @@ export default function SelectTabs({
   className,
 }: ISelectTabsProps) {
   const [activeTab, setActiveTab] = useState(value);
+  // Follow later changes of `value` from the parent.
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    setActiveTab(value);
+  }
   const onChange = useCallback(
     (newValue: string) => {
       if (disabled) return;
