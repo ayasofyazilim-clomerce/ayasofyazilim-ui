@@ -1,7 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import TanstackTable from "../custom/tanstack-table";
-import { DEFAULT_TANSTACK_TABLE_LABELS } from "../custom/tanstack-table/labels";
+import { ReactElement } from "react";
+import { TanstackTableDateFilter } from "../custom/tanstack-table/fields/tanstack-table-filter-date";
+import {
+  DEFAULT_TANSTACK_TABLE_LABELS,
+  TanstackTableLabelsProvider,
+} from "../custom/tanstack-table/labels";
 import { TanstackTableLabels } from "../custom/tanstack-table/types";
 import { tanstackTableCreateColumnsByRowData } from "../custom/tanstack-table/utils";
 
@@ -191,6 +196,70 @@ describe("TanstackTable labels", () => {
     renderTable({ data: [], rowCount: 0, labels: { noResults: undefined } });
     expect(
       screen.getByText(DEFAULT_TANSTACK_TABLE_LABELS.noResults)
+    ).toBeInTheDocument();
+  });
+});
+
+describe("TanstackTableDateFilter labels", () => {
+  beforeAll(() => {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    })) as unknown as typeof window.matchMedia;
+  });
+
+  async function openDateFilter(
+    wrap: (filter: ReactElement) => ReactElement,
+    labels?: TanstackTableLabels
+  ) {
+    const user = userEvent.setup();
+    render(
+      wrap(
+        <TanstackTableDateFilter
+          accessorKey="Created"
+          dateItem={{ label: "Created", startAccessorKey: "day" }}
+          params={new URLSearchParams()}
+          onFilter={noop}
+          onFilterMultiple={noop}
+          labels={labels}
+        />
+      )
+    );
+    await user.click(screen.getByRole("button", { name: /^Created/ }));
+  }
+
+  it("names its clean button in English by default", async () => {
+    await openDateFilter((filter) => filter);
+    expect(
+      await screen.findByRole("button", {
+        name: DEFAULT_TANSTACK_TABLE_LABELS.cleanFilter,
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("takes the table's labels", async () => {
+    await openDateFilter((filter) => (
+      <TanstackTableLabelsProvider value={turkish}>
+        {filter}
+      </TanstackTableLabelsProvider>
+    ));
+    expect(
+      await screen.findByRole("button", { name: turkish.cleanFilter })
+    ).toBeInTheDocument();
+  });
+
+  it("takes its own labels prop", async () => {
+    await openDateFilter((filter) => filter, {
+      cleanFilter: turkish.cleanFilter,
+    });
+    expect(
+      await screen.findByRole("button", { name: turkish.cleanFilter })
     ).toBeInTheDocument();
   });
 });
