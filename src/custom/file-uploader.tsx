@@ -139,6 +139,18 @@ export type FileUploaderTranslations = {
   "FileUploader.Uploading{0}"?: string;
   "FileUploader.{0}Uploaded"?: string;
   "FileUploader.FailedToUpload{0}"?: string;
+  /** The `{0}` of the upload toasts when one file is uploaded. */
+  "FileUploader.OneFile"?: string;
+  /** The `{0}` of the upload toasts when several files are uploaded; its own `{0}` is the count. */
+  "FileUploader.{0}Files"?: string;
+  /** The name of a file card's remove button; `{0}` is the file name. */
+  "FileUploader.Remove{0}"?: string;
+  /** Size units, from bytes up to terabytes. */
+  "FileUploader.Bytes"?: string;
+  "FileUploader.KB"?: string;
+  "FileUploader.MB"?: string;
+  "FileUploader.GB"?: string;
+  "FileUploader.TB"?: string;
 };
 
 const defaultTranslations: Required<FileUploaderTranslations> = {
@@ -157,7 +169,25 @@ const defaultTranslations: Required<FileUploaderTranslations> = {
   "FileUploader.Uploading{0}": "Uploading {0}...",
   "FileUploader.{0}Uploaded": "{0} uploaded",
   "FileUploader.FailedToUpload{0}": "Failed to upload {0}",
+  "FileUploader.OneFile": "1 file",
+  "FileUploader.{0}Files": "{0} files",
+  "FileUploader.Remove{0}": "Remove {0}",
+  "FileUploader.Bytes": "Bytes",
+  "FileUploader.KB": "KB",
+  "FileUploader.MB": "MB",
+  "FileUploader.GB": "GB",
+  "FileUploader.TB": "TB",
 };
+
+function sizeUnits(t: Required<FileUploaderTranslations>) {
+  return [
+    t["FileUploader.Bytes"],
+    t["FileUploader.KB"],
+    t["FileUploader.MB"],
+    t["FileUploader.GB"],
+    t["FileUploader.TB"],
+  ];
+}
 
 function tReplace(template: string, ...args: (string | number)[]): string {
   return args.reduce<string>(
@@ -249,7 +279,9 @@ export function FileUploader(props: BaseFileUploaderProps) {
         updatedFiles.length <= maxFileCount
       ) {
         const target =
-          updatedFiles.length > 0 ? `${updatedFiles.length} files` : `file`;
+          updatedFiles.length === 1
+            ? t["FileUploader.OneFile"]
+            : tReplace(t["FileUploader.{0}Files"], updatedFiles.length);
 
         toast.promise(onUpload(updatedFiles), {
           loading: tReplace(t["FileUploader.Uploading{0}"], target),
@@ -399,6 +431,7 @@ export function FileUploader(props: BaseFileUploaderProps) {
             progresses={progresses}
             onRemove={onRemove}
             disabled={disabled}
+            t={t}
           />
         </CollapsibleContent>
       ) : (
@@ -411,6 +444,7 @@ export function FileUploader(props: BaseFileUploaderProps) {
           fileCardRenderer={fileCardRenderer}
           progresses={progresses}
           onRemove={onRemove}
+          t={t}
         />
       )}
     </Collapsible>
@@ -426,6 +460,7 @@ function FileListSection({
   progresses,
   disabled,
   onRemove,
+  t,
 }: {
   files: DefaultFileWithPath[] | undefined;
   showFileList: boolean;
@@ -435,6 +470,7 @@ function FileListSection({
   progresses?: Record<string, number>;
   disabled?: boolean;
   onRemove: (index: number) => void;
+  t: Required<FileUploaderTranslations>;
 }) {
   return (
     <div
@@ -465,6 +501,7 @@ function FileListSection({
                     index,
                     disabled,
                     onRemove: () => onRemove(index),
+                    t,
                   })
                 ) : (
                   <FileCard
@@ -472,6 +509,7 @@ function FileListSection({
                     onRemove={() => onRemove(index)}
                     disabled={disabled}
                     progress={progresses?.[file.name]}
+                    t={t}
                   />
                 )}
               </React.Fragment>
@@ -493,6 +531,8 @@ export interface FileCardProps {
     container?: string;
     removeButton?: string;
   };
+  /** Labels for the remove button and the size units; English by default. */
+  t?: FileUploaderTranslations;
 }
 
 export function FileCard({
@@ -501,7 +541,9 @@ export function FileCard({
   onRemove,
   disabled,
   classNames,
+  t: userTranslations,
 }: Omit<FileCardProps, "index">) {
+  const t = { ...defaultTranslations, ...userTranslations };
   return (
     <div
       className={cn(
@@ -517,7 +559,7 @@ export function FileCard({
               {file.name}
             </p>
             <p className="text-muted-foreground text-xs">
-              {formatBytes(file.size)}
+              {formatBytes(file.size, { units: sizeUnits(t) })}
             </p>
           </div>
           {progress ? (
@@ -536,7 +578,9 @@ export function FileCard({
             onClick={onRemove}
           >
             <X className="size-4" aria-hidden="true" />
-            <span className="sr-only">Remove file</span>
+            <span className="sr-only">
+              {tReplace(t["FileUploader.Remove{0}"], file.name)}
+            </span>
           </Button>
         </div>
       )}
@@ -667,11 +711,11 @@ function DropzoneTrigger(props: DropzoneTriggerProps) {
                 ? tReplace(
                     t["FileUploader.YouCanUpload{0}files{1}each"],
                     maxFileCount === Infinity ? "multiple" : maxFileCount,
-                    formatBytes(maxSize)
+                    formatBytes(maxSize, { units: sizeUnits(t) })
                   )
                 : tReplace(
                     t["FileUploader.CanUploadSingle"],
-                    formatBytes(maxSize)
+                    formatBytes(maxSize, { units: sizeUnits(t) })
                   )}
             </p>
           </div>
