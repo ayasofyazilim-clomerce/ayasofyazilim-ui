@@ -1,15 +1,17 @@
 # App shell pieces from core-web: implementation plan
 
+**Status:** approved 2026-12-10, decisions in §9.
+
 > **For agentic workers:** implement task by task. Steps use checkbox (`- [ ]`) syntax; write the failing test first.
 
 **Goal:** on 2026-12-10 the owner decided to move pieces of core-web's app shell into this library. This plan moves
-the breadcrumb trail and the record-page sidebar, replaces core-web's language picker with `LanguageSwitcher`, and
-settles the user menu as a decision (§9, D2).
+the breadcrumb trail and the record-page sidebar into the library. It replaces core-web's searchable language list with
+a plain language submenu that stays in core-web's user menu (§9, D3). The user menu itself stays in core-web (§9, D2).
 
 **Architecture:** two waves.
 
 - **Wave 1** has no dependency on other work. It ships the breadcrumb trail as a pure function plus a small client
-  provider, and core-web switches to it and to `LanguageSwitcher`.
+  provider. core-web switches to it and rewrites its language picker as a radio submenu.
 - **Wave 2** waits for the in-flight `SidebarInset asChild` work. It ships `PageSidebar`, the record-page sidebar,
   rendered inside AppShell's content area with no second `<main>`.
 
@@ -46,15 +48,20 @@ thin permission adapter.
 
 ### core-web
 
-- [ ] These files are deleted: `components/app-shell/breadcrumb-trail.ts`, `components/app-shell/breadcrumbs.tsx` and
-  `components/app-shell/language-selector.tsx`.
+- [ ] These files are deleted: `components/app-shell/breadcrumb-trail.ts` and `components/app-shell/breadcrumbs.tsx`.
+  core-web keeps no compatibility shim at the old path. The 6 `BreadcrumbTitle` call sites import the library and use
+  `segment` and `title`.
 - [ ] `components/sidebar-template/index.tsx` shrinks from 255 lines to an adapter of about 45 lines. It filters by
   permission, sets test ids and keeps the `stp-0` padding hook. It no longer has `import * as Icons from "lucide-react"`.
 - [ ] The 11 SidebarTemplate users (listed in §8) and the 6 `BreadcrumbTitle` call sites behave as before, except for
   the visible changes listed in §7. Each SidebarTemplate page has exactly one `main` landmark and one scroller for its
   content.
-- [ ] The language picker is `LanguageSwitcher`. core-web maps its public-language DTO list to `{ code, label, flag }`.
-  Switching language keeps the path and the query string.
+- [ ] The language picker stays in the user dropdown. `components/app-shell/language-selector.tsx` shrinks from 98
+  lines to about 25: a `DropdownMenuSub` whose content is a `DropdownMenuRadioGroup`, with one radio item per language,
+  the current language checked and no search box. It does not use `LanguageSwitcher`.
+  - It can be operated by keyboard alone: open the menu, reach the submenu, pick a language.
+  - Switching language keeps the path and the query string.
+- [ ] The user menu stays in core-web and uses `APP_SHELL_SIDEBAR_NAME` instead of the string `"app-shell"`.
 - [ ] `menu.ts`, `nav.tsx`, `layout-requests.ts` and `app-frame.tsx` stay in core-web.
 
 ---
@@ -83,7 +90,10 @@ All paths are under `apps/web/src/components/` on core-web `main`.
   returns the folders above the active page, but only their ids, not a trail.
 - `LanguageSwitcher` (`src/custom/language-switcher.tsx:53-93`) is a Radix Select. It renders nothing when there are
   fewer than two languages (`:63`) and takes `languages`, `value`, `onValueChange`, `labels.trigger`, `disabled` and
-  `className`. It takes no data attributes.
+  `className`. It takes no data attributes. This plan checked it and does not use it (D3 = C).
+- `components/dropdown-menu` exports `DropdownMenuRadioGroup` (`:128`), `DropdownMenuRadioItem` (`:139`),
+  `DropdownMenuSub` (`:212`), `DropdownMenuSubTrigger` (`:218`) and `DropdownMenuSubContent` (`:242`). The language
+  submenu is built from these.
 - The sidebar primitives are in `src/components/sidebar.tsx`: `SidebarProvider` (`:92`) supports several named
   sidebars, `Sidebar` (`:287`) becomes a sheet on mobile (`:334-360`), and `SidebarInset` (`:492`) always renders
   `<main>`.
@@ -108,9 +118,12 @@ All paths are under `apps/web/src/components/` on core-web `main`.
 1. **No picker control works inside a dropdown menu from the keyboard.** Radix Menu prevents Tab inside menu content,
    and its arrow keys move only between menu items (`@radix-ui/react-menu` 2.2.1, `dist/index.mjs:342`). So a
    `SelectTrigger` placed in `DropdownMenuContent` cannot be reached by keyboard, and neither can `ThemeToggle`'s
-   ToggleGroup. **`LanguageSwitcher` therefore cannot stay inside the user dropdown.**
-2. **Radix Select already has typeahead.** Typing letters jumps to the matching option (`@radix-ui/react-select`
-   2.4.1, `dist/index.mjs:423` and `:535`).
+   ToggleGroup. That is why core-web keeps the picker as menu items (D3 = C) instead of putting `LanguageSwitcher` in
+   the dropdown.
+2. **Radix Menu has typeahead, as Radix Select does.** In open menu content, typing letters jumps to the matching item
+   (`@radix-ui/react-menu` 2.2.1, `dist/index.mjs:343`). Radix Select does the same (`@radix-ui/react-select` 2.4.1,
+   `dist/index.mjs:423` and `:535`). The language submenu gets this without extra code, and it stands in for the
+   search box.
 3. **`BreadcrumbTitle` call sites.**
    - core-web has 6: the role, user, application, edition and tenant layouts, plus `management/logs/audit/details/[id]`.
      The audit page names a segment that is not an id: `"details"`.
@@ -153,7 +166,7 @@ All paths are under `apps/web/src/components/` on core-web `main`.
                     L0 SidebarInset asChild ──► release ──► C0 core-web SidebarTemplate uses asChild
                                                                     │ (wave 2 starts when L0 and C0 are merged)
 wave 1 (now)                                                        ▼
-L1 feat(app-shell): breadcrumbs ──► R1 chore(release) ──► C1 core-web: breadcrumbs + LanguageSwitcher
+L1 feat(app-shell): breadcrumbs ──► R1 chore(release) ──► C1 core-web: breadcrumbs + language submenu
                                                                     │
 wave 2                                                              ▼
                                 L3 feat(app-shell): PageSidebar ──► R2 chore(release) ──► C2 core-web: PageSidebar adapter
@@ -264,7 +277,7 @@ export function useBreadcrumbs(): {
   setSegmentTitle: (title: BreadcrumbSegmentTitle) => void;
 };
 /** Rendered by a page or layout (a Server Component too); renders nothing. */
-export function BreadcrumbTitle(props: BreadcrumbSegmentTitle): null; // D5, option A
+export function BreadcrumbTitle(props: BreadcrumbSegmentTitle): null; // D5 = A
 ```
 
 **Behaviour, ported:**
@@ -292,7 +305,7 @@ export function BreadcrumbTitle(props: BreadcrumbSegmentTitle): null; // D5, opt
 - [ ] **Step 4:** run the tests. Expected: PASS.
 - [ ] **Step 5:** run `pnpm exports`, then commit `feat(app-shell): add BreadcrumbsProvider and BreadcrumbTitle`.
 
-**Task L1.3: the shell's sidebar name (only if D2 = A)**
+**Task L1.3: the shell's sidebar name (D2 = A)**
 
 - [ ] **Step 1:** add a failing test to `src/test/app-shell-render.test.tsx`. Assert that `APP_SHELL_SIDEBAR_NAME` is
   `"app-shell"` and that a `useSidebar(APP_SHELL_SIDEBAR_NAME)` consumer inside `userMenu` sees the shell's state.
@@ -313,8 +326,7 @@ export function BreadcrumbTitle(props: BreadcrumbSegmentTitle): null; // D5, opt
     - expecting titles to be forgotten when the page unmounts.
 - [ ] Link the page from `docs/components/app-shell.md`, in the `breadcrumbs` prop row and in "Also exported", and
   from `README.md`.
-- [ ] In `app-shell.md`, add `pathOf` to "Also exported" and, if D2 = A, `APP_SHELL_SIDEBAR_NAME` to the `userMenu`
-  row.
+- [ ] In `app-shell.md`, add `pathOf` to "Also exported" and `APP_SHELL_SIDEBAR_NAME` to the `userMenu` row.
 - [ ] Add `## Unreleased` → **Added** lines to `CHANGELOG.md`.
 - [ ] Run the library checks. Expected: green.
 - [ ] Open the PR. The examples use generic data only.
@@ -324,46 +336,54 @@ export function BreadcrumbTitle(props: BreadcrumbSegmentTitle): null; // D5, opt
 The changes are additive, so this is the next patch, unless `## Unreleased` already holds a breaking change. After the
 merge, an owner pushes the tag `ui-v<version>`. Wait until the package is published before C1.
 
-#### C1 core-web: `refactor(app-shell): use the library breadcrumbs and language switcher`
+#### C1 core-web: `refactor(app-shell): use the library breadcrumbs and a language submenu`
 
 Work in a fresh core-web worktree from `origin/main`.
 
 - [ ] **Step 0: re-check the counts.** This plan's counts come partly from a local core-web checkout that was behind
-  `origin/main`. On `origin/main`, re-grep for `BreadcrumbTitle`, `components/app-shell/breadcrumbs`,
-  `language-selector` and the importers of `Languages`. Check the in-flight core-web PR's file list: if it also edits
-  the five record layouts, land C1 after it or agree the merge order with that session.
+  `origin/main`. On `origin/main`, re-grep for `BreadcrumbTitle`, `components/app-shell/breadcrumbs` and the e2e tests
+  that use the language selector. Check the in-flight core-web PR's file list: if it also edits the five record
+  layouts, land C1 after it or agree the merge order with that session.
+- [ ] **Step 0b: give notice downstream.** Before C1 merges, tell the fedmaritime-web maintainers that the old
+  breadcrumbs path is going away with no shim (see §7).
 
 **Files:**
 
 - Modify: `apps/web/package.json`, `packages/ui/package.json` (both set to the R1 version) and `pnpm-lock.yaml`.
-- Modify: `apps/web/src/components/app-shell/app-frame.tsx`.
-  - Use the library `BreadcrumbsProvider`, with:
-    - `rootPath={`/${lang}`}`, where `lang` comes from `useParams`;
-    - `segmentLabels` from `{ ...t.Default, ...t.AbpUiNavigation }`, memoised;
-    - a stable `itemPath = (item) => item.href ?? `/${lang}/${item.id}``. Folder keys in `menu.ts` are paths, and that
-      is core-web's own convention;
-    - `labels={{ home: t.AbpUiNavigation.Home }}`.
-  - `userMenu` becomes a fragment: a `div` with `group-data-[collapsible=icon]:hidden` holding
-    `<LanguageSwitcher className="w-full" …>` (D3, option A), followed by `<UserMenu>`.
-  - `onValueChange` pushes `/${code}/${rest of the path}${query}`, the same as the old selector.
-  - Each language maps to `{ code: cultureName, label: displayName, flag: <span>{CODE}</span> }`. Skip entries without
-    a `cultureName`.
-- Modify: `apps/web/src/components/app-shell/user-menu.tsx`.
-  - Drop `LanguageSelector` and the `languages` prop.
-  - Use `APP_SHELL_SIDEBAR_NAME` (D2 = A).
-- Move the `Languages` type from `language-selector.tsx` into `app-frame.tsx`, and update its importers. The main
-  layout passes `languages`.
-- Delete: `components/app-shell/breadcrumb-trail.ts`, `components/app-shell/breadcrumbs.tsx` and
-  `components/app-shell/language-selector.tsx`. Port any core-web tests of them into L1's cases first.
-- Modify the 6 `BreadcrumbTitle` call sites, changing the import and the props (D5): the role, user, application,
-  edition and tenant layouts under `app/[lang]/(main)/(core)/management/…/[id]/layout.tsx`, and
-  `management/logs/audit/details/[id]/page.tsx`.
-- Grep the e2e tests for the old language selector's markup and update them.
+- Modify: `apps/web/src/components/app-shell/app-frame.tsx`. Use the library `BreadcrumbsProvider`, with:
+  - `rootPath={`/${lang}`}`, where `lang` comes from `useParams`;
+  - `segmentLabels` from `{ ...t.Default, ...t.AbpUiNavigation }`, memoised;
+  - a stable `itemPath = (item) => item.href ?? `/${lang}/${item.id}``. Folder keys in `menu.ts` are paths, and that is
+    core-web's own convention;
+  - `labels={{ home: t.AbpUiNavigation.Home }}`.
+
+  Nothing else changes here: `userMenu` is still `<UserMenu languages={languages} user={user} />`.
+- Rewrite `apps/web/src/components/app-shell/language-selector.tsx` in place (D3 = C), from 98 lines to about 25.
+  - It keeps the `LanguageSelector` name, its `languagesList` prop and the `Languages` type, so the imports in
+    `user-menu.tsx`, `app-frame.tsx` and the main layout do not change.
+  - The `DropdownMenuSubTrigger` keeps today's look: the current culture code, then
+    `t.AbpUiNavigation.ChangeLocale`.
+  - The `DropdownMenuSubContent` holds a
+    `DropdownMenuRadioGroup value={lang} onValueChange={(code) => router.push(…)}`. It pushes
+    `/${code}/${rest of the path}${query}`, the same URL the old selector built.
+  - Each language with a `cultureName` gets one `DropdownMenuRadioItem value={cultureName}`, labelled with its
+    `displayName` and carrying `data-testid={`language-${cultureName}`}`.
+  - The cmdk `Command*` imports, the `filterLanguages` function and the `Select.Placeholder` and `Select.ResultLabel`
+    texts go. Remove those text keys only if nothing else uses them.
+- Modify: `apps/web/src/components/app-shell/user-menu.tsx`. Replace `const SIDEBAR = "app-shell"` with
+  `APP_SHELL_SIDEBAR_NAME` from the library (D2 = A).
+- Delete: `components/app-shell/breadcrumb-trail.ts` and `components/app-shell/breadcrumbs.tsx`, with no shim
+  (D5 = A). Port any core-web tests of them into L1's cases first.
+- Modify the 6 `BreadcrumbTitle` call sites. Each changes its import to
+  `@ayasofyazilim-clomerce/ui/custom/app-shell/breadcrumbs` and its props from `replacements={{ find: x, title: y }}`
+  to `segment={x} title={y}`. The files are the role, user, application, edition and tenant layouts under
+  `app/[lang]/(main)/(core)/management/…/[id]/layout.tsx`, and `management/logs/audit/details/[id]/page.tsx`.
+- Update the e2e tests that typed into the old search box: they now pick a radio item by its `data-testid`.
 
 **Steps:**
 
-- [ ] Run `pnpm --filter web run init`, `pnpm lint` (the `data-testid` rule; if it asks for a test id on the switcher,
-  put it on the wrapping `div`), `pnpm test`, `pnpm type-check` and `pnpm build`.
+- [ ] Run `pnpm --filter web run init`, `pnpm lint` (the `data-testid` rule), `pnpm test`, `pnpm type-check` and
+  `pnpm build`.
 - [ ] Do the browser checks in §8 (breadcrumbs, language).
 - [ ] Open the PR with screenshots: en and tr, light and dark, desktop and phone.
 
@@ -543,10 +563,12 @@ Versions are the installed ones, taken from `pnpm-lock.yaml`. Paths under `node_
 |---|---|---|---|
 | `next` (peer) | 16.4.6 (`pnpm-lock.yaml:6425`) | `usePathname` in the provider and in `PageSidebar`; `next/link` for crumbs and items | https://nextjs.org/docs/app/api-reference/functions/use-pathname |
 | `@radix-ui/react-slot` | 1.5.0 (`pnpm-lock.yaml:2569`) | `SidebarInset asChild` (in-flight) renders the inset as our `<div>` | `src/components/sidebar.tsx:4`; in-flight diff to `SidebarInset` |
-| `@radix-ui/react-select` | 2.4.1 (`pnpm-lock.yaml:2530`) | `LanguageSwitcher`; typeahead stands in for the search box | `node_modules/@radix-ui/react-select/dist/index.mjs:423,535` |
-| `@radix-ui/react-menu` | 2.2.1 (`pnpm-lock.yaml:2348`) | A constraint: Tab is prevented in menu content, so no picker inside the user dropdown | `node_modules/@radix-ui/react-menu/dist/index.mjs:342` |
-| `cmdk` | 1.1.1 (`pnpm-lock.yaml:4150`) | Only if D3 = B: the search would come from `Combobox` and `components/command`, not new code | `src/custom/combobox.tsx` |
+| `@radix-ui/react-dropdown-menu` | 2.2.1 (`pnpm-lock.yaml:2260`) | core-web's language submenu: radio group and radio items, through the library's `components/dropdown-menu` | `src/components/dropdown-menu.tsx:128,139,212,218,242` |
+| `@radix-ui/react-menu` | 2.2.1 (`pnpm-lock.yaml:2348`) | Under the dropdown. Typeahead in menu content stands in for the search box (`:343`). Tab is prevented in menu content (`:342`), which is why no Select goes in the dropdown. | `node_modules/@radix-ui/react-menu/dist/index.mjs:342,343` |
 | `next-themes` (peer) | 0.4.6 (`pnpm-lock.yaml:6419`) | Stays in core-web's user menu (D2) | `src/custom/theme-toggle.tsx:5` uses it already |
+
+Checked and not used: `@radix-ui/react-select` 2.4.1 (through `LanguageSwitcher`; D3 = C) and `cmdk` 1.1.1 (through
+`Combobox`; no search, since D3 ≠ B).
 
 The library's own code reused:
 
@@ -556,38 +578,41 @@ The library's own code reused:
 - `AppShellBreadcrumb` and `AppShellNavItem` (`types.ts:4-34`, `:73`);
 - AppShell's crumb rendering (`index.tsx:787-827`);
 - the sidebar primitives (`sidebar.tsx:92`, `:287`, `:427`, `:459`, `:492`);
-- `LanguageSwitcher` (`language-switcher.tsx:53-93`).
+- the dropdown-menu parts named above, in core-web's language submenu.
 
 ---
 
 ## 5. Custom code
 
-Each piece needs approval. The sizes are estimates for the recommended options.
+Each piece needs approval. The sizes are estimates for the options chosen on 2026-12-10.
 
 | # | Piece | Size | Options checked, and why none fits |
 |---|---|---|---|
 | 1 | `custom/app-shell/breadcrumb-trail.ts` | ~90 lines | AppShell draws crumbs but takes them ready-made. `foldersAbove` returns folder ids, not a trail. `matchActiveHref` and `walkNav` are used, not copied. No installed package builds a trail from a nav tree. npm packages were not surveyed; a dependency would have to know `AppShellNavGroup`, which none can. Ported from core-web's 137 lines, minus its own matching and path helpers. |
 | 2 | `custom/app-shell/breadcrumbs.tsx` | ~85 lines | Nothing in the library lets a page name its own segment (`BreadcrumbTitle`). The `breadcrumbs` prop on AppShell is a static array. Ported from core-web's 128 lines, without the i18n and locale imports and without the dead argument. |
 | 3 | `custom/app-shell/page-sidebar.tsx` | ~150 lines | `SectionLayout` is a bar of buttons with no sheet, collapse or rail. `TabLayout` is link tabs with its own active rule and no sheet. `AppShell` is the app-level frame with a header and ⌘K, and cannot be nested. The sidebar primitives are what this component composes. What it adds is the problem core-web hit twice: a collapsible section sidebar nested in the shell's content area, with one `main` landmark, a single content scroller (#1543), triggers pinned to the inset, a mobile sheet that closes on select, and the active item from `matchActiveHref`. It replaces core-web's 255 lines. |
-| 4 | `APP_SHELL_SIDEBAR_NAME` export | ~3 lines | Only if D2 = A. It types a name that is documented today only as a string. |
+| 4 | `APP_SHELL_SIDEBAR_NAME` export | ~3 lines | D2 = A. It types a name that is documented today only as a string. |
 | 5 | `pathOf` export | 1 line | It saves a copy in item 1. |
 | 6 | `custom/app-shell/item-icon.tsx` | ~15 lines, moved | AppShell's private `ItemIcon` and `hasContent`, moved so `PageSidebar` can share them without copying them or importing all of AppShell. |
 
 - **Tests:** about 480 lines (trail ~150, provider ~110, PageSidebar ~200, render additions ~20).
 - **Docs:** about 220 lines (two new pages plus edits).
-- **New library source, recommended options:** about 330 lines. Options that would add more:
-  - D2 = C: +110 source, +90 tests, +60 docs;
-  - D3 = B: +60 source, +60 tests, +15 docs.
+- **New library source:** about 330 lines, plus about 15 lines moved (item 6).
 
 **core-web:**
 
-- The adapter is about 45 lines and replaces 255.
-- `app-frame.tsx` grows by about 30 lines.
-- Deleted: 363 lines (137 + 128 + 98).
-- Edited: 6 icon call sites and 6 `BreadcrumbTitle` call sites.
-- Net: about −540 lines.
+| Change | Lines |
+|---|---|
+| `sidebar-template/index.tsx`: a ~45-line adapter in place of 255 | −210 |
+| `language-selector.tsx`: a ~25-line radio submenu in place of 98 (D3 = C) | −73 |
+| Deleted `breadcrumb-trail.ts` (137) and `breadcrumbs.tsx` (128), no shim (D5 = A) | −265 |
+| `app-frame.tsx`: library provider configuration | +15 |
+| `user-menu.tsx`: the library constant in place of the string | ~0 |
+| 6 icon call sites, 6 `BreadcrumbTitle` call sites, two new text keys per language | about ±0 |
+| **Net** | **about −530** |
 
-The language picker (D3 = A) and the user menu (D2 = A or B) add no new component.
+core-web's language submenu is about 25 lines composed from library primitives. It is plain composition, so it stays
+in core-web and needs no library approval. The user menu (D2 = A) adds no new component.
 
 ---
 
@@ -597,7 +622,7 @@ The language picker (D3 = A) and the user menu (D2 = A or B) add no new componen
 
 | PR | Create | Modify |
 |---|---|---|
-| L1 | `src/custom/app-shell/breadcrumb-trail.ts`, `src/custom/app-shell/breadcrumbs.tsx`, `src/test/app-shell-breadcrumb-trail.test.ts`, `src/test/app-shell-breadcrumbs.test.tsx`, `docs/components/breadcrumbs.md` | `src/custom/app-shell/match-active-href.ts` (export `pathOf`), `src/custom/app-shell/index.tsx` (D2 = A), `src/test/app-shell-render.test.tsx` (D2 = A), `docs/components/app-shell.md`, `README.md`, `package.json` (exports), `CHANGELOG.md` (Unreleased) |
+| L1 | `src/custom/app-shell/breadcrumb-trail.ts`, `src/custom/app-shell/breadcrumbs.tsx`, `src/test/app-shell-breadcrumb-trail.test.ts`, `src/test/app-shell-breadcrumbs.test.tsx`, `docs/components/breadcrumbs.md` | `src/custom/app-shell/match-active-href.ts` (export `pathOf`), `src/custom/app-shell/index.tsx` (`APP_SHELL_SIDEBAR_NAME`), `src/test/app-shell-render.test.tsx`, `docs/components/app-shell.md`, `README.md`, `package.json` (exports), `CHANGELOG.md` (Unreleased) |
 | R1 | none | `package.json` (version), `CHANGELOG.md` |
 | L3 | `src/custom/app-shell/page-sidebar.tsx`, `src/custom/app-shell/item-icon.tsx` (moved out of `index.tsx`), `src/test/page-sidebar.test.tsx`, `docs/components/page-sidebar.md` | `src/custom/app-shell/index.tsx` (import `ItemIcon`), `src/test/app-shell-render.test.tsx`, `docs/components/app-shell.md`, `README.md`, `package.json` (exports), `CHANGELOG.md` (Unreleased) |
 | R2 | none | `package.json` (version), `CHANGELOG.md` |
@@ -609,8 +634,12 @@ All paths are under `apps/web/src/` except the pins and the lockfile, which are 
 **C1:**
 
 - Modify: `apps/web/package.json`, `packages/ui/package.json` and `pnpm-lock.yaml` (the pins).
-- Modify: `components/app-shell/app-frame.tsx` and `components/app-shell/user-menu.tsx`.
-- Modify: the main layout, for the `Languages` type import.
+- Modify: `components/app-shell/app-frame.tsx` (the breadcrumbs provider) and `components/app-shell/user-menu.tsx`
+  (the sidebar-name constant).
+- Rewrite in place: `components/app-shell/language-selector.tsx` (the radio submenu).
+- Modify, only if no other file uses them: `language-data/core/Default/resources/*.json`, to remove
+  `Select.Placeholder` and `Select.ResultLabel`.
+- Modify: the e2e tests that used the old search box.
 - Modify the 6 `BreadcrumbTitle` call sites:
   - `app/[lang]/(main)/(core)/management/identity/roles/[roleId]/layout.tsx`;
   - `…/identity/users/[userId]/layout.tsx`;
@@ -618,8 +647,8 @@ All paths are under `apps/web/src/` except the pins and the lockfile, which are 
   - `…/saas/editions/[editionId]/layout.tsx`;
   - `…/saas/tenants/[tenantId]/layout.tsx`;
   - `…/logs/audit/details/[id]/page.tsx`.
-- Delete: `components/app-shell/breadcrumb-trail.ts`, `components/app-shell/breadcrumbs.tsx` and
-  `components/app-shell/language-selector.tsx`.
+- Delete: `components/app-shell/breadcrumb-trail.ts` and `components/app-shell/breadcrumbs.tsx`. No shim is left at
+  the old path.
 
 **C2:**
 
@@ -632,25 +661,23 @@ All paths are under `apps/web/src/` except the pins and the lockfile, which are 
 
 ### fedmaritime-web
 
-No changes in this plan (see §7).
+No changes in this plan. Its next core merge has to edit its own call sites (see §7).
 
 ---
 
 ## 7. Risks
 
 - **Rollback.**
-  - The library changes are additive: new modules, two new exports, no changed prop. Reverting C1 or C2 in core-web
-    restores the deleted files, and the raised pin can stay.
+  - The library changes are additive: new modules and exports, no changed prop. Reverting C1 or C2 in core-web
+    restores the old files, and the raised pin can stay.
   - L3 builds on `asChild`. If the in-flight work is reverted, revert L3 with it.
-- **Language picker: visible changes.**
-  - **The search box goes.** Radix Select's typeahead stands in for it: typing letters jumps to the language. With the
-    handful of languages a tenant usually enables, that is enough. Count the languages the dev backend's public list
-    returns before deciding.
-  - **The picker moves.** It cannot be `LanguageSwitcher` and stay in the user dropdown (§2, finding 1). With D3 = A
-    it moves to the sidebar footer above the user button, and in the icon rail it is hidden until the sidebar is
-    expanded. Users who look in the user menu won't find it there. If keeping its place matters more than using the
-    library component, D3 = C keeps it in the menu.
-  - **Tests.** e2e tests that open the old selector must be updated in C1.
+- **Language picker: one visible change.**
+  - The picker stays where it is, in the user dropdown's language submenu, but the search box goes.
+  - The list becomes radio items, with a check on the current language. Radix Menu's typeahead stands in for the
+    search: typing letters jumps to the matching language (§2, finding 2).
+  - With the handful of languages a tenant usually enables, that is enough. A long list means a taller submenu to
+    scroll, so count the languages the dev backend's public list returns before C1.
+  - e2e tests that typed into the old search box must be updated in C1.
 - **Other visible changes.**
   - The page sidebar's surface uses the `--background` token: near-black in dark mode instead of `#000`, and it now
     follows the theme configurator.
@@ -659,12 +686,17 @@ No changes in this plan (see §7).
   - Section-sidebar texts (sheet title, rail) get core-web translations instead of the primitive's English.
 - **fedmaritime-web waits on R2 and a core-web merge.**
   - It is pinned at 0.5.0, so the same bump also brings 0.6.0's changes (the theme tokens).
-  - **Breadcrumbs.** Its own pages hold about 10 `BreadcrumbTitle` call sites that import
-    `@/components/app-shell/breadcrumbs`, which C1 deletes. With D5 = A, its merge PR rewrites them mechanically, from
-    `replacements={{ find: x, title: y }}` to `segment={x} title={y}` with the new import. With D5 = C, core-web keeps a
-    shim and fedmaritime-web merges without edits.
-  - **Sidebar.** Its own SidebarTemplate page keeps working through the adapter path. Its icon names become elements.
   - The merge is fedmaritime-web's work and is not planned here.
+- **fedmaritime-web's call sites need edits at its next core merge (D5 = A, no shim).**
+  - Its own pages hold about 10 `BreadcrumbTitle` call sites that import `@/components/app-shell/breadcrumbs`. C1
+    deletes that file and keeps no shim, so after the merge those pages fail `type-check` and `build` until they are
+    edited.
+  - The edit is mechanical: change the import to `@ayasofyazilim-clomerce/ui/custom/app-shell/breadcrumbs`, and change
+    `replacements={{ find: x, title: y }}` to `segment={x} title={y}`.
+  - After C2 its own SidebarTemplate page keeps working through the adapter path, but its icon names must become
+    elements (`icon: <IdCard />`).
+  - The merge PR also gets core-web's own edits to the `(core)` pages, which merge cleanly.
+  - Mitigation: C1's step 0b notice, and the edit pattern above, which goes in C1's PR description.
 - **Clash with the in-flight `SidebarInset` work.**
   - That session edits core-web's SidebarTemplate and the library's `sidebar.tsx`, `app-shell.md` and `CHANGELOG.md`.
   - L3 and C2 start only after both of its PRs merge, and they re-read and diff core-web's file then.
@@ -762,51 +794,76 @@ On each page:
 - [ ] **Language.** The crumbs follow en and tr.
 - [ ] **Phone.** Only the last crumb shows.
 
-**Language** (C1):
+**Language submenu** (C1). Run the keyboard check once starting in en and once starting in tr:
 
-- [ ] Switching en → tr keeps the path and the query string, `?returnTo=` included.
-- [ ] Tab reaches the trigger, and typing "T" in the open list jumps to Türkçe.
-- [ ] With one language enabled, the switcher is gone.
-- [ ] In the icon rail it is hidden; in the phone sheet it shows.
+- [ ] **Keyboard only.**
+  - Tab to the user button in the sidebar footer, and press Enter or Space: the user menu opens.
+  - Use the arrow keys to reach the language entry. Right arrow (or Enter) opens the submenu, with focus on a language.
+  - Use the arrow keys to reach the other language, and press Enter. The page reloads in that language at the same path
+    and query string, `?returnTo=` included.
+  - Escape closes the submenu, then the menu.
+- [ ] **Typeahead.** In the open submenu, typing the first letters of a language moves focus to it.
+- [ ] **Current language.** The current language is checked, and the trigger shows its code, in light and dark.
+- [ ] **Mouse and touch.** The same works on desktop and on the phone. On the phone the menu opens below the button.
+- [ ] **Icon rail.** With the sidebar collapsed, the avatar button opens the same menu, with the submenu in it.
+- [ ] **Test ids.** Every language item has its `data-testid`, and the updated e2e tests pass.
 
 ---
 
 ## 9. Decisions
 
-The recommended option is first in each table. Line counts are new or changed lines, not counting deletions.
+The recommended option is first in each table. Line counts are new or changed lines, not counting deletions. The options
+chosen on 2026-12-10 are marked **Chosen 2026-12-10**; the other options are kept for the record.
+
+| Decision | Chosen 2026-12-10 |
+|---|---|
+| D1 | A: one PR per piece, two releases |
+| D2 | A: the user menu stays in core-web; the library exports `APP_SHELL_SIDEBAR_NAME` |
+| D3 | C: a radio submenu in core-web's user dropdown; `LanguageSwitcher` is not used |
+| D4 | A for D4a, D4b, D4c and D4d |
+| D5 | A, with no compatibility shim in core-web |
 
 ### D1. How to split the library PRs
 
+**Chosen 2026-12-10: A.**
+
 | Option | What | Cost |
 |---|---|---|
-| **A. One PR per piece, two releases (recommended)** | L1 holds breadcrumbs (and the sidebar-name export); L3 holds PageSidebar. Breadcrumbs ship now; PageSidebar waits for the in-flight work. | Same code. Two release PRs (~20 lines each) and two core-web pin bumps. Reviews of ~550 and ~460 lines. |
+| **A. One PR per piece, two releases (recommended; Chosen 2026-12-10)** | L1 holds breadcrumbs (and the sidebar-name export); L3 holds PageSidebar. Breadcrumbs ship now; PageSidebar waits for the in-flight work. | Same code. Two release PRs (~20 lines each) and two core-web pin bumps. Reviews of ~550 and ~460 lines. |
 | B. Breadcrumbs and user menu in one PR, then PageSidebar | The pairing the brief suggests | Only differs from A if D2 = C: that PR grows by ~260 lines. |
 | C. One PR and one release after the in-flight work | Fewest releases | Breadcrumbs wait on another session's two PRs. One review of ~1,000 lines. |
 
 ### D2. The user menu
 
+**Chosen 2026-12-10: A.**
+
 | Option | What | Cost |
 |---|---|---|
-| **A. Keep it in core-web, and export the shell's sidebar name (recommended)** | Without the language picker, it is an avatar button and a dropdown of the app's own routes, theme choice and sign-out. That is plain composition, which the library rule keeps in the app. The only shell knowledge it needs is AppShell's sidebar name, which core-web hard-codes as `"app-shell"`. Export `APP_SHELL_SIDEBAR_NAME`. | Library ~3 lines, ~10 test lines, ~3 doc lines. core-web ~2 lines. |
+| **A. Keep it in core-web, and export the shell's sidebar name (recommended; Chosen 2026-12-10)** | It is an avatar button and a dropdown of the app's own routes, language and theme choice, and sign-out. That is plain composition, which the library rule keeps in the app. The only shell knowledge it needs is AppShell's sidebar name, which core-web hard-codes as `"app-shell"`. Export `APP_SHELL_SIDEBAR_NAME`. | Library ~3 lines, ~10 test lines, ~3 doc lines. core-web ~2 lines. |
 | B. Keep it in core-web, with no library change | Drop the move outright; the name stays a documented string. | 0 lines |
 | C. Move it as `AppShellUserMenu` | `user: { name, description?, avatarUrl? }`, a slot for the menu entries, `labels`. Almost all of its body would be slots, the "too plain" case. Its theme choice would also need a menu-item version of `ThemeToggle` (finding 1). | Library ~110 source, ~90 tests, ~60 docs. core-web −150 + ~30. |
 
 ### D3. The language picker
+
+**Chosen 2026-12-10: C.** The picker stays in the user dropdown as `DropdownMenuSub` + `DropdownMenuRadioGroup` in
+core-web. Nothing moves to the sidebar footer, and `LanguageSwitcher` is not used.
 
 | Option | What | Cost |
 |---|---|---|
 | **A. `LanguageSwitcher` as it is, in the sidebar footer above the user button (recommended)** | Follows the owner's call: one language component, typeahead instead of search. It must leave the dropdown (finding 1). The footer keeps it close to where it was, has room, and shows inside the phone sheet; it is hidden in the icon rail. | Library 0. core-web ~+25 / −98. |
 | A2. The same, in AppShell's `headerActions` | Always visible, including in the rail. | The same as A. On phones the header gets crowded, and `LanguageSwitcher` has no compact mode. |
 | B. Add an optional search to `LanguageSwitcher` first | Keeps search. | Library ~60 source, ~60 tests, ~15 docs. It duplicates `Combobox` (cmdk), which already is the searchable picker, while Select's typeahead covers short lists. Not recommended. If search is required, use `Combobox` in core-web instead (~30 lines, no library change). |
-| C. Keep it in the user menu as `DropdownMenuSub` + `DropdownMenuRadioGroup` in core-web | Not `LanguageSwitcher`. Stays where users know it, keyboard-accessible, shows the current choice, no search. | Library 0. core-web ~25 lines in place of 98. |
+| **C. Keep it in the user menu as `DropdownMenuSub` + `DropdownMenuRadioGroup` in core-web (Chosen 2026-12-10)** | Not `LanguageSwitcher`. Stays where users know it, keyboard-accessible, shows the current choice, no search. | Library 0. core-web ~25 lines in place of 98. |
 
 ### D4. SidebarTemplate in the library
+
+**Chosen 2026-12-10: A for D4a, D4b, D4c and D4d.**
 
 **D4a. Name and module**
 
 | Option | What | Cost |
 |---|---|---|
-| **A. `PageSidebar` at `custom/app-shell/page-sidebar` (recommended)** | Says what it is: a page's own sidebar inside the shell. It lives next to the shell whose `main` it relies on. | ~150 lines |
+| **A. `PageSidebar` at `custom/app-shell/page-sidebar` (recommended; Chosen 2026-12-10)** | Says what it is: a page's own sidebar inside the shell. It lives next to the shell whose `main` it relies on. | ~150 lines |
 | B. `SectionSidebar` at `custom/section-sidebar` | Reads as unrelated to the shell, although it is built to nest in the shell's content area. | Same |
 | C. Keep the name `SidebarTemplate` | "Template" says nothing about its use. | Same |
 
@@ -814,28 +871,31 @@ The recommended option is first in each table. Line counts are new or changed li
 
 | Option | What | Cost |
 |---|---|---|
-| **A. Inside AppShell's content area, as the page's child (recommended)** | Pages and layouts render it as today. Its inset is `SidebarInset asChild` with a `<div>`, and its content area is a `<div>`, so the shell's content area stays the one `main`. | 0 lines beyond D4a |
+| **A. Inside AppShell's content area, as the page's child (recommended; Chosen 2026-12-10)** | Pages and layouts render it as today. Its inset is `SidebarInset asChild` with a `<div>`, and its content area is a `<div>`, so the shell's content area stays the one `main`. | 0 lines beyond D4a |
 | B. A new AppShell slot (`pageSidebar`) beside `main` | Server layouts can't hand an element up to the shell without a portal or context. It also touches the frame #1543 fixed. | AppShell ~+40 lines, plus a portal and context, plus tests. Rejected. |
 
 **D4c. The item API**
 
 | Option | What | Cost |
 |---|---|---|
-| **A. A flat `PageSidebarItem` (recommended)** | `{ id, label, icon?: ReactNode, href? \| onSelect?, isActive?, dataAttributes? }`, shaped like `AppShellNavAction`. No sub-items and no bare `ReactNode` items, because nobody uses them (finding 4). | ~150 lines |
+| **A. A flat `PageSidebarItem` (recommended; Chosen 2026-12-10)** | `{ id, label, icon?: ReactNode, href? \| onSelect?, isActive?, dataAttributes? }`, shaped like `AppShellNavAction`. No sub-items and no bare `ReactNode` items, because nobody uses them (finding 4). | ~150 lines |
 | B. Port `NavItem` as it is | Keeps `childrens`, `ReactNode` items and the `action` union. | ~200 lines, carrying unused paths |
 
 **D4d. The core-web side**
 
 | Option | What | Cost |
 |---|---|---|
-| **A. Keep `@/components/sidebar-template` as a ~45-line adapter (recommended)** | Permission filter, id → `data-testid`, the `stp-0` padding hook, translated labels. Call sites pass icon elements. The import path stays, so fedmaritime-web's merge keeps working apart from icon names. Every lucide icon leaves the client bundle. | core-web ~45 lines + 6 icon call sites |
+| **A. Keep `@/components/sidebar-template` as a ~45-line adapter (recommended; Chosen 2026-12-10)** | Permission filter, id → `data-testid`, the `stp-0` padding hook, translated labels. Call sites pass icon elements. The import path stays, so fedmaritime-web's merge keeps working apart from icon names. Every lucide icon leaves the client bundle. | core-web ~45 lines + 6 icon call sites |
 | B. An adapter that still takes icon names | No call-site edits. | Keeps `import * as Icons` in a client module, so every icon stays in the bundle (finding 6). |
 | C. No adapter: call sites use `PageSidebar` and filter on the server | Removes the ABP dependency from the client. | 11 files rewritten, and the server layouts need the granted policies, which they don't fetch today. |
 
 ### D5. `BreadcrumbTitle`'s API
 
+**Chosen 2026-12-10: A, with no shim.** core-web edits its 6 call sites and keeps no compatibility shim.
+fedmaritime-web edits its ~10 call sites at its next core merge (§7).
+
 | Option | What | Cost |
 |---|---|---|
-| **A. `<BreadcrumbTitle segment={id} title={name} href={…} />` (recommended)** | One segment per element, every call site's case. Primitive props keep the effect's dependencies stable. Readable in a public API. | Library ~15 lines. core-web: 6 call sites, ~1 line each. fedmaritime-web: ~10 mechanical edits at its merge. |
+| **A. `<BreadcrumbTitle segment={id} title={name} href={…} />` (recommended; Chosen 2026-12-10, no shim)** | One segment per element, every call site's case. Primitive props keep the effect's dependencies stable. Readable in a public API. | Library ~15 lines. core-web: 6 call sites, ~1 line each. fedmaritime-web: ~10 mechanical edits at its merge. |
 | B. Keep `replacements={{ find, title, href? } \| [...]}` | Drop-in: only the import changes. Arrays and `href` are carried although nobody uses them. An object prop re-runs the effect on every client re-render (harmless, since unchanged titles don't re-render). | Library ~20 lines. core-web: 6 import edits. fedmaritime-web: 0, if core-web keeps a one-line re-export at the old path. |
 | C. A, plus a temporary core-web shim at `@/components/app-shell/breadcrumbs` that maps `replacements` | The library API from A; downstream merges without edits. Remove the shim once fedmaritime-web has moved. | A + ~12 lines in core-web |
