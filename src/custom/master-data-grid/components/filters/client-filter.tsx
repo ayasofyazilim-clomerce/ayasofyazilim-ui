@@ -329,6 +329,7 @@ export function ClientFilterContent<TData>({
                 size="icon"
                 onClick={() => removeFilter(row.id)}
                 className="shrink-0"
+                aria-label={getTranslations("filter.removeFilter", t)}
               >
                 <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </Button>
