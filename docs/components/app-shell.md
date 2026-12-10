@@ -244,7 +244,7 @@ With `navFilter`, a filter box sits at the top of the sidebar (hidden in the ico
 - Escape clears the filter.
 - The expand/collapse all button, shown when the nav has folders, closes every folder when any is open and opens them all otherwise. It is disabled while filtering.
 
-Also exported from the same path:
+Also exported from the same path (for the breadcrumb trail, see [Breadcrumbs](breadcrumbs.md)):
 
 - `matchActiveHref(hrefs, pathname)`: the default active-item rule. It returns the `href` (exactly as given) that is the longest whole-segment prefix of `pathname`, or `null`. `/playground` matches `/playground/x` but not `/playground-x`; query strings, hashes and trailing slashes are ignored; `/` matches only `/`.
 - `useAppShellNavigate()`: `(href) => router.push(href)`, the navigation the ⌘K menu uses when no `onNavigate` is given. An `onNavigate` that decides to go ahead calls it (or its own `router.push`).

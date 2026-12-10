@@ -98,7 +98,6 @@ import type {
 } from "./types";
 import { useAppShellNavigate } from "./use-app-shell-navigate";
 
-/** The sidebar's name in the provider; its state cookie is `sidebar_state_app-shell`. */
 /** The name of AppShell's sidebar in its provider; `useSidebar` takes it to read the shell's state from `userMenu`. */
 export const APP_SHELL_SIDEBAR_NAME = "app-shell";
 

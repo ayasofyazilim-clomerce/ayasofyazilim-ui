@@ -7,7 +7,7 @@ import {
   type BreadcrumbSegmentTitle,
   type BreadcrumbTrailOptions,
 } from "./breadcrumb-trail";
-import type { AppShellBreadcrumb, AppShellNavGroup } from "./types";
+import type { AppShellBreadcrumb } from "./types";
 
 export type { BreadcrumbSegmentTitle } from "./breadcrumb-trail";
 

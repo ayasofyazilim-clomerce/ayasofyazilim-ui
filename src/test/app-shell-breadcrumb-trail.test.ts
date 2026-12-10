@@ -106,10 +106,54 @@ describe("breadcrumbTrail", () => {
     ]);
   });
 
-  it("does not match a root item for a page under it", () => {
+  it("does not match root or a sibling item for a page outside them", () => {
+    const rootNav: AppShellNavGroup[] = [
+      {
+        id: "main",
+        label: "Main",
+        items: [
+          { id: "start", href: "/en", label: "Start" },
+          { id: "home", href: "/en/home", label: "Home page" },
+        ],
+      },
+    ];
     expect(
-      breadcrumbTrail({ pathname: "/en/home", nav: [], rootPath: ROOT })
-    ).toEqual([{ label: "Home", href: "/en" }, { label: "home" }]);
+      breadcrumbTrail({ pathname: "/en/other", nav: rootNav, rootPath: ROOT })
+    ).toEqual([{ label: "Home", href: "/en" }, { label: "other" }]);
+  });
+
+  it("gives the locale root alone as Home, without a trailing href", () => {
+    expect(
+      breadcrumbTrail({ pathname: "/en", nav, rootPath: ROOT })
+    ).toEqual([{ label: "Home" }]);
+  });
+
+  it("lets a nested entry win over its parent", () => {
+    const nested: AppShellNavGroup[] = [
+      {
+        id: "main",
+        label: "Main",
+        items: [
+          {
+            id: "ops",
+            href: "/en/ops",
+            label: "Operations",
+            items: [{ id: "orders", href: "/en/ops/orders", label: "Orders" }],
+          },
+        ],
+      },
+    ];
+    expect(
+      breadcrumbTrail({
+        pathname: "/en/ops/orders/x",
+        nav: nested,
+        rootPath: ROOT,
+      })
+    ).toEqual([
+      { label: "Operations", href: "/en/ops" },
+      { label: "Orders", href: "/en/ops/orders" },
+      { label: "x" },
+    ]);
   });
 
   it("skips GUID segments, and shows a titled GUID", () => {
