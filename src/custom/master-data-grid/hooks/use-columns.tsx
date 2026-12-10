@@ -207,6 +207,7 @@ function InlineDialogActionItem<TData>({
             variant={action.variant ?? "ghost"}
             size="icon-xs"
             disabled={disabled}
+            aria-label={Icon ? label : undefined}
             className={cn("shrink-0", action.className)}
             onClick={() => setOpen(true)}
           >
@@ -525,6 +526,7 @@ export function useColumns<TData>({
                         variant={action.variant ?? "ghost"}
                         size="icon-xs"
                         disabled={disabled}
+                        aria-label={Icon ? label : undefined}
                         className={cn("shrink", action.className)}
                         onClick={(e) => action.onClick?.(row.original, e)}
                       >

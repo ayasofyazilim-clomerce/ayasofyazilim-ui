@@ -72,11 +72,16 @@ export function readFilterValues(
   return values;
 }
 
-function formatDate(value: string, localization?: Localization): string {
+/** `timeZone` undefined formats in the browser's zone. */
+function formatDate(
+  value: string,
+  locale: string | undefined,
+  timeZone: string | undefined
+): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString(localization?.locale, {
-    timeZone: localization?.timeZone,
+  return date.toLocaleDateString(locale, {
+    timeZone,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -97,14 +102,23 @@ export function formatFilterValue(
   localization?: Localization
 ): string {
   if (filter.type === "date-range") {
+    // The range picker stores the start of each picked day in the browser's
+    // zone and reads it back there, so the chip formats it there too. In
+    // `localization.timeZone`, a zone behind the browser's, it showed the day
+    // before each picked day.
     const range = value as { from?: string; to?: string };
-    const from = range.from ? formatDate(range.from, localization) : "";
-    const to = range.to ? formatDate(range.to, localization) : "";
+    const locale = localization?.locale;
+    const from = range.from ? formatDate(range.from, locale, undefined) : "";
+    const to = range.to ? formatDate(range.to, locale, undefined) : "";
     return `${from} – ${to}`;
   }
 
   if (filter.type === "date") {
-    return formatDate(String(value), localization);
+    return formatDate(
+      String(value),
+      localization?.locale,
+      localization?.timeZone
+    );
   }
 
   if (filter.type === "boolean") {
