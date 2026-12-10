@@ -1,5 +1,5 @@
 import { PointerEvent } from "react";
-import { DocumentCorners } from "../types";
+import { DocumentCorners, DocumentScannerLabels } from "../types";
 
 export interface CornerAdjustmentProps {
   capturedImage: string;
@@ -21,6 +21,7 @@ export interface CornerAdjustmentProps {
   // Text customization
   cropButtonText?: string;
   retryButtonText?: string;
+  labels?: DocumentScannerLabels;
 
   // Magnifier settings
   showMagnifier?: boolean;
@@ -40,6 +41,8 @@ export interface CornerHandleProps {
   isDragging: boolean;
   cornerColor: string;
   cornerTouchAreaSize: number;
+  /** Accessible name of the handle. */
+  label?: string;
   onDragStart: (cornerKey: string, event: PointerEvent) => void;
 }
 

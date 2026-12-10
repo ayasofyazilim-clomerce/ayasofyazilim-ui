@@ -98,6 +98,16 @@ export interface DrawPadTranslations {
   "DrawPad.penThickness": string;
   /** Label for the custom color picker in the pen color popover. */
   "DrawPad.customColor": string;
+  /**
+   * Label for the custom thickness slider; `{width}` is replaced with the
+   * current width. Optional so existing translation objects keep compiling.
+   */
+  "DrawPad.customThickness"?: string;
+  /**
+   * Aria-label for each preset thickness button; `{width}` is replaced with
+   * the preset width.
+   */
+  "DrawPad.thicknessOption"?: string;
 }
 
 /** Default English translations - spread and override to localise. */
@@ -118,6 +128,8 @@ export const DEFAULT_DRAW_PAD_TRANSLATIONS: DrawPadTranslations = {
   "DrawPad.penColor": "Pen color",
   "DrawPad.penThickness": "Pen thickness",
   "DrawPad.customColor": "Custom color",
+  "DrawPad.customThickness": "Custom ({width}px)",
+  "DrawPad.thicknessOption": "{width}px",
 };
 
 // --- Public types ---
@@ -190,7 +202,7 @@ function compositeOnWhite(source: HTMLCanvasElement): HTMLCanvasElement {
 function scalePointData(
   data: ReturnType<InstanceType<typeof SignaturePad>["toData"]>,
   scaleX: number,
-  scaleY: number
+  scaleY: number,
 ) {
   return data.map((group) => ({
     ...group,
@@ -230,7 +242,7 @@ export const DrawPad = forwardRef<DrawPadHandle, DrawPadProps>(function DrawPad(
     onClear,
     onDownload,
   },
-  ref
+  ref,
 ) {
   const padRef = useRef<InstanceType<typeof SignaturePad>>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -248,7 +260,12 @@ export const DrawPad = forwardRef<DrawPadHandle, DrawPadProps>(function DrawPad(
   const [penColor, setPenColorState] = useState<string>(initialColor);
   const [penMaxWidth, setPenMaxWidthState] = useState<number>(initialMaxWidth);
 
-  const t = translations;
+  const t: Required<DrawPadTranslations> = {
+    ...(DEFAULT_DRAW_PAD_TRANSLATIONS as Required<DrawPadTranslations>),
+    ...translations,
+  };
+  const formatWidth = (template: string, width: string | number) =>
+    template.replace("{width}", String(width));
   const mergedOptions: SignaturePadOptions = { ...DEFAULT_OPTIONS, ...options };
 
   const callbacksRef = useRef({ onBegin, onEnd, onClear, onDownload });
@@ -282,7 +299,7 @@ export const DrawPad = forwardRef<DrawPadHandle, DrawPadProps>(function DrawPad(
         throttleTimeoutRef.current = null; // Reset timeout ref
       }, 50); // Throttle interval: 50ms. Adjust as needed.
     },
-    [applyPenColor]
+    [applyPenColor],
   );
 
   const applyPenThickness = useCallback((maxWidth: number) => {
@@ -315,7 +332,7 @@ export const DrawPad = forwardRef<DrawPadHandle, DrawPadProps>(function DrawPad(
         triggerDownload(
           URL.createObjectURL(blob),
           `${downloadFileName}.svg`,
-          true
+          true,
         );
         callbacksRef.current.onDownload?.(format, svg);
         return;
@@ -338,7 +355,7 @@ export const DrawPad = forwardRef<DrawPadHandle, DrawPadProps>(function DrawPad(
       triggerDownload(dataUrl, `${downloadFileName}.${ext}`);
       callbacksRef.current.onDownload?.(format, dataUrl);
     },
-    [downloadFileName]
+    [downloadFileName],
   );
 
   const toggleFullscreen = useCallback(() => {
@@ -447,7 +464,7 @@ export const DrawPad = forwardRef<DrawPadHandle, DrawPadProps>(function DrawPad(
           "relative min-h-36 overflow-hidden rounded-md border bg-background",
           isFullscreen && "rounded-none border-none",
           disabled && "pointer-events-none opacity-60",
-          className
+          className,
         )}
       >
         <SignaturePad
@@ -464,7 +481,7 @@ export const DrawPad = forwardRef<DrawPadHandle, DrawPadProps>(function DrawPad(
             className={cn(
               "absolute right-2 top-2 z-10 flex divide-x overflow-hidden rounded-md border bg-background/80 shadow-sm backdrop-blur-sm",
               "transition-opacity duration-150",
-              isDrawing ? "pointer-events-none opacity-0" : "opacity-100"
+              isDrawing ? "pointer-events-none opacity-0" : "opacity-100",
             )}
           >
             {showPenColor && (
@@ -505,7 +522,7 @@ export const DrawPad = forwardRef<DrawPadHandle, DrawPadProps>(function DrawPad(
                             "h-6 w-6 rounded-full border-2 transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             penColor === c
                               ? "border-foreground"
-                              : "border-transparent"
+                              : "border-transparent",
                           )}
                           style={{ backgroundColor: c }}
                           aria-label={c}
@@ -524,6 +541,7 @@ export const DrawPad = forwardRef<DrawPadHandle, DrawPadProps>(function DrawPad(
                           type="color"
                           value={penColor}
                           className="size-6 opacity-0"
+                          aria-label={t["DrawPad.customColor"]}
                           onChange={handleCustomColorChange}
                         />
                       </div>
@@ -555,25 +573,28 @@ export const DrawPad = forwardRef<DrawPadHandle, DrawPadProps>(function DrawPad(
                 >
                   <div className="flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-1">
-                      {PRESET_THICKNESSES.map((t) => (
+                      {PRESET_THICKNESSES.map((w) => (
                         <button
-                          key={t}
-                          data-testid={`draw-pad-thickness-preset-${t}`}
+                          key={w}
+                          data-testid={`draw-pad-thickness-preset-${w}`}
                           type="button"
                           className={cn(
                             "flex h-8 w-8 shrink-0 items-center justify-center rounded-[min(4px,var(--radius))] border-2 transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            penMaxWidth === t
+                            penMaxWidth === w
                               ? "border-foreground bg-accent"
-                              : "border-transparent"
+                              : "border-transparent",
                           )}
-                          aria-label={`${t}px`}
-                          onClick={() => applyPenThickness(t)}
+                          aria-label={formatWidth(
+                            t["DrawPad.thicknessOption"],
+                            w,
+                          )}
+                          onClick={() => applyPenThickness(w)}
                         >
                           <span
                             className="rounded-full bg-foreground"
                             style={{
-                              width: Math.min(t * 1.5, 20),
-                              height: Math.min(t * 1.5, 20),
+                              width: Math.min(w * 1.5, 20),
+                              height: Math.min(w * 1.5, 20),
                             }}
                           />
                         </button>
@@ -581,7 +602,10 @@ export const DrawPad = forwardRef<DrawPadHandle, DrawPadProps>(function DrawPad(
                     </div>
                     <label className="flex flex-col gap-1">
                       <span className="text-xs text-muted-foreground">
-                        Custom ({penMaxWidth.toFixed(1)}px)
+                        {formatWidth(
+                          t["DrawPad.customThickness"],
+                          penMaxWidth.toFixed(1),
+                        )}
                       </span>
                       <input
                         data-testid="draw-pad-thickness-custom"

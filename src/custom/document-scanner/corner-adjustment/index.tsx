@@ -4,7 +4,18 @@ import { CornerHandle } from "./corner-handle";
 import { ZoomMagnifier } from "./zoom-magnifier";
 import { useCornerDrag } from "./hooks/use-corner-drag";
 import { generateClipPath } from "./utils/clip-path";
-import { CornerAdjustmentProps } from "../types";
+import { DEFAULT_DOCUMENT_SCANNER_LABELS } from "../consts";
+import { CornerAdjustmentProps, DocumentCorners } from "../types";
+
+const CORNER_LABEL_KEYS = {
+  topLeftCorner: "dragTopLeftCorner",
+  topRightCorner: "dragTopRightCorner",
+  bottomRightCorner: "dragBottomRightCorner",
+  bottomLeftCorner: "dragBottomLeftCorner",
+} as const satisfies Record<
+  keyof DocumentCorners,
+  keyof typeof DEFAULT_DOCUMENT_SCANNER_LABELS
+>;
 
 export const CornerAdjustment = memo<CornerAdjustmentProps>(
   ({
@@ -20,11 +31,16 @@ export const CornerAdjustment = memo<CornerAdjustmentProps>(
     allowRetry = true,
     cropButtonText = "Crop",
     retryButtonText = "Scan Again",
+    labels,
     showMagnifier = true,
     magnifierSize = 100,
     zoomLevel = 2,
   }) => {
     const containerRef = useRef<HTMLDivElement>(null);
+    const resolvedLabels = useMemo(
+      () => ({ ...DEFAULT_DOCUMENT_SCANNER_LABELS, ...labels }),
+      [labels],
+    );
     const [containerDimensions, setContainerDimensions] = useState({
       width: 0,
       height: 0,
@@ -47,18 +63,18 @@ export const CornerAdjustment = memo<CornerAdjustmentProps>(
 
     const clipPath = useMemo(
       () => generateClipPath(detectedCorners, videoDimensions),
-      [detectedCorners, videoDimensions]
+      [detectedCorners, videoDimensions],
     );
 
     const cornerEntries = useMemo(
       () => Object.entries(detectedCorners),
-      [detectedCorners]
+      [detectedCorners],
     );
 
     return (
       <div
         ref={containerRef}
-        className="corner-adjustment-container size-full flex items-center justify-center relative bg-red-500"
+        className="corner-adjustment-container size-full flex items-center justify-center relative bg-muted"
         onPointerMove={handleCornerDrag}
         onPointerUp={handleCornerDragEnd}
         onPointerLeave={handleCornerDragEnd}
@@ -66,14 +82,14 @@ export const CornerAdjustment = memo<CornerAdjustmentProps>(
         {/* Original image */}
         <img
           src={capturedImage}
-          alt="Original"
+          alt={resolvedLabels.originalImage}
           className="h-auto w-full object-contain absolute top-0 left-0 opacity-50"
           draggable={false}
         />
         {/* Clipped image */}
         <img
           src={capturedImage}
-          alt="Document preview"
+          alt={resolvedLabels.documentPreview}
           className="h-full w-full object-contain"
           style={{ clipPath }}
           draggable={false}
@@ -102,6 +118,11 @@ export const CornerAdjustment = memo<CornerAdjustmentProps>(
             isDragging={dragState.isDragging === cornerKey}
             cornerColor={cornerColor}
             cornerTouchAreaSize={cornerTouchAreaSize}
+            label={
+              resolvedLabels[
+                CORNER_LABEL_KEYS[cornerKey as keyof DocumentCorners]
+              ]
+            }
             onDragStart={handleCornerDragStart}
           />
         ))}
@@ -119,7 +140,7 @@ export const CornerAdjustment = memo<CornerAdjustmentProps>(
         )}
       </div>
     );
-  }
+  },
 );
 
 CornerAdjustment.displayName = "CornerAdjustment";

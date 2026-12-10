@@ -40,6 +40,7 @@ export function DocumentScanner({
   // UI Text customization
   cropButtonText = "Crop",
   retryButtonText = "Scan Again",
+  labels,
 
   // Visual styling
   cornerColor = "bg-white/80",
@@ -96,7 +97,7 @@ export function DocumentScanner({
       onCameraReady,
       onScanAttempt,
       onImageCapture,
-    ]
+    ],
   );
 
   // Detection settings
@@ -106,7 +107,7 @@ export function DocumentScanner({
       maxDocumentSize,
       detectionConfidence,
     }),
-    [minDocumentSize, maxDocumentSize, detectionConfidence]
+    [minDocumentSize, maxDocumentSize, detectionConfidence],
   );
 
   // Main document scanner state
@@ -154,14 +155,14 @@ export function DocumentScanner({
       onWebcamReady: handleVideoReady,
       onAutoPhotoCaptured: handleCapture,
     }),
-    [handleVideoReady, handleCapture]
+    [handleVideoReady, handleCapture],
   );
 
   const webcamClassNames = useMemo(
     () => ({
       placeholder: "block",
     }),
-    []
+    [],
   );
 
   const webcamAutoCapture = useMemo(
@@ -172,7 +173,7 @@ export function DocumentScanner({
       quality: imageQuality,
       stopOnCapture: true,
     }),
-    [captureInterval, imageQuality, showWebcamControls]
+    [captureInterval, imageQuality, showWebcamControls],
   );
 
   const webcamPlaceholder = useMemo(() => {
@@ -198,6 +199,7 @@ export function DocumentScanner({
           allowRetry={allowRetry}
           cropButtonText={cropButtonText}
           retryButtonText={retryButtonText}
+          labels={labels}
           showMagnifier={showMagnifier}
           magnifierSize={magnifierSize}
           zoomLevel={zoomLevel}
@@ -221,6 +223,7 @@ export function DocumentScanner({
     allowRetry,
     cropButtonText,
     retryButtonText,
+    labels,
     showMagnifier,
     magnifierSize,
     zoomLevel,
@@ -233,7 +236,7 @@ export function DocumentScanner({
     <div
       className={cn(
         "container relative mx-auto max-w-3xl overflow-hidden p-4",
-        className
+        className,
       )}
     >
       {customOverlay}
