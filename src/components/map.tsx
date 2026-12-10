@@ -441,12 +441,15 @@ function MapLayers({
 function MapLayersControl({
   tileLayersLabel = "Map Type",
   layerGroupsLabel = "Layers",
+  label = "Select layers",
   position = "top-1 right-1",
   className,
   ...props
 }: React.ComponentProps<"button"> & {
   tileLayersLabel?: string;
   layerGroupsLabel?: string;
+  /** Accessible name and tooltip of the icon button. */
+  label?: string;
   position?: string;
 }) {
   const layersContext = useMapLayersContext();
@@ -495,8 +498,8 @@ function MapLayersControl({
           type="button"
           variant="secondary"
           size="icon-sm"
-          aria-label="Select layers"
-          title="Select layers"
+          aria-label={label}
+          title={label}
           className={cn("absolute z-1000 border", position, className)}
           {...props}
         >
@@ -742,9 +745,20 @@ function MapTooltip({
 
 function MapZoomControl({
   position = "top-1 left-1",
+  label = "Zoom controls",
+  zoomInLabel = "Zoom in",
+  zoomOutLabel = "Zoom out",
   className,
   ...props
-}: React.ComponentProps<"div"> & { position?: string }) {
+}: React.ComponentProps<"div"> & {
+  position?: string;
+  /** Accessible name of the button group. */
+  label?: string;
+  /** Accessible name and tooltip of the zoom-in button. */
+  zoomInLabel?: string;
+  /** Accessible name and tooltip of the zoom-out button. */
+  zoomOutLabel?: string;
+}) {
   const map = useMap();
   const [zoomLevel, setZoomLevel] = useState(map.getZoom());
 
@@ -756,13 +770,13 @@ function MapZoomControl({
 
   return (
     <MapControlContainer className={cn(position, className)}>
-      <ButtonGroup orientation="vertical" aria-label="Zoom controls" {...props}>
+      <ButtonGroup orientation="vertical" aria-label={label} {...props}>
         <Button
           type="button"
           size="icon-sm"
           variant="secondary"
-          aria-label="Zoom in"
-          title="Zoom in"
+          aria-label={zoomInLabel}
+          title={zoomInLabel}
           className="border"
           disabled={zoomLevel >= map.getMaxZoom()}
           onClick={() => map.zoomIn()}
@@ -773,8 +787,8 @@ function MapZoomControl({
           type="button"
           size="icon-sm"
           variant="secondary"
-          aria-label="Zoom out"
-          title="Zoom out"
+          aria-label={zoomOutLabel}
+          title={zoomOutLabel}
           className="border"
           disabled={zoomLevel <= map.getMinZoom()}
           onClick={() => map.zoomOut()}
@@ -788,9 +802,17 @@ function MapZoomControl({
 
 function MapFullscreenControl({
   position = "top-1 right-1",
+  enterLabel = "Enter fullscreen",
+  exitLabel = "Exit fullscreen",
   className,
   ...props
-}: React.ComponentProps<"button"> & { position?: string }) {
+}: React.ComponentProps<"button"> & {
+  position?: string;
+  /** Accessible name and tooltip while the map is not fullscreen. */
+  enterLabel?: string;
+  /** Accessible name and tooltip while the map is fullscreen. */
+  exitLabel?: string;
+}) {
   const map = useMap();
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -827,8 +849,8 @@ function MapFullscreenControl({
         size="icon-sm"
         variant="secondary"
         onClick={() => map.toggleFullscreen()}
-        aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-        title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+        aria-label={isFullscreen ? exitLabel : enterLabel}
+        title={isFullscreen ? exitLabel : enterLabel}
         className="border"
         {...props}
       >
@@ -852,13 +874,30 @@ function MapLocateControl({
   onLocationFound,
   onLocationError,
   position = "right-1 bottom-1",
+  startLabel = "Start location tracking",
+  startTitle = "Track location",
+  stopLabel = "Stop location tracking",
+  stopTitle = "Stop tracking",
+  locatingLabel = "Locating...",
   className,
   ...props
 }: React.ComponentProps<"button"> &
   Pick<LocateOptions, "watch"> & {
     onLocationFound?: (location: LocationEvent) => void;
     onLocationError?: (error: ErrorEvent) => void;
-  } & { position?: string }) {
+  } & {
+    position?: string;
+    /** Accessible name of the button while not tracking. */
+    startLabel?: string;
+    /** Tooltip of the button while not tracking. */
+    startTitle?: string;
+    /** Accessible name of the button while tracking. */
+    stopLabel?: string;
+    /** Tooltip of the button while tracking. */
+    stopTitle?: string;
+    /** Accessible name and tooltip while the location is being found. */
+    locatingLabel?: string;
+  }) {
   const map = useMap();
   const [isLocating, setIsLocating] = useDebounceLoadingState(200);
   const [location, setLocation] = useState<LatLngExpression | null>(null);
@@ -897,19 +936,9 @@ function MapLocateControl({
         variant={location ? "default" : "secondary"}
         onClick={location ? stopLocating : startLocating}
         disabled={isLocating}
-        title={
-          isLocating
-            ? "Locating..."
-            : location
-              ? "Stop tracking"
-              : "Track location"
-        }
+        title={isLocating ? locatingLabel : location ? stopTitle : startTitle}
         aria-label={
-          isLocating
-            ? "Locating..."
-            : location
-              ? "Stop location tracking"
-              : "Start location tracking"
+          isLocating ? locatingLabel : location ? stopLabel : startLabel
         }
         className="border"
         {...props}
@@ -1036,10 +1065,12 @@ function MapDrawControl({
 function MapDrawShapeButton<T extends Draw.Feature>({
   drawMode,
   createDrawTool,
+  label = `Draw ${drawMode}`,
   className,
   ...props
 }: React.ComponentProps<"button"> & {
   drawMode: MapDrawShape;
+  label?: string;
   createDrawTool: (L: typeof import("leaflet"), map: DrawMap) => T;
 }) {
   const drawContext = useMapDrawContext();
@@ -1075,8 +1106,8 @@ function MapDrawShapeButton<T extends Draw.Feature>({
     <Button
       type="button"
       size="icon-sm"
-      aria-label={`Draw ${drawMode}`}
-      title={`Draw ${drawMode}`}
+      aria-label={label}
+      title={label}
       className={cn("border", className)}
       variant={isActive ? "default" : "secondary"}
       disabled={activeMode === "edit" || activeMode === "delete"}
@@ -1086,10 +1117,19 @@ function MapDrawShapeButton<T extends Draw.Feature>({
   );
 }
 
-function MapDrawMarker({ ...props }: DrawOptions.MarkerOptions) {
+type MapDrawButtonLabelProps = {
+  /** Accessible name and tooltip of the button. */
+  label?: string;
+};
+
+function MapDrawMarker({
+  label = "Draw marker",
+  ...props
+}: DrawOptions.MarkerOptions & MapDrawButtonLabelProps) {
   return (
     <MapDrawShapeButton
       drawMode="marker"
+      label={label}
       createDrawTool={(L, map) =>
         new L.Draw.Marker(map, {
           icon: L.divIcon({
@@ -1116,13 +1156,15 @@ function MapDrawPolyline({
     opacity: 1,
     weight: 2,
   },
+  label = "Draw polyline",
   ...props
-}: DrawOptions.PolylineOptions) {
+}: DrawOptions.PolylineOptions & MapDrawButtonLabelProps) {
   const mapDrawHandleIcon = useMapDrawHandleIcon();
 
   return (
     <MapDrawShapeButton
       drawMode="polyline"
+      label={label}
       createDrawTool={(L, map) =>
         new L.Draw.Polyline(map, {
           ...(mapDrawHandleIcon
@@ -1150,11 +1192,13 @@ function MapDrawCircle({
     opacity: 1,
     weight: 2,
   },
+  label = "Draw circle",
   ...props
-}: DrawOptions.CircleOptions) {
+}: DrawOptions.CircleOptions & MapDrawButtonLabelProps) {
   return (
     <MapDrawShapeButton
       drawMode="circle"
+      label={label}
       createDrawTool={(L, map) =>
         new L.Draw.Circle(map, {
           showRadius,
@@ -1175,11 +1219,13 @@ function MapDrawRectangle({
     opacity: 1,
     weight: 2,
   },
+  label = "Draw rectangle",
   ...props
-}: DrawOptions.RectangleOptions) {
+}: DrawOptions.RectangleOptions & MapDrawButtonLabelProps) {
   return (
     <MapDrawShapeButton
       drawMode="rectangle"
+      label={label}
       createDrawTool={(L, map) =>
         new L.Draw.Rectangle(map, {
           showArea,
@@ -1202,13 +1248,15 @@ function MapDrawPolygon({
     opacity: 1,
     weight: 2,
   },
+  label = "Draw polygon",
   ...props
-}: DrawOptions.PolygonOptions) {
+}: DrawOptions.PolygonOptions & MapDrawButtonLabelProps) {
   const mapDrawHandleIcon = useMapDrawHandleIcon();
 
   return (
     <MapDrawShapeButton
       drawMode="polygon"
+      label={label}
       createDrawTool={(L, map) =>
         new L.Draw.Polygon(map, {
           ...(mapDrawHandleIcon
@@ -1232,10 +1280,12 @@ function MapDrawActionButton<T extends EditToolbar.Edit | EditToolbar.Delete>({
   drawAction,
   createDrawTool,
   controlRef,
+  label,
   className,
   ...props
 }: React.ComponentProps<"button"> & {
   drawAction: MapDrawAction;
+  label: string;
   createDrawTool: (
     L: typeof import("leaflet"),
     map: DrawMap,
@@ -1278,8 +1328,8 @@ function MapDrawActionButton<T extends EditToolbar.Edit | EditToolbar.Delete>({
     <Button
       type="button"
       size="icon-sm"
-      aria-label={`${drawAction === "edit" ? "Edit" : "Remove"} shapes`}
-      title={`${drawAction === "edit" ? "Edit" : "Remove"} shapes`}
+      aria-label={label}
+      title={label}
       variant={isActive ? "default" : "secondary"}
       disabled={!hasFeatures}
       onClick={handleClick}
@@ -1295,8 +1345,10 @@ function MapDrawEdit({
     fillColor: "var(--color-primary)",
     weight: 2,
   },
+  label = "Edit shapes",
   ...props
-}: Omit<EditToolbar.EditHandlerOptions, "featureGroup">) {
+}: Omit<EditToolbar.EditHandlerOptions, "featureGroup"> &
+  MapDrawButtonLabelProps) {
   const { L } = useLeaflet();
   const mapDrawHandleIcon = useMapDrawHandleIcon();
   const drawContext = useMapDrawContext();
@@ -1332,6 +1384,7 @@ function MapDrawEdit({
   return (
     <MapDrawActionButton
       drawAction="edit"
+      label={label}
       controlRef={drawContext.editControlRef}
       createDrawTool={(L, map, featureGroup) =>
         new L.EditToolbar.Edit(map, {
@@ -1346,7 +1399,9 @@ function MapDrawEdit({
   );
 }
 
-function MapDrawDelete() {
+function MapDrawDelete({
+  label = "Remove shapes",
+}: MapDrawButtonLabelProps = {}) {
   const drawContext = useMapDrawContext();
   if (!drawContext) {
     throw new Error("MapDrawDelete must be used within MapDrawControl");
@@ -1355,6 +1410,7 @@ function MapDrawDelete() {
   return (
     <MapDrawActionButton
       drawAction="delete"
+      label={label}
       controlRef={drawContext.deleteControlRef}
       createDrawTool={(L, map, featureGroup) =>
         new L.EditToolbar.Delete(map, { featureGroup })
@@ -1365,7 +1421,20 @@ function MapDrawDelete() {
   );
 }
 
-function MapDrawUndo({ className, ...props }: React.ComponentProps<"button">) {
+function MapDrawUndo({
+  label = "Undo",
+  editLabel = "Undo edit",
+  deleteLabel = "Undo delete",
+  className,
+  ...props
+}: React.ComponentProps<"button"> & {
+  /** Accessible name and tooltip while there is nothing to undo. */
+  label?: string;
+  /** Accessible name and tooltip while shapes are being edited. */
+  editLabel?: string;
+  /** Accessible name and tooltip while shapes are being removed. */
+  deleteLabel?: string;
+}) {
   const drawContext = useMapDrawContext();
   if (!drawContext)
     throw new Error("MapDrawUndo must be used within MapDrawControl");
@@ -1390,13 +1459,19 @@ function MapDrawUndo({ className, ...props }: React.ComponentProps<"button">) {
     setActiveMode(null);
   }
 
+  const undoLabel = isInEditMode
+    ? editLabel
+    : isInDeleteMode
+      ? deleteLabel
+      : label;
+
   return (
     <Button
       type="button"
       size="icon-sm"
       variant="secondary"
-      aria-label={`Undo ${activeMode}`}
-      title={`Undo ${activeMode}`}
+      aria-label={undoLabel}
+      title={undoLabel}
       onClick={handleUndo}
       disabled={!isActive}
       className={cn("border", className)}

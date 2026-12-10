@@ -83,8 +83,9 @@ export type AnnotatedDocumentViewerProps = {
   /** Overlay a pager on the page. Default true; pass false when you place a `DocumentPager` yourself. */
   pager?: boolean;
   /**
-   * Show a strip of page thumbnails: vertical beside the page from the `md` breakpoint, horizontal
-   * below it under that. Default false (no strip node renders). A thumbnail reuses its page's `src`.
+   * Show a strip of page thumbnails: vertical beside the page once the viewer is at least 32rem wide
+   * (`@lg`), horizontal below it under that. Default false (no strip node renders). A thumbnail
+   * reuses its page's `src`.
    */
   thumbnails?: boolean;
   /**
