@@ -136,6 +136,8 @@ For default grids, call `getGridUrlParams` without `pageSize`: they leave `maxRe
 
 In every mode, after a filter that returns zero rows, `emptyComponent` replaces the whole grid, including the filter bar and panel, so the user has no in-grid way to clear the filter. In default and prefix mode the filter is in the URL, so the user can still recover with Back or by editing the URL. In `"none"` mode they cannot: do not combine `"none"` with `emptyComponent`, or render your own reset next to it.
 
+To keep the toolbar and filters on an empty result, leave `emptyComponent` out and pass the empty text as `t["table.noResults"]`. The grid shows it inside the table body.
+
 ## `loading`: placeholder rows, then dimmed rows
 
 `loading: true` has two looks, chosen by whether the grid has rows:
