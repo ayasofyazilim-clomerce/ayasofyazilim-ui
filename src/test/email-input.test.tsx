@@ -16,6 +16,76 @@ describe("EmailInput", () => {
     expect(screen.getByText("Email Address")).toBeInTheDocument();
   });
 
+  it("names the input with the label", () => {
+    render(<EmailInput label="Email" />);
+    expect(screen.getByLabelText("Email")).toHaveAttribute("type", "email");
+  });
+
+  it("names the input with the label when an id is passed", () => {
+    render(<EmailInput id="email" label="Email" />);
+    expect(screen.getByLabelText("Email")).toBe(screen.getByTestId("email"));
+  });
+
+  it("runs a consumer onChange and keeps the suggestions", async () => {
+    const handleChange = jest.fn();
+    const user = userEvent.setup();
+    render(<EmailInput id="email" onChange={handleChange} />);
+
+    await user.type(screen.getByTestId("email"), "test@");
+
+    expect(handleChange).toHaveBeenCalled();
+    await waitFor(() => {
+      expect(screen.getByTestId("email_suggestion_0")).toBeInTheDocument();
+    });
+  });
+
+  it("runs a consumer onKeyDown and keeps arrow-key navigation", async () => {
+    const handleKeyDown = jest.fn();
+    const user = userEvent.setup();
+    render(<EmailInput id="email" onKeyDown={handleKeyDown} />);
+
+    await user.type(screen.getByTestId("email"), "test@");
+    await waitFor(() => {
+      expect(screen.getByTestId("email_suggestion_0")).toBeInTheDocument();
+    });
+    await user.keyboard("{ArrowDown}");
+
+    expect(handleKeyDown).toHaveBeenCalled();
+    expect(screen.getByTestId("email_suggestion_0")).toHaveClass("bg-accent");
+  });
+
+  it("does not submit the form when a suggestion is clicked", async () => {
+    const handleSubmit = jest.fn((e: React.FormEvent) => e.preventDefault());
+    const user = userEvent.setup();
+    render(
+      <form onSubmit={handleSubmit}>
+        <EmailInput id="email" label="Email" />
+      </form>
+    );
+
+    await user.type(screen.getByTestId("email"), "test@");
+    const suggestion = await screen.findByTestId("email_suggestion_0");
+    expect(suggestion).toHaveAttribute("type", "button");
+    await user.click(suggestion);
+
+    expect(handleSubmit).not.toHaveBeenCalled();
+  });
+
+  it("names the suggestion list, in English by default and from a prop", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<EmailInput id="email" />);
+
+    await user.type(screen.getByTestId("email"), "test@");
+    expect(
+      await screen.findByRole("group", { name: "Email suggestions" })
+    ).toBeInTheDocument();
+
+    rerender(<EmailInput id="email" dropdownAriaLabel="E-posta önerileri" />);
+    expect(
+      screen.getByRole("group", { name: "E-posta önerileri" })
+    ).toBeInTheDocument();
+  });
+
   it("shows required asterisk when required", () => {
     render(<EmailInput id="email" label="Email" required />);
     const label = screen.getByText("Email");
