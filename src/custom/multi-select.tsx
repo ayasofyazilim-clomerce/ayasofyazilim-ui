@@ -40,6 +40,13 @@ const CHECK_BOX_CHECKED =
   "bg-primary text-primary-foreground in-data-[selected=true]:bg-accent-foreground in-data-[selected=true]:text-accent";
 
 /**
+ * A remove or clear button on the trigger. The chip layer it sits in lets clicks through to the trigger below, so the
+ * button takes them back.
+ */
+const CHIP_BUTTON =
+  "pointer-events-auto inline-flex cursor-pointer rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none";
+
+/**
  * Variants for the multi-select component to handle different styles.
  * Uses class-variance-authority (cva) to define different styles based on "variant" prop.
  */
@@ -142,7 +149,39 @@ export interface MultiSelectProps
    * Optional, defaults to false.
    */
   disabled?: boolean;
+
+  /** Placeholder of the search input. Defaults to "Search...". */
+  searchPlaceholder?: string;
+
+  /** Text shown when no option matches the search. Defaults to "No results found.". */
+  emptyText?: string;
+
+  /** Text of the clear item in the list. Defaults to "Clear". */
+  clearText?: string;
+
+  /** Text of the close item in the list. Defaults to "Close". */
+  closeText?: string;
+
+  /** Text of the badge that counts the selections past `maxCount`. Defaults to `+ ${count} more`. */
+  moreText?: (count: number) => string;
+
+  /** Accessible name of a chip's remove button. Defaults to `Remove ${label}`. */
+  removeLabel?: (label: string) => string;
+
+  /** Accessible name of the button that removes the selections past `maxCount`. Defaults to `Remove ${count} more`. */
+  removeMoreLabel?: (count: number) => string;
+
+  /** Accessible name of the button that clears every selection. Defaults to "Clear all". */
+  clearAllLabel?: string;
+
+  /** Accessible name of the button that toggles the chip animation. Defaults to "Toggle animation". */
+  animationLabel?: string;
 }
+
+/** The English defaults of the label functions, kept stable across renders. */
+const defaultMoreText = (count: number) => `+ ${count} more`;
+const defaultRemoveLabel = (label: string) => `Remove ${label}`;
+const defaultRemoveMoreLabel = (count: number) => `Remove ${count} more`;
 
 export const MultiSelect = React.forwardRef<
   HTMLButtonElement,
@@ -161,10 +200,32 @@ export const MultiSelect = React.forwardRef<
       modalPopover = false,
       className,
       disabled,
+      searchPlaceholder = "Search...",
+      emptyText = "No results found.",
+      clearText = "Clear",
+      closeText = "Close",
+      moreText = defaultMoreText,
+      removeLabel = defaultRemoveLabel,
+      removeMoreLabel = defaultRemoveMoreLabel,
+      clearAllLabel = "Clear all",
+      animationLabel = "Toggle animation",
       ...props
     },
     ref
   ) => {
+    const baseId = React.useId();
+    const triggerId = `${baseId}-trigger`;
+    const triggerRef = React.useRef<HTMLButtonElement | null>(null);
+    const setTriggerRef = React.useCallback(
+      (node: HTMLButtonElement | null) => {
+        triggerRef.current = node;
+        if (typeof ref === "function") ref(node);
+        else if (ref) ref.current = node;
+      },
+      [ref]
+    );
+    // A remove button goes away with its chip, so focus returns to the trigger.
+    const focusTrigger = () => triggerRef.current?.focus();
     const [selectedValues, setSelectedValues] =
       React.useState<string[]>(defaultValue);
     const previousDefaultValue = React.useRef<string[]>(defaultValue);
@@ -230,103 +291,149 @@ export const MultiSelect = React.forwardRef<
       }
     };
 
+    const hasChips = selectedValues.length > 0;
+    const shownValues = selectedValues.slice(0, maxCount);
+    const extraCount = selectedValues.length - maxCount;
+    const chipLabelId = (index: number) => `${baseId}-chip-${index}`;
+    const moreId = `${baseId}-more`;
+    // With chips the trigger is empty: it takes its own label (if any) and the
+    // chips' text as its name, leaving the remove buttons' names out.
+    const triggerLabelledBy = hasChips
+      ? [
+          triggerId,
+          ...shownValues.map((_, index) => chipLabelId(index)),
+          ...(extraCount > 0 ? [moreId] : []),
+        ].join(" ")
+      : undefined;
+
     return (
       <Popover
         open={isPopoverOpen}
         onOpenChange={setIsPopoverOpen}
         modal={modalPopover}
       >
-        <PopoverTrigger asChild className="w-full">
-          <Button
-            ref={ref}
-            data-testid={props.id}
-            type="button"
-            disabled={disabled}
-            onClick={handleTogglePopover}
-            className={cn(
-              "flex w-full p-1 rounded-md border min-h-9 h-auto items-center justify-between bg-inherit hover:bg-inherit",
-              className
-            )}
-          >
-            {selectedValues.length > 0 ? (
-              <div className="flex justify-between items-center w-full">
-                <div className="flex flex-wrap items-center">
-                  {selectedValues.slice(0, maxCount).map((value) => {
-                    const option = options.find((o) => o.value === value);
-                    const IconComponent = option?.icon;
-                    return (
-                      <Badge
-                        key={value}
-                        className={cn(
-                          isAnimating ? "animate-bounce" : "",
-                          multiSelectVariants({ variant })
-                        )}
-                        style={{ animationDuration: `${animation}s` }}
-                      >
-                        {IconComponent && (
-                          <IconComponent className="h-4 w-4 mr-2" />
-                        )}
-                        {option?.label}
-                        {!option?.disabled && (
-                          <XCircle
-                            className="ml-2 h-4 w-4 cursor-pointer"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              toggleOption(value);
-                            }}
-                          />
-                        )}
-                      </Badge>
-                    );
-                  })}
-                  {selectedValues.length > maxCount && (
+        <div className="grid w-full">
+          <PopoverTrigger asChild className="w-full">
+            <Button
+              ref={setTriggerRef}
+              id={triggerId}
+              data-testid={props.id}
+              type="button"
+              disabled={disabled}
+              onClick={handleTogglePopover}
+              aria-labelledby={triggerLabelledBy}
+              className={cn(
+                "col-start-1 row-start-1 flex w-full p-1 rounded-md border min-h-9 h-auto items-center justify-between bg-inherit hover:bg-inherit",
+                className
+              )}
+            >
+              {!hasChips && (
+                <div className="flex items-center justify-between w-full mx-auto">
+                  <span className="text-sm text-foreground mx-3 font-normal">
+                    {placeholder}
+                  </span>
+                  <ChevronDown className="h-4 cursor-pointer text-muted-foreground mx-2" />
+                </div>
+              )}
+            </Button>
+          </PopoverTrigger>
+          {hasChips && (
+            // The chips lie over the trigger in the same grid cell, outside the
+            // trigger button: a click on a label falls through to the trigger,
+            // and the remove and clear buttons are buttons of their own.
+            <div
+              className={cn(
+                "pointer-events-none relative col-start-1 row-start-1 flex w-full min-h-9 items-center justify-between rounded-md border border-transparent p-1 text-sm font-medium",
+                disabled && "opacity-50"
+              )}
+            >
+              <div className="flex flex-wrap items-center">
+                {shownValues.map((value, index) => {
+                  const option = options.find((o) => o.value === value);
+                  const IconComponent = option?.icon;
+                  return (
                     <Badge
+                      key={value}
                       className={cn(
-                        "bg-transparent text-foreground border-foreground/1 hover:bg-transparent",
                         isAnimating ? "animate-bounce" : "",
                         multiSelectVariants({ variant })
                       )}
                       style={{ animationDuration: `${animation}s` }}
                     >
-                      {`+ ${selectedValues.length - maxCount} more`}
-                      <XCircle
-                        className="ml-2 h-4 w-4 cursor-pointer"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          clearExtraOptions();
-                        }}
-                      />
+                      {IconComponent && (
+                        <IconComponent className="h-4 w-4 mr-2" />
+                      )}
+                      <span id={chipLabelId(index)}>{option?.label}</span>
+                      {!option?.disabled && (
+                        <button
+                          type="button"
+                          aria-label={removeLabel(option?.label ?? value)}
+                          disabled={disabled}
+                          onClick={() => {
+                            toggleOption(value);
+                            focusTrigger();
+                          }}
+                          className={cn("ml-2", CHIP_BUTTON)}
+                        >
+                          <XCircle className="h-4 w-4" aria-hidden />
+                        </button>
+                      )}
                     </Badge>
-                  )}
-                </div>
-                <div className="flex items-center justify-between">
-                  {options.filter((x) => x.disabled).length !==
-                    options.length && (
-                    <XIcon
-                      className="h-4 mx-2 cursor-pointer text-muted-foreground"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        handleClear();
+                  );
+                })}
+                {extraCount > 0 && (
+                  <Badge
+                    className={cn(
+                      "bg-transparent text-foreground border-foreground/1 hover:bg-transparent",
+                      isAnimating ? "animate-bounce" : "",
+                      multiSelectVariants({ variant })
+                    )}
+                    style={{ animationDuration: `${animation}s` }}
+                  >
+                    <span id={moreId}>{moreText(extraCount)}</span>
+                    <button
+                      type="button"
+                      aria-label={removeMoreLabel(extraCount)}
+                      disabled={disabled}
+                      onClick={() => {
+                        clearExtraOptions();
+                        focusTrigger();
                       }}
-                    />
-                  )}
-                  <Separator
-                    orientation="vertical"
-                    className="flex min-h-6 h-full"
-                  />
-                  <ChevronDown className="h-4 mx-2 cursor-pointer text-muted-foreground" />
-                </div>
+                      className={cn("ml-2", CHIP_BUTTON)}
+                    >
+                      <XCircle className="h-4 w-4" aria-hidden />
+                    </button>
+                  </Badge>
+                )}
               </div>
-            ) : (
-              <div className="flex items-center justify-between w-full mx-auto">
-                <span className="text-sm text-foreground mx-3 font-normal">
-                  {placeholder}
-                </span>
-                <ChevronDown className="h-4 cursor-pointer text-muted-foreground mx-2" />
+              <div className="flex items-center justify-between">
+                {options.filter((x) => x.disabled).length !==
+                  options.length && (
+                  <button
+                    type="button"
+                    aria-label={clearAllLabel}
+                    disabled={disabled}
+                    onClick={() => {
+                      handleClear();
+                      focusTrigger();
+                    }}
+                    className={cn(
+                      "mx-2 text-muted-foreground hover:text-foreground",
+                      CHIP_BUTTON
+                    )}
+                  >
+                    <XIcon className="size-4" aria-hidden />
+                  </button>
+                )}
+                <Separator
+                  orientation="vertical"
+                  className="flex min-h-6 h-full"
+                />
+                <ChevronDown className="size-4 mx-2 text-muted-foreground" />
               </div>
-            )}
-          </Button>
-        </PopoverTrigger>
+            </div>
+          )}
+        </div>
         <PopoverContent
           className="p-0"
           onEscapeKeyDown={() => setIsPopoverOpen(false)}
@@ -334,11 +441,11 @@ export const MultiSelect = React.forwardRef<
           <Command className="w-full">
             <CommandInput
               data-testid={`${props.id}_search`}
-              placeholder="Search..."
+              placeholder={searchPlaceholder}
               onKeyDown={handleInputKeyDown}
             />
             <CommandList>
-              <CommandEmpty>No results found.</CommandEmpty>
+              <CommandEmpty>{emptyText}</CommandEmpty>
               <CommandGroup>
                 <CommandItem
                   data-testid={`${props.id}_select_all`}
@@ -404,7 +511,7 @@ export const MultiSelect = React.forwardRef<
                           options.length
                         }
                       >
-                        Clear
+                        {clearText}
                       </CommandItem>
                       <Separator
                         orientation="vertical"
@@ -417,7 +524,7 @@ export const MultiSelect = React.forwardRef<
                     onSelect={() => setIsPopoverOpen(false)}
                     className="flex-1 justify-center cursor-pointer max-w-full"
                   >
-                    Close
+                    {closeText}
                   </CommandItem>
                 </div>
               </CommandGroup>
@@ -425,13 +532,21 @@ export const MultiSelect = React.forwardRef<
           </Command>
         </PopoverContent>
         {animation > 0 && selectedValues.length > 0 && (
-          <WandSparkles
-            className={cn(
-              "cursor-pointer my-2 text-foreground bg-background w-3 h-3",
-              isAnimating ? "" : "text-muted-foreground"
-            )}
+          <button
+            type="button"
+            aria-label={animationLabel}
+            aria-pressed={isAnimating}
             onClick={() => setIsAnimating(!isAnimating)}
-          />
+            className="my-2 inline-flex cursor-pointer rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <WandSparkles
+              className={cn(
+                "text-foreground bg-background w-3 h-3",
+                isAnimating ? "" : "text-muted-foreground"
+              )}
+              aria-hidden
+            />
+          </button>
         )}
       </Popover>
     );

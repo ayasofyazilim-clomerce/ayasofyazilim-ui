@@ -154,7 +154,7 @@ describe("option check boxes on a highlighted row", () => {
         defaultValue={["2"]}
       />,
     );
-    await userEvent.click(screen.getByRole("button"));
+    await userEvent.click(screen.getByRole("button", { expanded: false }));
 
     // "(Select all)", then One and Two.
     expectHighlightColours([false, false, true]);
