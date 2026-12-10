@@ -14,6 +14,8 @@ const CustomImageRenderer = (props: DocRendererProps) => {
         documentUri={currentDocument.uri}
         zoom={zoom}
         setZoom={setZoom}
+        minZoom={0.5}
+        maxZoom={2}
       />
       <div className="relative size-full flex items-center justify-center">
         <ImageCanvas
