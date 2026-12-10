@@ -12,7 +12,7 @@ import {
   TooltipTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/tooltip";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
-import { WidgetProps } from "@rjsf/utils";
+import { TranslatableString, WidgetProps } from "@rjsf/utils";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
@@ -56,7 +56,9 @@ interface StringArrayWidgetConfig {
   ) => React.ReactNode;
   emptyState?: React.ReactNode;
   placeholder?: string;
+  /** Name of the add button; the form's translateString for AddItemButton ("Add Item") by default. */
   addButtonLabel?: string;
+  /** Name of each remove button; the form's translateString for RemoveButton ("Remove") by default. */
   removeButtonLabel?: string;
   errorMessages?: {
     duplicate?: string;
@@ -109,6 +111,14 @@ export function CustomStringArrayWidget(config: StringArrayWidgetConfig = {}) {
     // readonly locks the field like disabled; declared before the handlers so
     // Enter cannot add a value to a locked field either.
     const isDisabled = disabled || props.disabled || props.readonly;
+    const { translateString } = props.registry;
+    const addLabel =
+      addButtonLabel ?? translateString(TranslatableString.AddItemButton);
+    const removeLabel =
+      removeButtonLabel ?? translateString(TranslatableString.RemoveButton);
+    // The duplicate / invalid / max-items message is shown in a tooltip; this
+    // id ties it to the input so screen readers announce it too.
+    const errorId = `${props.id}__value-error`;
 
     const handleValue = useCallback(
       (value: string) => {
@@ -221,7 +231,7 @@ export function CustomStringArrayWidget(config: StringArrayWidgetConfig = {}) {
                       size={buttonSizes.remove}
                       onClick={() => handleRemove(index)}
                       disabled={isDisabled}
-                      aria-label={removeButtonLabel}
+                      aria-label={removeLabel}
                     >
                       <RemoveIcon className={iconSizes.remove} />
                     </InputGroupButton>
@@ -248,7 +258,11 @@ export function CustomStringArrayWidget(config: StringArrayWidgetConfig = {}) {
                   )}
                   id={props.id}
                   disabled={isDisabled}
-                  aria-invalid={(props.rawErrors ?? []).length > 0 || undefined}
+                  aria-invalid={
+                    !!error || (props.rawErrors ?? []).length > 0 || undefined
+                  }
+                  aria-describedby={error ? errorId : undefined}
+                  aria-errormessage={error ? errorId : undefined}
                   placeholder={placeholder || props.options.placeholder}
                   value={inputValue}
                   onChange={(e) => {
@@ -267,6 +281,9 @@ export function CustomStringArrayWidget(config: StringArrayWidgetConfig = {}) {
             </TooltipTrigger>
             {error && <TooltipContent>{error}</TooltipContent>}
           </Tooltip>
+          <span id={errorId} role="alert" className="sr-only">
+            {error}
+          </span>
           <Tooltip>
             <TooltipTrigger asChild>
               <div>
@@ -280,10 +297,10 @@ export function CustomStringArrayWidget(config: StringArrayWidgetConfig = {}) {
                   size={buttonSizes.add}
                   onClick={() => handleValue(inputValue)}
                   disabled={isDisabled || isMaxReached || !inputValue}
-                  aria-label={addButtonLabel}
+                  aria-label={addLabel}
                 >
                   <AddIcon className={iconSizes.add} />
-                  <span className="sr-only">{addButtonLabel}</span>
+                  <span className="sr-only">{addLabel}</span>
                 </InputGroupButton>
               </div>
             </TooltipTrigger>
