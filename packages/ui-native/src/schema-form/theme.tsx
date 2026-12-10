@@ -43,7 +43,7 @@ import {
   type UiSchema,
   type WidgetProps,
 } from "@rjsf/utils";
-import { createContext, forwardRef, Fragment, useContext, type ReactNode } from "react";
+import { forwardRef, Fragment, type ReactNode } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { Button } from "./primitives/button";
 import { Input, Textarea } from "./primitives/input";
@@ -57,6 +57,7 @@ import {
   SwitchWidget,
 } from "./widgets/choice";
 import { DateTimeWidget, DateWidget } from "./widgets/date";
+import { InTableCell, useCellInputClass } from "./table-cell";
 import { PhoneWidget } from "./widgets/phone";
 
 /**
@@ -71,14 +72,11 @@ export interface NativeFormContext {
 
 /** Table mode: every cell is this wide, so the header and each row line up without measuring. */
 const TABLE_CELL_WIDTH = 176;
-/** Table mode: the last column holds the item buttons (move, copy, remove) or the array's add button. */
-const TABLE_TOOLBAR_WIDTH = 280;
-
-/** Table mode: a cell's text input is borderless, as a cell of a grid is. */
-const TABLE_INPUT_CLASS = "border-0 bg-transparent px-1";
-
-/** True inside a table-mode cell, so the widget drawn in it can drop its border. */
-const InTableCell = createContext(false);
+/**
+ * Table mode: the last column holds the item buttons (move, copy, remove) or the array's add button.
+ * It is a minimum: the buttons stay on one line and the column grows with longer (translated) labels.
+ */
+const TABLE_TOOLBAR_WIDTH = 340;
 
 function tableMode(registry: Registry): boolean {
   return Boolean(
@@ -315,7 +313,7 @@ function TableArrayFieldTemplate(props: ArrayFieldTemplateProps) {
               ))}
               <View
                 className="flex-row justify-end px-2 py-1"
-                style={{ width: TABLE_TOOLBAR_WIDTH }}
+                style={{ minWidth: TABLE_TOOLBAR_WIDTH }}
               >
                 {canAdd ? (
                   <AddButton
@@ -371,8 +369,8 @@ function ArrayFieldItemTemplate(props: ArrayFieldItemTemplateProps) {
       <View className="flex-row items-center border-b border-border">
         {children}
         <View
-          className="flex-row flex-wrap items-center justify-end gap-2 px-2 py-1"
-          style={{ width: TABLE_TOOLBAR_WIDTH }}
+          className="flex-row items-center justify-end gap-2 px-2 py-1"
+          style={{ minWidth: TABLE_TOOLBAR_WIDTH }}
         >
           {hasToolbar ? <ButtonsTemplate {...buttonsProps} /> : null}
         </View>
@@ -712,11 +710,11 @@ function TextWidget(props: WidgetProps) {
   const { inputType } = options;
   const verbatim = inputType === "email" || inputType === "url" || inputType === "password";
   const Control = options.widget === "textarea" ? Textarea : Input;
-  const inCell = useContext(InTableCell);
+  const cellClass = useCellInputClass();
   return (
     <Control
       testID={id}
-      className={inCell ? TABLE_INPUT_CLASS : undefined}
+      className={cellClass}
       {...labelledBy(id, label, hideLabel)}
       invalid={rawErrors.length > 0}
       value={value === undefined || value === null ? "" : String(value)}

@@ -123,6 +123,7 @@ describe("table-mode arrays", () => {
           ],
         }}
         useTableForArrayFields
+        onError={jest.fn()}
       />
     );
 
@@ -192,6 +193,47 @@ describe("table-mode arrays", () => {
     expect(screen.getByTestId("root_rows_0_name").props.className).toContain(
       "border-0"
     );
+  });
+
+  it("drops the border of a phone cell too, and keeps it outside a table", () => {
+    const phoneSchema: RJSFSchema = {
+      type: "object",
+      properties: {
+        rows: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { phone: { type: "string", title: "Phone" } },
+          },
+        },
+      },
+    };
+    const uiSchema = { rows: { items: { phone: { "ui:widget": "phone" } } } };
+    const data = { rows: [{ phone: "+905321234567" }] };
+
+    const { unmount } = render(
+      <NativeSchemaForm
+        schema={phoneSchema}
+        uiSchema={uiSchema}
+        formData={data}
+        useTableForArrayFields
+      />
+    );
+    expect(screen.getByTestId("root_rows_0_phone").props.className).toContain(
+      "border-0"
+    );
+    unmount();
+
+    render(
+      <NativeSchemaForm
+        schema={phoneSchema}
+        uiSchema={uiSchema}
+        formData={data}
+      />
+    );
+    expect(
+      screen.getByTestId("root_rows_0_phone").props.className ?? ""
+    ).not.toContain("border-0");
   });
 
   it("draws cards, with no header, when the prop is off (the default)", () => {
