@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `custom/app-shell/breadcrumb-trail`: `breadcrumbTrail` builds AppShell's `breadcrumbs` from the nav and the path, and `isGuidSegment` skips ids. It is pure, so a Server Component can call it. The trail is the nav's folders and entry that best match the path, then one crumb per remaining segment; outside the nav it is Home and the segments. `pathOf` (from `match-active-href`) is exported too. See [Breadcrumbs](docs/components/breadcrumbs.md).
+- `custom/app-shell/breadcrumbs`: `BreadcrumbsProvider`, `useBreadcrumbs` and `BreadcrumbTitle`. A page or layout names one path segment with `<BreadcrumbTitle segment title href? />`, e.g. a record's name for its id; the name is kept while the provider is mounted.
+- `custom/app-shell`: `APP_SHELL_SIDEBAR_NAME`, the name of the shell's sidebar, so a `userMenu` can read its state with `useSidebar`.
+
 ## 0.6.1 (2026-12-10)
 
 ### Added

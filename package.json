@@ -467,6 +467,14 @@
         "types": "./dist/custom/app-shell/index.d.ts",
         "default": "./dist/custom/app-shell/index.js"
       },
+      "./custom/app-shell/breadcrumb-trail": {
+        "types": "./dist/custom/app-shell/breadcrumb-trail.d.ts",
+        "default": "./dist/custom/app-shell/breadcrumb-trail.js"
+      },
+      "./custom/app-shell/breadcrumbs": {
+        "types": "./dist/custom/app-shell/breadcrumbs.d.ts",
+        "default": "./dist/custom/app-shell/breadcrumbs.js"
+      },
       "./custom/app-shell/match-active-href": {
         "types": "./dist/custom/app-shell/match-active-href.d.ts",
         "default": "./dist/custom/app-shell/match-active-href.js"
@@ -1501,6 +1509,8 @@
     "./custom/annotated-document-viewer/thumbnail-strip": "./src/custom/annotated-document-viewer/thumbnail-strip.tsx",
     "./custom/annotated-document-viewer/types": "./src/custom/annotated-document-viewer/types.ts",
     "./custom/app-shell": "./src/custom/app-shell/index.tsx",
+    "./custom/app-shell/breadcrumb-trail": "./src/custom/app-shell/breadcrumb-trail.ts",
+    "./custom/app-shell/breadcrumbs": "./src/custom/app-shell/breadcrumbs.tsx",
     "./custom/app-shell/match-active-href": "./src/custom/app-shell/match-active-href.ts",
     "./custom/app-shell/nav-tree": "./src/custom/app-shell/nav-tree.ts",
     "./custom/app-shell/shortcuts": "./src/custom/app-shell/shortcuts.ts",
