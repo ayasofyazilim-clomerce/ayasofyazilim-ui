@@ -369,7 +369,12 @@ export function CellRenderer<TData = unknown>({
     schemaProperty?.format === "date-time"
   ) {
     try {
-      const date = value instanceof Date ? value : new Date(value as string);
+      // Pass a string through: `formatToLocalizedDate` shows a date-only
+      // string as its calendar day, which a parsed `Date` no longer is.
+      const date =
+        value instanceof Date || typeof value === "string"
+          ? value
+          : new Date(value as string);
 
       const defaultLocalization = localization || {
         locale: "en-US",
