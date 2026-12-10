@@ -9,6 +9,11 @@ import {
   type AppShellNavGroup,
   type AppShellProps,
 } from "../custom/app-shell";
+import {
+  Sidebar,
+  SidebarInset,
+  SidebarProvider,
+} from "../components/sidebar";
 
 const mockNavigate = jest.fn();
 let mockPathname = "/playground";
@@ -350,6 +355,26 @@ describe("AppShell: header", () => {
     ).toBeInTheDocument();
     expect(
       within(screen.getByRole("main")).getByText("Page body")
+    ).toBeInTheDocument();
+  });
+
+  it("stays the only main landmark when a page nests a sidebar with an asChild inset", () => {
+    renderShell(
+      {},
+      <SidebarProvider defaultOpen={["section"]}>
+        <Sidebar name="section" collapsible="icon">
+          <a href="#general">General</a>
+        </Sidebar>
+        <SidebarInset asChild>
+          <div>
+            <p>Section body</p>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
+    );
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+    expect(
+      within(screen.getByRole("main")).getByText("Section body")
     ).toBeInTheDocument();
   });
 });
