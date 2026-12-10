@@ -121,3 +121,17 @@ Library PR â†’ release 0.7.0 (it also carries the combobox change from #1145) â†
 - The exact lightness steps and the search method for the lighter or darker shades, within the rules above.
 - The near-white and near-black values (the stylesheet's own ones are the starting point).
 - The picker's layout inside the panel.
+
+## Amendment 2026-12-10: exact colour on request
+
+Decided by the person after approving the design: the readability adjustment can be turned off.
+
+- The panel shows a checkbox **Use the exact colour everywhere** under the picker while Theme is Custom, off by
+  default, with a hint that dark mode and links may then be hard to read.
+- Saved as `exactColor: true`, only while Theme is Custom and only when ticked; `parseThemeConfig` drops it otherwise
+  and keeps only the boolean `true`.
+- When on, `primary` and `sidebar-primary` are `C` in both modes and `link` is `C` in both modes. `primary-foreground`
+  and `sidebar-primary-foreground` still take near-white or near-black by contrast (not a colour the person picked, so
+  nothing is blocked). Chart colours are unchanged.
+- The first anti-goal holds unless the person ticks this box.
+- core-web's Copy config writes `exactColor` too, under the same fix as `customColor`.
