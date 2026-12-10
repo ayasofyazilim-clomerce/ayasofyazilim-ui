@@ -28,6 +28,10 @@ const CHART_LIGHTNESS = [0.809, 0.623, 0.546, 0.488, 0.424];
 const NEAR_WHITE = "#fafafa";
 const NEAR_BLACK = "#0a0a0a";
 
+/**
+ * The surface each mode's primary and link are measured against: the one they read worst on. `themeConfigToCss` passes
+ * the base colour's light `--background` and the lighter of its dark `--background` and `--card`.
+ */
 export interface CustomColorBackgrounds {
   light: string;
   dark: string;

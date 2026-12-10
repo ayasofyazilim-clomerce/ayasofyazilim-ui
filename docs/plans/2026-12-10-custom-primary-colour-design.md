@@ -1,6 +1,6 @@
 # Custom primary colour: design
 
-Extends `docs/plans/2026-12-08-theme-configurator-design.md`. Status: approved 2026-12-10, with the amendment at the end.
+Extends `docs/plans/2026-12-08-theme-configurator-design.md`. Status: approved 2026-12-10, with the amendments at the end.
 
 ## Intent
 
@@ -62,7 +62,7 @@ readable token changes the default look of every app, so it is a follow-up, not 
 ### Tokens made from the colour
 
 `C` is the picked colour; contrast is WCAG 2 contrast; "background" is the base colour's own `--background` for that
-mode.
+mode (in dark mode the lighter of `--background` and `--card`: see the second amendment).
 
 | Token | Light | Dark |
 |---|---|---|
@@ -135,3 +135,11 @@ Decided by the person after approving the design: the readability adjustment can
   nothing is blocked). Chart colours are unchanged.
 - The first anti-goal holds unless the person ticks this box.
 - core-web's Copy config writes `exactColor` too, under the same fix as `customColor`.
+
+## Amendment 2026-12-10: dark mode reads on cards too
+
+Decided after the real flow. Cards, popovers and the sidebar are a step lighter than the page in dark mode, so a dark
+brand colour measured against `--background` alone fell short there (navy: link 4.09:1 and primary 2.74:1 on a card).
+Dark mode now measures against the lighter of the base colour's dark `--background` and `--card`; popovers and the
+sidebar share the card's colour in every base colour. Light mode is unchanged. Navy on Neutral becomes dark `primary`
+`#536484` (3.01:1 on a card) and `link` `#6f80a2` (4.51:1 on a card).

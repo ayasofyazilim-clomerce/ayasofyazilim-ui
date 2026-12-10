@@ -5,6 +5,7 @@
  */
 
 import {
+  contrastRatio,
   customChartVars,
   customColorVars,
   normalizeHexColor,
@@ -376,6 +377,11 @@ function effectiveVars(
   };
 }
 
+/** The lighter of two CSS colours: the one with more contrast against black. */
+function lighterColour(a: string, b: string): string {
+  return contrastRatio(b, "#000000") > contrastRatio(a, "#000000") ? b : a;
+}
+
 /** `selector{--name:value;…}`, or `""` when there is nothing to set. */
 function rule(selector: string, declarations: Declarations): string {
   if (declarations.length === 0) return "";
@@ -488,12 +494,16 @@ function fontRule(config: ThemeConfig): string {
 export function themeConfigToCss(config: ThemeConfig): string {
   const parsed = parseThemeConfig(config);
   const base = palette(parsed.baseColor);
-  // One shade search per call, not one per mode.
+  // One shade search per call, not one per mode. Light mode measures against the page; dark mode against the lighter
+  // of the page and the card (popovers and the sidebar share the card's colour), where the colours read worst.
   const custom =
     parsed.theme === "custom" && parsed.customColor
       ? customColorVars(
           parsed.customColor,
-          { light: base.light.background!, dark: base.dark.background! },
+          {
+            light: base.light.background!,
+            dark: lighterColour(base.dark.background!, base.dark.card!),
+          },
           { exact: parsed.exactColor },
         )
       : null;

@@ -151,8 +151,10 @@ From that one colour `themeConfigToCss` sets `--primary`, `--primary-foreground`
 `--sidebar-primary-foreground` and `--link` in light and dark, plus `--chart-1` … `--chart-5` when Chart colour is
 Custom. Readability rules adjust the colour unless `exactColor` is on:
 
-- In dark mode the primary is lightened until it reaches 3:1 against the dark background, and the link colour is
-  darkened or lightened to 4.5:1 against the page background in each mode.
+- In dark mode the primary is lightened until it reaches 3:1, and the link colour until it reaches 4.5:1, against the
+  lighter of the dark page and the dark card, so both read on cards, popovers and the sidebar too.
+- In light mode the link colour is darkened until it reaches 4.5:1 against the page. The light primary is the colour as
+  picked.
 
 The text on a primary button (and on the sidebar's primary) is near-white or near-black, whichever reads better (pure white or black when neither reaches 4.5:1), also with `exactColor` on.
 

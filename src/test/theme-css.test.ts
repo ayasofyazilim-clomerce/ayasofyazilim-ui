@@ -1,5 +1,9 @@
 import { THEME_PALETTES, type ThemePalette } from "../lib/theme-palettes";
-import { customChartVars, customColorVars } from "../lib/theme-custom-color";
+import {
+  contrastRatio,
+  customChartVars,
+  customColorVars,
+} from "../lib/theme-custom-color";
 import {
   BASE_COLORS,
   COMBOBOX_SURFACE,
@@ -246,9 +250,10 @@ describe("themeConfigToCss", () => {
 
   describe("custom colour", () => {
     const COLOUR = "#14213d";
+    // Light mode measures against the page, dark mode against the card: the lighter dark surface in every base colour.
     const backgroundsOf = (name: string) => ({
       light: palette(name).light.background!,
-      dark: palette(name).dark.background!,
+      dark: palette(name).dark.card!,
     });
     const tokens = [
       "primary",
@@ -284,7 +289,7 @@ describe("themeConfigToCss", () => {
       expectTokens({}, "neutral");
     });
 
-    it("measures the custom colour against the base colour's backgrounds", () => {
+    it("measures the custom colour against the base colour's light page and dark card", () => {
       expectTokens({ baseColor: "zinc" }, "zinc");
     });
 
@@ -309,6 +314,38 @@ describe("themeConfigToCss", () => {
         const declared = block(css, selector);
         for (const [name, value] of Object.entries(customChartVars(COLOUR))) {
           expect(declared.get(`--${name}`)).toBe(value);
+        }
+      }
+    });
+
+    it("lightens navy in dark mode until it reads on the card", () => {
+      const dark = block(
+        themeConfigToCss(withConfig({ theme: "custom", customColor: COLOUR })),
+        DARK,
+      );
+
+      expect(dark.get("--primary")).toBe("#536484");
+      expect(dark.get("--link")).toBe("#6f80a2");
+    });
+
+    it("keeps the dark primary and link readable on the dark card, popover and sidebar", () => {
+      for (const baseColor of BASE_COLORS) {
+        for (const customColor of [COLOUR, "#7b1e1e", "#1b5e20", "#5b2c83"]) {
+          const dark = block(
+            themeConfigToCss(
+              withConfig({ baseColor, theme: "custom", customColor }),
+            ),
+            DARK,
+          );
+          for (const name of ["background", "card", "popover", "sidebar"]) {
+            const surfaceColour = palette(baseColor).dark[name]!;
+            expect(
+              contrastRatio(dark.get("--primary")!, surfaceColour),
+            ).toBeGreaterThanOrEqual(3);
+            expect(
+              contrastRatio(dark.get("--link")!, surfaceColour),
+            ).toBeGreaterThanOrEqual(4.5);
+          }
         }
       }
     });
