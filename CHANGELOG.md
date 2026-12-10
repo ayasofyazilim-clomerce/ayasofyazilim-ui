@@ -1,15 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.6.1 (2026-12-10)
 
 ### Added
 
-- `lib/theme`: the menu options (Menu colour, Menu appearance and Menu accent) now also restyle the comboboxes built from Popover + Command: `Combobox` (and SchemaForm's combobox widgets), `AsyncSelect`, `MultiSelect`, `Selectable`, `CountrySelector`, the master-data-grid filter picker and the faceted table filter. `themeConfigToCss` adds rules for `COMBOBOX_SURFACE`, a new export: a popover that holds a Command list (`[data-slot="popover-content"]:has([data-slot="command-list"])`). Translucent also clears the Command's own background. These rules are kept apart from the menu rules, so a browser that can't parse `:has()` drops only them. Plain popovers (date pickers, info popovers, a Command with no list such as the table text filter) keep the stylesheet's look. `Combobox` on a narrow screen opens a drawer, not a popover, and is unchanged. An app that renders `themeConfigToCss` gets this with the library update; CSS pasted from Copy CSS has to be copied again.
-- `SidebarInset`: an `asChild` prop. The inset is a `<main>` landmark, and a page has one; a sidebar nested in another sidebar's inset (a page's section menu inside `AppShell`) used to add a second `main`. With `asChild` the inset renders its child, such as a `<div>`, with the same `data-slot` and classes. Without the prop nothing changes.
+- `lib/theme`: the menu options (Menu colour, Menu appearance and Menu accent) now also restyle the comboboxes built from Popover + Command: `Combobox` (and SchemaForm's combobox widgets), `AsyncSelect`, `MultiSelect`, `Selectable`, `CountrySelector`, the master-data-grid filter picker and the faceted table filter. `themeConfigToCss` adds rules for `COMBOBOX_SURFACE`, a new export: a popover that holds a Command list (`[data-slot="popover-content"]:has([data-slot="command-list"])`). Translucent also clears the Command's own background. These rules are kept apart from the menu rules, so a browser that can't parse `:has()` drops only them. Plain popovers (date pickers, info popovers, a Command with no list such as the table text filter) keep the stylesheet's look. `Combobox` on a narrow screen opens a drawer, not a popover, and is unchanged. An app that renders `themeConfigToCss` gets this with the library update; CSS pasted from Copy CSS has to be copied again. (#1145)
+- `SidebarInset`: an `asChild` prop. The inset is a `<main>` landmark, and a page has one; a sidebar nested in another sidebar's inset (a page's section menu inside `AppShell`) used to add a second `main`. With `asChild` the inset renders its child, such as a `<div>`, with the same `data-slot` and classes. Without the prop nothing changes. (#1147)
 
 ### Changed
 
-- `MultiSelect` and the faceted table filter: on the highlighted row, an option's check box takes the row's colours (border and fill `accent-foreground`, the check `accent`) instead of `primary`. With the bold menu accent the row itself is `primary`, and the box vanished into it. With the default neutral theme nothing visibly changes; with a coloured Theme and the subtle accent, the box on the hovered row is now the text colour instead of the theme colour.
+- `MultiSelect` and the faceted table filter: on the highlighted row, an option's check box takes the row's colours (border and fill `accent-foreground`, the check `accent`) instead of `primary`. With the bold menu accent the row itself is `primary`, and the box vanished into it. With the default neutral theme nothing visibly changes; with a coloured Theme and the subtle accent, the box on the hovered row is now the text colour instead of the theme colour. (#1145)
+
+### Fixed
+
+- `MasterDataGrid` with `loading` and no rows shows its frame and real header over five placeholder rows in the table's columns, each cell with its column's width and pinning, instead of two bare grey blocks; nothing jumps when the rows arrive. `Skeleton` and `Spinner` stop animating under `prefers-reduced-motion`, so call sites no longer add `motion-reduce:animate-none` themselves. (#1143)
+- `SchemaForm` with `useTableForArrayFields`: a table row holds only its cells. Since `ObjectFieldTemplate` draws a title and description (#1122), every row started with a `<div>` holding the item title (`rows-1`, `rows-2`) inside the `<tr>`: invalid table markup and a stray heading. Objects outside a table and stacked rows keep their title and description. (#1144)
 
 ## 0.6.0 (2026-12-09)
 
