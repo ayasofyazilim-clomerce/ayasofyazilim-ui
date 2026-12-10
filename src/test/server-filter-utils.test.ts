@@ -183,11 +183,16 @@ describe("formatFilterValue", () => {
     expect(formatFilterValue(bool, false, localization)).toBe("Yes");
   });
 
-  it("formats a range in the localization's locale and zone", () => {
+  // The range picker stores each picked day as its local midnight, and the
+  // chip shows it in the browser's zone (see server-filter-date-range-zone).
+  const localMidnight = (year: number, month: number, day: number) =>
+    new Date(year, month - 1, day).toISOString();
+
+  it("formats a range's picked days in the localization's locale", () => {
     expect(
       formatFilterValue(
         range,
-        { from: "2026-09-01T00:00:00Z", to: "2026-09-08T00:00:00Z" },
+        { from: localMidnight(2026, 9, 1), to: localMidnight(2026, 9, 8) },
         localization
       )
     ).toBe("01/09/2026 – 08/09/2026");
@@ -195,7 +200,7 @@ describe("formatFilterValue", () => {
 
   it("formats a half-open range with only the bound that is set", () => {
     expect(
-      formatFilterValue(range, { from: "2026-09-01T00:00:00Z" }, localization)
+      formatFilterValue(range, { from: localMidnight(2026, 9, 1) }, localization)
     ).toBe("01/09/2026 – ");
   });
 

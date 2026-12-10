@@ -209,9 +209,12 @@ describe("ServerFilterBar", () => {
   });
 
   it("renders a range chip from both endpoint keys", () => {
-    search = new URLSearchParams(
-      "startTime=2026-09-01T00:00:00Z&endTime=2026-09-08T00:00:00Z"
-    );
+    // The picker writes each picked day's local midnight, and the chip shows
+    // it in the browser's zone (see server-filter-date-range-zone).
+    search = new URLSearchParams({
+      startTime: new Date(2026, 8, 1).toISOString(),
+      endTime: new Date(2026, 8, 8).toISOString(),
+    });
     render(<ServerFilterBar config={config()} />);
     expect(
       screen.getByTestId("server-filter-chip-executionTime")
