@@ -208,6 +208,15 @@ describe("dateFilterDay and the date chip", () => {
     }
   );
 
+  it("reads a moment in UTC when the stored zone is not a zone", () => {
+    localStorage.setItem("tenantTimeZone", "Not/AZone");
+    expect(dateFilterDay("2027-01-01T00:00:00.000Z")).toEqual({
+      year: 2027,
+      month: 1,
+      day: 1,
+    });
+  });
+
   it("shows a value that is not a date as it is", () => {
     expect(formatFilterValue(day, "soon")).toBe("soon");
   });
