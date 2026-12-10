@@ -29,6 +29,14 @@ export interface PlaceAutocompleteTranslations {
   "PlaceAutocomplete.noResults{0}": string;
   /** Fallback string if a place has no name. */
   "PlaceAutocomplete.unknownPlace": string;
+  /**
+   * Accessible name of the search input. e.g. "Search for a place". Optional so
+   * existing translation objects still type-check; without it the input is
+   * named by the placeholder text.
+   */
+  "PlaceAutocomplete.inputLabel"?: string;
+  /** Accessible name of the loading spinner. Defaults to "Loading". */
+  "PlaceAutocomplete.loading"?: string;
 }
 
 /** Default English translations */
@@ -38,6 +46,8 @@ export const DEFAULT_PLACE_AUTOCOMPLETE_TRANSLATIONS: PlaceAutocompleteTranslati
     "PlaceAutocomplete.searchFailed{0}": "Search failed: {0}",
     "PlaceAutocomplete.noResults{0}": 'No results found for "{0}"',
     "PlaceAutocomplete.unknownPlace": "Unknown location",
+    "PlaceAutocomplete.inputLabel": "Search for a place",
+    "PlaceAutocomplete.loading": "Loading",
   };
 
 interface PlaceFeatureProperties {
@@ -278,13 +288,17 @@ function PlaceAutocomplete({
           </InputGroupAddon>
           <InputGroupInput
             placeholder={translations["PlaceAutocomplete.placeholder"]}
+            aria-label={
+              translations["PlaceAutocomplete.inputLabel"] ??
+              translations["PlaceAutocomplete.placeholder"]
+            }
             value={displayValue}
             onChange={handleInputChange}
             {...props}
           />
           {isLoading && (
             <InputGroupAddon align="inline-end">
-              <Spinner />
+              <Spinner label={translations["PlaceAutocomplete.loading"]} />
             </InputGroupAddon>
           )}
         </InputGroup>
