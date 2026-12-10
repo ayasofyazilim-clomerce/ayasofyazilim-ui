@@ -10,7 +10,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@ayasofyazilim-clomerce/ui/components/dropdown-menu";
+import { useTanstackTableLabels } from "../labels";
 import {
+  TanstackTableLabels,
   TanstackTableSelectedRowActionType,
   TanstackTableTableActionsType,
 } from "../types";
@@ -22,6 +24,7 @@ interface TanstackTableViewOptionsProps<TData> {
   table: Table<TData>;
   tableActions?: TanstackTableTableActionsType<TData>[];
   tableData: TData[];
+  labels?: Pick<TanstackTableLabels, "moreActions">;
 }
 
 function TablePrimaryActionButton<TData>({
@@ -73,6 +76,7 @@ export function TanstackTableViewOptions<TData>(
     tableData,
     editable,
   } = props;
+  const labels = useTanstackTableLabels(props.labels);
 
   // Filter actions based on condition, keeping backward compatibility
   const filteredActions =
@@ -141,6 +145,7 @@ export function TanstackTableViewOptions<TData>(
                 type="button"
                 variant="outline"
                 className="px-2"
+                aria-label={labels.moreActions}
               >
                 <ChevronDownIcon className="size-4" />
               </Button>

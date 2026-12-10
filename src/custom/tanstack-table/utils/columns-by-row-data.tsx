@@ -18,7 +18,17 @@ import {
   TanstackTableCreateColumnsByRowId,
   TanstackTableFacetedFilterType,
 } from "../types";
-import { JSX } from "react";
+import { ComponentProps, JSX } from "react";
+import { useTanstackTableLabels } from "../labels";
+
+/** A row selection checkbox named by the table's `selectAll` or `selectRow` label. */
+function SelectionCheckbox({
+  labelKey,
+  ...props
+}: ComponentProps<typeof Checkbox> & { labelKey: "selectAll" | "selectRow" }) {
+  const labels = useTanstackTableLabels();
+  return <Checkbox aria-label={labels[labelKey]} {...props} />;
+}
 
 export function createCell<T>(props: {
   accessorKey: keyof T;
@@ -207,7 +217,8 @@ export function tanstackTableCreateColumnsByRowData<T>(
       id: "select",
       header: ({ table }) => (
         <div className="w-full h-9 flex items-center justify-center">
-          <Checkbox
+          <SelectionCheckbox
+            labelKey="selectAll"
             checked={
               table
                 .getRowModel()
@@ -233,7 +244,6 @@ export function tanstackTableCreateColumnsByRowData<T>(
               });
               onSelectedRowChange?.(selectedRows);
             }}
-            aria-label="Select all"
             className="translate-y-0.5 align-middle"
           />
         </div>
@@ -241,7 +251,8 @@ export function tanstackTableCreateColumnsByRowData<T>(
 
       cell: ({ row, table }) => (
         <div className="w-full h-9 flex items-center justify-center">
-          <Checkbox
+          <SelectionCheckbox
+            labelKey="selectRow"
             checked={row.getIsSelected()}
             onCheckedChange={(value) => {
               const selectedRows: T[] = [];
@@ -257,7 +268,6 @@ export function tanstackTableCreateColumnsByRowData<T>(
               onSelectedRowChange?.(selectedRows);
             }}
             disabled={params.disabledRowIds?.some((id) => id === row.id)}
-            aria-label="Select row"
             className="translate-y-0.5 align-top"
           />
         </div>

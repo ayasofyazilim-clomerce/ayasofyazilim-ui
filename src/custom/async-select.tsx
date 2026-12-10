@@ -1,7 +1,14 @@
 "use client";
 
 import { CheckIcon, ChevronDown, XCircle, XIcon } from "lucide-react";
-import { Dispatch, SetStateAction, useEffect, useState } from "react";
+import {
+  Dispatch,
+  SetStateAction,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Badge, BadgeVariant } from "@ayasofyazilim-clomerce/ui/components/badge";
 import { Button } from "@ayasofyazilim-clomerce/ui/components/button";
 import {
@@ -121,6 +128,16 @@ export type AsyncSelectType<T extends SearchItem = SearchItem> = {
   resultText?: string;
   searchText?: string;
   noResultText?: string;
+  /** Heading of the selected items in the list. Defaults to "Selected". */
+  selectedText?: string;
+  /** Heading of the suggestions in the list. Defaults to "Suggestions". */
+  suggestionsText?: string;
+  /** Text of the badge that counts the selections past the first three. Defaults to `${count} more`. */
+  moreText?: (count: number) => string;
+  /** Accessible name of a chip's remove button. Defaults to `Remove ${label}`. */
+  removeLabel?: (label: string) => string;
+  /** Accessible name of the button that clears every selection. Defaults to "Clear all". */
+  clearAllLabel?: string;
   disabled?: boolean;
   closeOnSelect?: boolean;
   multiple?: boolean;
@@ -147,6 +164,8 @@ export function AsyncSelectBase<T extends SearchItem = SearchItem>({
   resultText = "Results",
   searchText = "Search",
   noResultText = "No result",
+  selectedText = "Selected",
+  suggestionsText = "Suggestions",
   disabled = false,
   multiple = true,
   closeOnSelect = false,
@@ -230,7 +249,7 @@ export function AsyncSelectBase<T extends SearchItem = SearchItem>({
             id={`${id}_selected`}
             data-testid={`${id}_selected`}
             value={value}
-            title="Selected"
+            title={selectedText}
             onChange={(value) => {
               handleOnChange(value);
               if (closeOnSelect) setIsPopoverOpen(false);
@@ -251,7 +270,7 @@ export function AsyncSelectBase<T extends SearchItem = SearchItem>({
               id={`${id}_item`}
               items={showableSuggestions}
               value={value}
-              title="Suggestions"
+              title={suggestionsText}
               onChange={(value) => {
                 handleOnChange(value);
                 if (closeOnSelect) setIsPopoverOpen(false);
@@ -287,84 +306,140 @@ export function AsyncSelectBase<T extends SearchItem = SearchItem>({
     </Cmd>
   );
 }
+/** The English defaults of the label functions, kept stable across renders. */
+const defaultMoreText = (count: number) => `${count} more`;
+const defaultRemoveLabel = (label: string) => `Remove ${label}`;
+
 export default function AsyncSelect<T extends SearchItem = SearchItem>(
   props: AsyncSelectType<T>
 ) {
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+  const baseId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const identifierKey = (props.identifierKey ?? "id") as keyof T & string;
   const labelKey = (props.labelKey ?? "name") as keyof T & string;
+  const {
+    searchText = "Search",
+    moreText = defaultMoreText,
+    removeLabel = defaultRemoveLabel,
+    clearAllLabel = "Clear all",
+  } = props;
+  const hasChips = props.value.length > 0;
+  const shownValues = props.value.slice(0, 3);
+  const extraCount = props.value.length - 3;
+  const chipLabelId = (index: number) => `${baseId}-chip-${index}`;
+  const moreId = `${baseId}-more`;
+  // With chips the trigger is empty: it takes its own label (if any) and the
+  // chips' text as its name, leaving the remove buttons' names out.
+  const triggerLabelledBy = hasChips
+    ? [
+        props.id,
+        ...shownValues.map((_, index) => chipLabelId(index)),
+        ...(extraCount > 0 ? [moreId] : []),
+      ].join(" ")
+    : undefined;
+  // A remove button goes away with its chip, so focus returns to the trigger.
+  const focusTrigger = () => triggerRef.current?.focus();
   return (
     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-      <PopoverTrigger asChild className="w-full">
-        <Button
-          id={props.id}
-          data-testid={props.id}
-          disabled={props.disabled}
-          type="button"
-          onClick={() => setIsPopoverOpen(true)}
-          className={cn(
-            "flex w-full p-1 rounded-md border items-center justify-between bg-inherit hover:bg-inherit",
-            props.classNames?.trigger
-          )}
-        >
-          {props.value.length > 0 ? (
-            <div className="flex justify-between items-center w-full">
-              <div className="flex flex-wrap items-center">
-                {props.value.slice(0, 3).map((value) => {
-                  const itemId = String(value[identifierKey] ?? "");
-                  const itemLabel = String(value[labelKey] ?? "");
-                  return (
-                    <Badge
-                      key={itemId}
+      <div className="grid w-full">
+        <PopoverTrigger asChild className="w-full">
+          <Button
+            ref={triggerRef}
+            id={props.id}
+            data-testid={props.id}
+            disabled={props.disabled}
+            type="button"
+            onClick={() => setIsPopoverOpen(true)}
+            aria-labelledby={triggerLabelledBy}
+            className={cn(
+              "col-start-1 row-start-1 flex w-full p-1 rounded-md border items-center justify-between bg-inherit hover:bg-inherit",
+              hasChips && "h-auto min-h-9",
+              props.classNames?.trigger
+            )}
+          >
+            {!hasChips && (
+              <div className="flex items-center justify-between w-full mx-auto">
+                <span className="text-sm text-muted-foreground mx-3 font-normal">
+                  {searchText}
+                </span>
+                <ChevronDown className="h-4 cursor-pointer text-muted-foreground mx-2" />
+              </div>
+            )}
+          </Button>
+        </PopoverTrigger>
+        {hasChips && (
+          // The chips lie over the trigger in the same grid cell, outside the
+          // trigger button: a click elsewhere falls through to the trigger, and
+          // each chip and the clear button are buttons of their own.
+          <div
+            className={cn(
+              "pointer-events-none relative col-start-1 row-start-1 flex w-full items-center justify-between rounded-md border border-transparent p-1 text-sm font-medium",
+              props.disabled && "opacity-50"
+            )}
+          >
+            <div className="flex flex-wrap items-center">
+              {shownValues.map((value, index) => {
+                const itemId = String(value[identifierKey] ?? "");
+                const itemLabel = String(value[labelKey] ?? "");
+                return (
+                  <Badge
+                    key={itemId}
+                    asChild
+                    className="pointer-events-auto cursor-pointer m-1 transition ease-in-out delay-150 hover:-translate-y-1 hover:scale-110 duration-300 border-foreground/10 text-foreground bg-card hover:bg-card/80 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none"
+                  >
+                    <button
+                      type="button"
                       data-testid={`${props.id}_badge_${itemLabel}`}
-                      className="m-1 transition ease-in-out delay-150 hover:-translate-y-1 hover:scale-110 duration-300 border-foreground/10 text-foreground bg-card hover:bg-card/80"
+                      aria-label={removeLabel(itemLabel)}
+                      disabled={props.disabled}
                       onClick={() => {
                         props.onChange(
                           props.value.filter(
                             (i) => String(i[identifierKey]) !== itemId
                           )
                         );
+                        focusTrigger();
                       }}
                     >
-                      {itemLabel}
-                      <XCircle className="ml-2 h-4 w-4 cursor-pointer" />
-                    </Badge>
-                  );
-                })}
-                {props.value.length > 3 && (
-                  <Badge
-                    className={cn(
-                      "bg-transparent text-foreground border-foreground/1 hover:bg-transparent"
-                    )}
-                  >
-                    {props.value.length - 3} more
+                      <span id={chipLabelId(index)}>{itemLabel}</span>
+                      <XCircle className="ml-2 h-4 w-4" aria-hidden />
+                    </button>
                   </Badge>
-                )}
-              </div>
-              <div className="flex items-center justify-between">
-                <XIcon
-                  className="h-4 mx-2 cursor-pointer text-muted-foreground"
-                  onClick={() => {
-                    props.onChange([]);
-                  }}
-                />
-                <Separator
-                  orientation="vertical"
-                  className="flex min-h-6 h-full"
-                />
-                <ChevronDown className="h-4 mx-2 cursor-pointer text-muted-foreground" />
-              </div>
+                );
+              })}
+              {extraCount > 0 && (
+                <Badge
+                  className={cn(
+                    "bg-transparent text-foreground border-foreground/1 hover:bg-transparent"
+                  )}
+                >
+                  <span id={moreId}>{moreText(extraCount)}</span>
+                </Badge>
+              )}
             </div>
-          ) : (
-            <div className="flex items-center justify-between w-full mx-auto">
-              <span className="text-sm text-muted-foreground mx-3 font-normal">
-                {props.searchText}
-              </span>
-              <ChevronDown className="h-4 cursor-pointer text-muted-foreground mx-2" />
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                aria-label={clearAllLabel}
+                disabled={props.disabled}
+                onClick={() => {
+                  props.onChange([]);
+                  focusTrigger();
+                }}
+                className="pointer-events-auto mx-2 inline-flex cursor-pointer rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none"
+              >
+                <XIcon className="size-4" aria-hidden />
+              </button>
+              <Separator
+                orientation="vertical"
+                className="flex min-h-6 h-full"
+              />
+              <ChevronDown className="size-4 mx-2 text-muted-foreground" />
             </div>
-          )}
-        </Button>
-      </PopoverTrigger>
+          </div>
+        )}
+      </div>
       <PopoverContent
         className="p-0"
         align="start"

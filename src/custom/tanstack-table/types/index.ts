@@ -20,6 +20,45 @@ declare module "@tanstack/react-table" {
   }
 }
 
+/** Every user-visible string the table renders. Each one defaults to English. */
+export type TanstackTableLabels = {
+  /** The empty table's message. */
+  noResults?: string;
+  /** The column resize handle's `aria-label`. */
+  resizeColumn?: string;
+  /** The header checkbox's `aria-label` when rows are selectable. */
+  selectAll?: string;
+  /** Each row checkbox's `aria-label` when rows are selectable. */
+  selectRow?: string;
+  /** The sort menu's ascending item. */
+  sortAscending?: string;
+  /** The sort menu's descending item. */
+  sortDescending?: string;
+  /** The row actions menu button's visible text. */
+  actions?: string;
+  /** The row actions menu button's sr-only text. */
+  openMenu?: string;
+  /** The name of the button that opens the extra table actions. */
+  moreActions?: string;
+  /** The button that clears a text, date or faceted filter. */
+  cleanFilter?: string;
+  /** The faceted filter's message when its search matches nothing. */
+  noFilterResults?: string;
+  /** The faceted filter's badge when more than two values are selected. */
+  selectedCount?: (count: number) => string;
+  /** The pagination buttons' sr-only text. */
+  goToFirstPage?: string;
+  goToPreviousPage?: string;
+  goToNextPage?: string;
+  goToLastPage?: string;
+  /** The text next to the page size select. */
+  rowsPerPage?: string;
+  /** `page` is 1-based. */
+  pageOf?: (page: number, pageCount: number) => string;
+  /** Shown while some rows are selected. */
+  rowsSelected?: (selected: number, total: number) => string;
+};
+
 export type NonEditableTanstackTableProps<TData> = {
   rowCount: number;
   data: TData[];
@@ -35,6 +74,7 @@ export type EditableTanstackTableProps<TData> = {
 export type TanstackBaseProps<TData, TValue> = {
   title?: string;
   resizeable?: boolean;
+  labels?: TanstackTableLabels;
   columns: ColumnDef<TData, TValue>[];
   columnOrder?: (keyof TData)[];
   data: TData[];
@@ -67,6 +107,8 @@ export type TanstackBaseProps<TData, TValue> = {
 export type TanstackTablePropsType<TData, TValue> = {
   title?: string;
   resizeable?: boolean;
+  /** The table's text, for translation. Each label defaults to English. */
+  labels?: TanstackTableLabels;
 
   data: TData[];
   columns: ColumnDef<TData, TValue>[];

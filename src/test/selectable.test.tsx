@@ -178,7 +178,7 @@ describe("Selectable Component", () => {
         />
       );
 
-      const trigger = screen.getByRole("button");
+      const trigger = screen.getByRole("button", { expanded: false });
       await user.click(trigger);
 
       // Expand selected section
@@ -519,7 +519,7 @@ describe("Selectable Component", () => {
         />
       );
 
-      const trigger = screen.getByRole("button");
+      const trigger = screen.getByRole("button", { expanded: false });
       await user.click(trigger);
 
       // Expand selected section
@@ -614,7 +614,7 @@ describe("Selectable Component", () => {
 
       render(<Selectable {...defaultProps} defaultValue={[mockOptions[0]!]} />);
 
-      const trigger = screen.getByRole("button");
+      const trigger = screen.getByRole("button", { expanded: false });
       await user.click(trigger);
 
       expect(screen.getByText("Selected")).toBeInTheDocument();
@@ -631,7 +631,7 @@ describe("Selectable Component", () => {
         />
       );
 
-      const trigger = screen.getByRole("button");
+      const trigger = screen.getByRole("button", { expanded: false });
       await user.click(trigger);
 
       expect(screen.getByText("Chosen Items")).toBeInTheDocument();
@@ -642,7 +642,7 @@ describe("Selectable Component", () => {
 
       render(<Selectable {...defaultProps} defaultValue={[mockOptions[0]!]} />);
 
-      const trigger = screen.getByRole("button");
+      const trigger = screen.getByRole("button", { expanded: false });
       await user.click(trigger);
 
       const selectedHeader = screen.getByText("Selected");
@@ -680,7 +680,7 @@ describe("Selectable Component", () => {
 
       render(<Selectable {...defaultProps} defaultValue={[mockOptions[0]!]} />);
 
-      const trigger = screen.getByRole("button");
+      const trigger = screen.getByRole("button", { expanded: false });
       await user.click(trigger);
 
       // Option 1 should only appear in selected section
@@ -983,7 +983,7 @@ describe("Selectable Component", () => {
         />
       );
 
-      const trigger = screen.getByRole("button");
+      const trigger = screen.getByRole("button", { expanded: false });
       await user.click(trigger);
 
       // Expand selected section
@@ -1012,7 +1012,7 @@ describe("Selectable Component", () => {
         />
       );
 
-      const trigger = screen.getByRole("button");
+      const trigger = screen.getByRole("button", { expanded: false });
       await user.click(trigger);
 
       // Expand selected section

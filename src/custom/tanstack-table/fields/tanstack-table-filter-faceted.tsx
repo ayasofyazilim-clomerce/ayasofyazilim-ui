@@ -20,7 +20,11 @@ import {
 } from "@ayasofyazilim-clomerce/ui/components/popover";
 import { Separator } from "@ayasofyazilim-clomerce/ui/components/separator";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
-import { TanstackTableFacetedFilterType } from "../types";
+import { useTanstackTableLabels } from "../labels";
+import {
+  TanstackTableFacetedFilterType,
+  TanstackTableLabels,
+} from "../types";
 
 interface DataTableFacetedFilterProps<TData, TValue> {
   accessorKey: string;
@@ -29,6 +33,10 @@ interface DataTableFacetedFilterProps<TData, TValue> {
   options: TanstackTableFacetedFilterType[];
   params: URLSearchParams;
   title: string;
+  labels?: Pick<
+    TanstackTableLabels,
+    "cleanFilter" | "noFilterResults" | "selectedCount"
+  >;
 }
 
 export function TanstackTableFacetedFilter<TData, TValue>({
@@ -38,7 +46,9 @@ export function TanstackTableFacetedFilter<TData, TValue>({
   onFilter,
   params,
   title,
+  labels: _labels,
 }: DataTableFacetedFilterProps<TData, TValue>) {
+  const labels = useTanstackTableLabels(_labels);
   const facets = column?.getFacetedUniqueValues();
   const [selectedValues, setSelectedValues] = useState(
     new Set(params?.get(accessorKey)?.split(",") || [])
@@ -68,7 +78,7 @@ export function TanstackTableFacetedFilter<TData, TValue>({
                     variant="secondary"
                     className="rounded-sm px-1 font-normal"
                   >
-                    {selectedValues.size} Selected
+                    {labels.selectedCount(selectedValues.size)}
                   </Badge>
                 ) : (
                   options
@@ -92,7 +102,7 @@ export function TanstackTableFacetedFilter<TData, TValue>({
         <Command>
           <CommandInput placeholder={title} />
           <CommandList>
-            <CommandEmpty>No Filter results</CommandEmpty>
+            <CommandEmpty>{labels.noFilterResults}</CommandEmpty>
             <CommandGroup>
               {options.map((option) => {
                 const isSelected = selectedValues.has(option.value);
@@ -147,7 +157,7 @@ export function TanstackTableFacetedFilter<TData, TValue>({
                     onSelect={() => onFilter(accessorKey, "")}
                     className="justify-center text-center"
                   >
-                    Clean Filter
+                    {labels.cleanFilter}
                   </CommandItem>
                 </CommandGroup>
               </>
