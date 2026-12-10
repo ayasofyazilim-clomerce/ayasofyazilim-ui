@@ -12,13 +12,21 @@ type CustomDocRendererProps = {} & DocRendererProps;
 /**
  * Wraps every case-insensitive match of `searchValue` in `str` with `<mark>`. The search text is
  * matched literally: characters like `(`, `[`, `*` or `.` are escaped before they reach the `RegExp`.
+ *
+ * react-pdf reads the result as HTML, and `str` is the PDF's own text, so every part of it is
+ * HTML-escaped: only the `<mark>` added here is markup.
  */
 export function highlightSearchText(str: string, searchValue?: string) {
-  if (!searchValue) return str;
-  return str.replace(
-    new RegExp(lodash.escapeRegExp(searchValue), "gi"),
-    (value) => `<mark>${value}</mark>`
-  );
+  if (!searchValue) return lodash.escape(str);
+  // With a capturing group, `split` keeps the matches at the odd indexes.
+  return str
+    .split(new RegExp(`(${lodash.escapeRegExp(searchValue)})`, "gi"))
+    .map((part, index) =>
+      index % 2 === 1
+        ? `<mark>${lodash.escape(part)}</mark>`
+        : lodash.escape(part)
+    )
+    .join("");
 }
 
 const CustomPDFRenderer = (props: CustomDocRendererProps) => {
