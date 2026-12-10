@@ -39,12 +39,15 @@ export function getCardBrand(cardNumber: string): CardBrand {
   return "unknown";
 }
 
-export interface CardBrandIconProps
-  extends Omit<React.SVGProps<SVGSVGElement>, "aria-label"> {
+export interface CardBrandIconProps extends React.SVGProps<SVGSVGElement> {
   /** The brand to render. When omitted, it is derived from `cardNumber`. */
   brand?: CardBrand;
   /** A (possibly formatted) card number to detect the brand from. */
   cardNumber?: string;
+  /** The accessible name of the generic card glyph shown for an unknown brand. Defaults to "Card". */
+  unknownBrandLabel?: string;
+  /** Replaces the accessible name for any brand, known or unknown. */
+  "aria-label"?: string;
 }
 
 /**
@@ -56,17 +59,22 @@ export function CardBrandIcon({
   brand,
   cardNumber,
   className,
+  unknownBrandLabel = "Card",
+  "aria-label": ariaLabel,
   ...props
 }: CardBrandIconProps) {
   const resolved =
     brand ?? (cardNumber !== undefined ? getCardBrand(cardNumber) : "unknown");
-  const label = CARD_BRAND_LABELS[resolved] || "Card";
+  const label =
+    ariaLabel || CARD_BRAND_LABELS[resolved] || unknownBrandLabel;
 
   if (resolved === "unknown") {
     return (
       <CreditCard
+        role="img"
         aria-label={label}
         className={cn("size-5 shrink-0 text-muted-foreground", className)}
+        {...props}
       />
     );
   }
