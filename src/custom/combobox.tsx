@@ -6,7 +6,7 @@ import {
   ExternalLink,
   type LucideIcon,
 } from "lucide-react";
-import React, { Dispatch, SetStateAction, useState } from "react";
+import React, { Dispatch, SetStateAction, useId, useState } from "react";
 import { Button } from "@ayasofyazilim-clomerce/ui/components/button";
 import {
   Command,
@@ -50,6 +50,11 @@ export type ComboboxLinkOptions<T> = {
   linkIcon?: LucideIcon;
   /** Optional tooltip shown on hover of the link icon. */
   tooltip?: string;
+  /**
+   * Accessible name of the link icon. Defaults to `tooltip`, else "Open".
+   * Pass it translated in localized apps.
+   */
+  label?: string;
   /** Builds the href from the item, e.g. `(item) => `/tr/${item.id}/details``. */
   linkBuilder: (values: T) => string;
   className?: string;
@@ -160,12 +165,13 @@ function ComboboxLinks<T>({
             rel={openInNewTab ? "noopener noreferrer" : undefined}
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
+            aria-label={options.label ?? options.tooltip ?? "Open"}
             className={cn(
               "text-muted-foreground hover:text-foreground inline-flex items-center justify-center rounded-[min(4px,var(--radius))] p-0.5 transition-colors",
               options.className
             )}
           >
-            <Icon className="h-4 w-4" />
+            <Icon className="h-4 w-4" aria-hidden="true" />
           </a>
         );
         if (options.tooltip) {
@@ -200,6 +206,9 @@ export function Combobox<T>(props: ComboboxProps<T>) {
   } = props;
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const [open, setOpen] = useState(false);
+  const generatedId = useId();
+  const labelId = label ? `${id ?? generatedId}-label` : undefined;
+  const valueId = `${id ?? generatedId}-value`;
 
   const [internalValue, setInternalValue] = useState<T | null | undefined>(
     defaultValue ?? null
@@ -246,6 +255,8 @@ export function Combobox<T>(props: ComboboxProps<T>) {
             type="button"
             variant="outline"
             role="combobox"
+            aria-labelledby={labelId}
+            aria-required={required || undefined}
             className={cn(
               "text-muted-foreground w-full justify-between font-normal",
               currentValue && "text-foreground",
@@ -253,6 +264,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
             )}
           >
             <span
+              id={valueId}
               className={cn(
                 "overflow-hidden truncate has-[role=dialog]:max-w-xs",
                 classNames?.trigger?.label
@@ -291,13 +303,17 @@ export function Combobox<T>(props: ComboboxProps<T>) {
             disabled={disabled}
             type="button"
             variant="outline"
+            aria-labelledby={labelId ? `${labelId} ${valueId}` : undefined}
             className={cn(
               "text-muted-foreground w-full justify-between font-normal",
               currentValue && "text-foreground",
               classNames?.trigger?.button
             )}
           >
-            <span className={cn("truncate", classNames?.trigger?.label)}>
+            <span
+              id={valueId}
+              className={cn("truncate", classNames?.trigger?.label)}
+            >
               {fieldValue}
             </span>
             <ChevronsUpDown
@@ -328,10 +344,13 @@ export function Combobox<T>(props: ComboboxProps<T>) {
   return (
     <div className={cn("w-full", classNames?.container)}>
       {label && (
-        <Label className={classNames?.label}>
+        <Label id={labelId} className={classNames?.label}>
           {label}
           {required && (
-            <span className={cn("text-destructive", classNames?.required)}>
+            <span
+              aria-hidden="true"
+              className={cn("text-destructive", classNames?.required)}
+            >
               *
             </span>
           )}
