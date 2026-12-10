@@ -149,15 +149,16 @@ brightness area, hue slider and a hex field).
 
 From that one colour `themeConfigToCss` sets `--primary`, `--primary-foreground`, `--sidebar-primary`,
 `--sidebar-primary-foreground` and `--link` in light and dark, plus `--chart-1` … `--chart-5` when Chart colour is
-Custom. Readability rules apply unless `exactColor` is on:
+Custom. Readability rules adjust the colour unless `exactColor` is on:
 
 - In dark mode the primary is lightened until it reaches 3:1 against the dark background, and the link colour is
   darkened or lightened to 4.5:1 against the page background in each mode.
-- Text on a primary button is near-white or near-black, whichever reads better (pure white or black when neither
-  reaches 4.5:1).
 
-`exactColor: true` (the box "Use the exact colour everywhere") turns these adjustments off: the colour is used as is in
-both modes, for the primary and the link, and a dark or light brand colour may be hard to read.
+The text on a primary button (and on the sidebar's primary) is near-white or near-black, whichever reads better (pure white or black when neither reaches 4.5:1), also with `exactColor` on.
+
+`exactColor: true` (the box "Use the exact colour everywhere") turns the colour adjustments off: the primary, the sidebar
+primary and the link are the colour as picked in both modes, and a dark or light brand colour may be hard to read. Only
+the button text rule and the chart colours stay as they were.
 
 The saved shape: `customColor` exists only while `theme` is `"custom"` and must be a valid `#rrggbb`; `exactColor` only
 as `true`, and only while custom; `chartColor: "custom"` only with a custom theme. `parseThemeConfig` drops or repairs
