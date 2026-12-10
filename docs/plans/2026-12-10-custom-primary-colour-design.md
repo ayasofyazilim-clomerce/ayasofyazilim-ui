@@ -1,6 +1,6 @@
 # Custom primary colour: design
 
-Extends `docs/plans/2026-12-08-theme-configurator-design.md`. Status: proposed 2026-12-10.
+Extends `docs/plans/2026-12-08-theme-configurator-design.md`. Status: approved 2026-12-10, with the amendment at the end.
 
 ## Intent
 

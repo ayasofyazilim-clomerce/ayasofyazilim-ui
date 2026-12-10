@@ -52,7 +52,8 @@ theme configurator while Theme is Custom.
 ### Task 1: Colour maths
 
 **Files:**
-- Modify: `package.json`, `pnpm-lock.yaml` (`pnpm add culori@^4.0.2`, `pnpm add -D @types/culori@^4.0.1`)
+- Modify: `package.json`, `pnpm-lock.yaml` (`pnpm add -w culori@^4.0.2`, `pnpm add -w -D @types/culori@^4.0.1`: the library is the workspace root, so
+  pnpm needs `-w`)
 - Modify: `jest.config.ts` (add `culori` to the `transformIgnorePatterns` alternation; `culori/fn` is ESM only)
 - Create: `src/lib/theme-custom-color.ts`
 - Test: `src/test/theme-custom-color.test.ts`
@@ -303,8 +304,11 @@ with React Aria's own `ColorPicker`, which `aria/index` re-exports.
     `#FF0000`, Tab → `onChange` called with `"#ff0000"`.
   - `"an incomplete hex emits nothing and shows the colour again"`: type `#12`, Tab → `onChange` not called; field
     value matches `/^#14213d$/i`.
-  - `"the hue slider moves with the arrow keys"`: focus the slider inside `color-picker-hue`, ArrowRight → `onChange`
-    called once with a hex other than `#14213d`.
+  - `"the hue slider moves with the arrow keys"`: value `#ff0000`; focus the slider inside `color-picker-hue`,
+    PageUp → `onChange` called once with a hex other than `#ff0000`. (From a dark colour one 1° step can round to
+    the same hex.)
+  - `"emits nothing when the hex doesn't change"`: value `#14213d`; ArrowRight on the hue slider → `onChange` is
+    called only if the lower-case hex differs from `#14213d`, never with `#14213d` itself.
   - `"keeps the hue when the colour passes through black"`: a controlled wrapper (`useState`) starting at `#14213d`
     (hue ≈ 221°); PageDown on the area's brightness slider until the value is `#000000`; the hue slider's
     `aria-valuenow` (or input value) is still above 200.
@@ -322,7 +326,8 @@ with React Aria's own `ColorPicker`, which `aria/index` re-exports.
   and `ColorThumb`, and `ColorField` with `Label` and `Input`, inside a `role="group"` labelled by `labels.label`.
   Everything in place, no popover (the configurator panel is a Radix modal sheet on phones). Keep React Aria's
   `Color` in local state and replace it only when `value` differs from that colour's hex, so the hue survives
-  black and greys. Emit `color.toString("hex").toLowerCase()`. Theme tokens for borders, rings and text.
+  black and greys. Emit `color.toString("hex").toLowerCase()`, and only when it differs from the last emitted
+  value (or `value`), so a drag that doesn't change the hex doesn't re-render the panel. Theme tokens for borders, rings and text.
 
 - [ ] **Step 4: Run them to see them pass**
 
@@ -367,6 +372,7 @@ with React Aria's own `ColorPicker`, which `aria/index` re-exports.
   - `"lists Custom in Chart colour only while Theme is Custom"`.
   - `"changing the base colour keeps the custom colour"`: custom + `exactColor` → choose Zinc → `theme`,
     `customColor`, `exactColor` unchanged.
+  - `"changing the radius keeps the custom colour"`: the same with Radius Large.
   - `"shuffle keeps a custom theme, its colour and exactColor"`.
   - Extend `"shows labels passed in instead of the English ones"` and `"labels every control"` with the new keys.
 
@@ -411,11 +417,13 @@ with React Aria's own `ColorPicker`, which `aria/index` re-exports.
    then `gitleaks git --redact --no-banner .`.
 2. **Real flow**: `pnpm pack`, pin the tarball in a core-web worktree (never committed), open Management ›
    Appearance: navy `#14213d` and yellow `#ffc300`, light and dark, exact colour off and on, the sample dashboard in
-   light mode with yellow (the known limit), the picker by keyboard and inside the 375 px phone sheet. Screenshots
-   for the PR.
+   light mode with yellow (the known limit), the picker by keyboard and inside the 375 px phone sheet. In the same
+   worktree, make `theme-config-file.ts` write `customColor` and `exactColor`, then Copy config, paste over
+   `theme.config.ts`, reload, and check the colour is in the first HTML; keep that change uncommitted for step 4.
+   Screenshots for the PR.
 3. **PR** (with the person's OK of the text), review, merge; then the `chore(release): 0.7.0` PR (it also carries
    #1145's combobox change) and the `ui-v0.7.0` tag by an owner.
 4. **core-web PR** after the release: bump to 0.7.0 in `apps/web/package.json` and `packages/ui/package.json`; the
    new `ThemeConfigurator.*` keys in `en.json` and `tr.json`; `theme-config-file.ts` writes `customColor` and
-   `exactColor` when set, with a test; then pick Custom, Copy config, paste over `theme.config.ts`, reload, and the
-   colour is in the first HTML of every page.
+   `exactColor` when set (already tried in step 2), with a test; then the same paste-and-reload check on the
+   released version.
