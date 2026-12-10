@@ -30,12 +30,46 @@ export function Preview({ url }: { url: string }) {
 | `className`    | `string`        | none                          | Merged onto the viewer root.                                                  |
 | `renderers`    | `DocRenderer[]` | `[]`                          | Extra `react-doc-viewer` renderers, appended after the built-in ones.         |
 | `pdfWorkerSrc` | `string`        | `DEFAULT_PDF_WORKER_SRC` (CDN) | URL of the pdf.js worker file. Applied when the PDF renderer renders, not at import. |
+| `labels`       | `DocumentViewerLabels` | English                | Names of the toolbar buttons and the search field. Each key is optional; see below. |
 
 Also exported from the same path:
 
 - `DEFAULT_PDF_WORKER_SRC`: `https://cdn.jsdelivr.net/npm/pdfjs-dist@<pdfjs.version>/build/pdf.worker.min.mjs`.
 - `applyPdfWorkerSrc(src?)`: sets `pdfjs.GlobalWorkerOptions.workerSrc` to `src ?? DEFAULT_PDF_WORKER_SRC` and returns the value it set.
 - `PdfWorkerSrcProvider` / `usePdfWorkerSrc()`: the context `DocumentViewer` uses to hand `pdfWorkerSrc` to the PDF renderer. Use the provider directly if you render the PDF renderer yourself.
+
+## Toolbar labels
+
+The toolbar buttons are icon-only; each one gets its `aria-label` and `title` from `labels`. Pass the app's own translations:
+
+```tsx
+<DocumentViewer
+  document={{ uri: url, fileType: "pdf" }}
+  labels={{
+    zoomIn: "Yakınlaştır",
+    zoomOut: "Uzaklaştır",
+    showThumbnails: "Küçük resimleri göster",
+    hideThumbnails: "Küçük resimleri gizle",
+    download: "İndir",
+    search: "Ara",
+    searchPlaceholder: "Belgede ara",
+  }}
+/>
+```
+
+| Key               | Default              | Used for                                               |
+| ----------------- | -------------------- | ------------------------------------------------------ |
+| `zoomIn`          | `Zoom in`            | the zoom-in button                                     |
+| `zoomOut`         | `Zoom out`           | the zoom-out button                                    |
+| `showThumbnails`  | `Show thumbnails`    | the thumbnails button while the thumbnails are hidden  |
+| `hideThumbnails`  | `Hide thumbnails`    | the thumbnails button while the thumbnails are shown   |
+| `download`        | `Download`           | the download link                                      |
+| `search`          | `Search`             | the search button and the search field's `aria-label`  |
+| `searchPlaceholder` | `Search in document` | the search field's placeholder                       |
+
+`DEFAULT_DOCUMENT_VIEWER_LABELS` holds the defaults. `DocumentViewerLabelsProvider` / `useDocumentViewerLabels()` are the context `DocumentViewer` uses to hand `labels` to its renderers; use the provider directly if you render a renderer yourself.
+
+The PDF search matches the typed text literally and case-insensitively: `(`, `[`, `*` or `.` are not treated as regular-expression syntax. Zoom moves in steps of 0.1 between 0.5 and 3 for PDFs and between 0.5 and 2 for images; the zoom button at a limit is disabled.
 
 ## Word documents (opt-in)
 

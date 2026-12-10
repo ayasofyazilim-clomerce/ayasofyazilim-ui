@@ -1,4 +1,4 @@
-import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
+import { cn, lodash } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { useState } from "react";
 import { DocRendererProps } from "react-doc-viewer";
 import { Document, Page, Thumbnail } from "react-pdf";
@@ -8,6 +8,18 @@ import { Controllers } from "../controllers";
 import { applyPdfWorkerSrc, usePdfWorkerSrc } from "../pdf-worker";
 
 type CustomDocRendererProps = {} & DocRendererProps;
+
+/**
+ * Wraps every case-insensitive match of `searchValue` in `str` with `<mark>`. The search text is
+ * matched literally: characters like `(`, `[`, `*` or `.` are escaped before they reach the `RegExp`.
+ */
+export function highlightSearchText(str: string, searchValue?: string) {
+  if (!searchValue) return str;
+  return str.replace(
+    new RegExp(lodash.escapeRegExp(searchValue), "gi"),
+    (value) => `<mark>${value}</mark>`
+  );
+}
 
 const CustomPDFRenderer = (props: CustomDocRendererProps) => {
   const { mainState } = props;
@@ -64,12 +76,7 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
           {Array.from(new Array(pageCount), (el, index) => (
             <Page
               customTextRenderer={({ str }) =>
-                searchValue
-                  ? str.replace(
-                      new RegExp(searchValue, "gi"),
-                      (value) => `<mark>${value}</mark>`
-                    )
-                  : str
+                highlightSearchText(str, searchValue)
               }
               className="border shadow-sm max-w-max overflow-hidden rounded-md mb-2"
               key={`page_${index + 1}`}
