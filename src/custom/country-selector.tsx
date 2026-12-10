@@ -18,8 +18,13 @@ import {
   PopoverTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/popover";
 import { ScrollArea } from "@ayasofyazilim-clomerce/ui/components/scroll-area";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@ayasofyazilim-clomerce/ui/components/tooltip";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
-import { Globe } from "lucide-react";
+import { CheckIcon, Globe } from "lucide-react";
 
 export const lang = {
   searchText: "Find",
@@ -82,8 +87,15 @@ type CountrySelectorProps = {
   searchText?: string;
   showLabel?: boolean;
   showFlag?: boolean;
+  /** Shown in a tooltip on the trigger when set. */
   tooltipText?: string;
   className?: string;
+  /**
+   * The trigger's accessible name; the selected country's name follows it. Default `"Country"`.
+   */
+  triggerLabel?: string;
+  /** The badge text for a country without a `flagIcon`. Default `"N/A"`. */
+  noFlagText?: string;
 };
 
 export function CountrySelector({
@@ -96,28 +108,50 @@ export function CountrySelector({
   countries = [],
   onValueChange,
   className,
+  tooltipText,
+  triggerLabel = "Country",
+  noFlagText = "N/A",
 }: CountrySelectorProps) {
   const [open, setOpen] = React.useState(false);
-  const [, setValue] = React.useState<string>(defaultValue || "");
+  const [value, setValue] = React.useState<string>(defaultValue || "");
+  const selected = countries.find(
+    (country) =>
+      !!value &&
+      country.cultureName?.toLocaleLowerCase() === value.toLocaleLowerCase()
+  );
+  const triggerName = selected?.displayName
+    ? `${triggerLabel} ${selected.displayName}`
+    : triggerLabel;
 
   function onSelect(currentValue: string) {
     setValue(currentValue);
     setOpen(false);
     if (onValueChange) onValueChange(currentValue);
   }
+  const trigger = (
+    <PopoverTrigger asChild>
+      <Button
+        role="combobox"
+        variant="ghost"
+        size="icon"
+        aria-expanded={open}
+        aria-label={triggerName}
+        className={cn(className)}
+      >
+        <Globe />
+      </Button>
+    </PopoverTrigger>
+  );
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          role="combobox"
-          variant="ghost"
-          size="icon"
-          aria-expanded={open}
-          className={cn(className)}
-        >
-          <Globe />
-        </Button>
-      </PopoverTrigger>
+      {tooltipText ? (
+        <Tooltip>
+          <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+          <TooltipContent>{tooltipText}</TooltipContent>
+        </Tooltip>
+      ) : (
+        trigger
+      )}
       <PopoverContent className="w-40 p-0" align={menuAlign}>
         <Command
           filter={(commandValue, search) => {
@@ -141,19 +175,34 @@ export function CountrySelector({
               <CommandInput placeholder={searchText} className="h-9 text-xs" />
               <CommandEmpty>{searchEmptyValue}</CommandEmpty>
               <CommandGroup>
-                {countries.map((country) => (
-                  <CommandItem
-                    key={country.cultureName}
-                    value={`${country.cultureName}` || ""}
-                    onSelect={(currentValue: string) => onSelect(currentValue)}
-                  >
-                    <SelectedCountry
-                      {...country}
-                      showFlag={showFlag}
-                      showLabel={showLabel}
-                    />
-                  </CommandItem>
-                ))}
+                {countries.map((country) => {
+                  const isSelected = country === selected;
+                  return (
+                    <CommandItem
+                      key={country.cultureName}
+                      value={`${country.cultureName}` || ""}
+                      onSelect={(currentValue: string) =>
+                        onSelect(currentValue)
+                      }
+                      aria-checked={isSelected}
+                      data-checked={isSelected}
+                    >
+                      <SelectedCountry
+                        {...country}
+                        showFlag={showFlag}
+                        showLabel={showLabel}
+                        noFlagText={noFlagText}
+                      />
+                      <CheckIcon
+                        aria-hidden="true"
+                        className={cn(
+                          "size-4",
+                          isSelected ? "opacity-100" : "opacity-0"
+                        )}
+                      />
+                    </CommandItem>
+                  );
+                })}
               </CommandGroup>
             </CommandList>
           </ScrollArea>
@@ -166,6 +215,7 @@ export function CountrySelector({
 type SelectedCountryProps = Partial<CountryItem> & {
   showLabel?: boolean;
   showFlag?: boolean;
+  noFlagText?: string;
 };
 const SelectedCountry = ({
   displayName,
@@ -173,6 +223,7 @@ const SelectedCountry = ({
   direction,
   showLabel = true,
   showFlag,
+  noFlagText,
 }: SelectedCountryProps) => (
   <div
     className={`${direction === "rtl" && "flex-row-reverse"} rtl:flex-row-reverse flex w-full justify-between gap-2 overflow-hidden items-center`}
@@ -190,7 +241,7 @@ const SelectedCountry = ({
       )}
       {!showFlag && (
         <Badge className="text-xs py-0 px-1">
-          {flagIcon?.toUpperCase() || "N/A"}
+          {flagIcon?.toUpperCase() || noFlagText}
         </Badge>
       )}
     </div>
