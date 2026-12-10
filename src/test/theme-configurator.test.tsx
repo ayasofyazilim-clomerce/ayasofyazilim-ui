@@ -347,8 +347,6 @@ describe("ThemeConfigurator", () => {
       await user.click(screen.getByTestId("theme-configurator-exact-color"));
       expect(onChange).toHaveBeenCalledTimes(1);
       expect(onChange).toHaveBeenCalledWith({ ...CUSTOM, exactColor: true });
-      expect(onChange.mock.calls[0][0]).toHaveProperty("exactColor", true);
-
     });
 
     it("unticking the box removes exactColor", async () => {
@@ -374,14 +372,14 @@ describe("ThemeConfigurator", () => {
     });
 
     it("lists Custom in Chart colour only while Theme is Custom", async () => {
-      const first = setup(CUSTOM);
-      await first.user.click(screen.getByTestId("theme-configurator-chart-color"));
+      const { user } = setup(CUSTOM);
+      await user.click(screen.getByTestId("theme-configurator-chart-color"));
       const options = await screen.findAllByRole("option");
       expect(options[options.length - 1]).toHaveTextContent("Custom");
       expect(options[0]).toHaveTextContent("Default");
     });
 
-    it("does not list Custom in Chart colour for a base-colour theme", async () => {
+    it("does not list Custom in Chart colour when Theme is an accent", async () => {
       const { user } = setup({ ...DEFAULT_THEME_CONFIG, theme: "blue" });
 
       await user.click(screen.getByTestId("theme-configurator-chart-color"));
@@ -399,6 +397,15 @@ describe("ThemeConfigurator", () => {
       await choose(user, "base-color", "Zinc");
 
       expect(onChange).toHaveBeenCalledWith({ ...value, baseColor: "zinc" });
+    });
+
+    it("changing the menu accent keeps the custom colour", async () => {
+      const value: ThemeConfig = { ...CUSTOM, exactColor: true };
+      const { user, onChange } = setup(value);
+
+      await choose(user, "menu-accent", "Bold");
+
+      expect(onChange).toHaveBeenCalledWith({ ...value, menuAccent: "bold" });
     });
 
     it("changing the radius keeps the custom colour", async () => {
