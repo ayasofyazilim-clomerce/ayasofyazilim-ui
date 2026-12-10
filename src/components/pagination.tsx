@@ -11,11 +11,18 @@ import {
   buttonVariants,
 } from "@ayasofyazilim-clomerce/ui/components/button";
 
-function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
+function Pagination({
+  className,
+  label = "pagination",
+  ...props
+}: React.ComponentProps<"nav"> & {
+  /** Accessible name of the navigation landmark. A passed `aria-label` wins. */
+  label?: string;
+}) {
   return (
     <nav
       role="navigation"
-      aria-label="pagination"
+      aria-label={label}
       data-slot="pagination"
       className={cn("mx-auto flex w-full justify-center", className)}
       {...props}
@@ -70,35 +77,49 @@ function PaginationLink({
 
 function PaginationPrevious({
   className,
-  label = "Previous",
+  label,
   ...props
-}: React.ComponentProps<typeof PaginationLink> & { label?: string }) {
+}: React.ComponentProps<typeof PaginationLink> & {
+  /**
+   * Visible text, and the link's accessible name when passed. Without it the
+   * link shows "Previous" and is named "Go to previous page". A passed
+   * `aria-label` wins.
+   */
+  label?: string;
+}) {
   return (
     <PaginationLink
-      aria-label="Go to previous page"
+      aria-label={label ?? "Go to previous page"}
       size="default"
       className={cn("gap-1 px-2.5 sm:pl-2.5", className)}
       {...props}
     >
       <ChevronLeftIcon />
-      <span className="hidden sm:block">{label}</span>
+      <span className="hidden sm:block">{label ?? "Previous"}</span>
     </PaginationLink>
   );
 }
 
 function PaginationNext({
   className,
-  label = "Next",
+  label,
   ...props
-}: React.ComponentProps<typeof PaginationLink> & { label?: string }) {
+}: React.ComponentProps<typeof PaginationLink> & {
+  /**
+   * Visible text, and the link's accessible name when passed. Without it the
+   * link shows "Next" and is named "Go to next page". A passed `aria-label`
+   * wins.
+   */
+  label?: string;
+}) {
   return (
     <PaginationLink
-      aria-label="Go to next page"
+      aria-label={label ?? "Go to next page"}
       size="default"
       className={cn("gap-1 px-2.5 sm:pr-2.5", className)}
       {...props}
     >
-      <span className="hidden sm:block">{label}</span>
+      <span className="hidden sm:block">{label ?? "Next"}</span>
       <ChevronRightIcon />
     </PaginationLink>
   );
