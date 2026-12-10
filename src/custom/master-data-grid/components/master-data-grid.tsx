@@ -147,7 +147,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     enableResizing = true,
     enableColumnVisibility = true,
     enableVirtualization = false,
-    enableExport = true,
+    enableExport: enableExportProp = true,
     enablePagination = true,
     pageSize = 10,
     pageSizeOptions = [10, 20, 30, 40, 50],
@@ -162,6 +162,11 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   // A grid may be given resources directly; otherwise take them from the provider.
   const contextResources = useMasterDataGridResources();
   const t = tProp ?? contextResources;
+
+  // Export shows only when neither switch turns it off: `enableExport: false`
+  // or `export.enabled: false` hides it.
+  const enableExport =
+    enableExportProp && config.export?.enabled !== false;
 
   const enableGrouping = config.grouping?.enabled ?? false;
   // Tree rows (subRows) are opt-in: without them every option below is

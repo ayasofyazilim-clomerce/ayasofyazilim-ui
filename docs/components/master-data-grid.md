@@ -90,6 +90,15 @@ New:
 | `windowedRows` | Opt-in: only the body rows on screen are in the DOM, in the normal markup, for a table scrolled by an ancestor. `{ estimateSize?, overscan?, scrollElement?, keepMountedIds? }`; the presence of the object turns it on. See "Windowed rows (`windowedRows`)" below. |
 | `selection.rowLabel(row)` | Opt-in: each row checkbox's accessible name, such as `` (row) => `Select ${row.name}` ``, so a screen reader can tell the rows apart. Without it, every row's checkbox reads the `column.selectRow` resource (English default: "Select row"). Keep it stable (memoize it on its inputs): like `getRowId`, a new function rebuilds the columns, which remounts every cell and drops keyboard focus. |
 
+Export options (`config.export`):
+
+| Option | Purpose |
+| --- | --- |
+| `enabled` | `false` hides export. It and `enableExport` are both on by default, and export shows only when neither is `false`: `enableExport: false` is the shorthand for `export: { enabled: false }`. |
+| `formats` | `Array<"csv" \| "excel" \| "json">`, see above. |
+| `filename` | The downloaded file's name without its extension. Default `"export"`. |
+| `customExport(data, format)` | `(data: TData[], format: string) => void \| Promise<void>`. Replaces the built-in export: called with the grid's `data` prop and the picked format (`"csv"`, `"excel"` or `"json"`; `"csv"` from the single Export button). |
+
 Export headers: Excel and JSON use the `column.<id>` resource, else a string `header`, else the schema property's `title`, else the column id, so a schema column's header matches the screen. CSV keeps its legacy headers (a string `header`, else the column id).
 
 `getGridUrlParams(searchParams, { prefix?, filters?, pageSize? })` returns `{ skipCount, maxResultCount, filters, query }` for the server page. It accepts `URLSearchParams` or a Next.js `searchParams` record.
