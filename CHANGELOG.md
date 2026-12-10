@@ -4,8 +4,8 @@
 
 ### Added
 
-- `custom/app-shell/page-sidebar`: `PageSidebar`, a page's own section menu (a record's tabs, a settings page's groups) nested in AppShell's content area. It renders no second `main`, scrolls only its content area (the inset clips and stays the frame for floating triggers), marks the best-matching item by whole path segments (`isActive` overrides it) and, on phones, becomes a sheet that closes when an item is chosen. Items are links (`href`) or buttons (`onSelect`) with icons as elements; the app filters them. Texts are `labels` with English defaults. See [PageSidebar](docs/components/page-sidebar.md).
-- `custom/app-shell/item-icon`: `ItemIcon` and `hasContent`, moved out of AppShell so PageSidebar shares them; AppShell renders the same markup.
+- `custom/app-shell/page-sidebar`: `PageSidebar`, a page's own section menu (a record's tabs, a settings page's groups) nested in AppShell's content area. It renders no second `main`, scrolls only its content area (the inset clips and stays the frame for floating triggers), marks the best-matching item by whole path segments (`isActive` overrides it) keeps a collapsed sidebar collapsed when the page re-renders and, on phones, becomes a sheet that closes when an item is chosen (unless `collapsible="none"`). Items are links (`href`) or buttons (`onSelect`) with icons as elements; the app filters them. Texts are `labels` with English defaults. See [PageSidebar](docs/components/page-sidebar.md).
+- `custom/app-shell/item-icon`: `ItemIcon` and `hasContent`, moved out of AppShell so PageSidebar shares them; AppShell renders the same markup. See [PageSidebar › The icon helper](docs/components/page-sidebar.md#the-icon-helper).
 
 ### Fixed
 

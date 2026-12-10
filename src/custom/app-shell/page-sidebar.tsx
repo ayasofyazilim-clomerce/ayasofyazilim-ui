@@ -166,11 +166,18 @@ export function PageSidebar({
   children,
 }: PageSidebarProps) {
   const text = { ...DEFAULT_LABELS, ...labels };
+  // The provider re-registers the sidebar, back in its initial state, when
+  // this list changes identity, so a collapsed sidebar would open again on
+  // every re-render of the page (a section kept in the page's state).
+  const initiallyOpen = React.useMemo(
+    () => (defaultOpen ? [name] : []),
+    [defaultOpen, name]
+  );
 
   return (
     <SidebarProvider
       style={style}
-      defaultOpen={defaultOpen ? [name] : []}
+      defaultOpen={initiallyOpen}
       className={cn(
         "relative min-h-full overflow-hidden",
         side === "right" && "flex-row-reverse",

@@ -7,7 +7,8 @@ What it takes care of:
 - **One `main` landmark.** The shell's content area is the page's `main`. PageSidebar's inset and content area are `<div>`s, also when one PageSidebar is nested in another.
 - **One scroller.** Only the content area scrolls. The inset clips (`min-w-0 overflow-clip`) and stays the positioning frame, so a floating trigger stays put while the content scrolls, and an absolute child (a form control's hidden native input) can't make the inset scroll as well.
 - **The active item.** A link item is active when its `href` is the best match for the path, by whole segments (`matchActiveHref`), so the parent item stays active on a sub-page. `isActive` overrides that.
-- **Phones.** Below the mobile breakpoint the sidebar is a sheet that closes when an item is chosen.
+- **Phones.** Below the mobile breakpoint the sidebar is a sheet that closes when an item is chosen. With `collapsible="none"` it stays a plain panel instead.
+- **Collapsed stays collapsed.** A page that keeps its section in state re-renders PageSidebar on every choice; a sidebar the user collapsed stays collapsed.
 
 ## Props
 
@@ -102,6 +103,13 @@ const [section, setSection] = React.useState("general");
 ## Removing the content padding
 
 The content area has `p-2`. To let one child reach the edges, add a class to `classNames.content`, e.g. `has-[>.no-padding]:p-0`, and give that child the `no-padding` class.
+
+## The icon helper
+
+`@ayasofyazilim-clomerce/ui/custom/app-shell/item-icon` exports the two helpers AppShell and PageSidebar use for item icons, for an app that builds its own menu rows from the sidebar primitives:
+
+- `ItemIcon({ icon })` renders `icon` at 16px inside an `aria-hidden` wrapper, and nothing when `icon` is empty.
+- `hasContent(node)` is `true` for anything React would render: not `undefined`, `null` or `false`.
 
 ## Common mistakes
 

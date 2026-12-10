@@ -1,7 +1,7 @@
 import React from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useSidebar } from "../components/sidebar";
+import { SidebarTrigger, useSidebar } from "../components/sidebar";
 import { AppShell, type AppShellNavGroup } from "../custom/app-shell";
 import {
   PageSidebar,
@@ -309,6 +309,79 @@ describe("PageSidebar: items", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("keeps a collapsed sidebar collapsed when the page re-renders", async () => {
+    // A section kept in the page's state: choosing it re-renders PageSidebar.
+    function Page() {
+      const [section, setSection] = React.useState("alpha");
+      return (
+        <PageSidebar
+          name="order"
+          items={["alpha", "beta"].map((id) => ({
+            id,
+            label: id === "alpha" ? "Alpha" : "Beta",
+            isActive: section === id,
+            onSelect: () => setSection(id),
+          }))}
+        >
+          <SidebarTrigger name="order" label="Toggle" />
+          <p>Section {section}</p>
+        </PageSidebar>
+      );
+    }
+    render(<Page />);
+    const state = () =>
+      document.querySelector('[data-slot="sidebar"]')?.getAttribute("data-state");
+    await userEvent.click(screen.getByRole("button", { name: "Toggle" }));
+    expect(state()).toBe("collapsed");
+    await userEvent.click(screen.getByRole("button", { name: "Beta" }));
+    expect(screen.getByText("Section beta")).toBeInTheDocument();
+    expect(state()).toBe("collapsed");
+  });
+
+  it("collapses to an icon rail by default, or off canvas when asked", () => {
+    const { unmount } = render(
+      <PageSidebar name="order" items={ITEMS} defaultOpen={false}>
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+      "data-collapsible",
+      "icon"
+    );
+    unmount();
+    render(
+      <PageSidebar
+        name="order"
+        items={ITEMS}
+        defaultOpen={false}
+        collapsible="offcanvas"
+      >
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+      "data-collapsible",
+      "offcanvas"
+    );
+  });
+
+  it("puts style on the provider, e.g. a custom width", () => {
+    const { container } = render(
+      <PageSidebar
+        name="order"
+        items={ITEMS}
+        style={{ "--sidebar-width": "20rem" } as React.CSSProperties}
+      >
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    expect(
+      (container.firstElementChild as HTMLElement).style.getPropertyValue(
+        "--sidebar-width"
+      )
+    ).toBe("20rem");
+  });
+
   it("starts collapsed when defaultOpen is false", () => {
     render(
       <PageSidebar name="order" items={ITEMS} defaultOpen={false}>
@@ -375,6 +448,26 @@ describe("PageSidebar: labels and the phone sheet", () => {
     await userEvent.click(within(sheet).getByRole("link", { name: "Lines" }));
     expect(
       screen.queryByRole("dialog", { name: "Bölümler" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("closes the phone sheet when a button item is chosen", async () => {
+    mockIsMobile = true;
+    const onSelect = jest.fn();
+    render(
+      <PageSidebar
+        name="order"
+        items={[{ id: "alpha", label: "Alpha", onSelect }]}
+      >
+        <OpenButton />
+      </PageSidebar>
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Open sections" }));
+    const sheet = screen.getByRole("dialog", { name: "Sections" });
+    await userEvent.click(within(sheet).getByRole("button", { name: "Alpha" }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole("dialog", { name: "Sections" })
     ).not.toBeInTheDocument();
   });
 
