@@ -359,18 +359,17 @@ function colourVars(vars: CssVars): CssVars {
 }
 
 /** The base colour's variables, then the accent's on top when Theme is not the base colour (as shadcn's `buildTheme`). */
-function effectiveVars(config: ThemeConfig, mode: Mode): CssVars {
+function effectiveVars(
+  config: ThemeConfig,
+  mode: Mode,
+  custom: { light: CssVars; dark: CssVars } | null,
+): CssVars {
   const base = palette(config.baseColor);
-  const accent =
-    config.theme === "custom" && config.customColor
-      ? customColorVars(
-          config.customColor,
-          { light: base.light.background!, dark: base.dark.background! },
-          { exact: config.exactColor },
-        )[mode]
-      : config.theme === config.baseColor
-        ? {}
-        : palette(config.theme as ThemeColorName)[mode];
+  const accent = custom
+    ? custom[mode]
+    : config.theme === config.baseColor
+      ? {}
+      : palette(config.theme as ThemeColorName)[mode];
   return {
     ...colourVars(base[mode]),
     ...colourVars(accent),
@@ -488,9 +487,19 @@ function fontRule(config: ThemeConfig): string {
  */
 export function themeConfigToCss(config: ThemeConfig): string {
   const parsed = parseThemeConfig(config);
+  const base = palette(parsed.baseColor);
+  // One shade search per call, not one per mode.
+  const custom =
+    parsed.theme === "custom" && parsed.customColor
+      ? customColorVars(
+          parsed.customColor,
+          { light: base.light.background!, dark: base.dark.background! },
+          { exact: parsed.exactColor },
+        )
+      : null;
   const colours: Record<Mode, CssVars> = {
-    light: effectiveVars(parsed, "light"),
-    dark: effectiveVars(parsed, "dark"),
+    light: effectiveVars(parsed, "light", custom),
+    dark: effectiveVars(parsed, "dark", custom),
   };
   return [
     ...MODES.map(({ mode, selector }) =>

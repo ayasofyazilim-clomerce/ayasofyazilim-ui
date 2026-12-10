@@ -1,4 +1,4 @@
-import { modeOklch, modeRgb, parse, useMode } from "culori/fn";
+import { modeOklch, modeRgb, parse, useMode as registerColorMode } from "culori/fn";
 import {
   contrastRatio,
   cssColorToHex,
@@ -9,8 +9,8 @@ import {
 import { BASE_COLORS, type BaseColorName } from "../lib/theme";
 import { THEME_PALETTES } from "../lib/theme-palettes";
 
-const toOklch = useMode(modeOklch);
-const toRgb = useMode(modeRgb);
+const toOklch = registerColorMode(modeOklch);
+const toRgb = registerColorMode(modeRgb);
 
 const COLOURS = [
   "#14213d",
@@ -48,6 +48,22 @@ describe("theme-custom-color", () => {
       null,
     ]) {
       expect(normalizeHexColor(bad)).toBeNull();
+    }
+  });
+
+  it("customColorVars and customChartVars take #rgb like #rrggbb", () => {
+    expect(customColorVars("#ABC", NEUTRAL)).toEqual(
+      customColorVars("#aabbcc", NEUTRAL),
+    );
+    expect(customChartVars("#ABC")).toEqual(customChartVars("#aabbcc"));
+  });
+
+  it("customColorVars and customChartVars throw an Error for a non-hex colour", () => {
+    for (const bad of ["red", "garbage", "#12"]) {
+      expect(() => customColorVars(bad, NEUTRAL)).toThrow(Error);
+      expect(() => customColorVars(bad, NEUTRAL)).toThrow(/#rrggbb/);
+      expect(() => customChartVars(bad)).toThrow(Error);
+      expect(() => customChartVars(bad)).toThrow(/#rrggbb/);
     }
   });
 

@@ -10,14 +10,14 @@ import {
   modeRgb,
   parse,
   toGamut,
-  useMode,
+  useMode as registerColorMode,
   wcagContrast,
 } from "culori/fn";
 import type { CssVars } from "./theme-palettes";
 
-useMode(modeRgb);
-useMode(modeLrgb);
-const toOklch = useMode(modeOklch);
+registerColorMode(modeRgb);
+registerColorMode(modeLrgb);
+const toOklch = registerColorMode(modeOklch);
 const fitToRgb = toGamut("rgb", "oklch");
 
 const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -110,27 +110,41 @@ function modeVars(primary: string, link: string): CssVars {
   };
 }
 
-/** Per mode: primary, primary-foreground, sidebar-primary, sidebar-primary-foreground, link. */
+function requireHex(hex: string, fn: string): string {
+  const normalized = normalizeHexColor(hex);
+  if (!normalized) {
+    throw new Error(
+      `${fn}: expected a hex colour as "#rrggbb" (or "#rgb"), got ${JSON.stringify(hex)}`,
+    );
+  }
+  return normalized;
+}
+
+/**
+ * Per mode: primary, primary-foreground, sidebar-primary, sidebar-primary-foreground, link. `hex` is `#rrggbb` or
+ * `#rgb`; anything else throws an `Error`.
+ */
 export function customColorVars(
   hex: string,
   backgrounds: CustomColorBackgrounds,
   options: CustomColorOptions = {},
 ): { light: CssVars; dark: CssVars } {
+  const color = requireHex(hex, "customColorVars");
   if (options.exact) {
-    return { light: modeVars(hex, hex), dark: modeVars(hex, hex) };
+    return { light: modeVars(color, color), dark: modeVars(color, color) };
   }
   return {
-    light: modeVars(hex, shade(hex, backgrounds.light, 4.5, "darker")),
+    light: modeVars(color, shade(color, backgrounds.light, 4.5, "darker")),
     dark: modeVars(
-      shade(hex, backgrounds.dark, 3, "lighter"),
-      shade(hex, backgrounds.dark, 4.5, "lighter"),
+      shade(color, backgrounds.dark, 3, "lighter"),
+      shade(color, backgrounds.dark, 4.5, "lighter"),
     ),
   };
 }
 
-/** chart-1 … chart-5, the same for both modes. */
+/** chart-1 … chart-5, the same for both modes. `hex` is `#rrggbb` or `#rgb`; anything else throws an `Error`. */
 export function customChartVars(hex: string): CssVars {
-  const { c, h } = toOklch(hex)!;
+  const { c, h } = toOklch(requireHex(hex, "customChartVars"))!;
   const vars: Record<string, string> = {};
   CHART_LIGHTNESS.forEach((l, i) => {
     vars[`chart-${i + 1}`] = formatHex(
