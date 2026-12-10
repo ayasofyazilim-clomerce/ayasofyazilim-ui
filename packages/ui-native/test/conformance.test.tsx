@@ -86,6 +86,7 @@ async function run(c: ConformanceCase, withCore: boolean) {
         schema={c.schema}
         uiSchema={c.uiSchema as never}
         formData={c.formData as never}
+        useTableForArrayFields={c.formProps?.useTableForArrayFields}
         onSubmit={onSubmit}
         onError={onError}
       />
@@ -99,6 +100,7 @@ async function run(c: ConformanceCase, withCore: boolean) {
         showErrorList={false}
         formContext={{
           submit: () => ref.current?.onSubmit(standInSubmitEvent()),
+          useTableForArrayFields: c.formProps?.useTableForArrayFields,
         }}
         onSubmit={onSubmit}
         onError={onError}
