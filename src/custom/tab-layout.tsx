@@ -22,7 +22,8 @@ export const defaultClassNames = {
   },
   horizontal: {
     tabs: "flex h-full overflow-hidden flex-col",
-    tabList: "w-full mx:w-max overflow-x-auto overflow-y-hidden min-h-max",
+    tabList:
+      "w-max max-w-full justify-start overflow-x-auto overflow-y-hidden min-h-max",
     tabTrigger: "min-w-max",
     tabContent: "h-full my-2 overflow-auto",
   },
@@ -53,7 +54,8 @@ const tabListVariants = cva("", {
       simple: "",
     },
     orientation: {
-      horizontal: "w-max mx:w-max overflow-x-auto overflow-y-hidden min-h-max",
+      horizontal:
+        "w-max max-w-full justify-start overflow-x-auto overflow-y-hidden min-h-max",
       vertical:
         "flex flex-col md:h-full justify-start md:max-w-[220px] w-full md:overflow-hidden md:pr-3 md:border-r border-muted",
     },
