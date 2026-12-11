@@ -1,6 +1,6 @@
 {
   "name": "@ayasofyazilim-clomerce/ui",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "React 19 + Next.js 16 component library: shadcn/ui primitives, schema-driven forms and a data grid, styled with Tailwind CSS v4.",
   "license": "MIT",
   "repository": {
@@ -1085,6 +1085,10 @@
         "types": "./dist/custom/multi-select.d.ts",
         "default": "./dist/custom/multi-select.js"
       },
+      "./custom/navigation-guard": {
+        "types": "./dist/custom/navigation-guard.d.ts",
+        "default": "./dist/custom/navigation-guard.js"
+      },
       "./custom/password-input": {
         "types": "./dist/custom/password-input.d.ts",
         "default": "./dist/custom/password-input.js"
@@ -1693,6 +1697,7 @@
     "./custom/mrz-camera-scanner/lib": "./src/custom/mrz-camera-scanner/lib.ts",
     "./custom/mrz-camera-scanner/ocr": "./src/custom/mrz-camera-scanner/ocr.ts",
     "./custom/multi-select": "./src/custom/multi-select.tsx",
+    "./custom/navigation-guard": "./src/custom/navigation-guard.tsx",
     "./custom/password-input": "./src/custom/password-input.tsx",
     "./custom/phone-input": "./src/custom/phone-input.tsx",
     "./custom/responsive-sheet": "./src/custom/responsive-sheet.tsx",

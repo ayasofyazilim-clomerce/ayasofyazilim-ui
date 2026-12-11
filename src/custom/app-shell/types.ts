@@ -163,7 +163,10 @@ export type AppShellProps = {
   /**
    * Called with the `href` of a nav item chosen in the ⌘K menu, instead of
    * `router.push(href)`. Lets the app ask before leaving (an unsaved draft).
-   * Sidebar and breadcrumb links are plain links and do not call it.
+   * Sidebar and breadcrumb links are plain links and do not call it. To guard
+   * every link of the shell, wrap it in `NavigationGuardProvider`
+   * (`custom/navigation-guard`) instead: the sidebar, breadcrumb and ⌘K then
+   * ask through its guards.
    */
   onNavigate?: (href: string) => void;
   /**

@@ -18,6 +18,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@ayasofyazilim-clomerce/ui/components/sidebar";
+import { useGuardedNavigation } from "@ayasofyazilim-clomerce/ui/custom/navigation-guard";
 import { ItemIcon } from "./item-icon";
 import { matchActiveHref } from "./match-active-href";
 
@@ -82,6 +83,8 @@ function PageSidebarItems({
 }) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar(name);
+  // Inside a NavigationGuardProvider, a link asks before leaving a guarded page.
+  const { onNavigate } = useGuardedNavigation();
   const activeHref = matchActiveHref(
     items.flatMap((item) => (item.href === undefined ? [] : [item.href])),
     pathname ?? ""
@@ -130,6 +133,7 @@ function PageSidebarItems({
                   <Link
                     {...item.dataAttributes}
                     href={item.href}
+                    onNavigate={onNavigate(item.href)}
                     aria-current={active ? "page" : undefined}
                     onClick={closeOnPhone}
                   >

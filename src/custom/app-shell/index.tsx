@@ -68,6 +68,10 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@ayasofyazilim-clomerce/ui/components/sidebar";
+import {
+  useGuardedNavigation,
+  type LinkNavigateEvent,
+} from "@ayasofyazilim-clomerce/ui/custom/navigation-guard";
 import { hasContent, ItemIcon } from "./item-icon";
 import { matchActiveHref } from "./match-active-href";
 import {
@@ -146,6 +150,11 @@ type NavTreeState = {
    * touch.
    */
   linkPrefetch: (href: string) => IntentPrefetchProps;
+  /**
+   * The link's `onNavigate`: asks before leaving while a
+   * `NavigationGuardProvider` guard is on; `undefined` without a provider.
+   */
+  linkGuard: (href: string) => ((event: LinkNavigateEvent) => void) | undefined;
 };
 
 type IntentPrefetchProps = {
@@ -239,6 +248,7 @@ function NavItemActions({
             {...action.dataAttributes}
             {...tree.linkPrefetch(action.href)}
             href={action.href}
+            onNavigate={tree.linkGuard(action.href)}
             aria-label={action.label}
             aria-keyshortcuts={tree.keyShortcut(actionShortcutKey(action.id))}
             title={action.label}
@@ -285,6 +295,7 @@ function NavItemActions({
                 {...action.dataAttributes}
                 {...tree.linkPrefetch(action.href)}
                 href={action.href}
+                onNavigate={tree.linkGuard(action.href)}
                 aria-keyshortcuts={tree.keyShortcut(
                   actionShortcutKey(action.id)
                 )}
@@ -337,6 +348,7 @@ function NavLinkRow({
             {...item.dataAttributes}
             {...tree.linkPrefetch(href)}
             href={href}
+            onNavigate={tree.linkGuard(href)}
             aria-current={active ? "page" : undefined}
             aria-keyshortcuts={tree.keyShortcut(itemShortcutKey(item.id))}
             onClick={tree.onLinkClick}
@@ -365,6 +377,7 @@ function NavLinkRow({
           {...item.dataAttributes}
           {...tree.linkPrefetch(href)}
           href={href}
+          onNavigate={tree.linkGuard(href)}
           aria-current={active ? "page" : undefined}
           aria-keyshortcuts={tree.keyShortcut(itemShortcutKey(item.id))}
           onClick={tree.onLinkClick}
@@ -450,6 +463,7 @@ function NavFolderRow({
         {...item.dataAttributes}
         {...tree.linkPrefetch(item.href)}
         href={item.href}
+        onNavigate={tree.linkGuard(item.href)}
         aria-current={active ? "page" : undefined}
         aria-keyshortcuts={tree.keyShortcut(itemShortcutKey(item.id))}
         onClick={tree.onLinkClick}
@@ -669,6 +683,7 @@ function AppShellNav({
   prefetch: "viewport" | "intent";
 }) {
   const router = useRouter();
+  const guarded = useGuardedNavigation();
   const pathname = usePathname();
   const idPrefix = React.useId();
   const { isMobile, isNarrow, setOpenMobile, state, setOpen } = useSidebar(
@@ -756,6 +771,7 @@ function AppShellNav({
             onTouchStart: () => router.prefetch(href),
           }
         : {},
+    linkGuard: (href) => guarded.onNavigate(href),
   };
 
   return (
@@ -813,6 +829,7 @@ function AppShellBreadcrumbs({
   label: string;
 }) {
   const lastIndex = crumbs.length - 1;
+  const { onNavigate } = useGuardedNavigation();
   return (
     <Breadcrumb aria-label={label} className="min-w-0">
       <BreadcrumbList className="flex-nowrap">
@@ -833,7 +850,12 @@ function AppShellBreadcrumbs({
                   </BreadcrumbPage>
                 ) : crumb.href ? (
                   <BreadcrumbLink asChild>
-                    <Link href={crumb.href}>{crumb.label}</Link>
+                    <Link
+                      href={crumb.href}
+                      onNavigate={onNavigate(crumb.href)}
+                    >
+                      {crumb.label}
+                    </Link>
                   </BreadcrumbLink>
                 ) : (
                   <span>{crumb.label}</span>
