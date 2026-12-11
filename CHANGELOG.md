@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3 (2026-12-11)
+
+### Added
+
+- `useListTransition` (`hooks/use-list-transition`): one transition for a list's actions, with two flags. `pending` is true while any action runs, for the buttons. `reloading` is true only while an action started with `startRows` runs (a read or write that replaces the rows); pass it to `MasterDataGrid`'s `config.loading` so the rows dim. `startSide` starts an action that leaves the rows as they are (a connection test, an export, a poll) and sets only `pending`. Unlike a second `useTransition`, whose flag React holds until every overlapping action ends, a side action no longer keeps rows that have landed dimmed. (#1229)
+
 ## 0.7.2 (2026-12-11)
 
 ### Added
