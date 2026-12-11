@@ -5,9 +5,10 @@ tokens). First component: **SchemaForm**, on the same core as the web SchemaForm
 [`@ayasofyazilim-clomerce/ui`](../../README.md), so one form spec (JSON Schema + uiSchema) behaves the same on the web
 and on a device.
 
-> 0.x, in progress. The theme covers every RJSF template and widget name, all on React Native Reusables' components
-> (the templates, the text-like widgets, the choice widgets, the date and date-time widgets and `ui:layoutGrid`). Plan:
-> [docs/plans/2026-12-07-schema-form-native-package.md](../../docs/plans/2026-12-07-schema-form-native-package.md).
+> 0.x. The theme covers every RJSF template and widget name, all on React Native Reusables' components (the templates,
+> the text-like widgets, the choice widgets, the date and date-time widgets, `ui:layoutGrid` and table-mode arrays).
+> Docs: [SchemaForm for React Native](../../docs/components/schema-form-native.md) (install, the portable uiSchema subset,
+> what is web-only). Plan: [docs/plans/2026-12-07-schema-form-native-package.md](../../docs/plans/2026-12-07-schema-form-native-package.md).
 
 ## Use
 
