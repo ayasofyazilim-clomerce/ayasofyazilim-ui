@@ -1,6 +1,7 @@
 import { Switch } from "@ayasofyazilim-clomerce/ui/components/switch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "../../../../components/badge";
+import { Checkbox } from "../../../../components/checkbox";
 import { Input } from "../../../../components/input";
 import {
   Select,
@@ -102,6 +103,7 @@ export function CellRenderer<TData = unknown>({
   columnId,
   schemaProperty,
   editable = false,
+  disabled = false,
   onUpdate,
   t,
   error,
@@ -111,8 +113,14 @@ export function CellRenderer<TData = unknown>({
   fieldName,
   customRenderers,
   errorDisplayMode = "tooltip",
+  booleanEditor = "switch",
+  ariaLabel,
 }: CellRendererProps<TData>) {
   const [localValue, setLocalValue] = useState(value);
+  // The last value this cell sent up. While the cell stays editable, a `value`
+  // that differs from it came from outside (Cancel, a save, new data), so the
+  // editor follows it; the echo of the cell's own change does not reset it.
+  const sentValueRef = useRef<unknown>(value);
   const [validationError, setValidationError] = useState<string | null>(
     error || null
   );
@@ -121,10 +129,11 @@ export function CellRenderer<TData = unknown>({
   const datePickerIdRef = useRef<string>(
     `date-${schemaProperty?.title || "field"}-${Date.now()}`
   );
-  const datePickerMountedRef = useRef<boolean>(false);
-  const handleDateChangeRef = useRef<((date: Date | string) => void) | null>(
-    null
-  );
+  // What the debounce will send, so a blur can send it at once.
+  const pendingValueRef = useRef<unknown>(undefined);
+  // The date picker reads its value only when it mounts, so a value from
+  // outside mounts a new one.
+  const [datePickerKey, setDatePickerKey] = useState(0);
 
   const validate = useMemo(
     () => createCellValidator(schemaProperty, t),
@@ -134,7 +143,17 @@ export function CellRenderer<TData = unknown>({
   useEffect(() => {
     if (!editable) {
       setLocalValue(value);
-      datePickerMountedRef.current = false;
+      sentValueRef.current = value;
+    } else if (!Object.is(value, sentValueRef.current)) {
+      // A value from outside (Cancel, a save, new data) wins over a keystroke
+      // still waiting to be sent.
+      if (updateTimeoutRef.current) {
+        clearTimeout(updateTimeoutRef.current);
+        updateTimeoutRef.current = null;
+      }
+      setLocalValue(value);
+      sentValueRef.current = value;
+      setDatePickerKey((key) => key + 1);
     }
   }, [value, editable]);
 
@@ -151,14 +170,43 @@ export function CellRenderer<TData = unknown>({
       if (updateTimeoutRef.current) {
         clearTimeout(updateTimeoutRef.current);
       }
+      pendingValueRef.current = newValue;
       updateTimeoutRef.current = setTimeout(() => {
+        updateTimeoutRef.current = null;
         if (onUpdate) {
+          sentValueRef.current = newValue;
           onUpdate(newValue);
         }
       }, DEBOUNCE_DELAY);
     },
     [onUpdate]
   );
+
+  // Leaving the editor sends what is still waiting, so a Save clicked right
+  // after typing (which blurs the editor first) takes the last keystroke.
+  const flushPendingUpdate = useCallback(() => {
+    if (!updateTimeoutRef.current) return;
+    clearTimeout(updateTimeoutRef.current);
+    updateTimeoutRef.current = null;
+    if (onUpdate) {
+      sentValueRef.current = pendingValueRef.current;
+      onUpdate(pendingValueRef.current);
+    }
+  }, [onUpdate]);
+
+  // A toggle is one deliberate change: it goes up at once, so a Save clicked
+  // right after it can't miss it.
+  const handleToggle = useCallback(
+    (checked: boolean) => {
+      setLocalValue(checked);
+      sentValueRef.current = checked;
+      onUpdate?.(checked);
+    },
+    [onUpdate]
+  );
+
+  const isBoolean =
+    schemaProperty?.type === "boolean" || typeof value === "boolean";
 
   const handleChange = useCallback(
     (newValue: unknown) => {
@@ -175,6 +223,18 @@ export function CellRenderer<TData = unknown>({
     [validate, debouncedUpdate]
   );
 
+  // A moment from `onChange` (date-time), or the picked day as `yyyy-MM-dd`
+  // from `onCalendarDateChange` (date). Without `useTime`, `onChange` gives
+  // midnight in the tenant's zone, which is the day before in UTC for a zone
+  // ahead of UTC. The picker sends nothing on mount (`emitOnMount={false}`).
+  const handleChangeRef = useRef(handleChange);
+  handleChangeRef.current = handleChange;
+  const handleDateChange = useCallback((date: Date | string) => {
+    handleChangeRef.current(
+      typeof date === "string" ? date : date?.toISOString()
+    );
+  }, []);
+
   const inputClassName = useMemo(
     () =>
       cn(
@@ -184,14 +244,12 @@ export function CellRenderer<TData = unknown>({
     [validationError]
   );
 
-  if (editable && !schemaProperty?.readOnly) {
-    // Each edit control is named after its column, as the header shows it.
-    const fieldLabel = getColumnName(
-      columnId,
-      t,
-      schemaProperty?.title ?? columnId
-    );
+  // Each edit control is named after its column, as the header shows it,
+  // unless `editing.cellLabel` names it.
+  const fieldLabel =
+    ariaLabel ?? getColumnName(columnId, t, schemaProperty?.title ?? columnId);
 
+  if (editable && !schemaProperty?.readOnly) {
     if (fieldName && customRenderers?.[fieldName]) {
       const customRenderer = customRenderers?.[fieldName];
       return (
@@ -202,8 +260,10 @@ export function CellRenderer<TData = unknown>({
             column,
             onUpdate: (val: unknown) => {
               setLocalValue(val);
+              sentValueRef.current = val;
               onUpdate?.(val);
             },
+            disabled,
             error: validationError || undefined,
             schemaProperty,
             t,
@@ -212,14 +272,28 @@ export function CellRenderer<TData = unknown>({
       );
     }
 
-    if (schemaProperty?.type === "boolean" || typeof value === "boolean") {
+    if (isBoolean && booleanEditor === "checkbox") {
+      return (
+        <div className="flex items-center px-2">
+          <Checkbox
+            aria-label={fieldLabel}
+            checked={!!localValue}
+            disabled={disabled}
+            onCheckedChange={(checked) => handleToggle(checked === true)}
+          />
+        </div>
+      );
+    }
+
+    if (isBoolean) {
       return (
         <ErrorWrapper error={validationError} mode={errorDisplayMode}>
           <div className="flex items-center px-2">
             <Switch
               aria-label={fieldLabel}
               checked={!!localValue}
-              onCheckedChange={handleChange}
+              disabled={disabled}
+              onCheckedChange={handleToggle}
               className={validationError ? "border-destructive" : ""}
             />
           </div>
@@ -230,8 +304,15 @@ export function CellRenderer<TData = unknown>({
     if (schemaProperty?.enum && Array.isArray(schemaProperty.enum)) {
       return (
         <ErrorWrapper error={validationError} mode={errorDisplayMode}>
-          <div className="w-full h-full flex items-center">
-            <Select value={String(localValue)} onValueChange={handleChange}>
+          <div
+            className="w-full h-full flex items-center"
+            onBlur={flushPendingUpdate}
+          >
+            <Select
+              value={String(localValue)}
+              onValueChange={handleChange}
+              disabled={disabled}
+            >
               <SelectTrigger
                 size="sm"
                 aria-label={fieldLabel}
@@ -269,12 +350,16 @@ export function CellRenderer<TData = unknown>({
 
       return (
         <ErrorWrapper error={validationError} mode={errorDisplayMode}>
-          <div className="w-full h-full flex items-center">
+          <div
+            className="w-full h-full flex items-center"
+            onBlur={flushPendingUpdate}
+          >
             <Input
               ref={inputRef}
               type="number"
               aria-label={fieldLabel}
               value={String(localValue ?? "")}
+              disabled={disabled}
               onChange={handleNumberChange}
               className={inputClassName}
             />
@@ -308,44 +393,33 @@ export function CellRenderer<TData = unknown>({
               ? new Date(String(localValue))
               : undefined;
 
-      if (!handleDateChangeRef.current) {
-        // A moment from `onChange` (date-time), or the picked day as
-        // `yyyy-MM-dd` from `onCalendarDateChange` (date). Without `useTime`,
-        // `onChange` gives midnight in the tenant's zone, which is the day
-        // before in UTC for a zone ahead of UTC.
-        handleDateChangeRef.current = (date: Date | string) => {
-          if (!datePickerMountedRef.current) {
-            datePickerMountedRef.current = true;
-            return;
-          }
-
-          handleChange(typeof date === "string" ? date : date?.toISOString());
-        };
-      }
-
       return (
         <ErrorWrapper error={validationError} mode={errorDisplayMode}>
-          <DatePicker
-            id={datePickerIdRef.current}
-            showIcon={false}
-            translations={{ "DatePicker.label": fieldLabel }}
-            defaultValue={
-              dateValue instanceof Date && !Number.isNaN(dateValue.getTime())
-                ? dateValue
-                : undefined
-            }
-            onChange={isDateTime ? handleDateChangeRef.current : undefined}
-            onCalendarDateChange={
-              isDateTime ? undefined : handleDateChangeRef.current
-            }
-            classNames={{
-              dateInput: cn(
-                "shadow-none border-0 h-8! rounded-none",
-                validationError && "border border-destructive"
-              ),
-            }}
-            useTime={isDateTime}
-          />
+          {/* A block around the picker hears its blur and anchors the error tooltip. */}
+          <div className="w-full h-full" onBlur={flushPendingUpdate}>
+            <DatePicker
+              key={datePickerKey}
+              id={datePickerIdRef.current}
+              disabled={disabled}
+              emitOnMount={false}
+              showIcon={false}
+              translations={{ "DatePicker.label": fieldLabel }}
+              defaultValue={
+                dateValue instanceof Date && !Number.isNaN(dateValue.getTime())
+                  ? dateValue
+                  : undefined
+              }
+              onChange={isDateTime ? handleDateChange : undefined}
+              onCalendarDateChange={isDateTime ? undefined : handleDateChange}
+              classNames={{
+                dateInput: cn(
+                  "shadow-none border-0 h-8! rounded-none",
+                  validationError && "border border-destructive"
+                ),
+              }}
+              useTime={isDateTime}
+            />
+          </div>
         </ErrorWrapper>
       );
     }
@@ -354,12 +428,16 @@ export function CellRenderer<TData = unknown>({
 
     return (
       <ErrorWrapper error={validationError} mode={errorDisplayMode}>
-        <div className="w-full h-full flex items-center">
+        <div
+          className="w-full h-full flex items-center"
+          onBlur={flushPendingUpdate}
+        >
           <Input
             ref={inputRef}
             type={inputType}
             aria-label={fieldLabel}
             value={String(localValue ?? "")}
+            disabled={disabled}
             onChange={(e) => handleChange(e.target.value)}
             className={inputClassName}
           />
@@ -384,6 +462,15 @@ export function CellRenderer<TData = unknown>({
       </>
     );
   }
+  // A checkbox column reads as one even where it can't be edited.
+  if (booleanEditor === "checkbox" && schemaProperty?.type === "boolean") {
+    return (
+      <div className={cn("flex items-center px-2", className)}>
+        <Checkbox aria-label={fieldLabel} checked={value === true} disabled />
+      </div>
+    );
+  }
+
   if (value === null || value === undefined) {
     return <EmptyCell />;
   }

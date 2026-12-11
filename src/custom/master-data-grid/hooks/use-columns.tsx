@@ -4,7 +4,7 @@ import type { ButtonVariant } from "@ayasofyazilim-clomerce/ui/components/button
 import { GenericObjectType } from "@rjsf/utils";
 import type { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal, Pencil, Save, X } from "lucide-react";
-import { useMemo, useState, type RefObject } from "react";
+import { useMemo, useRef, useState, type RefObject } from "react";
 import { Button } from "../../../components/button";
 import { Checkbox } from "../../../components/checkbox";
 import {
@@ -39,6 +39,7 @@ import {
   mergeColumns,
 } from "../utils/column-generator";
 import { getTranslations } from "../utils/translation-utils";
+import type { UseEditingReturn } from "./use-editing";
 import {
   activeSubRows,
   selectablePageTreeRows,
@@ -253,6 +254,83 @@ function InlineDialogActionItem<TData>({
   );
 }
 
+/**
+ * A row's Edit, or its Save and Cancel. Save is disabled while it runs; the
+ * row keeps its changes when the save is refused (see CellEditConfig.onRowSave).
+ */
+function EditActions({
+  isEditing,
+  isSaving,
+  canSave = true,
+  onStart,
+  onSave,
+  onCancel,
+  t,
+}: {
+  isEditing: boolean;
+  isSaving: boolean;
+  /** False for a row with changes that the app has since made read-only: it can only cancel. */
+  canSave?: boolean;
+  onStart: () => void;
+  onSave: () => Promise<boolean>;
+  onCancel: () => void;
+  t?: MasterDataGridResources;
+}) {
+  const [clickedSave, setClickedSave] = useState(false);
+  const saving = clickedSave || isSaving;
+  const save = async () => {
+    setClickedSave(true);
+    try {
+      await onSave();
+    } finally {
+      setClickedSave(false);
+    }
+  };
+  return (
+    <div className="flex gap-1 px-2">
+      {isEditing ? (
+        <>
+          {canSave && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={save}
+              disabled={saving}
+              className="h-7 px-2"
+              aria-label={getTranslations("column.save", t)}
+            >
+              <Save className="size-3.5" />
+              {getTranslations("column.save", t)}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onCancel}
+            disabled={saving}
+            className="h-7 px-2"
+            aria-label={getTranslations("column.cancel", t)}
+          >
+            <X className="size-3.5" />
+            {getTranslations("column.cancel", t)}
+          </Button>
+        </>
+      ) : (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onStart}
+          className="h-7 px-2"
+          aria-label={getTranslations("column.edit", t)}
+        >
+          <Pencil className="size-3.5" />
+          {getTranslations("column.edit", t)}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export interface UseColumnsProps<TData> {
   config: MasterDataGridConfig<TData>;
   configRef: RefObject<MasterDataGridConfig<TData>>;
@@ -260,12 +338,13 @@ export interface UseColumnsProps<TData> {
   customColumns?: ColumnConfig<TData>[];
   enableColumnVisibility: boolean;
   editingRowsRef: RefObject<Record<string, Record<string, unknown>>>;
-  updateCellValue: (rowId: string, columnId: string, value: unknown) => void;
+  isRowSaving: UseEditingReturn<TData>["isRowSaving"];
+  updateCellValue: UseEditingReturn<TData>["updateCellValue"];
   getRowId?: (row: TData, index: number) => string;
   t?: MasterDataGridResources;
   startEditingRow: (rowId: string, row: TData) => void;
   cancelEditingRow: (rowId: string, row: TData) => void;
-  saveEditingRow: (rowId: string, row: TData) => Promise<void>;
+  saveEditingRow: (rowId: string, row: TData) => Promise<boolean>;
 }
 
 export function useColumns<TData>({
@@ -275,6 +354,7 @@ export function useColumns<TData>({
   customColumns,
   enableColumnVisibility,
   editingRowsRef,
+  isRowSaving,
   updateCellValue,
   getRowId,
   t,
@@ -288,15 +368,39 @@ export function useColumns<TData>({
   // and a row rowSelectable rejects gets no checkbox at all.
   const treeRows = activeSubRows(config) !== undefined;
   const rowLabel = config.selection?.rowLabel;
+  // Only these editing fields change what the columns are. The callbacks are
+  // read from configRef when a cell renders, and getRowId through a ref, so an
+  // app that writes them inline doesn't rebuild the columns, which would
+  // remount every cell under the keyboard's focus.
+  const editingEnabled = Boolean(config.editing?.enabled);
+  const editMode = editingEnabled ? config.editing?.mode : undefined;
+  const booleanEditor = config.editing?.booleanEditor;
+  // Assigned while rendering, like configRef: the cells read it as they render.
+  const getRowIdRef = useRef(getRowId);
+  getRowIdRef.current = getRowId;
   return useMemo<ColumnDef<TData>[]>(() => {
-    const editingContext = config.editing?.enabled
+    const rowIdOf = (row: TData, index: number) =>
+      getRowIdRef.current?.(row, index) ?? String(index);
+    const editingContext = editingEnabled
       ? {
           get editingRows() {
             return editingRowsRef.current;
           },
           onCellUpdate: updateCellValue,
-          getRowId: getRowId || ((row: TData, index: number) => String(index)),
+          getRowId: rowIdOf,
           ...(treeRows && { treeRows }),
+          mode: editMode,
+          get isRowEditable() {
+            return configRef.current.editing?.isRowEditable;
+          },
+          get isColumnEditable() {
+            return configRef.current.editing?.isColumnEditable;
+          },
+          isRowSaving,
+          booleanEditor,
+          get cellLabel() {
+            return configRef.current.editing?.cellLabel;
+          },
         }
       : undefined;
 
@@ -347,15 +451,8 @@ export function useColumns<TData>({
           }))
         : [];
 
-    const mergeContext = editingContext
-      ? {
-          get editingRows() {
-            return editingRowsRef.current;
-          },
-          getRowId: editingContext.getRowId,
-          ...(treeRows && { treeRows }),
-        }
-      : undefined;
+    // The same context: its rules are getters, read when a cell renders.
+    const mergeContext = editingContext;
 
     const merged = mergeColumns<TData>(
       [...generatedColumns, ...groupByColumns],
@@ -643,61 +740,32 @@ export function useColumns<TData>({
       });
     }
 
-    if (config.editing?.enabled && config.editing.mode === "row") {
+    if (editMode === "row" || editMode === "cell") {
       trailingColumns.push({
         id: "edit-actions",
         header: getTranslations("column.edit", t),
         cell: ({ row }) => {
-          const rowId = treeRows
-            ? row.id
-            : getRowId
-              ? getRowId(row.original, row.index)
-              : String(row.index);
+          const rowId = treeRows ? row.id : rowIdOf(row.original, row.index);
           const isEditing = !!editingRowsRef.current[rowId];
-          const isRowEditable =
-            !config.editing?.isRowEditable ||
-            config.editing.isRowEditable(row.original);
+          const rowEditable = configRef.current.editing?.isRowEditable;
+          const isRowEditable = !rowEditable || rowEditable(row.original);
 
-          if (!isRowEditable) return null;
+          // A clean row the app doesn't let edit has nothing here; one with
+          // changes keeps Cancel, so its changes can always be dropped.
+          if (!isRowEditable && !isEditing) return null;
+          // In cell mode a clean row has nothing to save or cancel.
+          if (editMode === "cell" && !isEditing) return null;
 
           return (
-            <div className="flex gap-1 px-2">
-              {isEditing ? (
-                <>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => saveEditingRow(rowId, row.original)}
-                    className="h-7 px-2"
-                    aria-label={getTranslations("column.save", t)}
-                  >
-                    <Save className="size-3.5" />
-                    {getTranslations("column.save", t)}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => cancelEditingRow(rowId, row.original)}
-                    className="h-7 px-2"
-                    aria-label={getTranslations("column.cancel", t)}
-                  >
-                    <X className="size-3.5" />
-                    {getTranslations("column.cancel", t)}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => startEditingRow(rowId, row.original)}
-                  className="h-7 px-2"
-                  aria-label={getTranslations("column.edit", t)}
-                >
-                  <Pencil className="size-3.5" />
-                  {getTranslations("column.edit", t)}
-                </Button>
-              )}
-            </div>
+            <EditActions
+              isEditing={isEditing}
+              isSaving={isRowSaving(rowId)}
+              canSave={isRowEditable}
+              onStart={() => startEditingRow(rowId, row.original)}
+              onSave={() => saveEditingRow(rowId, row.original)}
+              onCancel={() => cancelEditingRow(rowId, row.original)}
+              t={t}
+            />
           );
         },
         enableSorting: false,
@@ -728,7 +796,9 @@ export function useColumns<TData>({
     // Fields of `config` read while building (directly or inside cell/header
     // closures). `config` itself is a fresh object every render, so depending
     // on it would rebuild the columns every time.
-    config.editing,
+    editingEnabled,
+    editMode,
+    booleanEditor,
     config.expansion,
     config.grouping?.groupBy,
     config.selection?.enabled,
@@ -748,8 +818,8 @@ export function useColumns<TData>({
     errorDisplayMode,
     configRef,
     editingRowsRef,
+    isRowSaving,
     updateCellValue,
-    getRowId,
     t,
     startEditingRow,
     cancelEditingRow,

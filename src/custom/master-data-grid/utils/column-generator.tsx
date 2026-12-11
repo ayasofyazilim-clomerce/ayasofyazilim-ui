@@ -14,18 +14,74 @@ import type {
 import { getFilterOperators, masterFilter } from "./filter-fns";
 import { getColumnName } from "./translation-utils";
 import { GenericObjectType } from "@rjsf/utils";
+import type { CellUpdateOptions } from "../hooks/use-editing";
+
+/** What the generated cells read of the grid's editing (see CellEditConfig). */
+export interface EditingContext<TData> {
+  readonly editingRows: Record<string, Record<string, unknown>>;
+  onCellUpdate: (
+    rowId: string,
+    columnId: string,
+    value: unknown,
+    options?: CellUpdateOptions
+  ) => void;
+  getRowId: (row: TData, index: number) => string;
+  /** Set with tree rows: editing is keyed by row id, not row.index. */
+  treeRows?: boolean;
+  mode?: "cell" | "row";
+  isRowEditable?: (row: TData) => boolean;
+  isColumnEditable?: (columnId: string, row: TData) => boolean;
+  /** Whether the row's save is running: its editors are shown, but disabled. */
+  isRowSaving?: (rowId: string) => boolean;
+  booleanEditor?: "switch" | "checkbox";
+  cellLabel?: (columnLabel: string, row: TData) => string;
+}
+
+/** The editing a merged custom column reads: everything but the cell update. */
+export type MergeEditingContext<TData> = Omit<
+  EditingContext<TData>,
+  "onCellUpdate"
+>;
+
+export function editingRowIdOf<TData>(
+  context: MergeEditingContext<TData>,
+  row: Row<TData>
+): string {
+  return context.treeRows
+    ? row.id
+    : context.getRowId(row.original, row.index) || String(row.index);
+}
+
+/**
+ * Whether a cell shows its editor. In cell mode that depends only on the row
+ * and column rules, never on the row's changes, so the first change doesn't
+ * remount the cell. In row mode the row must be open. Both read the row as
+ * loaded.
+ */
+export function canEditCell<TData>(
+  context: MergeEditingContext<TData>,
+  columnId: string,
+  row: Row<TData>,
+  rowId: string
+): boolean {
+  if (context.mode === "cell") {
+    if (context.isRowEditable && !context.isRowEditable(row.original)) {
+      return false;
+    }
+  } else if (context.editingRows[rowId] === undefined) {
+    return false;
+  }
+  return (
+    !context.isColumnEditable ||
+    context.isColumnEditable(columnId, row.original)
+  );
+}
 
 export function generateColumnsFromSchema<TData = unknown>(
   schema: JSONSchema | GenericObjectType,
   localization: Localization,
   t?: MasterDataGridResources,
-  editingContext?: {
-    editingRows: Record<string, Record<string, unknown>>;
-    onCellUpdate: (rowId: string, columnId: string, value: unknown) => void;
-    getRowId: (row: TData, index: number) => string;
-    /** Set with tree rows: editing is keyed by row id, not row.index. */
-    treeRows?: boolean;
-  },
+  editingContext?: EditingContext<TData>,
   cellClassName?: string | ((cell: { row: TData; columnId: string }) => string),
   dateOptions?: Intl.DateTimeFormatOptions,
   customRenderers?: CustomRenderers<TData>,
@@ -90,13 +146,7 @@ function createColumnFromProperty<TData = unknown>(
   property: JSONSchemaProperty,
   localization: Localization,
   t?: MasterDataGridResources,
-  editingContext?: {
-    editingRows: Record<string, Record<string, unknown>>;
-    onCellUpdate: (rowId: string, columnId: string, value: unknown) => void;
-    getRowId: (row: TData, index: number) => string;
-    /** Set with tree rows: editing is keyed by row id, not row.index. */
-    treeRows?: boolean;
-  },
+  editingContext?: EditingContext<TData>,
   cellClassName?: string | ((cell: { row: TData; columnId: string }) => string),
   dateOptions?: Intl.DateTimeFormatOptions,
   customRenderers?: CustomRenderers<TData>,
@@ -136,11 +186,13 @@ function createColumnFromProperty<TData = unknown>(
       row: Row<TData>;
       column: Column<TData>;
     }) => {
-      const rowId = editingContext?.treeRows
-        ? row.id
-        : editingContext?.getRowId(row.original, row.index) ||
-          String(row.index);
+      const rowId = editingContext
+        ? editingRowIdOf(editingContext, row)
+        : String(row.index);
       const isEditing = editingContext?.editingRows[rowId] !== undefined;
+      const editable = editingContext
+        ? canEditCell(editingContext, key, row, rowId)
+        : false;
       const editedValue = editingContext?.editingRows[rowId]?.[key];
       const displayValue =
         isEditing && editedValue !== undefined ? editedValue : getValue();
@@ -149,6 +201,10 @@ function createColumnFromProperty<TData = unknown>(
         typeof cellClassName === "function"
           ? cellClassName({ row: row.original, columnId: key })
           : cellClassName;
+      const ariaLabel = editingContext?.cellLabel?.(
+        getColumnName(key, t, property.title ?? key),
+        row.original
+      );
 
       return (
         <CellRenderer
@@ -158,12 +214,15 @@ function createColumnFromProperty<TData = unknown>(
           columnId={key}
           schemaProperty={property}
           t={t}
-          editable={isEditing}
+          editable={editable}
+          disabled={editable && !!editingContext?.isRowSaving?.(rowId)}
           isEditing={isEditing}
           onUpdate={
-            isEditing
+            editable
               ? (value: unknown) =>
-                  editingContext?.onCellUpdate(rowId, key, value)
+                  editingContext?.onCellUpdate(rowId, key, value, {
+                    original: getValue(),
+                  })
               : undefined
           }
           className={className}
@@ -172,6 +231,8 @@ function createColumnFromProperty<TData = unknown>(
           fieldName={key as keyof TData & string}
           customRenderers={customRenderers}
           errorDisplayMode={errorDisplayMode}
+          booleanEditor={editingContext?.booleanEditor}
+          ariaLabel={ariaLabel}
         />
       );
     },
@@ -191,12 +252,7 @@ function createColumnFromProperty<TData = unknown>(
 export function mergeColumns<TData = unknown>(
   schemaColumns: GeneratedColumn<TData>[],
   customColumns?: ColumnConfig<TData>[],
-  editingContext?: {
-    readonly editingRows: Record<string, Record<string, unknown>>;
-    getRowId: (row: TData, index: number) => string;
-    /** Set with tree rows: editing is keyed by row id, not row.index. */
-    treeRows?: boolean;
-  },
+  editingContext?: MergeEditingContext<TData>,
   enableColumnVisibility?: boolean,
   t?: MasterDataGridResources
 ): ColumnDef<TData>[] {
@@ -225,13 +281,12 @@ export function mergeColumns<TData = unknown>(
         editingContext
       ) {
         finalCell = (props) => {
-          const rowId = editingContext.treeRows
-            ? props.row.id
-            : editingContext.getRowId(props.row.original, props.row.index) ||
-              String(props.row.index);
-          const isEditing = editingContext.editingRows[rowId] !== undefined;
-
-          if (isEditing) {
+          const rowId = editingRowIdOf(editingContext, props.row);
+          // The schema cell edits; the custom cell shows. In cell mode an
+          // editable cell keeps the schema cell before and after a change.
+          if (
+            canEditCell(editingContext, String(schemaCol.id), props.row, rowId)
+          ) {
             return typeof schemaCell === "function"
               ? schemaCell(props)
               : schemaCell;
