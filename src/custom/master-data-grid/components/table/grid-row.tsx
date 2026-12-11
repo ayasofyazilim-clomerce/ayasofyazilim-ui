@@ -37,6 +37,11 @@ export interface GridRowProps<TData> {
   editingEnabled?: boolean;
   /** With `editing.mode: "cell"`: a row with changes carries `data-dirty` and a tint. */
   markEditedRows?: boolean;
+  /**
+   * The grid's `editing` config. Its rules are read when a cell renders, not
+   * built into the columns, so a memoized row compares it to see a new rule.
+   */
+  editingRules?: unknown;
   expansionEnabled?: boolean;
   expansionRenderContent?: (row: TData) => React.ReactNode;
   /** Set only when the grid has tree rows (`subRows`). */
@@ -265,6 +270,7 @@ function sameRowRender<TData>(
     prev.windowed?.ariaRowIndex === next.windowed?.ariaRowIndex &&
     prev.editingEnabled === next.editingEnabled &&
     prev.markEditedRows === next.markEditedRows &&
+    prev.editingRules === next.editingRules &&
     prev.expansionEnabled === next.expansionEnabled &&
     prev.expansionRenderContent === next.expansionRenderContent &&
     prev.rowEvents?.onRowHover === next.rowEvents?.onRowHover &&

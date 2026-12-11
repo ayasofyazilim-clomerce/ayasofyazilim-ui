@@ -261,6 +261,7 @@ function InlineDialogActionItem<TData>({
 function EditActions({
   isEditing,
   isSaving,
+  canSave = true,
   onStart,
   onSave,
   onCancel,
@@ -268,36 +269,40 @@ function EditActions({
 }: {
   isEditing: boolean;
   isSaving: boolean;
+  /** False for a row with changes that the app has since made read-only: it can only cancel. */
+  canSave?: boolean;
   onStart: () => void;
   onSave: () => Promise<boolean>;
   onCancel: () => void;
   t?: MasterDataGridResources;
 }) {
-  const [clicked, setSaving] = useState(false);
-  const saving = clicked || isSaving;
+  const [clickedSave, setClickedSave] = useState(false);
+  const saving = clickedSave || isSaving;
   const save = async () => {
-    setSaving(true);
+    setClickedSave(true);
     try {
       await onSave();
     } finally {
-      setSaving(false);
+      setClickedSave(false);
     }
   };
   return (
     <div className="flex gap-1 px-2">
       {isEditing ? (
         <>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={save}
-            disabled={saving}
-            className="h-7 px-2"
-            aria-label={getTranslations("column.save", t)}
-          >
-            <Save className="size-3.5" />
-            {getTranslations("column.save", t)}
-          </Button>
+          {canSave && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={save}
+              disabled={saving}
+              className="h-7 px-2"
+              aria-label={getTranslations("column.save", t)}
+            >
+              <Save className="size-3.5" />
+              {getTranslations("column.save", t)}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -745,7 +750,9 @@ export function useColumns<TData>({
           const rowEditable = configRef.current.editing?.isRowEditable;
           const isRowEditable = !rowEditable || rowEditable(row.original);
 
-          if (!isRowEditable) return null;
+          // A clean row the app doesn't let edit has nothing here; one with
+          // changes keeps Cancel, so its changes can always be dropped.
+          if (!isRowEditable && !isEditing) return null;
           // In cell mode a clean row has nothing to save or cancel.
           if (editMode === "cell" && !isEditing) return null;
 
@@ -753,6 +760,7 @@ export function useColumns<TData>({
             <EditActions
               isEditing={isEditing}
               isSaving={isRowSaving(rowId)}
+              canSave={isRowEditable}
               onStart={() => startEditingRow(rowId, row.original)}
               onSave={() => saveEditingRow(rowId, row.original)}
               onCancel={() => cancelEditingRow(rowId, row.original)}

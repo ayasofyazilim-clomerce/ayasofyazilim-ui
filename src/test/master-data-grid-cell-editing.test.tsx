@@ -2,7 +2,7 @@
 import { setupGridMocks, testResources } from "./helpers/grid-test-setup";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Column, Row } from "@tanstack/react-table";
 import { MasterDataGrid } from "../custom/master-data-grid/components/master-data-grid";
 import { CellRenderer } from "../custom/master-data-grid/components/table/cell-renderer";
@@ -38,6 +38,7 @@ interface RoleRow {
   write: boolean;
   export: boolean;
   note?: string;
+  children?: RoleRow[];
 }
 
 const rows = (): RoleRow[] => [
@@ -494,6 +495,156 @@ describe.each([false, true])("MasterDataGrid cell editing (memoizeRows: %s)", (m
     );
   });
 
+  it("saves a keystroke still waiting when Save is clicked", async () => {
+    const user = userEvent.setup();
+    let finish: (saved: boolean) => void = () => undefined;
+    const onRowSave = jest.fn(
+      () => new Promise<boolean>((resolve) => (finish = resolve))
+    );
+    render(
+      <Matrix
+        config={matrixConfig(memoizeRows, { onRowSave })}
+        gridSchema={withNote}
+        initial={rows().map((row) => ({ ...row, note: "" }))}
+      />
+    );
+    const note = screen.getByRole<HTMLInputElement>("textbox", {
+      name: "Note, Viewer",
+    });
+    await user.type(note, "ab");
+    await waitFor(() =>
+      expect(note.closest("tr")).toHaveAttribute("data-dirty", "true")
+    );
+    await user.type(note, "c");
+    await user.click(saveIn(note.closest("tr") as HTMLElement)!);
+
+    expect(onRowSave).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "viewer" }),
+      { note: "abc" }
+    );
+    await settle(300);
+    await act(async () => finish(true));
+    await waitFor(() =>
+      expect(note.closest("tr")).not.toHaveAttribute("data-dirty")
+    );
+    expect(note.value).toBe("abc");
+  });
+
+  it("disables number, choice and custom editors while the row saves", async () => {
+    const user = userEvent.setup();
+    let finish: (saved: boolean) => void = () => undefined;
+    const onRowSave = jest.fn(
+      () => new Promise<boolean>((resolve) => (finish = resolve))
+    );
+    const withMore = {
+      ...schema,
+      properties: {
+        ...schema.properties,
+        level: { type: "integer", title: "Level" },
+        tier: { type: "string", enum: ["gold", "silver"], title: "Tier" },
+        note: { type: "string", title: "Note" },
+      },
+    } as typeof schema;
+    render(
+      <Matrix
+        config={matrixConfig(
+          memoizeRows,
+          { onRowSave },
+          {
+            customRenderers: {
+              note: ({ row, disabled }) => (
+                <input
+                  aria-label={`Custom note, ${row.original.role}`}
+                  disabled={disabled}
+                  readOnly
+                />
+              ),
+            },
+          }
+        )}
+        gridSchema={withMore}
+        initial={rows().map((row) => ({
+          ...row,
+          level: 1,
+          tier: "gold",
+          note: "",
+        }))}
+      />
+    );
+    const custom = screen.getByRole("textbox", { name: "Custom note, Viewer" });
+    expect(custom).toBeEnabled();
+    await user.click(box("Write, Viewer"));
+    await user.click(saveIn(rowOf("Write, Viewer"))!);
+
+    expect(screen.getByRole("spinbutton", { name: "Level, Viewer" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Tier, Viewer" })).toBeDisabled();
+    expect(custom).toBeDisabled();
+    expect(screen.getByRole("spinbutton", { name: "Level, Editor" })).toBeEnabled();
+
+    await act(async () => finish(true));
+    await waitFor(() => expect(custom).toBeEnabled());
+  });
+
+  it("marks a changed sub-row and reports its id", async () => {
+    const user = userEvent.setup();
+    const onDirtyChange = jest.fn();
+    const tree: RoleRow[] = [
+      {
+        ...rows()[0]!,
+        children: [
+          { id: "admin-sub", role: "Sub", read: false, write: false, export: false },
+        ],
+      },
+    ];
+    render(
+      <Matrix
+        config={matrixConfig(
+          memoizeRows,
+          { onDirtyChange },
+          {
+            subRows: {
+              getSubRows: (row: RoleRow) => row.children,
+              expanderColumn: "role",
+              defaultExpanded: true,
+            },
+          } as Partial<MasterDataGridConfig<RoleRow>>
+        )}
+        initial={tree}
+      />
+    );
+    await user.click(box("Write, Sub"));
+
+    expect(rowOf("Write, Sub")).toHaveAttribute("data-dirty", "true");
+    expect(rowOf("Write, Admin")).not.toHaveAttribute("data-dirty");
+    expect(onDirtyChange).toHaveBeenLastCalledWith(["admin-sub"]);
+  });
+
+  it("takes the first pick in an empty date cell", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <Matrix
+        config={matrixConfig(memoizeRows)}
+        gridSchema={withDue}
+        initial={[{ ...rows()[2]!, due: undefined } as unknown as RoleRow]}
+      />
+    );
+    await waitFor(() => expect(daySegment(container, "month")).toBeTruthy(), {
+      timeout: 20_000,
+    });
+    // Year and month first, then the day: the date is complete only at the
+    // last keystroke, so the picker reports exactly once.
+    await user.click(daySegment(container, "year"));
+    await user.keyboard("2026");
+    await user.click(daySegment(container, "month"));
+    await user.keyboard("12");
+    await user.click(daySegment(container, "day"));
+    await user.keyboard("9");
+
+    const row = daySegment(container, "day").closest("tr") as HTMLElement;
+    await waitFor(() => expect(row).toHaveAttribute("data-dirty", "true"));
+    expect(shownDay(container)).toBe("2026-12-09");
+  }, 40_000);
+
   it("keeps cellClassName on a box that can't be edited", () => {
     render(
       <Matrix
@@ -503,6 +654,86 @@ describe.each([false, true])("MasterDataGrid cell editing (memoizeRows: %s)", (m
     expect(box("Export, Viewer").parentElement).toHaveClass("marked");
   });
 });
+
+const roleId = (row: RoleRow) => row.id;
+
+/** An app that changes its editing rules: "Lock" makes every row read-only. */
+function RulesApp({
+  memoizeRows,
+  onDirtyChange,
+}: {
+  memoizeRows: boolean;
+  onDirtyChange?: (rowIds: string[]) => void;
+}) {
+  const [locked, setLocked] = useState(false);
+  const [data, setData] = useState(rows());
+  const editing = useMemo(
+    () => ({
+      enabled: true,
+      mode: "cell" as const,
+      booleanEditor: "checkbox" as const,
+      cellLabel: (column: string, row: RoleRow) =>
+        locked ? `${column}, ${row.role} (locked)` : `${column}, ${row.role}`,
+      isRowEditable: () => !locked,
+      onDirtyChange,
+    }),
+    [locked, onDirtyChange]
+  );
+  return (
+    <>
+      <button type="button" onClick={() => setLocked(true)}>
+        Lock
+      </button>
+      <MasterDataGrid
+        data={data}
+        onDataChange={setData}
+        config={
+          {
+            schema,
+            localization,
+            t: testResources,
+            memoizeRows,
+            getRowId: roleId,
+            editing,
+          } as MasterDataGridConfig<RoleRow>
+        }
+      />
+    </>
+  );
+}
+
+describe.each([false, true])(
+  "MasterDataGrid cell editing when the app changes its rules (memoizeRows: %s)",
+  (memoizeRows) => {
+    it("redraws every row with the new rules and names", async () => {
+      const user = userEvent.setup();
+      render(<RulesApp memoizeRows={memoizeRows} />);
+      expect(box("Read, Admin")).toBeEnabled();
+      await user.click(screen.getByRole("button", { name: "Lock" }));
+
+      expect(box("Read, Admin (locked)")).toBeDisabled();
+      expect(box("Write, Viewer (locked)")).toBeDisabled();
+      expect(screen.queryByRole("checkbox", { name: "Read, Admin" })).toBeNull();
+    });
+
+    it("keeps Cancel, but not Save, on a changed row made read-only", async () => {
+      const user = userEvent.setup();
+      const onDirtyChange = jest.fn();
+      render(<RulesApp memoizeRows={memoizeRows} onDirtyChange={onDirtyChange} />);
+      await user.click(box("Write, Viewer"));
+      await user.click(screen.getByRole("button", { name: "Lock" }));
+
+      const viewer = rowOf("Write, Viewer (locked)");
+      expect(viewer).toHaveAttribute("data-dirty", "true");
+      expect(saveIn(viewer)).toBeNull();
+      await user.click(cancelIn(viewer)!);
+
+      expect(rowOf("Write, Viewer (locked)")).not.toHaveAttribute("data-dirty");
+      expect(box("Write, Viewer (locked)")).not.toBeChecked();
+      expect(onDirtyChange).toHaveBeenLastCalledWith([]);
+    });
+  }
+);
 
 /** The documented app: the whole config written inline, re-rendering on onDirtyChange. */
 function InlineApp({ memoizeRows }: { memoizeRows: boolean }) {

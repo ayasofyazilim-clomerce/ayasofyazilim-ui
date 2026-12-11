@@ -24,6 +24,7 @@ interface TableBodyRendererProps<TData> {
   getRowId?: (row: TData, index: number) => string;
   editingEnabled?: boolean;
   markEditedRows?: boolean;
+  editingRules?: unknown;
   emptyMessage?: string;
   expansionEnabled?: boolean;
   expansionRenderContent?: (row: TData) => React.ReactNode;
@@ -55,6 +56,7 @@ export function TableBodyRenderer<TData>({
   getRowId,
   editingEnabled,
   markEditedRows,
+  editingRules,
   emptyMessage,
   expansionEnabled,
   expansionRenderContent,
@@ -110,6 +112,7 @@ export function TableBodyRenderer<TData>({
             getRowId,
             editingEnabled,
             markEditedRows,
+            editingRules,
             expansionEnabled,
             expansionRenderContent,
             tree,

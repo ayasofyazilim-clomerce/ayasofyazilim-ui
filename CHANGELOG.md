@@ -14,10 +14,12 @@
 
 - `MasterDataGrid` `editing.isColumnEditable`, typed before but never read, now applies in both modes: an open row in row mode shows a column it rejects as read-only.
 - `editing.onRowSave` may return `false` or reject to keep the row's changes, and a rejection no longer escapes the click handler. Its type widens to `void | boolean | Promise<void | boolean>`.
-- While `onRowSave` runs, in both modes, the row's editors, Save and Cancel are disabled, so a change made during the save can't be dropped with it. Other rows stay editable.
+- While `onRowSave` runs, in both modes, the row's editors, Save and Cancel are disabled, so no change can be made during the save. Other rows stay editable. A text or number editor sends a keystroke still waiting in its 150 ms delay when it loses focus, so a Save clicked right after typing takes it.
 - In row mode an open row's editors follow a value that changes from outside (new data for a key not edited), date pickers included. Before, they kept the value they opened with until the row closed. A keystroke still waiting to be sent is dropped when such a value arrives, as on Cancel.
-- The editing callbacks (`isRowEditable`, `isColumnEditable`, `cellLabel`, `onRowSave`, `onRowCancel`), `getRowId` and the `onDataChange` prop are read when they run. A new function on every render no longer rebuilds the columns, which remounted every cell and dropped keyboard focus. Of `editing`, only `enabled`, `mode` and `booleanEditor` rebuild them.
+- The editing callbacks (`isRowEditable`, `isColumnEditable`, `cellLabel`, `onRowSave`, `onRowCancel`), `getRowId` and the `onDataChange` prop are read when they run. A new function on every render no longer rebuilds the columns, which remounted every cell and dropped keyboard focus. Of `editing`, only `enabled`, `mode` and `booleanEditor` rebuild them; a new `editing` object still re-renders every row, `memoizeRows` included, so new rules show at once.
 - In both modes, changing a cell back to its loaded value drops that key from the changes `onRowSave` gets.
+- A row with changes that `isRowEditable` then rejects keeps Cancel (not Save), in both modes, so its changes can be dropped. Before, it showed neither.
+- A date cell no longer drops its first pick: the picker is told not to report its loaded value (`emitOnMount={false}`) instead of the cell skipping the first report it hears.
 - A boolean editor (switch or checkbox) sends its change at once instead of after the 150 ms text delay, so a Save clicked right after a toggle can't miss it.
 
 ### Fixed
