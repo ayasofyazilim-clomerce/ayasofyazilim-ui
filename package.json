@@ -1425,6 +1425,10 @@
         "types": "./dist/hooks/use-is-visible.d.ts",
         "default": "./dist/hooks/use-is-visible.js"
       },
+      "./hooks/use-list-transition": {
+        "types": "./dist/hooks/use-list-transition.d.ts",
+        "default": "./dist/hooks/use-list-transition.js"
+      },
       "./hooks/use-media-query": {
         "types": "./dist/hooks/use-media-query.d.ts",
         "default": "./dist/hooks/use-media-query.js"
@@ -1782,6 +1786,7 @@
     "./hooks/use-copy-to-clipboard": "./src/hooks/use-copy-to-clipboard.ts",
     "./hooks/use-debounce": "./src/hooks/use-debounce.ts",
     "./hooks/use-is-visible": "./src/hooks/use-is-visible.ts",
+    "./hooks/use-list-transition": "./src/hooks/use-list-transition.ts",
     "./hooks/use-media-query": "./src/hooks/use-media-query.ts",
     "./hooks/use-mobile": "./src/hooks/use-mobile.ts",
     "./hooks/use-on-window-resize": "./src/hooks/use-on-window-resize.ts",
