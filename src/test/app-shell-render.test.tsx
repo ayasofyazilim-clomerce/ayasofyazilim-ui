@@ -135,6 +135,9 @@ const TURKISH: Required<AppShellLabels> = {
   removeShortcut: "Kısayolu kaldır",
   pressShortcut: "Bir tuş bileşimine basın. Esc iptal eder.",
   shortcutReserved: "Bu bileşim ayrılmış. Başkasını deneyin.",
+  collapseRail: "Kenar çubuğunu daralt",
+  expandRail: "Kenar çubuğunu genişlet",
+  pages: "Sayfalar",
 };
 
 function renderShell(
@@ -586,6 +589,9 @@ describe("AppShell: labels", () => {
       removeShortcut: "Remove shortcut",
       pressShortcut: "Press a key combination with Ctrl, Alt or ⌘. Esc cancels.",
       shortcutReserved: "That combination is reserved. Try another.",
+      collapseRail: "Collapse sidebar",
+      expandRail: "Expand sidebar",
+      pages: "Pages",
     });
   });
 

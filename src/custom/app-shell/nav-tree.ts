@@ -96,6 +96,34 @@ export function navHrefs(nav: AppShellNavGroup[]): string[] {
   return hrefs;
 }
 
+/** The item's own `href`, or the first `href` under it in tree order. */
+export function firstHref(item: AppShellNavItem): string | undefined {
+  if (item.href !== undefined) return item.href;
+  for (const child of item.items ?? []) {
+    const href = firstHref(child);
+    if (href !== undefined) return href;
+  }
+  return undefined;
+}
+
+/**
+ * The top-level item that is, or holds, the page `isCurrent` accepts: the
+ * current entry of the rail layout. `undefined` when no page matches.
+ */
+export function currentEntry(
+  nav: AppShellNavGroup[],
+  isCurrent: (href: string) => boolean
+): AppShellNavItem | undefined {
+  const holds = (item: AppShellNavItem): boolean =>
+    (item.href !== undefined && isCurrent(item.href)) ||
+    (item.items ?? []).some(holds);
+  for (const group of nav) {
+    const found = group.items.find(holds);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 /**
  * The ids of the folders above the active page, outermost first, so the
  * sidebar can open them. The active page is the item `isActive` accepts or,
