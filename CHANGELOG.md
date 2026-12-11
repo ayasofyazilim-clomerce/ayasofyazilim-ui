@@ -1,35 +1,35 @@
 # Changelog
 
-## Unreleased
+## 0.7.2 (2026-12-11)
 
 ### Added
 
-- `AppShell`: `railBelow` (px). From 768px up to just below it, the sidebar shows as the icon rail whatever the saved state is. The toggle, ⌘B / Ctrl+B and a folder in the rail expand it there without saving: the cookie and `onOpenChange` keep the wide-screen choice. Choosing a link collapses it again, and growing past `railBelow` brings back the saved state. The server still renders the saved state; hydration then switches a narrow screen to the rail without the width animation. See [Narrow screens](docs/components/app-shell.md#narrow-screens).
-- `SidebarProvider`: `collapseBelow`, the primitive behind `railBelow`, for every sidebar in the provider. `useSidebar` returns `isNarrow`, and its `open` and `state` are the ones shown on a narrow screen. Without `collapseBelow` nothing changes and `matchMedia` is not called.
-- `AppShell`: `headerStart`, a slot in the header after the sidebar toggle and before the breadcrumb (`data-slot="app-shell-header-start"`), followed by a separator when there are breadcrumbs.
-- `AppShell`: the current page stays in view. After each navigation, and when the sidebar collapses or expands, the active link is scrolled into view (`block: "nearest"`); in the icon rail, the top-level row above it, since a page inside a folder is hidden there.
-- `MasterDataGrid` cell editing: `editing.mode: "cell"`, typed before but never read, now edits every editable cell at once, with no Edit button. Changes collect per row. A changed row shows Save and Cancel, and carries `data-dirty` and a `bg-warning/10` tint, pinned cells included. Changing a value back clears it. See [Cell editing](docs/components/master-data-grid.md#cell-editing-editingmode-cell).
-- `editing.booleanEditor: "checkbox"` edits boolean cells with a checkbox, and shows a boolean cell that can't be edited as a disabled checkbox.
-- `editing.cellLabel(columnLabel, row)` names each editor.
-- `editing.onDirtyChange(rowIds)` reports the rows with changes in cell mode.
-- `CustomCellRendererProps.disabled`: set while the row's save runs. A custom editor should honour it.
+- `AppShell`: `railBelow` (px). From 768px up to just below it, the sidebar shows as the icon rail whatever the saved state is. The toggle, ⌘B / Ctrl+B and a folder in the rail expand it there without saving: the cookie and `onOpenChange` keep the wide-screen choice. Choosing a link collapses it again, and growing past `railBelow` brings back the saved state. The server still renders the saved state; hydration then switches a narrow screen to the rail without the width animation. See [Narrow screens](docs/components/app-shell.md#narrow-screens). (#1226)
+- `SidebarProvider`: `collapseBelow`, the primitive behind `railBelow`, for every sidebar in the provider. `useSidebar` returns `isNarrow`, and its `open` and `state` are the ones shown on a narrow screen. Without `collapseBelow` nothing changes and `matchMedia` is not called. (#1226)
+- `AppShell`: `headerStart`, a slot in the header after the sidebar toggle and before the breadcrumb (`data-slot="app-shell-header-start"`), followed by a separator when there are breadcrumbs. (#1226)
+- `AppShell`: the current page stays in view. After each navigation, and when the sidebar collapses or expands, the active link is scrolled into view (`block: "nearest"`); in the icon rail, the top-level row above it, since a page inside a folder is hidden there. (#1226)
+- `MasterDataGrid` cell editing: `editing.mode: "cell"`, typed before but never read, now edits every editable cell at once, with no Edit button. Changes collect per row. A changed row shows Save and Cancel, and carries `data-dirty` and a `bg-warning/10` tint, pinned cells included. Changing a value back clears it. See [Cell editing](docs/components/master-data-grid.md#cell-editing-editingmode-cell). (#1227)
+- `editing.booleanEditor: "checkbox"` edits boolean cells with a checkbox, and shows a boolean cell that can't be edited as a disabled checkbox. (#1227)
+- `editing.cellLabel(columnLabel, row)` names each editor. (#1227)
+- `editing.onDirtyChange(rowIds)` reports the rows with changes in cell mode. (#1227)
+- `CustomCellRendererProps.disabled`: set while the row's save runs. A custom editor should honour it. (#1227)
 
 ### Changed
 
-- `SidebarContent`: a collapsed icon rail now scrolls (wheel, touch, keyboard) with its scrollbar hidden, instead of clipping the items below the fold. Its icon-mode `overflow-hidden` became `overflow-x-hidden` plus `[scrollbar-width:none]` and a hidden WebKit scrollbar. This applies to every `collapsible="icon"` sidebar, `AppShell`'s included. An app that relied on the rail clipping, or that passes its own `overflow-*` class for icon mode, should check its rail.
-- `MasterDataGrid` `editing.isColumnEditable`, typed before but never read, now applies in both modes: an open row in row mode shows a column it rejects as read-only.
-- `editing.onRowSave` may return `false` or reject to keep the row's changes, and a rejection no longer escapes the click handler. Its type widens to `void | boolean | Promise<void | boolean>`.
-- While `onRowSave` runs, in both modes, the row's editors, Save and Cancel are disabled, so no change can be made during the save. Other rows stay editable. A text, number, choice or date editor sends a change still waiting in its 150 ms delay when it loses focus, so a Save clicked right after typing takes it.
-- In row mode an open row's editors follow a value that changes from outside (new data for a key not edited), date pickers included. Before, they kept the value they opened with until the row closed. A keystroke still waiting to be sent is dropped when such a value arrives, as on Cancel.
-- The editing callbacks (`isRowEditable`, `isColumnEditable`, `cellLabel`, `onRowSave`, `onRowCancel`), `getRowId` and the `onDataChange` prop are read when they run. A new function on every render no longer rebuilds the columns, which remounted every cell and dropped keyboard focus. Of `editing`, only `enabled`, `mode` and `booleanEditor` rebuild them; a new `editing` object still re-renders every row, `memoizeRows` included, so new rules show at once.
-- In both modes, changing a cell back to its loaded value drops that key from the changes `onRowSave` gets.
-- A row with changes that `isRowEditable` then rejects keeps Cancel (not Save), in both modes, so its changes can be dropped. Before, it showed neither.
-- A boolean editor (switch or checkbox) sends its change at once instead of after the 150 ms text delay, so a Save clicked right after a toggle can't miss it.
+- `SidebarContent`: a collapsed icon rail now scrolls (wheel, touch, keyboard) with its scrollbar hidden, instead of clipping the items below the fold. Its icon-mode `overflow-hidden` became `overflow-x-hidden` plus `[scrollbar-width:none]` and a hidden WebKit scrollbar. This applies to every `collapsible="icon"` sidebar, `AppShell`'s included. An app that relied on the rail clipping, or that passes its own `overflow-*` class for icon mode, should check its rail. (#1226)
+- `MasterDataGrid` `editing.isColumnEditable`, typed before but never read, now applies in both modes: an open row in row mode shows a column it rejects as read-only. (#1227)
+- `editing.onRowSave` may return `false` or reject to keep the row's changes, and a rejection no longer escapes the click handler. Its type widens to `void | boolean | Promise<void | boolean>`. (#1227)
+- While `onRowSave` runs, in both modes, the row's editors, Save and Cancel are disabled, so no change can be made during the save. Other rows stay editable. A text, number, choice or date editor sends a change still waiting in its 150 ms delay when it loses focus, so a Save clicked right after typing takes it. (#1227)
+- In row mode an open row's editors follow a value that changes from outside (new data for a key not edited), date pickers included. Before, they kept the value they opened with until the row closed. A keystroke still waiting to be sent is dropped when such a value arrives, as on Cancel. (#1227)
+- The editing callbacks (`isRowEditable`, `isColumnEditable`, `cellLabel`, `onRowSave`, `onRowCancel`), `getRowId` and the `onDataChange` prop are read when they run. A new function on every render no longer rebuilds the columns, which remounted every cell and dropped keyboard focus. Of `editing`, only `enabled`, `mode` and `booleanEditor` rebuild them; a new `editing` object still re-renders every row, `memoizeRows` included, so new rules show at once. (#1227)
+- In both modes, changing a cell back to its loaded value drops that key from the changes `onRowSave` gets. (#1227)
+- A row with changes that `isRowEditable` then rejects keeps Cancel (not Save), in both modes, so its changes can be dropped. Before, it showed neither. (#1227)
+- A boolean editor (switch or checkbox) sends its change at once instead of after the 150 ms text delay, so a Save clicked right after a toggle can't miss it. (#1227)
 
 ### Fixed
 
-- `MasterDataGrid`: a date cell no longer drops its first pick. The picker is told not to report its loaded value (`emitOnMount={false}`) instead of the cell skipping the first report it hears, which in an empty cell was the user's pick.
-- `DatePicker` with `emitOnMount={false}` no longer reports its loaded value under React's StrictMode (development), which runs the mount effect twice. It now skips a report only while its date and time are still the ones it mounted with, so toggling `useTime` no longer reports the loaded value either. The grid's date cells and SchemaForm's date widget pass it; in a cell-mode grid the echo marked every row with a date-time, or a date not stored as `yyyy-MM-dd`, as changed as it loaded.
+- `MasterDataGrid`: a date cell no longer drops its first pick. The picker is told not to report its loaded value (`emitOnMount={false}`) instead of the cell skipping the first report it hears, which in an empty cell was the user's pick. (#1227)
+- `DatePicker` with `emitOnMount={false}` no longer reports its loaded value under React's StrictMode (development), which runs the mount effect twice. It now skips a report only while its date and time are still the ones it mounted with, so toggling `useTime` no longer reports the loaded value either. The grid's date cells and SchemaForm's date widget pass it; in a cell-mode grid the echo marked every row with a date-time, or a date not stored as `yyyy-MM-dd`, as changed as it loaded. (#1227)
 
 ## 0.7.1 (2026-12-11)
 
