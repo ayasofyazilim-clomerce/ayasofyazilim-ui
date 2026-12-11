@@ -138,6 +138,22 @@ function findActiveTab(
   return undefined;
 }
 
+/**
+ * A tab's text. Without a badge it is the bare label, as it always was. With
+ * one, the label truncates and the badge keeps its full width after it.
+ */
+function TabText({ label, badge }: { label: string; badge?: ReactNode }) {
+  if (badge === undefined || badge === null || typeof badge === "boolean") {
+    return label;
+  }
+  return (
+    <span className="inline-flex max-w-full items-center gap-1.5">
+      <span className="min-w-0 truncate">{label}</span>
+      <span className="inline-flex shrink-0">{badge}</span>
+    </span>
+  );
+}
+
 export function TabLayout({
   tabList,
   children,
@@ -151,6 +167,14 @@ export function TabLayout({
     icon?: ComponentType<{ className?: string }>;
     fallback?: ReactNode;
     disabled?: boolean;
+    /**
+     * Shown after the label, e.g. `<Badge variant="destructive">2</Badge>`.
+     * The label truncates first, so the badge stays visible. `false`, `null`
+     * and `undefined` show nothing, so `count > 0 && <Badge …/>` works. The
+     * badge's text joins the tab's accessible name: when a bare number is
+     * unclear, add context inside it, such as `<span className="sr-only">`.
+     */
+    badge?: ReactNode;
   }[];
   children: ReactNode;
   orientation?: "horizontal" | "vertical";
@@ -193,7 +217,7 @@ export function TabLayout({
             {tab.disabled ? (
               <span className="w-full overflow-hidden text-ellipsis data-[state=active]:sticky data-[state=active]:left-0 data-[state=active]:right-0">
                 {tab.icon && <tab.icon className="block md:hidden" />}
-                {tab.label}
+                <TabText label={tab.label} badge={tab.badge} />
               </span>
             ) : (
               <Link
@@ -201,7 +225,7 @@ export function TabLayout({
                 className="w-full overflow-hidden text-ellipsis data-[state=active]:sticky data-[state=active]:left-0 data-[state=active]:right-0"
               >
                 {tab.icon && <tab.icon className="block md:hidden" />}
-                {tab.label}
+                <TabText label={tab.label} badge={tab.badge} />
               </Link>
             )}
           </span>

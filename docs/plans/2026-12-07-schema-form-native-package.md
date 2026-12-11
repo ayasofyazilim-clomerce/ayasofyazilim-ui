@@ -3,7 +3,7 @@
 Parent plan: [2026-12-03-schema-form-react-native.md](2026-12-03-schema-form-react-native.md) (step 3, "the native
 registry"). Research: [the research note](../research/2026-12-03-schema-form-react-native.md) and the findings below.
 
-Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a done (see "3a results"); 3b done (see "3b results"); 3c done (see "3c results"); 3c-2 done, in review (table-mode arrays, see "3c-2 results"); 3d not started.
+Status: **approved 2026-12-07** with the recommended decisions N1–N5. 3a done (see "3a results"); 3b done (see "3b results"); 3c done (see "3c results"); 3c-2 done (#1159, table-mode arrays, see "3c-2 results"); 3d done (the release of ui-native 0.1.0, see "3d results").
 
 Decided before this plan: the native package lives **in this repository** as a third workspace package (D1 revised on
 2026-12-07, for the same reason as D2: a package in another repository would need a GitHub Packages token to install
@@ -197,6 +197,21 @@ buttons (the native toolbar keeps its outline buttons).
 | Found on the device and fixed | the item buttons wrapped to a second line in the fixed 280 toolbar column: the column is now a 340 minimum and the buttons stay on one line (longer translations widen it); the phone widget and dark mode kept a cell input's border or fill: the phone widget now shares the cell style (`table-cell.ts`), which also clears the dark fill |
 | Found on the way | the worktree path is too long for the Android build (CMake's 250-character object path limit, then lld errors): the example was built from a short copy. The web table's row buttons had no ids, so `canRemove` could not be asserted on the web: they now carry RJSF's ids. `main` moved on while this was in progress (#1146 changed the web header rules: `ui:definitions`, `ui:globalOptions`, empty and deprecated fields); the native header follows the new rules, with tests |
 | Not checked | iOS (no Mac), the tablet, required marks in the header (none on the web either; a decision for both) |
+
+## 3d results (2026-12-10)
+
+| Check | Result |
+|---|---|
+| `Publish ui-native` workflow | `ui-native-v*` tags, modelled on `publish-schema-form-core.yml`: tag must match `packages/ui-native/package.json`, frozen install, lint, type-check, test, build with the dist check, a pack check, publish through pnpm with the job's `GITHUB_TOKEN` (`packages: write`); run by hand it is a dry run. The tag check accepts `ui-native-v0.1.0` and rejects a wrong version or another package's tag |
+| Pack check, run locally on the real tarball | passes: 24 files (only `dist`, README, CHANGELOG, LICENSE, `package.json`), exports point at `dist`, no `workspace:` specs, `@ayasofyazilim-clomerce/schema-form-core` packed as `^0.1.1`; the datetimepicker peer is optional |
+| Tarball install (the example app's `npm run tarballs`, as in 3c and 3c-2) | both packed tarballs install with npm: `ui-native` 0.1.0 and `schema-form-core` 0.1.1; `@ayasofyazilim-clomerce/ui-native/schema-form` resolves to `dist/schema-form/index.js` (import) and `index.cjs` (require); the installed package holds only `dist`, README, CHANGELOG, LICENSE and `package.json` |
+| Release order | the core's src is unchanged since `schema-form-core-v0.1.1`, so no core release comes first |
+| Frozen install, lint (0 errors; 22 warnings in files outside 3d), type-check, build | green |
+| Tests: web / native | 132 suites, 1559 tests / 9 suites, 108 tests. The first full web run was under heavy load from an unrelated process and timed out in 13 suites (76 timeouts, none in files 3d touches); the 13 suites pass when re-run alone (288 tests) |
+| gitleaks | no leaks |
+| Docs | `docs/components/schema-form-native.md`, linked from the root README and the package README; the 0.1.0 changelog |
+| Device | no runtime change in 3d, so no new device run; the Android phone check from 3c-2 stands (the user chose the phone check as enough for 0.1.0) |
+| Not checked | iOS (no Mac), the tablet since 3b |
 
 ## Verification (every PR)
 

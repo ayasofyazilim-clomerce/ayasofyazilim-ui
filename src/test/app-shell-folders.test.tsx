@@ -8,6 +8,7 @@ import {
   type AppShellNavGroup,
   type AppShellProps,
 } from "../custom/app-shell";
+import { mockViewport } from "./helpers/viewport";
 
 const mockNavigate = jest.fn();
 let mockPathname = "/operations/refunds/open/7";
@@ -592,5 +593,98 @@ describe("AppShell folders: ⌘K", () => {
       expect.arrayContaining(["Cities / İstanbul", "Cities / Ankara"])
     );
     expect(found).not.toContain("Dashboard");
+  });
+});
+
+describe("AppShell: the current page stays in view", () => {
+  const scrolled = () =>
+    (Element.prototype.scrollIntoView as jest.Mock).mock.contexts as Element[];
+  const topLevelRow = (element: Element) =>
+    element.closest('[data-sidebar="menu-item"]') as Element;
+
+  it("scrolls an active top-level item into view", () => {
+    mockPathname = "/dashboard";
+    renderShell();
+    expect(scrolled()).toContain(link("Dashboard"));
+    const call = (Element.prototype.scrollIntoView as jest.Mock).mock.calls[
+      scrolled().indexOf(link("Dashboard"))
+    ];
+    expect(call).toEqual([{ block: "nearest" }]);
+  });
+
+  it("scrolls the top-level row of a nested active item in the icon rail", () => {
+    renderShell({ defaultOpen: false });
+    expect(sidebarState()).toBe("collapsed");
+    const row = topLevelRow(folder("Operations"));
+    expect(row).toContainElement(link("Open refunds"));
+    expect(scrolled()).toContain(row);
+    expect(scrolled()).not.toContain(link("Open refunds"));
+  });
+
+  it("scrolls the nested item itself once the sidebar expands", async () => {
+    renderShell({ defaultOpen: false });
+    (Element.prototype.scrollIntoView as jest.Mock).mockClear();
+    await userEvent.click(
+      document.querySelector('[data-slot="sidebar-trigger"]') as HTMLElement
+    );
+    expect(sidebarState()).toBe("expanded");
+    expect(scrolled()).toContain(link("Open refunds"));
+  });
+
+  it("scrolls the new page's item after a navigation", () => {
+    const { rerender } = renderShell();
+    (Element.prototype.scrollIntoView as jest.Mock).mockClear();
+    mockPathname = "/reports/monthly";
+    rerender(shell());
+    expect(scrolled()).toContain(link("Monthly"));
+  });
+
+  it("scrolls nothing when no item is active, the breadcrumb's page included", () => {
+    mockPathname = "/elsewhere";
+    renderShell({
+      breadcrumbs: [{ label: "Home", href: "/" }, { label: "Elsewhere" }],
+    });
+    expect(
+      within(sidebarNav()).queryByRole("link", { current: "page" })
+    ).not.toBeInTheDocument();
+    expect(scrolled()).toEqual([]);
+  });
+});
+
+describe("AppShell: railBelow", () => {
+  let viewport: ReturnType<typeof mockViewport>;
+
+  beforeEach(() => {
+    document.cookie = "sidebar_state_app-shell=; path=/; max-age=0";
+    viewport = mockViewport(1000);
+  });
+
+  afterEach(() => {
+    viewport.restore();
+  });
+
+  it("shows the icon rail in range while the saved state is open", () => {
+    renderShell({ railBelow: 1280 });
+    expect(sidebarState()).toBe("collapsed");
+    viewport.setWidth(1400);
+    expect(sidebarState()).toBe("expanded");
+  });
+
+  it("leaves the saved state alone without railBelow", () => {
+    renderShell();
+    expect(sidebarState()).toBe("expanded");
+  });
+
+  it("collapses again when a link is chosen after a folder expanded the rail, saving nothing", async () => {
+    const onOpenChange = jest.fn();
+    renderShell({ railBelow: 1280, onOpenChange });
+    expect(sidebarState()).toBe("collapsed");
+    await userEvent.click(folder("Cities"));
+    expect(sidebarState()).toBe("expanded");
+    expect(folder("Cities")).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(link("Ankara"));
+    expect(sidebarState()).toBe("collapsed");
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(document.cookie).not.toContain("sidebar_state_app-shell=");
   });
 });

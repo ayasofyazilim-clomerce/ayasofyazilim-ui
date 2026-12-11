@@ -248,3 +248,56 @@ describe("AppShell headerContent", () => {
     );
   });
 });
+
+describe("AppShell headerStart", () => {
+  const header = () => document.querySelector("header") as HTMLElement;
+  const slot = () =>
+    header().querySelector(
+      '[data-slot="app-shell-header-start"]',
+    ) as HTMLElement;
+  const separators = () =>
+    header().querySelectorAll(':scope > [data-slot="separator"]');
+
+  it("renders after the sidebar toggle and before the breadcrumb, with a separator between", () => {
+    renderShell({
+      breadcrumbs: BREADCRUMBS,
+      headerStart: <button type="button">Scope</button>,
+    });
+    const start = slot();
+    expect(start).toContainElement(screen.getByRole("button", { name: "Scope" }));
+    expect(start).toHaveClass("flex", "shrink-0", "items-center", "gap-2");
+    expect(start.parentElement).toBe(header());
+
+    const toggleSeparator = start.previousElementSibling as HTMLElement;
+    expect(toggleSeparator).toHaveAttribute("data-slot", "separator");
+    expect(toggleSeparator.previousElementSibling).toHaveAttribute(
+      "data-slot",
+      "sidebar-trigger",
+    );
+
+    const after = start.nextElementSibling as HTMLElement;
+    expect(after).toHaveAttribute("data-slot", "separator");
+    expect(after).toHaveAttribute("data-orientation", "vertical");
+    expect(after).toHaveClass("mr-2", "data-[orientation=vertical]:h-4");
+    expect(after.nextElementSibling).toBe(
+      screen.getByRole("navigation", { name: "Breadcrumb" }),
+    );
+    expect(separators()).toHaveLength(2);
+  });
+
+  it("puts no separator after it without breadcrumbs", () => {
+    renderShell({ headerStart: <span>Scope</span> });
+    expect(slot()).toHaveTextContent("Scope");
+    expect(slot().nextElementSibling).not.toHaveAttribute(
+      "data-slot",
+      "separator",
+    );
+    expect(separators()).toHaveLength(1);
+  });
+
+  it("renders no slot when absent", () => {
+    renderShell({ breadcrumbs: BREADCRUMBS });
+    expect(slot()).toBeNull();
+    expect(separators()).toHaveLength(1);
+  });
+});

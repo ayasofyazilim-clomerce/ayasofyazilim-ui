@@ -123,12 +123,35 @@ export type AppShellProps = {
   userMenu: React.ReactNode;
   breadcrumbs?: AppShellBreadcrumb[];
   pageTitle?: string;
+  /**
+   * Rendered in the header right after the sidebar toggle, before the
+   * breadcrumb (with a separator between them when there is one), in a
+   * `data-slot="app-shell-header-start"` row that does not shrink. Nothing
+   * renders when absent.
+   */
+  headerStart?: React.ReactNode;
   /** Rendered in the header right after the breadcrumb, filling the space before `headerActions`. */
   headerContent?: React.ReactNode;
   headerActions?: React.ReactNode;
   commands?: AppShellCommand[];
   defaultOpen?: boolean;
+  /**
+   * Called with the saved sidebar state when the user changes it (and when
+   * the mobile sheet opens or closes, with the unchanged value). Not called
+   * for changes on a narrow screen (`railBelow`).
+   */
   onOpenChange?: (open: boolean) => void;
+  /**
+   * A width in px. From the mobile breakpoint (768px) up to just below it,
+   * the sidebar shows as the icon rail whatever the saved state is. The
+   * toggle, ⌘B / Ctrl+B and a folder in the rail expand it there without
+   * saving: the cookie and `onOpenChange` keep the wide-screen choice. Picking
+   * a link collapses it again, and growing past `railBelow` brings back the
+   * saved state. The server renders the saved state, so a narrow screen sees
+   * it until hydration, then the rail without an animation. Passed to the
+   * `SidebarProvider` as `collapseBelow`. Off unless passed.
+   */
+  railBelow?: number;
   isActive?: (href: string, pathname: string) => boolean;
   /**
    * When sidebar links prefetch their page. `"viewport"` (default) is Next's own
@@ -140,7 +163,10 @@ export type AppShellProps = {
   /**
    * Called with the `href` of a nav item chosen in the ⌘K menu, instead of
    * `router.push(href)`. Lets the app ask before leaving (an unsaved draft).
-   * Sidebar and breadcrumb links are plain links and do not call it.
+   * Sidebar and breadcrumb links are plain links and do not call it. To guard
+   * every link of the shell, wrap it in `NavigationGuardProvider`
+   * (`custom/navigation-guard`) instead: the sidebar, breadcrumb and ⌘K then
+   * ask through its guards.
    */
   onNavigate?: (href: string) => void;
   /**

@@ -1,6 +1,6 @@
 {
   "name": "@ayasofyazilim-clomerce/ui",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "React 19 + Next.js 16 component library: shadcn/ui primitives, schema-driven forms and a data grid, styled with Tailwind CSS v4.",
   "license": "MIT",
   "repository": {
@@ -481,6 +481,10 @@
         "types": "./dist/custom/app-shell/breadcrumbs.d.ts",
         "default": "./dist/custom/app-shell/breadcrumbs.js"
       },
+      "./custom/app-shell/item-icon": {
+        "types": "./dist/custom/app-shell/item-icon.d.ts",
+        "default": "./dist/custom/app-shell/item-icon.js"
+      },
       "./custom/app-shell/match-active-href": {
         "types": "./dist/custom/app-shell/match-active-href.d.ts",
         "default": "./dist/custom/app-shell/match-active-href.js"
@@ -488,6 +492,10 @@
       "./custom/app-shell/nav-tree": {
         "types": "./dist/custom/app-shell/nav-tree.d.ts",
         "default": "./dist/custom/app-shell/nav-tree.js"
+      },
+      "./custom/app-shell/page-sidebar": {
+        "types": "./dist/custom/app-shell/page-sidebar.d.ts",
+        "default": "./dist/custom/app-shell/page-sidebar.js"
       },
       "./custom/app-shell/shortcuts": {
         "types": "./dist/custom/app-shell/shortcuts.d.ts",
@@ -1077,6 +1085,10 @@
         "types": "./dist/custom/multi-select.d.ts",
         "default": "./dist/custom/multi-select.js"
       },
+      "./custom/navigation-guard": {
+        "types": "./dist/custom/navigation-guard.d.ts",
+        "default": "./dist/custom/navigation-guard.js"
+      },
       "./custom/password-input": {
         "types": "./dist/custom/password-input.d.ts",
         "default": "./dist/custom/password-input.js"
@@ -1084,6 +1096,10 @@
       "./custom/phone-input": {
         "types": "./dist/custom/phone-input.d.ts",
         "default": "./dist/custom/phone-input.js"
+      },
+      "./custom/responsive-sheet": {
+        "types": "./dist/custom/responsive-sheet.d.ts",
+        "default": "./dist/custom/responsive-sheet.js"
       },
       "./custom/schema-form": {
         "types": "./dist/custom/schema-form/index.d.ts",
@@ -1530,8 +1546,10 @@
     "./custom/app-shell": "./src/custom/app-shell/index.tsx",
     "./custom/app-shell/breadcrumb-trail": "./src/custom/app-shell/breadcrumb-trail.ts",
     "./custom/app-shell/breadcrumbs": "./src/custom/app-shell/breadcrumbs.tsx",
+    "./custom/app-shell/item-icon": "./src/custom/app-shell/item-icon.tsx",
     "./custom/app-shell/match-active-href": "./src/custom/app-shell/match-active-href.ts",
     "./custom/app-shell/nav-tree": "./src/custom/app-shell/nav-tree.ts",
+    "./custom/app-shell/page-sidebar": "./src/custom/app-shell/page-sidebar.tsx",
     "./custom/app-shell/shortcuts": "./src/custom/app-shell/shortcuts.ts",
     "./custom/app-shell/types": "./src/custom/app-shell/types.ts",
     "./custom/app-shell/use-app-shell-navigate": "./src/custom/app-shell/use-app-shell-navigate.ts",
@@ -1679,8 +1697,10 @@
     "./custom/mrz-camera-scanner/lib": "./src/custom/mrz-camera-scanner/lib.ts",
     "./custom/mrz-camera-scanner/ocr": "./src/custom/mrz-camera-scanner/ocr.ts",
     "./custom/multi-select": "./src/custom/multi-select.tsx",
+    "./custom/navigation-guard": "./src/custom/navigation-guard.tsx",
     "./custom/password-input": "./src/custom/password-input.tsx",
     "./custom/phone-input": "./src/custom/phone-input.tsx",
+    "./custom/responsive-sheet": "./src/custom/responsive-sheet.tsx",
     "./custom/schema-form": "./src/custom/schema-form/index.tsx",
     "./custom/schema-form/core": "./src/custom/schema-form/core/index.ts",
     "./custom/schema-form/core/use-schema-form": "./src/custom/schema-form/core/use-schema-form.ts",

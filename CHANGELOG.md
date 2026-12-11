@@ -4,6 +4,10 @@
 
 ### Added
 
+- `AppShell`: `railBelow` (px). From 768px up to just below it, the sidebar shows as the icon rail whatever the saved state is. The toggle, ⌘B / Ctrl+B and a folder in the rail expand it there without saving: the cookie and `onOpenChange` keep the wide-screen choice. Choosing a link collapses it again, and growing past `railBelow` brings back the saved state. The server still renders the saved state; hydration then switches a narrow screen to the rail without the width animation. See [Narrow screens](docs/components/app-shell.md#narrow-screens).
+- `SidebarProvider`: `collapseBelow`, the primitive behind `railBelow`, for every sidebar in the provider. `useSidebar` returns `isNarrow`, and its `open` and `state` are the ones shown on a narrow screen. Without `collapseBelow` nothing changes and `matchMedia` is not called.
+- `AppShell`: `headerStart`, a slot in the header after the sidebar toggle and before the breadcrumb (`data-slot="app-shell-header-start"`), followed by a separator when there are breadcrumbs.
+- `AppShell`: the current page stays in view. After each navigation, and when the sidebar collapses or expands, the active link is scrolled into view (`block: "nearest"`); in the icon rail, the top-level row above it, since a page inside a folder is hidden there.
 - `MasterDataGrid` cell editing: `editing.mode: "cell"`, typed before but never read, now edits every editable cell at once, with no Edit button. Changes collect per row. A changed row shows Save and Cancel, and carries `data-dirty` and a `bg-warning/10` tint, pinned cells included. Changing a value back clears it. See [Cell editing](docs/components/master-data-grid.md#cell-editing-editingmode-cell).
 - `editing.booleanEditor: "checkbox"` edits boolean cells with a checkbox, and shows a boolean cell that can't be edited as a disabled checkbox.
 - `editing.cellLabel(columnLabel, row)` names each editor.
@@ -12,6 +16,7 @@
 
 ### Changed
 
+- `SidebarContent`: a collapsed icon rail now scrolls (wheel, touch, keyboard) with its scrollbar hidden, instead of clipping the items below the fold. Its icon-mode `overflow-hidden` became `overflow-x-hidden` plus `[scrollbar-width:none]` and a hidden WebKit scrollbar. This applies to every `collapsible="icon"` sidebar, `AppShell`'s included. An app that relied on the rail clipping, or that passes its own `overflow-*` class for icon mode, should check its rail.
 - `MasterDataGrid` `editing.isColumnEditable`, typed before but never read, now applies in both modes: an open row in row mode shows a column it rejects as read-only.
 - `editing.onRowSave` may return `false` or reject to keep the row's changes, and a rejection no longer escapes the click handler. Its type widens to `void | boolean | Promise<void | boolean>`.
 - While `onRowSave` runs, in both modes, the row's editors, Save and Cancel are disabled, so no change can be made during the save. Other rows stay editable. A text, number, choice or date editor sends a change still waiting in its 150 ms delay when it loses focus, so a Save clicked right after typing takes it.
@@ -25,8 +30,74 @@
 
 - `MasterDataGrid`: a date cell no longer drops its first pick. The picker is told not to report its loaded value (`emitOnMount={false}`) instead of the cell skipping the first report it hears, which in an empty cell was the user's pick.
 - `DatePicker` with `emitOnMount={false}` no longer reports its loaded value under React's StrictMode (development), which runs the mount effect twice. It now skips a report only while its date and time are still the ones it mounted with, so toggling `useTime` no longer reports the loaded value either. The grid's date cells and SchemaForm's date widget pass it; in a cell-mode grid the echo marked every row with a date-time, or a date not stored as `yyyy-MM-dd`, as changed as it loaded.
-- `InlineColorPicker` (and so the theme configurator's custom colour): pressing Enter in the hex field applies the colour, not only leaving the field. The package now requires `react-aria-components` `^1.22.1`, the version its tests run on, instead of `^1.6.0`; an app whose lockfile held an older 1.x (for example 1.13.0 with `react-aria` 3.44.0) got a ColorField that applied the hex only on blur. Installing this version moves such an app's React Aria to 1.22.1 or later for every `aria/*` component, so check its date pickers, comboboxes and other React Aria screens in light and dark when bumping.
-- SchemaForm `useTableForArrayFields`: the remove, copy and move buttons of a table row now carry RJSF's ids (`root_rows_0__remove`, `__copy`, `__moveUp`, `__moveDown`), as the add button and the card buttons do, so they can be found by id.
+
+## 0.7.1 (2026-12-11)
+
+### Added
+
+- `custom/app-shell/page-sidebar`: `PageSidebar`, a page's own section menu (a record's tabs, a settings page's groups) nested in AppShell's content area. It renders no second `main`, scrolls only its content area (the inset clips and stays the frame for floating triggers), marks the best-matching item by whole path segments (`isActive` overrides it) keeps a collapsed sidebar collapsed when the page re-renders and, on phones, becomes a sheet that closes when an item is chosen (unless `collapsible="none"`). Items are links (`href`) or buttons (`onSelect`) with icons as elements; the app filters them. Texts are `labels` with English defaults. See [PageSidebar](docs/components/page-sidebar.md). (#1223)
+- `custom/app-shell/item-icon`: `ItemIcon` and `hasContent`, moved out of AppShell so PageSidebar shares them; AppShell renders the same markup. See [PageSidebar › The icon helper](docs/components/page-sidebar.md#the-icon-helper). (#1223)
+- `custom/responsive-sheet`: `ResponsiveSheetContent` opens a `Sheet` from the right (or `wideSide="left"`) on wide screens and from the bottom on narrow ones, so a details drawer keeps the list visible on a desktop and becomes a bottom sheet on a phone. It takes `SheetContent`'s props except `side`, plus `breakpoint` (default `768`, as `useIsMobile`). The bottom sheet is capped at `85dvh` and scrolls, and the content carries `data-side`. `useResponsiveSheetSide` returns the side for children that follow it. The server render and the first client render use the wide side, so there is no hydration mismatch. See [ResponsiveSheet](docs/components/responsive-sheet.md). (#1219)
+- `TabLayout`: an optional `badge` per tab, a `ReactNode` shown after the label, such as a count or a "needs attention" mark (`badge: <Badge variant="destructive">2</Badge>`). The app picks the component, colour and number. On a tab with a badge the label truncates and the badge stays visible. `false`, `null` and `undefined` show nothing, so `badge: count > 0 && <Badge>…</Badge>` works. Tabs without a badge render exactly as before, and the active tab is picked as before. (#1220)
+- `custom/navigation-guard`: `NavigationGuardProvider`, `useNavigationGuard({ when, message })` and `useGuardedNavigation()` ask "Leave this page?" before a client navigation leaves a page with unsaved changes, and register `beforeunload` while a guard is on. Links use `onNavigate={onNavigate(href)}` (Next's `Link onNavigate`); code uses `push(href)`. `router.refresh()` and server actions are not affected; Back and Forward are not intercepted. Texts come as `labels` with English defaults; the buttons carry `data-testid="navigation-guard-leave"` and `"navigation-guard-stay"`. (#1224)
+- `AppShell` asks through those guards when it is inside a `NavigationGuardProvider`: sidebar links and actions, breadcrumb links, ⌘K and shortcuts (`useAppShellNavigate` now goes through `useGuardedNavigation`), and so do `PageSidebar` item links. Without a provider nothing changes. (#1224)
+- `custom/master-data-grid/default-resources`: `DEFAULT_MASTER_DATA_GRID_RESOURCES`, the grid's English texts, also exported from `custom/master-data-grid`. `getTranslations` falls back to it key by key, so an app's resources still win. (#1208)
+- `custom/tanstack-table/labels`: `DEFAULT_TANSTACK_TABLE_LABELS`, `TanstackTableLabelsProvider` and `useTanstackTableLabels`, behind the new optional `labels` prop (`TanstackTableLabels`) of `TanstackTable` and its exported parts. (#1207)
+- `custom/document-viewer`: `DocumentViewerLabels`, `DEFAULT_DOCUMENT_VIEWER_LABELS`, `DocumentViewerLabelsProvider` and `useDocumentViewerLabels`; `stepZoom` and the zoom limits from `custom/document-viewer/controllers`; `highlightSearchText` from `custom/document-viewer/renderers/pdf`. (#1195)
+- `custom/master-data-grid/utils/server-filter-utils`: `dateFilterDay`, `datePickerTimeZone` and the type `FilterCalendarDay`; `formatFilterValue` takes an optional fourth argument, `dateTimeZone`. (#1190)
+- SchemaForm: `tableArrayLabels` and `TableArrayLabels` from `custom/schema-form/fields/table-array/array-field-template`, and `ui:options.labels` on table-mode arrays. (#1206)
+
+### Changed
+
+No export or prop is removed or renamed, and every new prop or translation key is optional. These change what a screen reader announces or what the page shows, so app tests that find elements by name or id may need updating:
+
+- `DatePicker` and `DateRangePicker` are named "Date" and "Date range" by default instead of "x"; with a visible `label` the name is the label alone. (#1211)
+- `MasterDataGrid`: a filter chip's remove button is named "Remove filter: {filter}" (was the filter's name), and the rows-per-page select "Rows per page" (was the number). (#1216)
+- `FileUploader`: remove buttons are named "Remove {file name}" (was "Remove file"), one upload reads "1 file", and `formatBytes(0)` returns "0 Bytes". (#1203)
+- `PasswordInput`'s buttons take generated ids instead of `toggle-password-visibility-button` and `generate-password-button`; find them by role and name. (#1200)
+- `MultiSelect`, `AsyncSelect` and `Selectable`: with values selected, the chips sit beside the trigger button in a wrapping grid instead of inside it, so `getByRole("button")` finds several buttons. In `AsyncSelect` a click on a chip or the clear icon no longer also opens the list. (#1209)
+- `MultiSelect` puts its `id` prop on the trigger button. (#1204)
+- `Combobox`'s trigger is named by its label instead of its value text. (#1202)
+- `EmailInput`: a consumer `onChange` or `onKeyDown` runs alongside the built-in handlers instead of replacing them; call `preventDefault()` in `onKeyDown` to skip the built-in keys. Without `id` the input gets a generated one. (#1199)
+- `AnimatedCounter`: each digit row is `fontSize * 1.25` tall, so at the default size the counter is 37.5px tall instead of 50px. (#1198)
+- `DocumentViewer`: zoom stays between 0.5 and 3 (2 for images), and search matches the typed text literally. (#1195)
+- `DateTooltip`'s trigger takes a Tab stop and shows a focus ring. (#1210)
+- `TanstackTable`'s date filter sends each picked day as midnight in `localStorage.tenantTimeZone` (UTC when unset), the zone `DatePicker` writes in, instead of the browser's midnight. (#1205)
+- `formatToLocalizedDate` shows a `yyyy-MM-dd` string as that calendar day in every zone; with the default options its time reads `00:00`. (#1212)
+- A label passed as `undefined` to the camera scanners, `Webcam` or `DocxPreview` falls back to its English default instead of showing nothing. (#1194, #1197)
+- `PaginationPrevious` and `PaginationNext` with a `label` are announced by that label; `MapDrawUndo` reads "Undo" while idle (was "Undo null"). (#1193)
+- `ImageCanvas` shows a load error as a `role="alert"` element in the destructive colours instead of red text painted on the canvas; the document scanner's corner handles read "Drag the top-left corner" and so on. (#1196)
+
+### Fixed
+
+- `InlineColorPicker` (and so the theme configurator's custom colour): pressing Enter in the hex field applies the colour, not only leaving the field. The package now requires `react-aria-components` `^1.22.1`, the version its tests run on, instead of `^1.6.0`; an app whose lockfile held an older 1.x (for example 1.13.0 with `react-aria` 3.44.0) got a ColorField that applied the hex only on blur. Installing this version moves such an app's React Aria to 1.22.1 or later for every `aria/*` component, so check its date pickers, comboboxes and other React Aria screens in light and dark when bumping. (#1163)
+- SchemaForm `useTableForArrayFields`: the remove, copy and move buttons of a table row now carry RJSF's ids (`root_rows_0__remove`, `__copy`, `__moveUp`, `__moveDown`), as the add button and the card buttons do, so they can be found by id. (#1159)
+- `DocumentViewer`: the PDF search highlight escapes the PDF's text before it marks matches, so markup in a PDF is shown as text instead of being read as HTML. (#1222)
+- `DocumentViewer`: the toolbar buttons and the search field have names (new `labels` prop), and searching for `(`, `[` or `*` no longer throws. (#1195)
+- `MasterDataGrid`:
+  - The filter tag, chip and clear buttons, the toolbar search and the inline edit fields have accessible names, from the new optional resource keys `filter.removeValue`, `filter.removeAppliedFilter` and `toolbar.searchLabel`. (#1216)
+  - A client filter row's remove button and the mobile actions button have names (new optional key `filter.removeFilter`). (#1213)
+  - Without `t`, or with keys missing, the grid shows English instead of raw resource keys, and the checkboxes, row menu and row-edit buttons have names. (#1208)
+  - Icon-only inline row action buttons are named by the action's label. (#1160)
+  - An edited `format: "date"` cell saves and reopens on the picked day in every zone. (#1215)
+  - A `date` filter reopens on, and its chip shows, the picked day whatever the browser's and the tenant's zones. (#1190)
+  - A `date-range` filter's chip shows the picked days. (#1162)
+  - `export: { enabled: false }` hides the export menu. (#1214)
+- `TanstackTable`: every text can be translated through the new `labels` prop (the English defaults are unchanged), and the extra-actions button is named "More actions". (#1207) The date filter's range chip shows, and chips use the filter's `locale`. (#1205)
+- SchemaForm: the table-mode array buttons (add, remove, row menu, copy, move up, move down) have names, and `CustomStringArrayWidget`'s errors are tied to the input and announced. (#1206)
+- `FilterComponent`: field labels point at their controls, the collapsible trigger is named by `filtersText`, and the date field's Clear button takes the new `clearText`. (#1204)
+- `Combobox` link icons have a name (new optional `label` on `ComboboxLinkOptions`, default "Open"). (#1202)
+- `ActionButton` is named once ("Save", not "Save Save"); `SelectTabs` options are `type="button"`, carry `aria-pressed` and follow a changed `value`; `TabLayout` tabs carry `aria-selected`; `PasswordInput`'s button ids are unique per input. (#1200)
+- `CountrySelector`: the trigger is named by the new `triggerLabel` (default "Country") and the selected country; the selection is kept and marked; `tooltipText` shows; the new `noFlagText` replaces "N/A". (#1201)
+- `EmailInput` is named by its `label`, its suggestions no longer submit a surrounding form, and the list is named by the new `dropdownAriaLabel`. (#1199)
+- `AnimatedCounter` sizes its digit rows from `fontSize`, and screen readers read the value once instead of every reel digit. (#1198)
+- `CameraSurface`'s camera switcher has a name, from `selectCamera` and the new debug keys on the scanners' labels. (#1197)
+- `DrawPad`, `DocumentScanner` and `CornerAdjustment` (new `labels` prop) and `ImageCanvas` name their controls, and their fixed colours now use theme tokens. (#1196)
+- `Webcam`'s recording and pause buttons have names; new `capturedImageAlt` and `recordingFailed` labels; `cameraReady` and `cameraError` are deprecated. (#1194)
+- `Pagination`, `Breadcrumb`, `Spinner`, `ResizableHandle`, `PlaceAutocomplete` and the map controls take their aria text as props with English defaults; see [Primitive labels](docs/components/primitive-labels.md). (#1193)
+- `CardBrandIcon`: the new `unknownBrandLabel` (default "Card") and `aria-label` name the glyph, and the fallback glyph has `role="img"`. `custom/card-brand-icon` now re-exports `components/card-brand-icon`; both paths keep working. (#1191)
+- `DateTooltip`: the row labels come from the new `labels` prop (`DateTooltipLabels`), and the trigger can be focused by keyboard. (#1210)
+- `DatePicker` and `DateRangePicker` describe the allowed date range to screen readers. (#1211)
 
 ## 0.7.0 (2026-12-10)
 

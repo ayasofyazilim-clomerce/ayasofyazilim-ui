@@ -68,6 +68,11 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@ayasofyazilim-clomerce/ui/components/sidebar";
+import {
+  useGuardedNavigation,
+  type LinkNavigateEvent,
+} from "@ayasofyazilim-clomerce/ui/custom/navigation-guard";
+import { hasContent, ItemIcon } from "./item-icon";
 import { matchActiveHref } from "./match-active-href";
 import {
   filterNav,
@@ -130,23 +135,6 @@ function resolveLabels(
   };
 }
 
-function hasContent(node: React.ReactNode) {
-  return node !== undefined && node !== null && node !== false;
-}
-
-/** A consumer icon, sized to 16px and hidden from assistive technology. */
-function ItemIcon({ icon }: { icon: React.ReactNode }) {
-  if (!hasContent(icon)) return null;
-  return (
-    <span
-      aria-hidden="true"
-      className="flex size-4 shrink-0 items-center justify-center [&>svg]:size-4"
-    >
-      {icon}
-    </span>
-  );
-}
-
 /** What every row of the sidebar tree needs from the nav around it. */
 type NavTreeState = {
   isItemActive: (href: string) => boolean;
@@ -162,6 +150,11 @@ type NavTreeState = {
    * touch.
    */
   linkPrefetch: (href: string) => IntentPrefetchProps;
+  /**
+   * The link's `onNavigate`: asks before leaving while a
+   * `NavigationGuardProvider` guard is on; `undefined` without a provider.
+   */
+  linkGuard: (href: string) => ((event: LinkNavigateEvent) => void) | undefined;
 };
 
 type IntentPrefetchProps = {
@@ -255,6 +248,7 @@ function NavItemActions({
             {...action.dataAttributes}
             {...tree.linkPrefetch(action.href)}
             href={action.href}
+            onNavigate={tree.linkGuard(action.href)}
             aria-label={action.label}
             aria-keyshortcuts={tree.keyShortcut(actionShortcutKey(action.id))}
             title={action.label}
@@ -301,6 +295,7 @@ function NavItemActions({
                 {...action.dataAttributes}
                 {...tree.linkPrefetch(action.href)}
                 href={action.href}
+                onNavigate={tree.linkGuard(action.href)}
                 aria-keyshortcuts={tree.keyShortcut(
                   actionShortcutKey(action.id)
                 )}
@@ -353,6 +348,7 @@ function NavLinkRow({
             {...item.dataAttributes}
             {...tree.linkPrefetch(href)}
             href={href}
+            onNavigate={tree.linkGuard(href)}
             aria-current={active ? "page" : undefined}
             aria-keyshortcuts={tree.keyShortcut(itemShortcutKey(item.id))}
             onClick={tree.onLinkClick}
@@ -381,6 +377,7 @@ function NavLinkRow({
           {...item.dataAttributes}
           {...tree.linkPrefetch(href)}
           href={href}
+          onNavigate={tree.linkGuard(href)}
           aria-current={active ? "page" : undefined}
           aria-keyshortcuts={tree.keyShortcut(itemShortcutKey(item.id))}
           onClick={tree.onLinkClick}
@@ -466,6 +463,7 @@ function NavFolderRow({
         {...item.dataAttributes}
         {...tree.linkPrefetch(item.href)}
         href={item.href}
+        onNavigate={tree.linkGuard(item.href)}
         aria-current={active ? "page" : undefined}
         aria-keyshortcuts={tree.keyShortcut(itemShortcutKey(item.id))}
         onClick={tree.onLinkClick}
@@ -656,6 +654,17 @@ function NavFilterBox({
   );
 }
 
+/** The top-level sidebar row (`SidebarMenuItem`) an element sits in, or the element itself. */
+function outermostMenuItem(element: Element): Element {
+  let outermost = element;
+  let item = element.closest('[data-sidebar="menu-item"]');
+  while (item) {
+    outermost = item;
+    item = item.parentElement?.closest('[data-sidebar="menu-item"]') ?? null;
+  }
+  return outermost;
+}
+
 function AppShellNav({
   groups,
   isActive,
@@ -674,10 +683,29 @@ function AppShellNav({
   prefetch: "viewport" | "intent";
 }) {
   const router = useRouter();
+  const guarded = useGuardedNavigation();
   const pathname = usePathname();
   const idPrefix = React.useId();
-  const { isMobile, setOpenMobile, state, setOpen } = useSidebar(APP_SHELL_SIDEBAR_NAME);
+  const { isMobile, isNarrow, setOpenMobile, state, setOpen } = useSidebar(
+    APP_SHELL_SIDEBAR_NAME
+  );
+  const navRef = React.useRef<HTMLElement>(null);
   const [query, setQuery] = React.useState("");
+
+  // Keep the current page in view: after a navigation, and when the sidebar
+  // collapses to the icon rail or expands again.
+  React.useEffect(() => {
+    const root = navRef.current;
+    const active =
+      root?.querySelector('[aria-current="page"]') ??
+      root?.querySelector('[data-active="true"]');
+    if (!active) return;
+    // In the icon rail a page inside a folder is hidden, and a folder without
+    // an `href` is never marked active: its top-level row stands for it.
+    const target =
+      state === "collapsed" && !isMobile ? outermostMenuItem(active) : active;
+    target.scrollIntoView?.({ block: "nearest" });
+  }, [pathname, state, isMobile]);
   // Folders the user opened or closed while filtering; the filter itself
   // opens every folder it shows, without touching `folders`.
   const [filterToggles, setFilterToggles] = React.useState<
@@ -720,8 +748,11 @@ function AppShellNav({
           : openIds.filter((openId) => openId !== id)
       );
     },
+    // A chosen link closes the mobile sheet; on a narrow screen it puts back
+    // the icon rail that a folder choice expanded.
     onLinkClick: () => {
       if (isMobile) setOpenMobile(false);
+      else if (isNarrow && state === "expanded") setOpen(false);
     },
     moreActionsLabel: labels.moreActions,
     keyShortcut: (key) => {
@@ -740,6 +771,7 @@ function AppShellNav({
             onTouchStart: () => router.prefetch(href),
           }
         : {},
+    linkGuard: (href) => guarded.onNavigate(href),
   };
 
   return (
@@ -757,7 +789,11 @@ function AppShellNav({
           filtering={filtered !== null}
         />
       ) : null}
-      <nav aria-label={labels.navigation} className="flex flex-col gap-2">
+      <nav
+        ref={navRef}
+        aria-label={labels.navigation}
+        className="flex flex-col gap-2"
+      >
         {filtered && filtered.length === 0 ? (
           <p role="status" className="text-muted-foreground px-4 py-2 text-sm">
             {labels.commandEmpty}
@@ -793,6 +829,7 @@ function AppShellBreadcrumbs({
   label: string;
 }) {
   const lastIndex = crumbs.length - 1;
+  const { onNavigate } = useGuardedNavigation();
   return (
     <Breadcrumb aria-label={label} className="min-w-0">
       <BreadcrumbList className="flex-nowrap">
@@ -813,7 +850,12 @@ function AppShellBreadcrumbs({
                   </BreadcrumbPage>
                 ) : crumb.href ? (
                   <BreadcrumbLink asChild>
-                    <Link href={crumb.href}>{crumb.label}</Link>
+                    <Link
+                      href={crumb.href}
+                      onNavigate={onNavigate(crumb.href)}
+                    >
+                      {crumb.label}
+                    </Link>
                   </BreadcrumbLink>
                 ) : (
                   <span>{crumb.label}</span>
@@ -1269,11 +1311,13 @@ export function AppShell({
   userMenu,
   breadcrumbs,
   pageTitle,
+  headerStart,
   headerContent,
   headerActions,
   commands,
   defaultOpen,
   onOpenChange,
+  railBelow,
   isActive,
   onNavigate,
   openFolders,
@@ -1287,6 +1331,7 @@ export function AppShell({
   children,
 }: AppShellProps): React.JSX.Element {
   const text = resolveLabels(labels);
+  const hasBreadcrumbs = breadcrumbs !== undefined && breadcrumbs.length > 0;
   const [commandOpen, setCommandOpen] = React.useState(false);
   const groups = React.useMemo(() => pruneNav(nav), [nav]);
   // Kept here, not in the nav, so the mobile sheet's folders survive the
@@ -1358,6 +1403,7 @@ export function AppShell({
     <SidebarProvider
       defaultOpen={defaultOpen}
       onOpenChange={handleOpenChange}
+      collapseBelow={railBelow}
       className={className}
     >
       <Sidebar
@@ -1401,7 +1447,23 @@ export function AppShell({
             orientation="vertical"
             className="mr-2 data-[orientation=vertical]:h-4"
           />
-          {breadcrumbs && breadcrumbs.length > 0 ? (
+          {hasContent(headerStart) ? (
+            <>
+              <div
+                data-slot="app-shell-header-start"
+                className="flex shrink-0 items-center gap-2"
+              >
+                {headerStart}
+              </div>
+              {hasBreadcrumbs ? (
+                <Separator
+                  orientation="vertical"
+                  className="mr-2 data-[orientation=vertical]:h-4"
+                />
+              ) : null}
+            </>
+          ) : null}
+          {hasBreadcrumbs ? (
             <AppShellBreadcrumbs crumbs={breadcrumbs} label={text.breadcrumb} />
           ) : null}
           {pageTitle ? <h1 className="sr-only">{pageTitle}</h1> : null}
