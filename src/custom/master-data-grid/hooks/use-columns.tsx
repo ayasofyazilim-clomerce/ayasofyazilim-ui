@@ -4,7 +4,7 @@ import type { ButtonVariant } from "@ayasofyazilim-clomerce/ui/components/button
 import { GenericObjectType } from "@rjsf/utils";
 import type { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal, Pencil, Save, X } from "lucide-react";
-import { useMemo, useState, type RefObject } from "react";
+import { useMemo, useRef, useState, type RefObject } from "react";
 import { Button } from "../../../components/button";
 import { Checkbox } from "../../../components/checkbox";
 import {
@@ -260,18 +260,21 @@ function InlineDialogActionItem<TData>({
  */
 function EditActions({
   isEditing,
+  isSaving,
   onStart,
   onSave,
   onCancel,
   t,
 }: {
   isEditing: boolean;
+  isSaving: boolean;
   onStart: () => void;
   onSave: () => Promise<boolean>;
   onCancel: () => void;
   t?: MasterDataGridResources;
 }) {
-  const [saving, setSaving] = useState(false);
+  const [clicked, setSaving] = useState(false);
+  const saving = clicked || isSaving;
   const save = async () => {
     setSaving(true);
     try {
@@ -299,6 +302,7 @@ function EditActions({
             variant="ghost"
             size="sm"
             onClick={onCancel}
+            disabled={saving}
             className="h-7 px-2"
             aria-label={getTranslations("column.cancel", t)}
           >
@@ -329,6 +333,7 @@ export interface UseColumnsProps<TData> {
   customColumns?: ColumnConfig<TData>[];
   enableColumnVisibility: boolean;
   editingRowsRef: RefObject<Record<string, Record<string, unknown>>>;
+  isRowSaving: UseEditingReturn<TData>["isRowSaving"];
   updateCellValue: UseEditingReturn<TData>["updateCellValue"];
   getRowId?: (row: TData, index: number) => string;
   t?: MasterDataGridResources;
@@ -344,6 +349,7 @@ export function useColumns<TData>({
   customColumns,
   enableColumnVisibility,
   editingRowsRef,
+  isRowSaving,
   updateCellValue,
   getRowId,
   t,
@@ -357,21 +363,39 @@ export function useColumns<TData>({
   // and a row rowSelectable rejects gets no checkbox at all.
   const treeRows = activeSubRows(config) !== undefined;
   const rowLabel = config.selection?.rowLabel;
+  // Only these editing fields change what the columns are. The callbacks are
+  // read from configRef when a cell renders, and getRowId through a ref, so an
+  // app that writes them inline doesn't rebuild the columns, which would
+  // remount every cell under the keyboard's focus.
+  const editingEnabled = Boolean(config.editing?.enabled);
+  const editMode = editingEnabled ? config.editing?.mode : undefined;
+  const booleanEditor = config.editing?.booleanEditor;
+  // Assigned while rendering, like configRef: the cells read it as they render.
+  const getRowIdRef = useRef(getRowId);
+  getRowIdRef.current = getRowId;
   return useMemo<ColumnDef<TData>[]>(() => {
-    const editing = config.editing;
-    const editingContext = editing?.enabled
+    const rowIdOf = (row: TData, index: number) =>
+      getRowIdRef.current?.(row, index) ?? String(index);
+    const editingContext = editingEnabled
       ? {
           get editingRows() {
             return editingRowsRef.current;
           },
           onCellUpdate: updateCellValue,
-          getRowId: getRowId || ((row: TData, index: number) => String(index)),
+          getRowId: rowIdOf,
           ...(treeRows && { treeRows }),
-          mode: editing.mode,
-          isRowEditable: editing.isRowEditable,
-          isColumnEditable: editing.isColumnEditable,
-          booleanEditor: editing.booleanEditor,
-          cellLabel: editing.cellLabel,
+          mode: editMode,
+          get isRowEditable() {
+            return configRef.current.editing?.isRowEditable;
+          },
+          get isColumnEditable() {
+            return configRef.current.editing?.isColumnEditable;
+          },
+          isRowSaving,
+          booleanEditor,
+          get cellLabel() {
+            return configRef.current.editing?.cellLabel;
+          },
         }
       : undefined;
 
@@ -422,18 +446,8 @@ export function useColumns<TData>({
           }))
         : [];
 
-    const mergeContext = editingContext
-      ? {
-          get editingRows() {
-            return editingRowsRef.current;
-          },
-          getRowId: editingContext.getRowId,
-          ...(treeRows && { treeRows }),
-          mode: editingContext.mode,
-          isRowEditable: editingContext.isRowEditable,
-          isColumnEditable: editingContext.isColumnEditable,
-        }
-      : undefined;
+    // The same context: its rules are getters, read when a cell renders.
+    const mergeContext = editingContext;
 
     const merged = mergeColumns<TData>(
       [...generatedColumns, ...groupByColumns],
@@ -721,21 +735,15 @@ export function useColumns<TData>({
       });
     }
 
-    const editMode = config.editing?.enabled ? config.editing.mode : undefined;
     if (editMode === "row" || editMode === "cell") {
       trailingColumns.push({
         id: "edit-actions",
         header: getTranslations("column.edit", t),
         cell: ({ row }) => {
-          const rowId = treeRows
-            ? row.id
-            : getRowId
-              ? getRowId(row.original, row.index)
-              : String(row.index);
+          const rowId = treeRows ? row.id : rowIdOf(row.original, row.index);
           const isEditing = !!editingRowsRef.current[rowId];
-          const isRowEditable =
-            !config.editing?.isRowEditable ||
-            config.editing.isRowEditable(row.original);
+          const rowEditable = configRef.current.editing?.isRowEditable;
+          const isRowEditable = !rowEditable || rowEditable(row.original);
 
           if (!isRowEditable) return null;
           // In cell mode a clean row has nothing to save or cancel.
@@ -744,6 +752,7 @@ export function useColumns<TData>({
           return (
             <EditActions
               isEditing={isEditing}
+              isSaving={isRowSaving(rowId)}
               onStart={() => startEditingRow(rowId, row.original)}
               onSave={() => saveEditingRow(rowId, row.original)}
               onCancel={() => cancelEditingRow(rowId, row.original)}
@@ -779,7 +788,9 @@ export function useColumns<TData>({
     // Fields of `config` read while building (directly or inside cell/header
     // closures). `config` itself is a fresh object every render, so depending
     // on it would rebuild the columns every time.
-    config.editing,
+    editingEnabled,
+    editMode,
+    booleanEditor,
     config.expansion,
     config.grouping?.groupBy,
     config.selection?.enabled,
@@ -799,8 +810,8 @@ export function useColumns<TData>({
     errorDisplayMode,
     configRef,
     editingRowsRef,
+    isRowSaving,
     updateCellValue,
-    getRowId,
     t,
     startEditingRow,
     cancelEditingRow,

@@ -624,6 +624,8 @@ export interface CustomCellRendererProps<TData = unknown> {
   row: Row<TData>;
   column: Column<TData>;
   onUpdate?: (value: unknown) => void;
+  /** Set while the row's save runs: show the editor, but don't let it change. */
+  disabled?: boolean;
   error?: string;
   schemaProperty?: JSONSchemaProperty;
   t?: MasterDataGridResources;
@@ -671,6 +673,8 @@ export interface CellRendererProps<TData = unknown> {
   onUpdate?: (value: unknown) => void;
   isEditing: boolean;
   editable?: boolean;
+  /** An editor that is shown but locked, while its row's save runs. */
+  disabled?: boolean;
   error?: string;
   t?: MasterDataGridResources;
   errorDisplayMode?: "tooltip" | "inline" | "both";

@@ -290,6 +290,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
 
   const {
     editingRowsRef,
+    isRowSaving,
     startEditingRow,
     cancelEditingRow,
     saveEditingRow,
@@ -307,18 +308,17 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   const cellEditing =
     Boolean(configWithDefaults.editing?.enabled) &&
     configWithDefaults.editing?.mode === "cell";
+  // The sorted ids as JSON: a string, so the effect runs only when the set changes.
   const dirtyKey = cellEditing
-    ? Object.keys(tableState.editingRows || {})
-        .sort()
-        .join("\n")
-    : "";
+    ? JSON.stringify(Object.keys(tableState.editingRows || {}).sort())
+    : "[]";
   const onDirtyChangeRef = useRef(configWithDefaults.editing?.onDirtyChange);
   onDirtyChangeRef.current = configWithDefaults.editing?.onDirtyChange;
   const reportedDirtyKeyRef = useRef(dirtyKey);
   useEffect(() => {
     if (dirtyKey === reportedDirtyKeyRef.current) return;
     reportedDirtyKeyRef.current = dirtyKey;
-    onDirtyChangeRef.current?.(dirtyKey ? dirtyKey.split("\n") : []);
+    onDirtyChangeRef.current?.(JSON.parse(dirtyKey) as string[]);
   }, [dirtyKey]);
 
   const globalFilterFn = useMemo<FilterFn<TData>>(
@@ -343,6 +343,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     customColumns,
     enableColumnVisibility,
     editingRowsRef,
+    isRowSaving,
     updateCellValue,
     getRowId,
     t,

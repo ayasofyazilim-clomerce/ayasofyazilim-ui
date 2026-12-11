@@ -3,7 +3,9 @@ import { setupGridMocks, testResources } from "./helpers/grid-test-setup";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
+import type { Column, Row } from "@tanstack/react-table";
 import { MasterDataGrid } from "../custom/master-data-grid/components/master-data-grid";
+import { CellRenderer } from "../custom/master-data-grid/components/table/cell-renderer";
 import type {
   CellEditConfig,
   MasterDataGridConfig,
@@ -44,6 +46,20 @@ const rows = (): RoleRow[] => [
   { id: "viewer", role: "Viewer", read: true, write: false, export: false },
 ];
 
+/** Ten roles, so a windowed body has more rows than the three above. */
+const tenRows = (): RoleRow[] => [
+  ...rows(),
+  ...Array.from({ length: 7 }, (_, i) => ({
+    id: `role-${i + 4}`,
+    role: `Role ${i + 4}`,
+    read: false,
+    write: false,
+    export: false,
+  })),
+];
+
+const localization = { locale: "en-US", timeZone: "UTC", lang: "en" };
+
 const schema = {
   type: "object",
   properties: {
@@ -66,7 +82,7 @@ function matrixConfig(
   extra: Partial<MasterDataGridConfig<RoleRow>> = {}
 ): MasterDataGridConfig<RoleRow> {
   return {
-    localization: { locale: "en-US", timeZone: "UTC", lang: "en" },
+    localization,
     t: testResources,
     getRowId: (row: RoleRow) => row.id,
     memoizeRows,
@@ -109,6 +125,37 @@ const saveIn = (row: HTMLElement) =>
 const cancelIn = (row: HTMLElement) =>
   within(row).queryByRole("button", { name: "column.cancel" });
 
+const withNote = {
+  ...schema,
+  properties: { ...schema.properties, note: { type: "string", title: "Note" } },
+} as typeof schema;
+
+const withDue = {
+  ...schema,
+  properties: {
+    ...schema.properties,
+    due: { type: "string", format: "date", title: "Due" },
+  },
+} as typeof schema;
+
+async function settle(ms = 0) {
+  // the date picker is lazy-loaded; a text cell sends its change after a delay
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
+}
+
+function daySegment(container: HTMLElement, type: string) {
+  return container.querySelector<HTMLElement>(
+    `[data-testid$="_calendar_input_1"] [role="spinbutton"][data-type="${type}"]`
+  )!;
+}
+
+const shownDay = (container: HTMLElement) =>
+  ["year", "month", "day"]
+    .map((type) => daySegment(container, type).textContent)
+    .join("-");
+
 describe.each([false, true])("MasterDataGrid cell editing (memoizeRows: %s)", (memoizeRows) => {
   it("shows a checkbox in every editable boolean cell, with no Edit button", () => {
     render(<Matrix config={matrixConfig(memoizeRows)} />);
@@ -131,6 +178,7 @@ describe.each([false, true])("MasterDataGrid cell editing (memoizeRows: %s)", (m
 
     const viewer = rowOf("Write, Viewer");
     expect(viewer).toHaveAttribute("data-dirty", "true");
+    expect(viewer).toHaveClass("bg-warning/10");
     expect(saveIn(viewer)).toBeInTheDocument();
     expect(cancelIn(viewer)).toBeInTheDocument();
 
@@ -292,17 +340,10 @@ describe.each([false, true])("MasterDataGrid cell editing (memoizeRows: %s)", (m
 
   it("edits a text cell at once and marks its row", async () => {
     const user = userEvent.setup();
-    const withNote = {
-      ...schema,
-      properties: {
-        ...schema.properties,
-        note: { type: "string", title: "Note" },
-      },
-    };
     render(
       <Matrix
         config={matrixConfig(memoizeRows)}
-        gridSchema={withNote as typeof schema}
+        gridSchema={withNote}
         initial={rows().map((row) => ({ ...row, note: "" }))}
       />
     );
@@ -312,14 +353,231 @@ describe.each([false, true])("MasterDataGrid cell editing (memoizeRows: %s)", (m
       expect(note.closest("tr")).toHaveAttribute("data-dirty", "true")
     );
   });
+
+  it("sends a switch's change at once", async () => {
+    const user = userEvent.setup();
+    render(
+      <Matrix config={matrixConfig(memoizeRows, { booleanEditor: undefined })} />
+    );
+    await user.click(screen.getByRole("switch", { name: "Write, Viewer" }));
+    // no wait: a toggle skips the text cells' delay
+    expect(
+      screen.getByRole("switch", { name: "Write, Viewer" }).closest("tr")
+    ).toHaveAttribute("data-dirty", "true");
+  });
+
+  it("locks the row's editors while its save runs, keeping the same nodes", async () => {
+    const user = userEvent.setup();
+    let finish: (saved: boolean) => void = () => undefined;
+    const onRowSave = jest.fn(
+      () => new Promise<boolean>((resolve) => (finish = resolve))
+    );
+    render(<Matrix config={matrixConfig(memoizeRows, { onRowSave })} />);
+    const read = box("Read, Viewer");
+    await user.click(box("Write, Viewer"));
+    await user.click(saveIn(rowOf("Write, Viewer"))!);
+
+    expect(box("Read, Viewer")).toBe(read);
+    expect(read).toBeDisabled();
+    expect(box("Write, Viewer")).toBeDisabled();
+    expect(cancelIn(rowOf("Write, Viewer"))).toBeDisabled();
+    expect(box("Read, Editor")).toBeEnabled();
+
+    await act(async () => finish(true));
+    await waitFor(() =>
+      expect(rowOf("Write, Viewer")).not.toHaveAttribute("data-dirty")
+    );
+    expect(box("Read, Viewer")).toBe(read);
+    expect(read).toBeEnabled();
+    expect(box("Write, Viewer")).toBeChecked();
+  });
+
+  it("unlocks the row and keeps its changes when the save fails", async () => {
+    const user = userEvent.setup();
+    let finish: (saved: boolean) => void = () => undefined;
+    const onRowSave = jest.fn(
+      () => new Promise<boolean>((resolve) => (finish = resolve))
+    );
+    render(<Matrix config={matrixConfig(memoizeRows, { onRowSave })} />);
+    await user.click(box("Write, Viewer"));
+    await user.click(saveIn(rowOf("Write, Viewer"))!);
+    expect(box("Read, Viewer")).toBeDisabled();
+
+    await act(async () => finish(false));
+    await waitFor(() => expect(box("Read, Viewer")).toBeEnabled());
+    expect(rowOf("Write, Viewer")).toHaveAttribute("data-dirty", "true");
+    expect(cancelIn(rowOf("Write, Viewer"))).toBeEnabled();
+  });
+
+  it("leaves no hidden change when Cancel follows a keystroke at once", async () => {
+    const user = userEvent.setup();
+    const onRowSave = jest.fn();
+    render(
+      <Matrix
+        config={matrixConfig(memoizeRows, { onRowSave })}
+        gridSchema={withNote}
+        initial={rows().map((row) => ({ ...row, note: "" }))}
+      />
+    );
+    const note = screen.getByRole<HTMLInputElement>("textbox", {
+      name: "Note, Viewer",
+    });
+    await user.type(note, "ab");
+    await waitFor(() =>
+      expect(note.closest("tr")).toHaveAttribute("data-dirty", "true")
+    );
+    await user.type(note, "c");
+    await user.click(cancelIn(note.closest("tr") as HTMLElement)!);
+    await settle(300);
+
+    expect(note.value).toBe("");
+    expect(note.closest("tr")).not.toHaveAttribute("data-dirty");
+    expect(onRowSave).not.toHaveBeenCalled();
+  });
+
+  // The picker is lazy-loaded; the first test to load it compiles it.
+  it("shows a date cell's loaded day again after Cancel", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <Matrix
+        config={matrixConfig(memoizeRows)}
+        gridSchema={withDue}
+        initial={[{ ...rows()[2]!, due: "2026-12-09" } as RoleRow]}
+      />
+    );
+    await waitFor(() => expect(shownDay(container)).toBe("2026-12-09"), {
+      timeout: 20_000,
+    });
+
+    await user.click(daySegment(container, "day"));
+    await user.keyboard("{ArrowUp}");
+    const row = daySegment(container, "day").closest("tr") as HTMLElement;
+    await waitFor(() => expect(row).toHaveAttribute("data-dirty", "true"));
+    expect(shownDay(container)).toBe("2026-12-10");
+
+    await user.click(cancelIn(row)!);
+    await waitFor(() => expect(shownDay(container)).toBe("2026-12-09"));
+    await settle(300);
+    expect(shownDay(container)).toBe("2026-12-09");
+    expect(row).not.toHaveAttribute("data-dirty");
+  }, 40_000);
+
+  it("reports a row id that contains a line break as one id", async () => {
+    const user = userEvent.setup();
+    const onDirtyChange = jest.fn();
+    render(
+      <Matrix
+        config={matrixConfig(
+          memoizeRows,
+          { onDirtyChange },
+          { getRowId: (row: RoleRow) => `${row.id}\n1` }
+        )}
+      />
+    );
+    await user.click(box("Write, Viewer"));
+    expect(onDirtyChange).toHaveBeenLastCalledWith(["viewer\n1"]);
+  });
+
+  it("tints a changed row's pinned cells too", async () => {
+    const user = userEvent.setup();
+    render(
+      <Matrix
+        config={matrixConfig(memoizeRows, {}, { pinning: { left: ["role"] } })}
+      />
+    );
+    await user.click(box("Write, Viewer"));
+    expect(screen.getByText("Viewer").closest("td")).toHaveClass(
+      "from-warning/10"
+    );
+    expect(screen.getByText("Editor").closest("td")).not.toHaveClass(
+      "from-warning/10"
+    );
+  });
+
+  it("keeps cellClassName on a box that can't be edited", () => {
+    render(
+      <Matrix
+        config={matrixConfig(memoizeRows, {}, { cellClassName: () => "marked" })}
+      />
+    );
+    expect(box("Export, Viewer").parentElement).toHaveClass("marked");
+  });
 });
+
+/** The documented app: the whole config written inline, re-rendering on onDirtyChange. */
+function InlineApp({ memoizeRows }: { memoizeRows: boolean }) {
+  const [data, setData] = useState(rows());
+  const [unsaved, setUnsaved] = useState(false);
+  return (
+    <>
+      <output data-testid="unsaved">{String(unsaved)}</output>
+      <MasterDataGrid
+        data={data}
+        onDataChange={(next) => setData(next)}
+        config={
+          {
+            schema,
+            localization,
+            t: testResources,
+            memoizeRows,
+            getRowId: (row: RoleRow) => row.id,
+            pinning: { left: ["role"] },
+            editing: {
+              enabled: true,
+              mode: "cell",
+              booleanEditor: "checkbox",
+              cellLabel: (column: string, row: RoleRow) =>
+                `${column}, ${row.role}`,
+              isColumnEditable: (columnId: string, row: RoleRow) =>
+                columnId !== "role" && (columnId !== "export" || row.export),
+              onRowSave: async () => true,
+              onDirtyChange: (rowIds: string[]) =>
+                setUnsaved(rowIds.length > 0),
+            },
+          } as MasterDataGridConfig<RoleRow>
+        }
+      />
+    </>
+  );
+}
+
+describe.each([false, true])(
+  "MasterDataGrid cell editing with an inline config (memoizeRows: %s)",
+  (memoizeRows) => {
+    it("keeps the same node and focus when the app re-renders on onDirtyChange", async () => {
+      const user = userEvent.setup();
+      render(<InlineApp memoizeRows={memoizeRows} />);
+      const before = box("Write, Viewer");
+      await user.click(before);
+
+      expect(screen.getByTestId("unsaved")).toHaveTextContent("true");
+      const after = box("Write, Viewer");
+      expect(after).toBe(before);
+      expect(after).toHaveFocus();
+      expect(after).toBeChecked();
+    });
+
+    it("saves and reports the row clean again", async () => {
+      const user = userEvent.setup();
+      render(<InlineApp memoizeRows={memoizeRows} />);
+      await user.click(box("Write, Viewer"));
+      await user.click(saveIn(rowOf("Write, Viewer"))!);
+
+      await waitFor(() =>
+        expect(screen.getByTestId("unsaved")).toHaveTextContent("false")
+      );
+      expect(rowOf("Write, Viewer")).not.toHaveAttribute("data-dirty");
+      expect(box("Write, Viewer")).toBeChecked();
+    });
+  }
+);
 
 describe.each([
   ["virtual", { enableVirtualization: true }],
   ["windowed", { windowedRows: {} }],
 ] as const)("MasterDataGrid cell editing in the %s body", (_, body) => {
   it.each([false, true])(
-    "marks a changed row (memoizeRows: %s)",
+    "marks a changed row among ten (memoizeRows: %s)",
     async (memoizeRows) => {
       const user = userEvent.setup();
       render(
@@ -329,7 +587,11 @@ describe.each([
             {},
             body as Partial<MasterDataGridConfig<RoleRow>>
           )}
+          initial={tenRows()}
         />
+      );
+      expect(screen.getAllByRole("checkbox", { name: /^Write, / })).toHaveLength(
+        10
       );
       await user.click(box("Write, Viewer"));
       expect(rowOf("Write, Viewer")).toHaveAttribute("data-dirty", "true");
@@ -361,4 +623,102 @@ describe("MasterDataGrid row editing with isColumnEditable", () => {
     expect(within(openRow).queryByRole("textbox", { name: "Role" })).toBeNull();
     expect(openRow).not.toHaveAttribute("data-dirty");
   });
+});
+
+describe("MasterDataGrid row editing", () => {
+  const rowMode = (editing: Partial<CellEditConfig<RoleRow>> = {}) =>
+    matrixConfig(false, {
+      mode: "row",
+      booleanEditor: undefined,
+      cellLabel: undefined,
+      isColumnEditable: undefined,
+      ...editing,
+    });
+  const openRow = () =>
+    screen.getAllByRole("switch", { name: "Write" })[0]!.closest(
+      "tr"
+    ) as HTMLElement;
+  async function openViewer(user: ReturnType<typeof userEvent.setup>) {
+    const viewer = screen.getByText("Viewer").closest("tr") as HTMLElement;
+    await user.click(within(viewer).getByRole("button", { name: "column.edit" }));
+  }
+
+  it("keeps Save and Cancel after a change back, and then saves no key", async () => {
+    const user = userEvent.setup();
+    const onRowSave = jest.fn();
+    render(<Matrix config={rowMode({ onRowSave })} />);
+    await openViewer(user);
+    const write = within(openRow()).getByRole("switch", { name: "Write" });
+    await user.click(write);
+    await user.click(write);
+
+    expect(saveIn(openRow())).toBeInTheDocument();
+    expect(cancelIn(openRow())).toBeInTheDocument();
+    await user.click(saveIn(openRow())!);
+    expect(onRowSave).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "viewer" }),
+      {}
+    );
+  });
+
+  it("keeps the row open when the save returns false", async () => {
+    const user = userEvent.setup();
+    const onRowSave = jest.fn().mockResolvedValue(false);
+    render(<Matrix config={rowMode({ onRowSave })} />);
+    await openViewer(user);
+    await user.click(within(openRow()).getByRole("switch", { name: "Write" }));
+    await user.click(saveIn(openRow())!);
+
+    await waitFor(() => expect(saveIn(openRow())).toBeEnabled());
+    expect(within(openRow()).getByRole("switch", { name: "Write" })).toBeChecked();
+  });
+
+  it("locks the open row's editors while its save runs", async () => {
+    const user = userEvent.setup();
+    let finish: () => void = () => undefined;
+    const onRowSave = jest.fn(
+      () => new Promise<void>((resolve) => (finish = resolve))
+    );
+    render(<Matrix config={rowMode({ onRowSave })} />);
+    await openViewer(user);
+    await user.click(within(openRow()).getByRole("switch", { name: "Write" }));
+    await user.click(saveIn(openRow())!);
+
+    expect(within(openRow()).getByRole("switch", { name: "Read" })).toBeDisabled();
+    expect(cancelIn(openRow())).toBeDisabled();
+    await act(async () => finish());
+    await waitFor(() =>
+      expect(screen.queryAllByRole("switch", { name: "Write" })).toHaveLength(0)
+    );
+  });
+});
+
+describe("CellRenderer with a value from outside", () => {
+  type Item = { due: string };
+  const cell = (value: string, onUpdate: (value: unknown) => void) => (
+    <CellRenderer<Item>
+      value={value}
+      row={{ original: { due: value } } as unknown as Row<Item>}
+      column={{ id: "due" } as unknown as Column<Item>}
+      columnId="due"
+      fieldName="due"
+      schemaProperty={{ type: "string", format: "date", title: "Due" }}
+      isEditing
+      editable
+      onUpdate={onUpdate}
+    />
+  );
+
+  it("shows a date cell's new day and sends nothing back", async () => {
+    const onUpdate = jest.fn();
+    const { container, rerender } = render(cell("2026-12-09", onUpdate));
+    await waitFor(() => expect(shownDay(container)).toBe("2026-12-09"), {
+      timeout: 20_000,
+    });
+
+    rerender(cell("2026-12-11", onUpdate));
+    await waitFor(() => expect(shownDay(container)).toBe("2026-12-11"));
+    await settle(300);
+    expect(onUpdate).not.toHaveBeenCalled();
+  }, 40_000);
 });

@@ -31,6 +31,8 @@ export interface EditingContext<TData> {
   mode?: "cell" | "row";
   isRowEditable?: (row: TData) => boolean;
   isColumnEditable?: (columnId: string, row: TData) => boolean;
+  /** Whether the row's save is running: its editors are shown, but disabled. */
+  isRowSaving?: (rowId: string) => boolean;
   booleanEditor?: "switch" | "checkbox";
   cellLabel?: (columnLabel: string, row: TData) => string;
 }
@@ -213,6 +215,7 @@ function createColumnFromProperty<TData = unknown>(
           schemaProperty={property}
           t={t}
           editable={editable}
+          disabled={editable && !!editingContext?.isRowSaving?.(rowId)}
           isEditing={isEditing}
           onUpdate={
             editable

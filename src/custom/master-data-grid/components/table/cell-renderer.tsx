@@ -103,6 +103,7 @@ export function CellRenderer<TData = unknown>({
   columnId,
   schemaProperty,
   editable = false,
+  disabled = false,
   onUpdate,
   t,
   error,
@@ -129,6 +130,9 @@ export function CellRenderer<TData = unknown>({
     `date-${schemaProperty?.title || "field"}-${Date.now()}`
   );
   const datePickerMountedRef = useRef<boolean>(false);
+  // The date picker reads its value only when it mounts, so a value from
+  // outside mounts a new one.
+  const [datePickerKey, setDatePickerKey] = useState(0);
   const handleDateChangeRef = useRef<((date: Date | string) => void) | null>(
     null
   );
@@ -144,8 +148,16 @@ export function CellRenderer<TData = unknown>({
       sentValueRef.current = value;
       datePickerMountedRef.current = false;
     } else if (!Object.is(value, sentValueRef.current)) {
+      // A value from outside (Cancel, a save, new data) wins over a keystroke
+      // still waiting to be sent.
+      if (updateTimeoutRef.current) {
+        clearTimeout(updateTimeoutRef.current);
+        updateTimeoutRef.current = null;
+      }
       setLocalValue(value);
       sentValueRef.current = value;
+      datePickerMountedRef.current = false;
+      setDatePickerKey((key) => key + 1);
     }
   }, [value, editable]);
 
@@ -229,6 +241,7 @@ export function CellRenderer<TData = unknown>({
               sentValueRef.current = val;
               onUpdate?.(val);
             },
+            disabled,
             error: validationError || undefined,
             schemaProperty,
             t,
@@ -243,6 +256,7 @@ export function CellRenderer<TData = unknown>({
           <Checkbox
             aria-label={fieldLabel}
             checked={!!localValue}
+            disabled={disabled}
             onCheckedChange={(checked) => handleToggle(checked === true)}
           />
         </div>
@@ -256,6 +270,7 @@ export function CellRenderer<TData = unknown>({
             <Switch
               aria-label={fieldLabel}
               checked={!!localValue}
+              disabled={disabled}
               onCheckedChange={handleToggle}
               className={validationError ? "border-destructive" : ""}
             />
@@ -268,7 +283,11 @@ export function CellRenderer<TData = unknown>({
       return (
         <ErrorWrapper error={validationError} mode={errorDisplayMode}>
           <div className="w-full h-full flex items-center">
-            <Select value={String(localValue)} onValueChange={handleChange}>
+            <Select
+              value={String(localValue)}
+              onValueChange={handleChange}
+              disabled={disabled}
+            >
               <SelectTrigger
                 size="sm"
                 aria-label={fieldLabel}
@@ -312,6 +331,7 @@ export function CellRenderer<TData = unknown>({
               type="number"
               aria-label={fieldLabel}
               value={String(localValue ?? "")}
+              disabled={disabled}
               onChange={handleNumberChange}
               className={inputClassName}
             />
@@ -363,7 +383,9 @@ export function CellRenderer<TData = unknown>({
       return (
         <ErrorWrapper error={validationError} mode={errorDisplayMode}>
           <DatePicker
+            key={datePickerKey}
             id={datePickerIdRef.current}
+            disabled={disabled}
             showIcon={false}
             translations={{ "DatePicker.label": fieldLabel }}
             defaultValue={
@@ -397,6 +419,7 @@ export function CellRenderer<TData = unknown>({
             type={inputType}
             aria-label={fieldLabel}
             value={String(localValue ?? "")}
+            disabled={disabled}
             onChange={(e) => handleChange(e.target.value)}
             className={inputClassName}
           />
@@ -424,7 +447,7 @@ export function CellRenderer<TData = unknown>({
   // A checkbox column reads as one even where it can't be edited.
   if (booleanEditor === "checkbox" && schemaProperty?.type === "boolean") {
     return (
-      <div className="flex items-center px-2">
+      <div className={cn("flex items-center px-2", className)}>
         <Checkbox aria-label={fieldLabel} checked={value === true} disabled />
       </div>
     );

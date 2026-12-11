@@ -21,6 +21,12 @@ import {
 import type { TreeRowsRender } from "../../utils/tree-rows";
 import { TreeCell } from "./tree-cell";
 
+/**
+ * A pinned cell keeps an opaque background so scrolled cells don't show
+ * through it, which hides the row's tint. The tint goes on top as an image.
+ */
+const PINNED_DIRTY_TINT = "bg-linear-to-r from-warning/10 to-warning/10";
+
 export interface GridRowProps<TData> {
   row: Row<TData>;
   mode: "normal" | "virtual";
@@ -170,6 +176,7 @@ export function GridRow<TData>({
                   cellClass,
                   isEditing && "py-0",
                   getPinningCellClassNames(cell),
+                  isDirty && cell.column.getIsPinned() && PINNED_DIRTY_TINT,
                   "border-b border-r",
                   editingEnabled &&
                     "border border-dashed border-muted-foreground/20",
@@ -201,6 +208,7 @@ export function GridRow<TData>({
                 cellClass,
                 "last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0",
                 getPinningCellClassNames(cell),
+                isDirty && cell.column.getIsPinned() && PINNED_DIRTY_TINT,
                 isGroupedChild && "pl-9",
                 isEditing && "py-0",
                 editingEnabled && "border",
