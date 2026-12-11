@@ -146,6 +146,7 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [PageSidebar](docs/components/page-sidebar.md)
 - [InlineColorPicker](docs/components/inline-color-picker.md)
 - [NavigationGuard](docs/components/navigation-guard.md)
+- [ResponsiveSheet](docs/components/responsive-sheet.md)
 
 ## Using the source in a monorepo
 
