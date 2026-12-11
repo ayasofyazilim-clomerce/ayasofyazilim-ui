@@ -9,6 +9,7 @@ import {
   useNavigationGuard,
 } from "../custom/navigation-guard";
 import { AppShell, type AppShellNavGroup } from "../custom/app-shell";
+import { PageSidebar } from "../custom/app-shell/page-sidebar";
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -347,6 +348,45 @@ describe("navigation-guard in AppShell", () => {
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
     await userEvent.click(within(nav).getByRole("link", { name: "Stock" }));
     expect(mockPush).toHaveBeenCalledWith("/stock");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("navigation-guard in PageSidebar", () => {
+  function Section({ dirty }: { dirty: boolean }) {
+    useNavigationGuard({ when: dirty });
+    return <p>Section body</p>;
+  }
+
+  function renderSections(dirty: boolean) {
+    return render(
+      <NavigationGuardProvider>
+        <PageSidebar
+          name="sections"
+          items={[
+            { id: "general", label: "General", href: "/orders" },
+            { id: "history", label: "History", href: "/orders/history" },
+          ]}
+        >
+          <Section dirty={dirty} />
+        </PageSidebar>
+      </NavigationGuardProvider>
+    );
+  }
+
+  it("asks before a section link leaves a guarded page", async () => {
+    renderSections(true);
+    await userEvent.click(screen.getByRole("link", { name: "History" }));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByTestId("navigation-guard-leave"));
+    expect(mockPush).toHaveBeenCalledWith("/orders/history");
+  });
+
+  it("lets section links through while the page is not guarded", async () => {
+    renderSections(false);
+    await userEvent.click(screen.getByRole("link", { name: "History" }));
+    expect(mockPush).toHaveBeenCalledWith("/orders/history");
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 });

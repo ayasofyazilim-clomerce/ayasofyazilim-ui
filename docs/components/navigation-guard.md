@@ -51,7 +51,7 @@ function RanksEditor({ dirtyCount }: { dirtyCount: number }) {
 }
 ```
 
-`AppShell` guards its own links when it is inside the provider: sidebar items and their actions, breadcrumb links, ⌘K and shortcuts. `brand`, `userMenu`, `headerContent` and `headerActions` are the app's own nodes, so their links use `useGuardedNavigation()` as above.
+`AppShell` guards its own links when it is inside the provider: sidebar items and their actions, breadcrumb links, ⌘K and shortcuts. `PageSidebar` guards its item links too. `brand`, `userMenu`, `headerContent` and `headerActions` are the app's own nodes, so their links use `useGuardedNavigation()` as above.
 
 ## API
 
