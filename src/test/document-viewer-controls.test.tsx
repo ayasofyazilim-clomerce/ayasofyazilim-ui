@@ -131,6 +131,34 @@ describe("DocumentViewer PDF search", () => {
     expect(highlightSearchText(PAGE_TEXT)).toBe(PAGE_TEXT);
   });
 
+  // react-pdf puts what `customTextRenderer` returns into the page as HTML, so the PDF's own text
+  // must come back escaped: only our `<mark>` may be read as markup.
+  const parseAsHtml = (html: string) => {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    return template.content;
+  };
+
+  it.each([
+    ['<img src=x onerror="alert(1)">', undefined],
+    ['<img src=x onerror="alert(1)">', "img"],
+    ["<b>bold</b> & <i>italic</i>", "bold"],
+    ["a < b && c > d", "b"],
+    ["it's \"quoted\"", "quoted"],
+  ])("keeps the PDF text %j as text (search %j)", (text, search) => {
+    const fragment = parseAsHtml(highlightSearchText(text, search));
+    expect(fragment.textContent).toBe(text);
+    const tags = Array.from(fragment.querySelectorAll("*"), (el) => el.tagName);
+    expect(tags.every((tag) => tag === "MARK")).toBe(true);
+    if (search) expect(tags).toContain("MARK");
+  });
+
+  it("marks a search for a character that has to be escaped", () => {
+    expect(highlightSearchText("a<b & c", "<")).toBe(
+      "a<mark>&lt;</mark>b &amp; c"
+    );
+  });
+
   it("typing ( into the search field highlights it instead of throwing", async () => {
     render(<CustomPDFRenderer mainState={mainState} />);
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
