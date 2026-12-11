@@ -14,16 +14,17 @@
 
 - `MasterDataGrid` `editing.isColumnEditable`, typed before but never read, now applies in both modes: an open row in row mode shows a column it rejects as read-only.
 - `editing.onRowSave` may return `false` or reject to keep the row's changes, and a rejection no longer escapes the click handler. Its type widens to `void | boolean | Promise<void | boolean>`.
-- While `onRowSave` runs, in both modes, the row's editors, Save and Cancel are disabled, so no change can be made during the save. Other rows stay editable. A text or number editor sends a keystroke still waiting in its 150 ms delay when it loses focus, so a Save clicked right after typing takes it.
+- While `onRowSave` runs, in both modes, the row's editors, Save and Cancel are disabled, so no change can be made during the save. Other rows stay editable. A text, number, choice or date editor sends a change still waiting in its 150 ms delay when it loses focus, so a Save clicked right after typing takes it.
 - In row mode an open row's editors follow a value that changes from outside (new data for a key not edited), date pickers included. Before, they kept the value they opened with until the row closed. A keystroke still waiting to be sent is dropped when such a value arrives, as on Cancel.
 - The editing callbacks (`isRowEditable`, `isColumnEditable`, `cellLabel`, `onRowSave`, `onRowCancel`), `getRowId` and the `onDataChange` prop are read when they run. A new function on every render no longer rebuilds the columns, which remounted every cell and dropped keyboard focus. Of `editing`, only `enabled`, `mode` and `booleanEditor` rebuild them; a new `editing` object still re-renders every row, `memoizeRows` included, so new rules show at once.
 - In both modes, changing a cell back to its loaded value drops that key from the changes `onRowSave` gets.
 - A row with changes that `isRowEditable` then rejects keeps Cancel (not Save), in both modes, so its changes can be dropped. Before, it showed neither.
-- A date cell no longer drops its first pick: the picker is told not to report its loaded value (`emitOnMount={false}`) instead of the cell skipping the first report it hears.
 - A boolean editor (switch or checkbox) sends its change at once instead of after the 150 ms text delay, so a Save clicked right after a toggle can't miss it.
 
 ### Fixed
 
+- `MasterDataGrid`: a date cell no longer drops its first pick. The picker is told not to report its loaded value (`emitOnMount={false}`) instead of the cell skipping the first report it hears, which in an empty cell was the user's pick.
+- `DatePicker` with `emitOnMount={false}` no longer reports its loaded value under React's StrictMode (development), which runs the mount effect twice. It now reports only a value that differs from the one it mounted with. The grid's date cells and SchemaForm's date widget pass it; in a cell-mode grid the echo marked every row with a date-time, or a date not stored as `yyyy-MM-dd`, as changed as it loaded.
 - `InlineColorPicker` (and so the theme configurator's custom colour): pressing Enter in the hex field applies the colour, not only leaving the field. The package now requires `react-aria-components` `^1.22.1`, the version its tests run on, instead of `^1.6.0`; an app whose lockfile held an older 1.x (for example 1.13.0 with `react-aria` 3.44.0) got a ColorField that applied the hex only on blur. Installing this version moves such an app's React Aria to 1.22.1 or later for every `aria/*` component, so check its date pickers, comboboxes and other React Aria screens in light and dark when bumping.
 - SchemaForm `useTableForArrayFields`: the remove, copy and move buttons of a table row now carry RJSF's ids (`root_rows_0__remove`, `__copy`, `__moveUp`, `__moveDown`), as the add button and the card buttons do, so they can be found by id.
 

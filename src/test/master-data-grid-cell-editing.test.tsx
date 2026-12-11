@@ -2,7 +2,7 @@
 import { setupGridMocks, testResources } from "./helpers/grid-test-setup";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useMemo, useState } from "react";
+import { StrictMode, useMemo, useState } from "react";
 import type { Column, Row } from "@tanstack/react-table";
 import { MasterDataGrid } from "../custom/master-data-grid/components/master-data-grid";
 import { CellRenderer } from "../custom/master-data-grid/components/table/cell-renderer";
@@ -643,6 +643,43 @@ describe.each([false, true])("MasterDataGrid cell editing (memoizeRows: %s)", (m
     const row = daySegment(container, "day").closest("tr") as HTMLElement;
     await waitFor(() => expect(row).toHaveAttribute("data-dirty", "true"));
     expect(shownDay(container)).toBe("2026-12-09");
+  }, 40_000);
+
+  it("loads date and date-time cells clean under StrictMode", async () => {
+    const onDirtyChange = jest.fn();
+    const withWhen = {
+      ...schema,
+      properties: {
+        ...schema.properties,
+        due: { type: "string", format: "date", title: "Due" },
+        at: { type: "string", format: "date-time", title: "At" },
+      },
+    } as typeof schema;
+    const { container } = render(
+      <StrictMode>
+        <Matrix
+          config={matrixConfig(memoizeRows, { onDirtyChange })}
+          gridSchema={withWhen}
+          initial={rows().map(
+            (row) =>
+              ({
+                ...row,
+                due: "2026-12-09T00:00:00Z",
+                at: "2026-12-09T10:30:00Z",
+              }) as unknown as RoleRow
+          )}
+        />
+      </StrictMode>
+    );
+    await waitFor(() => expect(daySegment(container, "day")).toBeTruthy(), {
+      timeout: 20_000,
+    });
+    await settle(300);
+
+    expect(container.querySelector('tr[data-dirty="true"]')).toBeNull();
+    expect(onDirtyChange).not.toHaveBeenCalledWith(
+      expect.arrayContaining([expect.any(String)])
+    );
   }, 40_000);
 
   it("keeps cellClassName on a box that can't be edited", () => {
