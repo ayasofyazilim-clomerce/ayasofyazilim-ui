@@ -4,8 +4,10 @@
 
 ### Added
 
+- `custom/app-shell/page-sidebar`: `PageSidebar`, a page's own section menu (a record's tabs, a settings page's groups) nested in AppShell's content area. It renders no second `main`, scrolls only its content area (the inset clips and stays the frame for floating triggers), marks the best-matching item by whole path segments (`isActive` overrides it) keeps a collapsed sidebar collapsed when the page re-renders and, on phones, becomes a sheet that closes when an item is chosen (unless `collapsible="none"`). Items are links (`href`) or buttons (`onSelect`) with icons as elements; the app filters them. Texts are `labels` with English defaults. See [PageSidebar](docs/components/page-sidebar.md).
+- `custom/app-shell/item-icon`: `ItemIcon` and `hasContent`, moved out of AppShell so PageSidebar shares them; AppShell renders the same markup. See [PageSidebar › The icon helper](docs/components/page-sidebar.md#the-icon-helper).
 - `custom/navigation-guard`: `NavigationGuardProvider`, `useNavigationGuard({ when, message })` and `useGuardedNavigation()` ask "Leave this page?" before a client navigation leaves a page with unsaved changes, and register `beforeunload` while a guard is on. Links use `onNavigate={onNavigate(href)}` (Next's `Link onNavigate`); code uses `push(href)`. `router.refresh()` and server actions are not affected; Back and Forward are not intercepted. Texts come as `labels` with English defaults; the buttons carry `data-testid="navigation-guard-leave"` and `"navigation-guard-stay"`.
-- `AppShell` asks through those guards when it is inside a `NavigationGuardProvider`: sidebar links and actions, breadcrumb links, ⌘K and shortcuts (`useAppShellNavigate` now goes through `useGuardedNavigation`). Without a provider nothing changes.
+- `AppShell` asks through those guards when it is inside a `NavigationGuardProvider`: sidebar links and actions, breadcrumb links, ⌘K and shortcuts (`useAppShellNavigate` now goes through `useGuardedNavigation`), and so do `PageSidebar` item links. Without a provider nothing changes.
 
 ### Fixed
 

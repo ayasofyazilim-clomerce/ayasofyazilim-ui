@@ -72,6 +72,7 @@ import {
   useGuardedNavigation,
   type LinkNavigateEvent,
 } from "@ayasofyazilim-clomerce/ui/custom/navigation-guard";
+import { hasContent, ItemIcon } from "./item-icon";
 import { matchActiveHref } from "./match-active-href";
 import {
   filterNav,
@@ -132,23 +133,6 @@ function resolveLabels(
     shortcutReserved:
       labels?.shortcutReserved ?? "That combination is reserved. Try another.",
   };
-}
-
-function hasContent(node: React.ReactNode) {
-  return node !== undefined && node !== null && node !== false;
-}
-
-/** A consumer icon, sized to 16px and hidden from assistive technology. */
-function ItemIcon({ icon }: { icon: React.ReactNode }) {
-  if (!hasContent(icon)) return null;
-  return (
-    <span
-      aria-hidden="true"
-      className="flex size-4 shrink-0 items-center justify-center [&>svg]:size-4"
-    >
-      {icon}
-    </span>
-  );
 }
 
 /** What every row of the sidebar tree needs from the nav around it. */
