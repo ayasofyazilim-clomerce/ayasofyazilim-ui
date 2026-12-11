@@ -290,6 +290,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
 
   const {
     editingRowsRef,
+    isRowSaving,
     startEditingRow,
     cancelEditingRow,
     saveEditingRow,
@@ -302,6 +303,23 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     setEditingRows: updateEditingRows,
     editing: configWithDefaults.editing,
   });
+
+  // Cell mode: tell the app which rows have changes, once per change of that set.
+  const cellEditing =
+    Boolean(configWithDefaults.editing?.enabled) &&
+    configWithDefaults.editing?.mode === "cell";
+  // The sorted ids as JSON: a string, so the effect runs only when the set changes.
+  const dirtyKey = cellEditing
+    ? JSON.stringify(Object.keys(tableState.editingRows || {}).sort())
+    : "[]";
+  const onDirtyChangeRef = useRef(configWithDefaults.editing?.onDirtyChange);
+  onDirtyChangeRef.current = configWithDefaults.editing?.onDirtyChange;
+  const reportedDirtyKeyRef = useRef(dirtyKey);
+  useEffect(() => {
+    if (dirtyKey === reportedDirtyKeyRef.current) return;
+    reportedDirtyKeyRef.current = dirtyKey;
+    onDirtyChangeRef.current?.(JSON.parse(dirtyKey) as string[]);
+  }, [dirtyKey]);
 
   const globalFilterFn = useMemo<FilterFn<TData>>(
     () => (row, _, filterValue) => {
@@ -325,6 +343,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     customColumns,
     enableColumnVisibility,
     editingRowsRef,
+    isRowSaving,
     updateCellValue,
     getRowId,
     t,
@@ -658,6 +677,8 @@ function MasterDataGridView<TData = Record<string, unknown>>({
                 editingRows={tableState.editingRows}
                 getRowId={getRowId}
                 editingEnabled={configWithDefaults.editing?.enabled}
+                markEditedRows={cellEditing}
+                editingRules={configWithDefaults.editing}
                 expansionEnabled={configWithDefaults.expansion?.enabled}
                 expansionRenderContent={
                   configWithDefaults.expansion?.renderContent
@@ -696,6 +717,8 @@ function MasterDataGridView<TData = Record<string, unknown>>({
                   editingRows={tableState.editingRows}
                   getRowId={getRowId}
                   editingEnabled={configWithDefaults.editing?.enabled}
+                  markEditedRows={cellEditing}
+                  editingRules={configWithDefaults.editing}
                   emptyMessage={getTranslations("table.noResults", t)}
                   expansionEnabled={configWithDefaults.expansion?.enabled}
                   expansionRenderContent={
@@ -715,6 +738,8 @@ function MasterDataGridView<TData = Record<string, unknown>>({
                   editingRows={tableState.editingRows}
                   getRowId={getRowId}
                   editingEnabled={configWithDefaults.editing?.enabled}
+                  markEditedRows={cellEditing}
+                  editingRules={configWithDefaults.editing}
                   emptyMessage={getTranslations("table.noResults", t)}
                   expansionEnabled={configWithDefaults.expansion?.enabled}
                   expansionRenderContent={

@@ -21,6 +21,12 @@ import {
 import type { TreeRowsRender } from "../../utils/tree-rows";
 import { TreeCell } from "./tree-cell";
 
+/**
+ * A pinned cell keeps an opaque background so scrolled cells don't show
+ * through it, which hides the row's tint. The tint goes on top as an image.
+ */
+const PINNED_DIRTY_TINT = "bg-linear-to-r from-warning/10 to-warning/10";
+
 export interface GridRowProps<TData> {
   row: Row<TData>;
   mode: "normal" | "virtual";
@@ -29,6 +35,13 @@ export interface GridRowProps<TData> {
   editingRows?: Record<string, Record<string, unknown>>;
   getRowId?: (row: TData, index: number) => string;
   editingEnabled?: boolean;
+  /** With `editing.mode: "cell"`: a row with changes carries `data-dirty` and a tint. */
+  markEditedRows?: boolean;
+  /**
+   * The grid's `editing` config. Its rules are read when a cell renders, not
+   * built into the columns, so a memoized row compares it to see a new rule.
+   */
+  editingRules?: unknown;
   expansionEnabled?: boolean;
   expansionRenderContent?: (row: TData) => React.ReactNode;
   /** Set only when the grid has tree rows (`subRows`). */
@@ -101,6 +114,7 @@ export function GridRow<TData>({
   editingRows,
   getRowId,
   editingEnabled,
+  markEditedRows,
   expansionEnabled,
   expansionRenderContent,
   tree,
@@ -109,6 +123,9 @@ export function GridRow<TData>({
   windowed,
 }: GridRowProps<TData>) {
   const isVirtual = mode === "virtual";
+  const rowId = editingRowId(row, tree, getRowId);
+  const isEditing = editingRows?.[rowId] !== undefined;
+  const isDirty = markEditedRows && isEditing;
   return (
     <>
       <TableRow
@@ -119,11 +136,13 @@ export function GridRow<TData>({
           "aria-rowindex": windowed.ariaRowIndex,
         })}
         {...rowEventProps(row.original, rowEvents)}
+        data-dirty={isDirty ? "true" : undefined}
         className={cn(
           renderState
             ? renderState.rowClass
             : resolveRowClass(rowClassName, row.original),
-          "group"
+          "group",
+          isDirty && "bg-warning/10"
         )}
       >
         {row.getVisibleCells().map((cell, index) => {
@@ -131,8 +150,6 @@ export function GridRow<TData>({
             ? renderState.cellClasses[index]
             : resolveCellClass(cellClassName, row.original, cell.column.id);
 
-          const rowId = editingRowId(row, tree, getRowId);
-          const isEditing = editingRows?.[rowId] !== undefined;
           const treeCell =
             tree && tree.expanderColumn === cell.column.id ? tree : undefined;
           const renderContent = () => {
@@ -164,6 +181,7 @@ export function GridRow<TData>({
                   cellClass,
                   isEditing && "py-0",
                   getPinningCellClassNames(cell),
+                  isDirty && cell.column.getIsPinned() && PINNED_DIRTY_TINT,
                   "border-b border-r",
                   editingEnabled &&
                     "border border-dashed border-muted-foreground/20",
@@ -195,6 +213,7 @@ export function GridRow<TData>({
                 cellClass,
                 "last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0",
                 getPinningCellClassNames(cell),
+                isDirty && cell.column.getIsPinned() && PINNED_DIRTY_TINT,
                 isGroupedChild && "pl-9",
                 isEditing && "py-0",
                 editingEnabled && "border",
@@ -250,6 +269,8 @@ function sameRowRender<TData>(
     prev.windowed?.index === next.windowed?.index &&
     prev.windowed?.ariaRowIndex === next.windowed?.ariaRowIndex &&
     prev.editingEnabled === next.editingEnabled &&
+    prev.markEditedRows === next.markEditedRows &&
+    prev.editingRules === next.editingRules &&
     prev.expansionEnabled === next.expansionEnabled &&
     prev.expansionRenderContent === next.expansionRenderContent &&
     prev.rowEvents?.onRowHover === next.rowEvents?.onRowHover &&

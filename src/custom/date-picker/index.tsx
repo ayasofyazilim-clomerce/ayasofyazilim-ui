@@ -132,10 +132,16 @@ export function DatePicker({
   onChangeRef.current = onChange;
   const onCalendarDateChangeRef = useRef(onCalendarDateChange);
   onCalendarDateChangeRef.current = onCalendarDateChange;
-  const skipNextEmitRef = useRef(!emitOnMount);
+  // The state the picker mounted with. Without `emitOnMount` it reports only
+  // a value that is not this one, so a second run of the effect on mount
+  // (React's StrictMode in development) reports nothing either.
+  const mountedWithRef = useRef({ dateValue, timeValue });
   useEffect(() => {
-    if (skipNextEmitRef.current) {
-      skipNextEmitRef.current = false;
+    if (
+      !emitOnMount &&
+      dateValue === mountedWithRef.current.dateValue &&
+      timeValue === mountedWithRef.current.timeValue
+    ) {
       return;
     }
     if (!dateValue) return;
@@ -158,7 +164,7 @@ export function DatePicker({
         onChangeRef.current(dateValue.toDate(timeZone));
       }
     }
-  }, [dateValue, timeValue, useTime]);
+  }, [dateValue, timeValue, useTime, emitOnMount]);
 
   const [isOpen, setIsOpen] = useState(false);
   const formatDay = (date: Date) =>
