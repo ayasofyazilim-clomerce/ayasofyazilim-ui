@@ -654,6 +654,17 @@ function NavFilterBox({
   );
 }
 
+/** The top-level sidebar row (`SidebarMenuItem`) an element sits in, or the element itself. */
+function outermostMenuItem(element: Element): Element {
+  let outermost = element;
+  let item = element.closest('[data-sidebar="menu-item"]');
+  while (item) {
+    outermost = item;
+    item = item.parentElement?.closest('[data-sidebar="menu-item"]') ?? null;
+  }
+  return outermost;
+}
+
 function AppShellNav({
   groups,
   isActive,
@@ -675,8 +686,26 @@ function AppShellNav({
   const guarded = useGuardedNavigation();
   const pathname = usePathname();
   const idPrefix = React.useId();
-  const { isMobile, setOpenMobile, state, setOpen } = useSidebar(APP_SHELL_SIDEBAR_NAME);
+  const { isMobile, isNarrow, setOpenMobile, state, setOpen } = useSidebar(
+    APP_SHELL_SIDEBAR_NAME
+  );
+  const navRef = React.useRef<HTMLElement>(null);
   const [query, setQuery] = React.useState("");
+
+  // Keep the current page in view: after a navigation, and when the sidebar
+  // collapses to the icon rail or expands again.
+  React.useEffect(() => {
+    const root = navRef.current;
+    const active =
+      root?.querySelector('[aria-current="page"]') ??
+      root?.querySelector('[data-active="true"]');
+    if (!active) return;
+    // In the icon rail a page inside a folder is hidden, and a folder without
+    // an `href` is never marked active: its top-level row stands for it.
+    const target =
+      state === "collapsed" && !isMobile ? outermostMenuItem(active) : active;
+    target.scrollIntoView?.({ block: "nearest" });
+  }, [pathname, state, isMobile]);
   // Folders the user opened or closed while filtering; the filter itself
   // opens every folder it shows, without touching `folders`.
   const [filterToggles, setFilterToggles] = React.useState<
@@ -719,8 +748,11 @@ function AppShellNav({
           : openIds.filter((openId) => openId !== id)
       );
     },
+    // A chosen link closes the mobile sheet; on a narrow screen it puts back
+    // the icon rail that a folder choice expanded.
     onLinkClick: () => {
       if (isMobile) setOpenMobile(false);
+      else if (isNarrow && state === "expanded") setOpen(false);
     },
     moreActionsLabel: labels.moreActions,
     keyShortcut: (key) => {
@@ -757,7 +789,11 @@ function AppShellNav({
           filtering={filtered !== null}
         />
       ) : null}
-      <nav aria-label={labels.navigation} className="flex flex-col gap-2">
+      <nav
+        ref={navRef}
+        aria-label={labels.navigation}
+        className="flex flex-col gap-2"
+      >
         {filtered && filtered.length === 0 ? (
           <p role="status" className="text-muted-foreground px-4 py-2 text-sm">
             {labels.commandEmpty}
@@ -1275,11 +1311,13 @@ export function AppShell({
   userMenu,
   breadcrumbs,
   pageTitle,
+  headerStart,
   headerContent,
   headerActions,
   commands,
   defaultOpen,
   onOpenChange,
+  railBelow,
   isActive,
   onNavigate,
   openFolders,
@@ -1293,6 +1331,7 @@ export function AppShell({
   children,
 }: AppShellProps): React.JSX.Element {
   const text = resolveLabels(labels);
+  const hasBreadcrumbs = breadcrumbs !== undefined && breadcrumbs.length > 0;
   const [commandOpen, setCommandOpen] = React.useState(false);
   const groups = React.useMemo(() => pruneNav(nav), [nav]);
   // Kept here, not in the nav, so the mobile sheet's folders survive the
@@ -1364,6 +1403,7 @@ export function AppShell({
     <SidebarProvider
       defaultOpen={defaultOpen}
       onOpenChange={handleOpenChange}
+      collapseBelow={railBelow}
       className={className}
     >
       <Sidebar
@@ -1407,7 +1447,23 @@ export function AppShell({
             orientation="vertical"
             className="mr-2 data-[orientation=vertical]:h-4"
           />
-          {breadcrumbs && breadcrumbs.length > 0 ? (
+          {hasContent(headerStart) ? (
+            <>
+              <div
+                data-slot="app-shell-header-start"
+                className="flex shrink-0 items-center gap-2"
+              >
+                {headerStart}
+              </div>
+              {hasBreadcrumbs ? (
+                <Separator
+                  orientation="vertical"
+                  className="mr-2 data-[orientation=vertical]:h-4"
+                />
+              ) : null}
+            </>
+          ) : null}
+          {hasBreadcrumbs ? (
             <AppShellBreadcrumbs crumbs={breadcrumbs} label={text.breadcrumb} />
           ) : null}
           {pageTitle ? <h1 className="sr-only">{pageTitle}</h1> : null}

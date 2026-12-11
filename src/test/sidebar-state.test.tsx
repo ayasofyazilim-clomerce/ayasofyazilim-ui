@@ -1,18 +1,26 @@
 import React from "react";
 import { renderToString } from "react-dom/server";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CommandDialog } from "../components/command";
 import {
   Sidebar,
+  SidebarContent,
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
 } from "../components/sidebar";
+import { mockViewport } from "./helpers/viewport";
+
+let mockIsMobile = false;
 
 jest.mock("../hooks/use-mobile", () => ({
-  useIsMobile: () => false,
+  useIsMobile: () => mockIsMobile,
 }));
+
+beforeEach(() => {
+  mockIsMobile = false;
+});
 
 jest.mock("next/link", () => ({
   __esModule: true,
@@ -61,6 +69,7 @@ function pressCtrlB(target: Element | Document = document.body) {
 function Shell(props: {
   defaultOpen?: boolean | string[];
   onOpenChange?: (open: string[]) => void;
+  collapseBelow?: number;
 }) {
   return (
     <SidebarProvider {...props}>
@@ -194,5 +203,146 @@ describe("labels", () => {
   it("CommandDialog default close label is Close", () => {
     render(<CommandDialog open />);
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+});
+
+describe("SidebarContent", () => {
+  it("lets the icon rail scroll, without a scrollbar", () => {
+    render(<SidebarContent className="px-1" />);
+    const content = document.querySelector('[data-slot="sidebar-content"]');
+    expect(content).toHaveClass(
+      "overflow-auto",
+      "group-data-[collapsible=icon]:overflow-x-hidden",
+      "group-data-[collapsible=icon]:[scrollbar-width:none]",
+      "group-data-[collapsible=icon]:[&::-webkit-scrollbar]:hidden",
+      "px-1"
+    );
+    expect(content).not.toHaveClass("group-data-[collapsible=icon]:overflow-hidden");
+  });
+});
+
+describe("sidebar collapseBelow", () => {
+  const NARROW = 1000;
+  const WIDE = 1400;
+  const COLLAPSE_BELOW = 1280;
+  let viewport: ReturnType<typeof mockViewport>;
+
+  const wrapper = () =>
+    document.querySelector('[data-slot="sidebar-wrapper"]') as HTMLElement;
+
+  beforeEach(() => {
+    document.cookie = "sidebar_state_s=; path=/; max-age=0";
+    viewport = mockViewport(NARROW);
+  });
+
+  afterEach(() => {
+    viewport.restore();
+  });
+
+  it("renders the saved state on the server, with transitions held back", () => {
+    const html = renderToString(
+      <Shell defaultOpen collapseBelow={COLLAPSE_BELOW} />
+    );
+    expect(html).toContain('data-state="expanded"');
+    expect(html).toContain('data-sidebar-settling="true"');
+  });
+
+  it("collapses in range while defaultOpen says open", () => {
+    render(<Shell defaultOpen collapseBelow={COLLAPSE_BELOW} />);
+    expect(state()).toBe("collapsed");
+    expect(trigger()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("keeps the saved state on a wide screen", () => {
+    viewport.setWidth(WIDE);
+    render(<Shell defaultOpen collapseBelow={COLLAPSE_BELOW} />);
+    expect(state()).toBe("expanded");
+  });
+
+  it("expands on a toggle in range without saving it", async () => {
+    const user = userEvent.setup();
+    const onOpenChange = jest.fn();
+    render(
+      <Shell
+        defaultOpen
+        collapseBelow={COLLAPSE_BELOW}
+        onOpenChange={onOpenChange}
+      />
+    );
+    await user.click(trigger());
+    expect(state()).toBe("expanded");
+    await user.click(trigger());
+    expect(state()).toBe("collapsed");
+    (document.activeElement as HTMLElement | null)?.blur();
+    pressCtrlB(document.body);
+    expect(state()).toBe("expanded");
+    expect(document.cookie).not.toContain("sidebar_state_s=");
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("brings back the saved state when the screen grows past collapseBelow", async () => {
+    const user = userEvent.setup();
+    render(<Shell defaultOpen={false} collapseBelow={COLLAPSE_BELOW} />);
+    await user.click(trigger());
+    expect(state()).toBe("expanded");
+    viewport.setWidth(WIDE);
+    expect(state()).toBe("collapsed");
+    // What was opened on the narrow screen is dropped.
+    viewport.setWidth(NARROW);
+    expect(state()).toBe("collapsed");
+  });
+
+  it("saves toggles again once the screen is wide", async () => {
+    const user = userEvent.setup();
+    const onOpenChange = jest.fn();
+    render(
+      <Shell
+        defaultOpen
+        collapseBelow={COLLAPSE_BELOW}
+        onOpenChange={onOpenChange}
+      />
+    );
+    viewport.setWidth(WIDE);
+    expect(state()).toBe("expanded");
+    await user.click(trigger());
+    expect(state()).toBe("collapsed");
+    expect(document.cookie).toContain("sidebar_state_s=false");
+    expect(onOpenChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it("still uses the sheet below the mobile breakpoint", async () => {
+    const user = userEvent.setup();
+    mockIsMobile = true;
+    viewport.setWidth(500);
+    render(<Shell defaultOpen collapseBelow={COLLAPSE_BELOW} />);
+    expect(state()).toBeUndefined();
+    await user.click(trigger());
+    expect(screen.getByRole("dialog", { name: "Sidebar" })).toBeInTheDocument();
+  });
+
+  it("hydrates a narrow screen to the rail without a transition, then allows them again", async () => {
+    const ui = <Shell defaultOpen collapseBelow={COLLAPSE_BELOW} />;
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(ui);
+    document.body.appendChild(container);
+    expect(state()).toBe("expanded");
+
+    render(ui, { container, hydrate: true });
+    expect(state()).toBe("collapsed");
+    expect(wrapper()).toHaveAttribute("data-sidebar-settling", "true");
+    expect(wrapper()).toHaveClass(
+      "data-[sidebar-settling=true]:[&_[data-slot=sidebar]_*]:transition-none"
+    );
+    await waitFor(() =>
+      expect(wrapper()).not.toHaveAttribute("data-sidebar-settling")
+    );
+    expect(state()).toBe("collapsed");
+  });
+
+  it("adds nothing to the wrapper without collapseBelow", () => {
+    render(<Shell defaultOpen />);
+    expect(wrapper()).not.toHaveAttribute("data-sidebar-settling");
+    expect(wrapper().className).not.toContain("sidebar-settling");
+    expect(state()).toBe("expanded");
   });
 });

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `AppShell`: `railBelow` (px). From 768px up to just below it, the sidebar shows as the icon rail whatever the saved state is. The toggle, ⌘B / Ctrl+B and a folder in the rail expand it there without saving: the cookie and `onOpenChange` keep the wide-screen choice. Choosing a link collapses it again, and growing past `railBelow` brings back the saved state. The server still renders the saved state; hydration then switches a narrow screen to the rail without the width animation. See [Narrow screens](docs/components/app-shell.md#narrow-screens).
+- `SidebarProvider`: `collapseBelow`, the primitive behind `railBelow`, for every sidebar in the provider. `useSidebar` returns `isNarrow`, and its `open` and `state` are the ones shown on a narrow screen. Without `collapseBelow` nothing changes and `matchMedia` is not called.
+- `AppShell`: `headerStart`, a slot in the header after the sidebar toggle and before the breadcrumb (`data-slot="app-shell-header-start"`), followed by a separator when there are breadcrumbs.
+- `AppShell`: the current page stays in view. After each navigation, and when the sidebar collapses or expands, the active link is scrolled into view (`block: "nearest"`); in the icon rail, the top-level row above it, since a page inside a folder is hidden there.
+
+### Changed
+
+- `SidebarContent`: a collapsed icon rail now scrolls (wheel, touch, keyboard) with its scrollbar hidden, instead of clipping the items below the fold. Its icon-mode `overflow-hidden` became `overflow-x-hidden` plus `[scrollbar-width:none]` and a hidden WebKit scrollbar. This applies to every `collapsible="icon"` sidebar, `AppShell`'s included. An app that relied on the rail clipping, or that passes its own `overflow-*` class for icon mode, should check its rail.
+
 ## 0.7.1 (2026-12-11)
 
 ### Added
