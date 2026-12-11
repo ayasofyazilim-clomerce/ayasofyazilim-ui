@@ -133,7 +133,7 @@ describe("AppShell rail layout: the header", () => {
     const order = [brand, start, chip!, crumbs];
     for (let i = 1; i < order.length; i++) {
       expect(
-        order[i - 1].compareDocumentPosition(order[i]) &
+        order[i - 1]!.compareDocumentPosition(order[i]!) &
           Node.DOCUMENT_POSITION_FOLLOWING
       ).toBeTruthy();
     }
