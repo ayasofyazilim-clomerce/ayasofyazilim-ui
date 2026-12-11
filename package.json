@@ -1093,6 +1093,10 @@
         "types": "./dist/custom/phone-input.d.ts",
         "default": "./dist/custom/phone-input.js"
       },
+      "./custom/responsive-sheet": {
+        "types": "./dist/custom/responsive-sheet.d.ts",
+        "default": "./dist/custom/responsive-sheet.js"
+      },
       "./custom/schema-form": {
         "types": "./dist/custom/schema-form/index.d.ts",
         "default": "./dist/custom/schema-form/index.js"
@@ -1691,6 +1695,7 @@
     "./custom/multi-select": "./src/custom/multi-select.tsx",
     "./custom/password-input": "./src/custom/password-input.tsx",
     "./custom/phone-input": "./src/custom/phone-input.tsx",
+    "./custom/responsive-sheet": "./src/custom/responsive-sheet.tsx",
     "./custom/schema-form": "./src/custom/schema-form/index.tsx",
     "./custom/schema-form/core": "./src/custom/schema-form/core/index.ts",
     "./custom/schema-form/core/use-schema-form": "./src/custom/schema-form/core/use-schema-form.ts",
