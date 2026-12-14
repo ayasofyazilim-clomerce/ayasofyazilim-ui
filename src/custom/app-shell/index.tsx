@@ -870,14 +870,29 @@ function AppShellNav({
   );
 }
 
+/**
+ * From which breakpoint the crumbs before the current page show. The tree
+ * layout shows them from `sm`. The rail layout's header also holds the brand
+ * and the user menu, so there they show from `lg` and shorten with an ellipsis
+ * when the header runs out of room.
+ */
+const CRUMB_TRAIL_FROM = {
+  sm: { item: "hidden sm:inline-flex", separator: "hidden sm:block" },
+  lg: { item: "hidden lg:inline-flex", separator: "hidden lg:block" },
+} as const;
+
 function AppShellBreadcrumbs({
   crumbs,
   label,
+  trailFrom = "sm",
 }: {
   crumbs: AppShellBreadcrumb[];
   label: string;
+  trailFrom?: keyof typeof CRUMB_TRAIL_FROM;
 }) {
   const lastIndex = crumbs.length - 1;
+  const trail = CRUMB_TRAIL_FROM[trailFrom];
+  const shorten = trailFrom === "lg" ? "block truncate" : undefined;
   const { onNavigate } = useGuardedNavigation();
   return (
     <Breadcrumb aria-label={label} className="min-w-0">
@@ -887,18 +902,18 @@ function AppShellBreadcrumbs({
           return (
             <React.Fragment key={`${index}-${crumb.label}`}>
               {index > 0 ? (
-                <BreadcrumbSeparator className="hidden sm:block" />
+                <BreadcrumbSeparator className={trail.separator} />
               ) : null}
               {/* Below `sm` only the page itself is shown. */}
               <BreadcrumbItem
-                className={cn("min-w-0", !isLast && "hidden sm:inline-flex")}
+                className={cn("min-w-0", !isLast && trail.item)}
               >
                 {isLast ? (
                   <BreadcrumbPage className="block truncate">
                     {crumb.label}
                   </BreadcrumbPage>
                 ) : crumb.href ? (
-                  <BreadcrumbLink asChild>
+                  <BreadcrumbLink asChild className={shorten}>
                     <Link
                       href={crumb.href}
                       onNavigate={onNavigate(crumb.href)}
@@ -907,7 +922,7 @@ function AppShellBreadcrumbs({
                     </Link>
                   </BreadcrumbLink>
                 ) : (
-                  <span>{crumb.label}</span>
+                  <span className={shorten}>{crumb.label}</span>
                 )}
               </BreadcrumbItem>
             </React.Fragment>
@@ -1761,7 +1776,7 @@ export function AppShell({
           ) : null}
           <div
             data-slot="app-shell-brand"
-            className="flex shrink-0 items-center"
+            className="flex min-w-0 items-center"
           >
             {brand}
           </div>
@@ -1785,6 +1800,7 @@ export function AppShell({
                 <AppShellBreadcrumbs
                   crumbs={breadcrumbs}
                   label={text.breadcrumb}
+                  trailFrom="lg"
                 />
               </div>
             </>

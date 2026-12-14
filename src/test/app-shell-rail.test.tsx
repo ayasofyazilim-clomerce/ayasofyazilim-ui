@@ -142,6 +142,42 @@ describe("AppShell rail layout: the header", () => {
     expect(sidebar().contains(within(bar).getByText("Brand"))).toBe(false);
   });
 
+  it("fits a narrow header: the brand shrinks, and the trail shows from lg and shortens", () => {
+    renderShell({
+      breadcrumbs: [
+        { label: "Reports", href: "/reports" },
+        { label: "Archive" },
+        { label: "Monthly" },
+      ],
+    });
+    const bar = header();
+    const brand = bar.querySelector('[data-slot="app-shell-brand"]');
+    expect(brand).toHaveClass("min-w-0");
+    expect(brand).not.toHaveClass("shrink-0");
+    const crumbs = within(bar).getByRole("navigation", { name: "Breadcrumb" });
+    const items = crumbs.querySelectorAll('[data-slot="breadcrumb-item"]');
+    expect(items).toHaveLength(3);
+    // The crumbs before the page wait for lg, and shorten instead of spilling.
+    expect(items[0]).toHaveClass("hidden", "lg:inline-flex");
+    expect(items[0]).not.toHaveClass("sm:inline-flex");
+    expect(within(crumbs).getByRole("link", { name: "Reports" })).toHaveClass(
+      "block",
+      "truncate"
+    );
+    expect(within(crumbs).getByText("Archive")).toHaveClass("block", "truncate");
+    for (const separator of crumbs.querySelectorAll(
+      '[data-slot="breadcrumb-separator"]'
+    )) {
+      expect(separator).toHaveClass("hidden", "lg:block");
+    }
+    // The page itself shows wherever the header shows a breadcrumb.
+    expect(items[2]).not.toHaveClass("hidden");
+    expect(within(crumbs).getByText("Monthly")).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+  });
+
   it("spans the full width above the rail", () => {
     const { container } = renderShell();
     const wrapper = container.firstElementChild as HTMLElement;
