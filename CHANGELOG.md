@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.0 (2026-12-14)
+
+New runtime dependencies: `dompurify` (for `HtmlContent`) and `@tiptap/react`, `@tiptap/starter-kit` and `@tiptap/pm` (for `RichTextEditor`). Each is used only by its own subpath export.
+
+### Added
+
+- `StatusBoard` (`custom/status-board`): records in columns by status, each column with a title, a count and a tone. Cards link to their record. A column has an empty state, "Show more" as a link or a button with a loading state, and a loading form for a `Suspense` fallback. It has no drag and drop. Texts are props with English defaults; `countLabel` is a string, so a server page can pass it. See `docs/components/status-board.md`. (#1248, #1249)
+- `HtmlContent` (`custom/html-content`): shows HTML from an outside source, sanitized with DOMPurify, in prose styles from the theme's tokens. It removes scripts, handlers, `javascript:` links, forms, styles, classes, ids and SVG. It sanitizes in the browser and shows a `fallback` on the server render. It also exports `sanitizeHtml` and `htmlContentClassName` for client components. See `docs/components/html-content.md`. (#1250)
+- `RichTextEditor` (`custom/rich-text-editor`): a rich text editor on TipTap that reads and writes HTML: headings, bold, italic, underline, strikethrough, lists, quotes and links, with undo and redo, and no images. Its toolbar is built from the library's controls, with texts in `labels`. A hidden input carries the HTML for forms. Links are web or email only. It shares `HtmlContent`'s prose styles. See `docs/components/rich-text-editor.md`. (#1252)
+- `AppShell`: `chrome="filled"` fills the rail layout's header and rail from new theme tokens (`--chrome`, `--chrome-foreground`, `--chrome-highlight`, `--chrome-highlight-foreground`, `--chrome-canvas`, optional `--chrome-rail`), with a 2px highlight line under the header, the current entry's chip in the highlight and the pages on the canvas colour. The `chrome-surface` and `chrome-rail` utilities make the header's and the rail's contents, the app's own included, read on the fill. An ancestor with `data-app-shell-chrome="filled"` turns it on too. The page list, the phone sheet and the tree layout are unchanged. See [Filled chrome](docs/components/app-shell.md#filled-chrome). (#1251)
+
 ## 0.9.4 (2026-12-14)
 
 ### Added
