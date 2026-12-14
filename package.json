@@ -84,6 +84,9 @@
     "@rjsf/validator-ajv8": "6.11.1",
     "@tanstack/react-table": "^8.21.3",
     "@tanstack/react-virtual": "^3.13.18",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "@types/geojson": "^7946.0.16",
     "@types/leaflet": "^1.9.21",
     "@types/leaflet-draw": "^1.0.13",
@@ -1110,6 +1113,10 @@
         "types": "./dist/custom/responsive-sheet.d.ts",
         "default": "./dist/custom/responsive-sheet.js"
       },
+      "./custom/rich-text-editor": {
+        "types": "./dist/custom/rich-text-editor.d.ts",
+        "default": "./dist/custom/rich-text-editor.js"
+      },
       "./custom/schema-form": {
         "types": "./dist/custom/schema-form/index.d.ts",
         "default": "./dist/custom/schema-form/index.js"
@@ -1720,6 +1727,7 @@
     "./custom/password-input": "./src/custom/password-input.tsx",
     "./custom/phone-input": "./src/custom/phone-input.tsx",
     "./custom/responsive-sheet": "./src/custom/responsive-sheet.tsx",
+    "./custom/rich-text-editor": "./src/custom/rich-text-editor.tsx",
     "./custom/schema-form": "./src/custom/schema-form/index.tsx",
     "./custom/schema-form/core": "./src/custom/schema-form/core/index.ts",
     "./custom/schema-form/core/use-schema-form": "./src/custom/schema-form/core/use-schema-form.ts",

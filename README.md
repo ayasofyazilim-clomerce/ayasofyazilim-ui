@@ -151,6 +151,7 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [Timeline](docs/components/timeline.md)
 - [StatusBoard](docs/components/status-board.md)
 - [HtmlContent](docs/components/html-content.md)
+- [RichTextEditor](docs/components/rich-text-editor.md)
 
 ## Using the source in a monorepo
 
