@@ -1069,6 +1069,10 @@
         "types": "./dist/custom/master-data-grid/utils/url-scope.d.ts",
         "default": "./dist/custom/master-data-grid/utils/url-scope.js"
       },
+      "./custom/month-calendar": {
+        "types": "./dist/custom/month-calendar.d.ts",
+        "default": "./dist/custom/month-calendar.js"
+      },
       "./custom/mrz-camera-scanner": {
         "types": "./dist/custom/mrz-camera-scanner/index.d.ts",
         "default": "./dist/custom/mrz-camera-scanner/index.js"
@@ -1697,6 +1701,7 @@
     "./custom/master-data-grid/utils/translation-utils": "./src/custom/master-data-grid/utils/translation-utils.ts",
     "./custom/master-data-grid/utils/tree-rows": "./src/custom/master-data-grid/utils/tree-rows.ts",
     "./custom/master-data-grid/utils/url-scope": "./src/custom/master-data-grid/utils/url-scope.ts",
+    "./custom/month-calendar": "./src/custom/month-calendar.tsx",
     "./custom/mrz-camera-scanner": "./src/custom/mrz-camera-scanner/index.tsx",
     "./custom/mrz-camera-scanner/lib": "./src/custom/mrz-camera-scanner/lib.ts",
     "./custom/mrz-camera-scanner/ocr": "./src/custom/mrz-camera-scanner/ocr.ts",
