@@ -207,6 +207,8 @@ describe("theme-custom-color", () => {
         "sidebar",
         "sidebar-accent",
       ],
+      "card-foreground": ["card"],
+      "popover-foreground": ["popover"],
       "primary-foreground": ["primary"],
       "secondary-foreground": ["secondary"],
       "accent-foreground": ["accent"],
