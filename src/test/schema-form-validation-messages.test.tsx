@@ -216,6 +216,52 @@ describe("SchemaForm validation messages", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it("drops the other branches' errors for a rule inside a section", async () => {
+    const onSubmit = jest.fn();
+    render(
+      <SchemaForm
+        schema={{
+          type: "object",
+          properties: {
+            validity: {
+              type: "object",
+              title: "Validity",
+              properties: {
+                kind: {
+                  type: "string",
+                  enum: ["fixed", "open"],
+                  title: "Kind",
+                },
+                months: { type: "integer", title: "Months" },
+              },
+            },
+          },
+        }}
+        fieldDependencies={{
+          "validity.kind": {
+            REQUIRES: [
+              {
+                when: (value) => value === "fixed",
+                targets: ["validity.months"],
+              },
+            ],
+          },
+        }}
+        formData={{ validity: { kind: "fixed" } }}
+        onSubmit={onSubmit}
+      />
+    );
+
+    await submit();
+
+    expect(
+      await screen.findByText(/must have required property 'Months'/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/exactly one schema/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/allowed values/i)).not.toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it("shows the texts passed in errorMessages, by keyword", async () => {
     render(
       <SchemaForm
