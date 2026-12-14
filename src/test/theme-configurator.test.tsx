@@ -604,6 +604,104 @@ describe("ThemeConfigurator", () => {
     });
   });
 
+  describe("header and rail", () => {
+    const PRIMARY: ThemeConfig = {
+      ...DEFAULT_THEME_CONFIG,
+      theme: "blue",
+      chromeColor: "primary",
+    };
+
+    it("choosing Primary sets chromeColor", async () => {
+      const value: ThemeConfig = { ...DEFAULT_THEME_CONFIG, theme: "blue" };
+      const { user, onChange } = setup(value);
+
+      await choose(user, "chrome-color", "Primary");
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith({ ...value, chromeColor: "primary" });
+    });
+
+    it("choosing Default drops chromeColor and the highlight", async () => {
+      const { user, onChange } = setup({ ...PRIMARY, chromeHighlight: "#d4a62a" });
+
+      await choose(user, "chrome-color", "Default");
+
+      const next = onChange.mock.calls[0][0] as ThemeConfig;
+      expect("chromeColor" in next).toBe(false);
+      expect("chromeHighlight" in next).toBe(false);
+    });
+
+    it("shows the highlight only with a primary chrome, and its picker only when custom", () => {
+      const { unmount } = render(
+        <ThemeConfigurator value={DEFAULT_THEME_CONFIG} onChange={jest.fn()} />,
+      );
+      expect(
+        screen.queryByTestId("theme-configurator-chrome-highlight"),
+      ).not.toBeInTheDocument();
+      unmount();
+
+      const second = render(
+        <ThemeConfigurator value={PRIMARY} onChange={jest.fn()} />,
+      );
+      expect(
+        screen.getByTestId("theme-configurator-chrome-highlight"),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByTestId("theme-configurator-chrome-highlight-color-hex"),
+      ).not.toBeInTheDocument();
+      second.unmount();
+
+      render(
+        <ThemeConfigurator
+          value={{ ...PRIMARY, chromeHighlight: "#d4a62a" }}
+          onChange={jest.fn()}
+        />,
+      );
+      expect(
+        screen.getByRole("group", { name: "Highlight colour" }),
+      ).toBeInTheDocument();
+    });
+
+    it("choosing a custom highlight starts from the stylesheet's light gray", async () => {
+      const { user, onChange } = setup(PRIMARY);
+
+      await choose(user, "chrome-highlight", "Custom");
+
+      expect(onChange).toHaveBeenCalledWith({
+        ...PRIMARY,
+        chromeHighlight: "#e5e5e5",
+      });
+    });
+
+    it("typing a hex in the highlight picker sets chromeHighlight", async () => {
+      const value: ThemeConfig = { ...PRIMARY, chromeHighlight: "#e5e5e5" };
+      const { user, onChange } = setup(value);
+
+      const field = screen.getByTestId(
+        "theme-configurator-chrome-highlight-color-hex",
+      );
+      await user.clear(field);
+      await user.type(field, "#D4A62A");
+      await user.tab();
+
+      expect(onChange).toHaveBeenCalledWith({
+        ...value,
+        chromeHighlight: "#d4a62a",
+      });
+    });
+
+    it("shuffle keeps the header and rail", async () => {
+      const value: ThemeConfig = { ...PRIMARY, chromeHighlight: "#d4a62a" };
+      const { user, onChange } = setup(value);
+
+      await user.click(screen.getByTestId("theme-configurator-shuffle"));
+
+      const next = onChange.mock.calls[0][0] as ThemeConfig;
+      expect(next.chromeColor).toBe("primary");
+      expect(next.chromeHighlight).toBe("#d4a62a");
+    });
+  });
+
   it("labels every control", () => {
     render(
       <ThemeConfigurator value={DEFAULT_THEME_CONFIG} onChange={jest.fn()} />,
@@ -612,7 +710,12 @@ describe("ThemeConfigurator", () => {
     for (const name of ["Base colour", "Theme", "Chart colour", "Radius"]) {
       expect(screen.getByRole("combobox", { name })).toBeInTheDocument();
     }
-    for (const name of ["Menu colour", "Menu appearance", "Menu accent"]) {
+    for (const name of [
+      "Menu colour",
+      "Menu appearance",
+      "Menu accent",
+      "Header and rail",
+    ]) {
       expect(screen.getByRole("radiogroup", { name })).toBeInTheDocument();
     }
     for (const name of ["Shuffle", "Reset", "Copy CSS"]) {

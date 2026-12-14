@@ -390,6 +390,8 @@ describe("theme config", () => {
           menuColor: "default",
           menuAppearance: "solid",
           menuAccent: "subtle",
+          chromeColor: pick(["primary", "default", "x", undefined]),
+          chromeHighlight: pick(hexes),
           font: "default",
         };
         const once = parseThemeConfig(raw);
@@ -406,6 +408,49 @@ describe("theme config", () => {
         if (once.theme === "custom")
           expect(once.customColor).toMatch(/^#[0-9a-f]{6}$/);
       }
+    });
+  });
+
+  describe("header and rail colour", () => {
+    it("keeps chromeColor only as primary, and leaves the default out", () => {
+      expect(
+        parseThemeConfig({ ...DEFAULT_THEME_CONFIG, chromeColor: "primary" })
+          .chromeColor,
+      ).toBe("primary");
+      for (const chromeColor of ["default", "filled", 1, undefined]) {
+        const parsed = parseThemeConfig({ ...DEFAULT_THEME_CONFIG, chromeColor });
+        expect("chromeColor" in parsed).toBe(false);
+      }
+      expect(parseThemeConfig(DEFAULT_THEME_CONFIG)).toEqual(DEFAULT_THEME_CONFIG);
+    });
+
+    it("keeps a valid chromeHighlight, lower-case, only with a primary chrome", () => {
+      expect(
+        parseThemeConfig({
+          ...DEFAULT_THEME_CONFIG,
+          chromeColor: "primary",
+          chromeHighlight: "#D4A62A",
+        }),
+      ).toEqual({
+        ...DEFAULT_THEME_CONFIG,
+        chromeColor: "primary",
+        chromeHighlight: "#d4a62a",
+      });
+      expect(
+        "chromeHighlight" in
+          parseThemeConfig({
+            ...DEFAULT_THEME_CONFIG,
+            chromeHighlight: "#d4a62a",
+          }),
+      ).toBe(false);
+      expect(
+        "chromeHighlight" in
+          parseThemeConfig({
+            ...DEFAULT_THEME_CONFIG,
+            chromeColor: "primary",
+            chromeHighlight: "gold",
+          }),
+      ).toBe(false);
     });
   });
 

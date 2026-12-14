@@ -1,7 +1,7 @@
 # ThemeConfigurator
 
 `ThemeConfigurator` from `@ayasofyazilim-clomerce/ui/custom/theme-configurator` is the panel a tenant admin uses to
-pick the app's look: base colour (one of seven grays, or a custom colour), theme (the accent, or a custom colour), chart colour, radius, three menu options and a body font, plus Shuffle, Reset
+pick the app's look: base colour (one of seven grays, or a custom colour), theme (the accent, or a custom colour), chart colour, radius, three menu options, the app shell's header and rail and a body font, plus Shuffle, Reset
 and Copy CSS. The helpers it works with live in `@ayasofyazilim-clomerce/ui/lib/theme`.
 
 ## When to use
@@ -91,7 +91,7 @@ Translated texts go in through `labels` and `colorLabels`:
 | `labels`       | `Partial<ThemeConfiguratorLabels>`        | `DEFAULT_THEME_CONFIGURATOR_LABELS` | Each key on its own; the defaults are below.                                                                                                                                                |
 | `colorLabels`  | `Partial<Record<ThemeColorName, string>>` | the palette titles                  | Colour names in the base colour, theme and chart colour selects ("Zinc", "Blue" …).                                                                                                         |
 | `fonts`        | `readonly ThemeFontName[]`                | none                                | The fonts the app loaded (see Fonts). The Font select shows only when this is given and not empty.                                                                                          |
-| `testIdPrefix` | `string`                                  | `"theme-configurator"`              | Every control gets `data-testid="<prefix>-<part>"`: `base-color`, `custom-base-color-area`, `custom-base-color-hue` and `custom-base-color-hex` (while Base colour is Custom), `theme`, `custom-color-area`, `custom-color-hue`, `custom-color-hex` and `exact-color` (while Theme is Custom), `chart-color`, `radius`, `menu-color`, `menu-appearance`, `menu-accent`, `font`, `shuffle`, `reset`, `copy-css`. |
+| `testIdPrefix` | `string`                                  | `"theme-configurator"`              | Every control gets `data-testid="<prefix>-<part>"`: `base-color`, `custom-base-color-area`, `custom-base-color-hue` and `custom-base-color-hex` (while Base colour is Custom), `theme`, `custom-color-area`, `custom-color-hue`, `custom-color-hex` and `exact-color` (while Theme is Custom), `chart-color`, `radius`, `menu-color`, `menu-appearance`, `menu-accent`, `chrome-color`, `chrome-highlight` (while Header and rail is Primary), `chrome-highlight-color-area`, `chrome-highlight-color-hue` and `chrome-highlight-color-hex` (while Highlight is Custom), `font`, `shuffle`, `reset`, `copy-css`. |
 | `className`    | `string`                                  |                                     | Applied to the panel.                                                                                                                                                                       |
 
 ### Labels
@@ -116,6 +116,10 @@ Translated texts go in through `labels` and `colorLabels`:
 | `customColor`       | `Custom colour`   | `exactColor`      | `Use the exact colour everywhere` |
 | `customColorArea`   | `Saturation and brightness` | `exactColorHint` | `Dark mode and links may be hard to read.` |
 | `customColorHue`    | `Hue`             | `customBaseColor` | `Custom base colour` |
+| `chromeColor`       | `Header and rail` | `chromeHighlightDefault` | `Default` |
+| `chromeColorDefault` | `Default`        | `chromeHighlightCustom` | `Custom` |
+| `chromeColorPrimary` | `Primary`        | `chromeHighlightColor` | `Highlight colour` |
+| `chromeHighlight`   | `Highlight`       |                   |               |
 
 Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tooltip.
 
@@ -132,9 +136,11 @@ Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tool
   comboboxes built from Popover + Command (`COMBOBOX_SURFACE`: a popover that holds a Command list, such as `Combobox`,
   `AsyncSelect`, `MultiSelect`, `Selectable`, `CountrySelector` and the table filters). A plain popover (a date picker,
   an info popover) keeps the stylesheet's look.
+- **Header and rail**: Default (the stylesheet's colours), or Primary, which fills `AppShell`'s header and rail with
+  the primary colour and shows **Highlight** (Default, or Custom with a colour picker). See Header and rail colour.
 - **Font**: Default (the app's own font), then the `fonts` the app passes, grouped Sans, Mono and Serif, each name
   drawn in its own font. Font names are proper names and are not translated. See Fonts.
-- **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font, a custom base colour with its `customBaseColor`, and a custom theme with its `customColor` and `exactColor`), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
+- **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font, the header and rail with their highlight, a custom base colour with its `customBaseColor`, and a custom theme with its `customColor` and `exactColor`), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
   copies `themeConfigToCss(value)` to paste into an app's own `globals.css` (disabled for the default config, which
   needs no CSS).
 
@@ -212,6 +218,34 @@ With a custom base colour:
 The saved shape: `customBaseColor` exists only while `baseColor` is `"custom"` and must be a valid `#rrggbb` (`#rgb` is
 widened, upper case lowered). `parseThemeConfig` falls back to the default base colour when it is missing or invalid,
 and drops it under a named base colour. A config without it renders exactly as before.
+
+## Header and rail colour
+
+Header and rail = Primary fills `AppShell`'s header and rail with the theme's primary colour, for a product whose frame
+carries its brand. It sets `chromeColor: "primary"` in the config; the CSS then holds the filled chrome's tokens (see
+AppShell, Filled chrome). The colours come from the theme, so a new theme or custom colour moves them too:
+
+```ts
+{ ...DEFAULT_THEME_CONFIG, theme: "custom", customColor: "#0b2a5b", chromeColor: "primary", chromeHighlight: "#d4a62a" }
+```
+
+- **The fill** (`--chrome`) is the light primary, in both modes: the header keeps the brand colour in dark mode too.
+  Its text (`--chrome-foreground`) is near-white or near-black, whichever reads better.
+- **The rail** (`--chrome-rail`) is the fill 25% darker. A light fill, where darker would read worse, leaves the rail
+  on `--chrome`.
+- **The highlight** (the line under the header, the current entry): Default keeps the stylesheet's light gray. Custom
+  stores `chromeHighlight`, a `"#rrggbb"`; its text is the fill when that reaches 4.5:1 on it (navy on gold), else
+  near-white or near-black.
+- **The page area** (`--chrome-canvas`) is the base colour's `muted` in light mode, so cards stand out from it, and
+  the page itself in dark mode.
+
+The config does not switch the shell on its own: the app passes `chrome="filled"` to `AppShell` (or sets
+`data-app-shell-chrome="filled"` on an element around it) when `config.chromeColor === "primary"`. Filled chrome
+exists only in the rail layout; in the tree layout the tokens do nothing.
+
+The saved shape: `chromeColor` exists only as `"primary"` (`parseThemeConfig` drops anything else), and
+`chromeHighlight` only with it, as a valid hex (`#rgb` is widened, upper case lowered). A config without them renders
+exactly as before.
 
 ## Fonts
 

@@ -254,6 +254,10 @@ With many top-level modules the full sidebar takes too much of a laptop or table
 - **The attribute.** `chrome="filled"` sets `data-app-shell-chrome="filled"` on the shell's root. An element the app wraps the shell in can carry that attribute instead, with the same effect, when the code that renders `AppShell` is not the app's own. The app's header content can adapt to it with `in-data-[app-shell-chrome=filled]:…`, for example to swap a logo for its light version.
 - **Phones** keep the page's colours in the sheet, which opens in a portal outside the attribute. The header stays filled.
 - **The tree layout** has no filled chrome: there `chrome` does nothing.
+- **From a theme config.** `chromeColor: "primary"` in a `ThemeConfig` (ThemeConfigurator's Header and rail) makes
+  `themeConfigToCss` write these tokens from the theme's primary colour, with an optional `chromeHighlight`. The app
+  still turns the fill on: `chrome={config.chromeColor === "primary" ? "filled" : "default"}`. See
+  [ThemeConfigurator](./theme-configurator.md#header-and-rail-colour).
 
 ## Item actions
 

@@ -6,6 +6,7 @@ import {
   useMode as registerColorMode,
 } from "culori/fn";
 import {
+  chromeVars,
   contrastRatio,
   cssColorToHex,
   customBaseVars,
@@ -305,6 +306,56 @@ describe("theme-custom-color", () => {
     it("takes #rgb like #rrggbb and throws on anything else", () => {
       expect(customBaseVars("#ABC")).toEqual(customBaseVars("#aabbcc"));
       expect(() => customBaseVars("navy")).toThrow(/customBaseVars/);
+    });
+  });
+
+  describe("chromeVars", () => {
+    const NAVY = "#0b2a5b";
+    const GOLD = "#d4a62a";
+
+    it("fills with the colour, white-ish text, and a darker rail it reads on", () => {
+      const vars = chromeVars(NAVY);
+      expect(vars.chrome).toBe(NAVY);
+      expect(
+        contrastRatio(token(vars, "chrome-foreground"), NAVY),
+      ).toBeGreaterThanOrEqual(4.5);
+      const rail = toOklch(token(vars, "chrome-rail"))!;
+      const fill = toOklch(NAVY)!;
+      expect(rail.l).toBeCloseTo(fill.l * 0.75, 2);
+      expect(Math.abs((rail.h ?? 0) - (fill.h ?? 0))).toBeLessThan(3);
+      expect(
+        contrastRatio(token(vars, "chrome-foreground"), token(vars, "chrome-rail")),
+      ).toBeGreaterThan(contrastRatio(token(vars, "chrome-foreground"), NAVY));
+      expect("chrome-highlight" in vars).toBe(false);
+    });
+
+    it("leaves the rail out for a light fill, where dark text would read worse on it", () => {
+      const vars = chromeVars("#ffc300");
+      expect(
+        contrastRatio(token(vars, "chrome-foreground"), "#ffc300"),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect("chrome-rail" in vars).toBe(false);
+    });
+
+    it("writes the highlight's text in the fill when it reads, else near-white or near-black", () => {
+      const gold = chromeVars(NAVY, "#D4A62A");
+      expect(gold["chrome-highlight"]).toBe(GOLD);
+      expect(gold["chrome-highlight-foreground"]).toBe(NAVY);
+      expect(contrastRatio(NAVY, GOLD)).toBeGreaterThanOrEqual(4.5);
+
+      const dark = chromeVars(NAVY, "#123456");
+      expect(
+        contrastRatio(token(dark, "chrome-highlight-foreground"), "#123456"),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(dark["chrome-highlight-foreground"]).not.toBe(NAVY);
+    });
+
+    it("takes any CSS colour as the fill, ignores a bad highlight and throws on a bad fill", () => {
+      expect(chromeVars("oklch(0.205 0 0)").chrome).toBe(
+        cssColorToHex("oklch(0.205 0 0)"),
+      );
+      expect("chrome-highlight" in chromeVars(NAVY, "gold")).toBe(false);
+      expect(() => chromeVars("not a colour")).toThrow(/chromeVars/);
     });
   });
 });
