@@ -59,6 +59,14 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* AppShell's chrome="filled": the header and sidebar fill and its text, the
+     highlight (the header's bottom line, the current entry, badges) and the
+     page area behind the content. */
+  --chrome: oklch(0.205 0 0);
+  --chrome-foreground: oklch(0.985 0 0);
+  --chrome-highlight: oklch(0.922 0 0);
+  --chrome-highlight-foreground: oklch(0.205 0 0);
+  --chrome-canvas: oklch(0.97 0 0);
 }
 
 .dark {
@@ -101,6 +109,11 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  --chrome: oklch(0.205 0 0);
+  --chrome-foreground: oklch(0.985 0 0);
+  --chrome-highlight: oklch(0.922 0 0);
+  --chrome-highlight-foreground: oklch(0.205 0 0);
+  --chrome-canvas: oklch(0.145 0 0);
 }
 
 @theme inline {
@@ -149,6 +162,55 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-chrome: var(--chrome);
+  --color-chrome-foreground: var(--chrome-foreground);
+  --color-chrome-highlight: var(--chrome-highlight);
+  --color-chrome-highlight-foreground: var(--chrome-highlight-foreground);
+  --color-chrome-canvas: var(--chrome-canvas);
+}
+
+/*
+ * A surface in the chrome colours: AppShell's chrome="filled" header and
+ * sidebar. It points the tokens its contents read at the chrome, so text,
+ * icons, borders, inputs, hovers and focus rings read on the fill, and a
+ * primary or secondary element (the current entry, a count badge) takes the
+ * highlight. Menus and dialogs open in portals and keep the page's tokens.
+ */
+@utility chrome-surface {
+  background-color: var(--chrome);
+  color: var(--chrome-foreground);
+  --background: var(--chrome);
+  --foreground: var(--chrome-foreground);
+  --muted: color-mix(in oklab, var(--chrome-foreground) 12%, var(--chrome));
+  --muted-foreground: color-mix(in oklab, var(--chrome-foreground) 78%, var(--chrome));
+  --accent: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome));
+  --accent-foreground: var(--chrome-foreground);
+  --border: color-mix(in oklab, var(--chrome-foreground) 24%, var(--chrome));
+  --input: color-mix(in oklab, var(--chrome-foreground) 32%, var(--chrome));
+  --ring: var(--chrome-foreground);
+  --primary: var(--chrome-highlight);
+  --primary-foreground: var(--chrome-highlight-foreground);
+  --secondary: var(--chrome-highlight);
+  --secondary-foreground: var(--chrome-highlight-foreground);
+  --sidebar: var(--chrome);
+  --sidebar-foreground: var(--chrome-foreground);
+  --sidebar-primary: var(--chrome-highlight);
+  --sidebar-primary-foreground: var(--chrome-highlight-foreground);
+  --sidebar-accent: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome));
+  --sidebar-accent-foreground: var(--chrome-foreground);
+  --sidebar-border: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome));
+  --sidebar-ring: var(--chrome-foreground);
+}
+
+/*
+ * The rail's chrome surface: `chrome-surface` on `--chrome-rail` when the
+ * theme sets one (a darker rail under a lighter header, say), else on
+ * `--chrome`. Its hovers and active entry stay mixed from `--chrome`.
+ */
+@utility chrome-rail {
+  @apply chrome-surface;
+  background-color: var(--chrome-rail, var(--chrome));
+  --sidebar: var(--chrome-rail, var(--chrome));
 }
 
 @layer base {
