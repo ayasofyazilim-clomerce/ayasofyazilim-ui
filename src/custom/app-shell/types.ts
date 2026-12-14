@@ -115,6 +115,15 @@ export type AppShellLabels = {
   pressShortcut?: string;
   /** Shown when the pressed combo is reserved (`shortcuts`). */
   shortcutReserved?: string;
+  /** The rail's bottom button while the rail is expanded (`navLayout="rail"`). */
+  collapseRail?: string;
+  /** The rail's bottom button while the rail is collapsed (`navLayout="rail"`). */
+  expandRail?: string;
+  /**
+   * The page list's accessible name, its header button and its sheet's title
+   * (`navLayout="rail"`).
+   */
+  pages?: string;
 };
 
 export type AppShellProps = {
@@ -152,6 +161,31 @@ export type AppShellProps = {
    * `SidebarProvider` as `collapseBelow`. Off unless passed.
    */
   railBelow?: number;
+  /**
+   * How the nav is laid out.
+   *
+   * - `"tree"` (default): one sidebar holds the whole tree, its folders open
+   *   in place, and the header sits next to it.
+   * - `"rail"`: the header spans the full width (the toggle, a page-list
+   *   button where needed, `brand`, `headerStart`, the current entry's name,
+   *   the breadcrumb and `headerContent`; on the right `headerActions`, the
+   *   search button and `userMenu`). Under it, the sidebar is a rail of each
+   *   group's top-level items: icons and labels when expanded (13.5rem), icons
+   *   with a tooltip when collapsed (4.25rem), and a toggle at its bottom. An
+   *   entry opens its `href`, or the first page under it. Next to the rail, a
+   *   page list (13.125rem) shows the items under the current entry, the
+   *   top-level item that holds the active page. Home-like entries without
+   *   items get no page list. On phones one sheet holds the whole tree, as in
+   *   `"tree"`.
+   */
+  navLayout?: "tree" | "rail";
+  /**
+   * With `navLayout="rail"`: the Tailwind breakpoint from which the page list
+   * shows next to the rail. Below it, from 768px up, a header button opens it
+   * in a sheet over the page. A CSS breakpoint, so the server's HTML is right
+   * at every width. Default `"md"`: always next to the rail.
+   */
+  pageListFrom?: "md" | "lg" | "xl" | "2xl";
   isActive?: (href: string, pathname: string) => boolean;
   /**
    * When sidebar links prefetch their page. `"viewport"` (default) is Next's own
@@ -189,6 +223,12 @@ export type AppShellProps = {
   shortcuts?: AppShellShortcuts;
   labels?: AppShellLabels;
   className?: string;
-  classNames?: { sidebar?: string; header?: string; main?: string };
+  classNames?: {
+    sidebar?: string;
+    header?: string;
+    main?: string;
+    /** The page list's column (`navLayout="rail"`). */
+    pageList?: string;
+  };
   children: React.ReactNode;
 };
