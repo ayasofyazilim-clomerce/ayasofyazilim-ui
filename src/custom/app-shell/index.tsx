@@ -1677,6 +1677,22 @@ function RailSidebarBody({
   );
 }
 
+/*
+ * The rail layout's filled chrome, under an element with
+ * data-app-shell-chrome="filled": the shell's root when `chrome="filled"`,
+ * or an element the app wraps the shell in. The header and the rail take the
+ * chrome colours, a highlight line runs under the header, and the pages sit
+ * on the canvas colour. A phone's rail is a sheet in a portal, outside that
+ * element, so it keeps the page's colours. The tree layout has none.
+ */
+const FILLED = {
+  surface: "in-data-[app-shell-chrome=filled]:chrome-surface",
+  rail: "in-data-[app-shell-chrome=filled]:chrome-rail",
+  // The header's own bottom border, so it stays 4rem tall (border-box).
+  line: "in-data-[app-shell-chrome=filled]:border-b-2 in-data-[app-shell-chrome=filled]:border-b-chrome-highlight",
+  canvas: "in-data-[app-shell-chrome=filled]:bg-chrome-canvas",
+} as const;
+
 /**
  * The application frame: a sidebar of grouped links that collapses to an
  * icon rail (an off-canvas sheet on mobile), a header with the breadcrumb and
@@ -1698,6 +1714,7 @@ export function AppShell({
   railBelow,
   navLayout = "tree",
   pageListFrom = "md",
+  chrome = "default",
   isActive,
   onNavigate,
   openFolders,
@@ -1711,6 +1728,7 @@ export function AppShell({
   children,
 }: AppShellProps): React.JSX.Element {
   const text = resolveLabels(labels);
+  const chromeAttribute = chrome === "filled" ? "filled" : undefined;
   const hasBreadcrumbs = breadcrumbs !== undefined && breadcrumbs.length > 0;
   const [commandOpen, setCommandOpen] = React.useState(false);
   const groups = React.useMemo(() => pruneNav(nav), [nav]);
@@ -1867,11 +1885,14 @@ export function AppShell({
         className={cn("flex-col", className)}
         style={RAIL_WIDTHS}
         data-app-shell-layout="rail"
+        data-app-shell-chrome={chromeAttribute}
       >
         <header
           data-slot="app-shell-header"
           className={cn(
             "bg-background sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b px-4",
+            FILLED.surface,
+            FILLED.line,
             classNames?.header
           )}
         >
@@ -1945,7 +1966,11 @@ export function AppShell({
             collapsible="icon"
             mobileTitle={text.mobileTitle}
             mobileDescription={text.navigation}
-            className={cn("top-16 h-[calc(100svh-4rem)]", classNames?.sidebar)}
+            className={cn(
+              "top-16 h-[calc(100svh-4rem)]",
+              FILLED.rail,
+              classNames?.sidebar
+            )}
           >
             <RailSidebarBody
               brand={brand}
@@ -1978,7 +2003,9 @@ export function AppShell({
               </div>
             </div>
           ) : null}
-          <SidebarInset className={cn("min-w-0", classNames?.main)}>
+          <SidebarInset
+            className={cn("min-w-0", FILLED.canvas, classNames?.main)}
+          >
             {children}
           </SidebarInset>
         </div>

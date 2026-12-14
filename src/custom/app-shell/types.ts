@@ -180,6 +180,21 @@ export type AppShellProps = {
    */
   navLayout?: "tree" | "rail";
   /**
+   * The rail layout only. `"filled"` paints the header and the rail in the
+   * theme's `--chrome` colours, with a `--chrome-highlight`
+   * line under the header, and puts the pages on `--chrome-canvas`. Their
+   * contents read the chrome through the `chrome-surface` utility
+   * (globals.css): a primary or secondary element there, such as the current
+   * entry's chip or a count badge, takes the highlight. The page list and the
+   * phone sheet keep the page's colours.
+   *
+   * It sets `data-app-shell-chrome="filled"` on the shell's root. An element
+   * the app wraps the shell in can carry that attribute instead, with the
+   * same effect; the app's own header content can read it too
+   * (`in-data-[app-shell-chrome=filled]:…`). Default `"default"`: as before.
+   */
+  chrome?: "default" | "filled";
+  /**
    * With `navLayout="rail"`: the Tailwind breakpoint from which the page list
    * shows next to the rail. Below it, from 768px up, a header button opens it
    * in a sheet over the page. A CSS breakpoint, so the server's HTML is right

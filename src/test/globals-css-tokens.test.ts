@@ -81,3 +81,52 @@ describe("globals.css status, link and radius tokens", () => {
     expect(rootBlock()).toContain("--radius: 0.625rem;");
   });
 });
+
+describe("globals.css chrome tokens", () => {
+  const rootBlock = () => block(/^:root\s*\{([\s\S]*?)^\}/m);
+  const darkBlock = () => block(/^\.dark\s*\{([\s\S]*?)^\}/m);
+  const themeBlock = () => block(/^@theme inline\s*\{([\s\S]*?)^\}/m);
+  const surface = () => block(/^@utility chrome-surface\s*\{([\s\S]*?)^\}/m);
+  const names = [
+    "chrome",
+    "chrome-foreground",
+    "chrome-highlight",
+    "chrome-highlight-foreground",
+    "chrome-canvas",
+  ];
+
+  it("defines the chrome tokens in :root and .dark and maps them to colours", () => {
+    for (const name of names) {
+      expect(rootBlock()).toContain(`--${name}:`);
+      expect(darkBlock()).toContain(`--${name}:`);
+      expect(themeBlock()).toContain(`--color-${name}: var(--${name});`);
+    }
+  });
+
+  it("points a chrome surface's tokens at the chrome, and primary at the highlight", () => {
+    expect(surface()).toContain("background-color: var(--chrome);");
+    expect(surface()).toContain("--background: var(--chrome);");
+    expect(surface()).toContain("--foreground: var(--chrome-foreground);");
+    expect(surface()).toContain("--ring: var(--chrome-foreground);");
+    expect(surface()).toContain("--primary: var(--chrome-highlight);");
+    expect(surface()).toContain("--secondary: var(--chrome-highlight);");
+    expect(surface()).toContain("--sidebar: var(--chrome);");
+    for (const token of [
+      "--muted-foreground",
+      "--accent",
+      "--border",
+      "--input",
+      "--sidebar-accent",
+      "--sidebar-border",
+    ]) {
+      expect(surface()).toMatch(new RegExp(`${token}: color-mix\\(`));
+    }
+  });
+
+  it("fills the rail from --chrome-rail, falling back to --chrome", () => {
+    const rail = block(/^@utility chrome-rail\s*\{([\s\S]*?)^\}/m);
+    expect(rail).toContain("@apply chrome-surface;");
+    expect(rail).toContain("background-color: var(--chrome-rail, var(--chrome));");
+    expect(rail).toContain("--sidebar: var(--chrome-rail, var(--chrome));");
+  });
+});
