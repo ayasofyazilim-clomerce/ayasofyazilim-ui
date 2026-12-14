@@ -1,6 +1,7 @@
 import React from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import {
   StatusBoard,
   StatusBoardCard,
@@ -56,9 +57,7 @@ describe("StatusBoard", () => {
     expect(within(todo).getByText("12")).toHaveAttribute("aria-hidden", "true");
     expect(within(todo).getByText("12 items")).toHaveClass("sr-only");
     expect(
-      within(screen.getByRole("region", { name: "Done" })).getByText(
-        "0 items",
-      ),
+      within(screen.getByRole("region", { name: "Done" })).getByText("0 items"),
     ).toBeInTheDocument();
   });
 
@@ -68,13 +67,22 @@ describe("StatusBoard", () => {
         title="Açık"
         count={1}
         headingLevel={2}
-        countLabel={(count) => `${count} kayıt`}
+        countLabel="1 kayıt"
       />,
     );
     expect(
       screen.getByRole("heading", { level: 2, name: /Açık/ }),
     ).toBeInTheDocument();
     expect(screen.getByText("1 kayıt")).toBeInTheDocument();
+  });
+
+  it("takes the count's text as a string, so a server page can pass it", () => {
+    // A function prop can't cross from a server component to this client
+    // component, so the text comes in whole.
+    const html = renderToString(
+      <StatusBoardColumn title="To do" count={2} countLabel="2 open tasks" />,
+    );
+    expect(html).toContain("2 open tasks");
   });
 
   it("leaves the count out when there is none", () => {
@@ -174,7 +182,9 @@ describe("StatusBoardMore", () => {
     const button = screen.getByRole("button", { name: /Show more/ });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("status", { name: "Yükleniyor" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: "Yükleniyor" }),
+    ).toBeInTheDocument();
   });
 });
 

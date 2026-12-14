@@ -21,12 +21,7 @@ import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
 /** The colour of a column's dot, from the theme's tokens. */
 export type StatusBoardTone =
-  | "default"
-  | "info"
-  | "success"
-  | "warning"
-  | "destructive"
-  | "muted";
+  "default" | "info" | "success" | "warning" | "destructive" | "muted";
 
 const TONE_CLASSES: Record<StatusBoardTone, string> = {
   default: "bg-primary",
@@ -65,8 +60,10 @@ function StatusBoard({ className, ...props }: React.ComponentProps<"div">) {
 
 type HeadingLevel = 2 | 3 | 4 | 5 | 6;
 
-interface StatusBoardColumnProps
-  extends Omit<React.ComponentProps<"section">, "title"> {
+interface StatusBoardColumnProps extends Omit<
+  React.ComponentProps<"section">,
+  "title"
+> {
   /** The status the column holds. It names the column for screen readers too. */
   title: React.ReactNode;
   /** How many records have this status, all pages included. */
@@ -75,8 +72,11 @@ interface StatusBoardColumnProps
   tone?: StatusBoardTone;
   /** The title's heading level. Defaults to 3. */
   headingLevel?: HeadingLevel;
-  /** The count's text for screen readers. Defaults to "1 item" / "N items". */
-  countLabel?: (count: number) => string;
+  /**
+   * The count as screen readers read it, such as "12 open tasks". Defaults
+   * to "1 item" / "N items". A string, so a server page can pass it.
+   */
+  countLabel?: string;
 }
 
 const defaultCountLabel = (count: number) =>
@@ -88,18 +88,21 @@ function ColumnHeader({
   count,
   tone,
   headingLevel = 3,
-  countLabel = defaultCountLabel,
+  countLabel,
 }: {
   titleId: string;
   title: React.ReactNode;
   count?: number;
   tone?: StatusBoardTone;
   headingLevel?: HeadingLevel;
-  countLabel?: (count: number) => string;
+  countLabel?: string;
 }) {
   const Heading = `h${headingLevel}` as const;
   return (
-    <div data-slot="status-board-column-header" className="flex items-center gap-2 px-1">
+    <div
+      data-slot="status-board-column-header"
+      className="flex items-center gap-2 px-1"
+    >
       {tone ? (
         <span
           data-slot="status-board-column-tone"
@@ -121,7 +124,9 @@ function ColumnHeader({
           className="ms-auto rounded-full bg-background px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground"
         >
           <span aria-hidden="true">{count}</span>
-          <span className="sr-only">{countLabel(count)}</span>
+          <span className="sr-only">
+            {countLabel ?? defaultCountLabel(count)}
+          </span>
         </span>
       )}
     </div>
@@ -254,8 +259,10 @@ function StatusBoardEmpty({
 
 // StatusBoardMore
 
-interface StatusBoardMoreProps
-  extends Omit<React.ComponentProps<"button">, "children"> {
+interface StatusBoardMoreProps extends Omit<
+  React.ComponentProps<"button">,
+  "children"
+> {
   /** Loads the next cards by a link, such as the same page with a larger page size. */
   href?: string;
   /** While the next cards load: the button is disabled and shows a spinner. */
@@ -309,8 +316,10 @@ function StatusBoardMore({
 
 // StatusBoardColumnLoading
 
-interface StatusBoardColumnLoadingProps
-  extends Omit<StatusBoardColumnProps, "count" | "countLabel" | "children"> {
+interface StatusBoardColumnLoadingProps extends Omit<
+  StatusBoardColumnProps,
+  "count" | "countLabel" | "children"
+> {
   /** How many placeholder cards to show. Defaults to 3. */
   cards?: number;
   /** The column's busy state for screen readers. Defaults to "Loading". */
