@@ -101,6 +101,7 @@
     "culori": "4.0.2",
     "date-fns": "^4.1.0",
     "docx-preview": "0.4.1",
+    "dompurify": "^3.5.1",
     "embla-carousel-react": "^8.6.0",
     "input-otp": "^1.4.2",
     "json-edit-react": "^1.29.0",
@@ -792,6 +793,10 @@
         "types": "./dist/custom/filter-component/fields/multi-select.d.ts",
         "default": "./dist/custom/filter-component/fields/multi-select.js"
       },
+      "./custom/html-content": {
+        "types": "./dist/custom/html-content.d.ts",
+        "default": "./dist/custom/html-content.js"
+      },
       "./custom/icons": {
         "types": "./dist/custom/icons/index.d.ts",
         "default": "./dist/custom/icons/index.js"
@@ -1107,6 +1112,10 @@
       "./custom/responsive-sheet": {
         "types": "./dist/custom/responsive-sheet.d.ts",
         "default": "./dist/custom/responsive-sheet.js"
+      },
+      "./custom/rich-text-editor": {
+        "types": "./dist/custom/rich-text-editor.d.ts",
+        "default": "./dist/custom/rich-text-editor.js"
       },
       "./custom/schema-form": {
         "types": "./dist/custom/schema-form/index.d.ts",
@@ -1638,6 +1647,7 @@
     "./custom/filter-component/fields/async-select": "./src/custom/filter-component/fields/async-select.tsx",
     "./custom/filter-component/fields/date": "./src/custom/filter-component/fields/date.tsx",
     "./custom/filter-component/fields/multi-select": "./src/custom/filter-component/fields/multi-select.tsx",
+    "./custom/html-content": "./src/custom/html-content.tsx",
     "./custom/icons": "./src/custom/icons/index.tsx",
     "./custom/icons/ai-providers": "./src/custom/icons/ai-providers.tsx",
     "./custom/icons/android": "./src/custom/icons/android.tsx",
@@ -1717,6 +1727,7 @@
     "./custom/password-input": "./src/custom/password-input.tsx",
     "./custom/phone-input": "./src/custom/phone-input.tsx",
     "./custom/responsive-sheet": "./src/custom/responsive-sheet.tsx",
+    "./custom/rich-text-editor": "./src/custom/rich-text-editor.tsx",
     "./custom/schema-form": "./src/custom/schema-form/index.tsx",
     "./custom/schema-form/core": "./src/custom/schema-form/core/index.ts",
     "./custom/schema-form/core/use-schema-form": "./src/custom/schema-form/core/use-schema-form.ts",
