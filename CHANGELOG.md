@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.0 (2026-12-14)
+
+### Added
+
+- `AppShell`: `navLayout="rail"`, a module rail and a page list under a full-width header. The rail lists the nav's top-level entries, links each to its first page and shows each entry's badge, actions (while expanded) and shortcut. It collapses to icons from a toggle at its bottom, saved as before, and keeps `railBelow`. The page list shows the current entry's pages with the tree's folders, badges, actions, filter and shortcuts. Below `pageListFrom` (`"md"` by default), a header button opens it in a sheet. Phones get one sheet with the whole tree. New `labels`: `collapseRail`, `expandRail`, `pages`. New `classNames.pageList`. New `firstHref` and `currentEntry` in `custom/app-shell/nav-tree`. See [Rail layout](docs/components/app-shell.md#rail-layout). (#1233)
+- `MonthCalendar` (`custom/month-calendar`): a month grid with dated items in the day cells, as chips with a tone and an optional link. A crowded day shows "+N more", which opens the day's full list, and a narrow calendar shows counts. Texts are props, a date-fns locale names the months and weekdays, and a `yyyy-MM-dd` date lands on its day in every time zone. See [MonthCalendar](docs/components/month-calendar.md). (#1232)
+
+### Changed
+
+- `AppShellLabels` has three new keys: `collapseRail`, `expandRail` and `pages`. Code that builds a `Required<AppShellLabels>` must add them. (#1233)
+
+### Fixed
+
+- `TabLayout`: a horizontal tab row wider than its container now scrolls, starting from the first tab, instead of being clipped. The list is capped at its container and starts at the left. The exported `defaultClassNames.horizontal.tabList` constant matches. (#1231)
+
 ## 0.7.3 (2026-12-11)
 
 ### Added
