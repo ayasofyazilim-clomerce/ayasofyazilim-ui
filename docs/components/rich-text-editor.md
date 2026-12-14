@@ -6,9 +6,9 @@ strikethrough, bulleted and numbered lists, quotes and links, with undo and redo
 ```tsx
 import { RichTextEditor } from "@ayasofyazilim-clomerce/ui/custom/rich-text-editor";
 
-<label htmlFor="content">Text</label>
+<span id="content-label">Text</span>
 <RichTextEditor
-  id="content"
+  aria-labelledby="content-label"
   name="content"
   defaultValue={section.content}
   labels={{ bold: t("Bold"), italic: t("Italic") }}
@@ -43,7 +43,7 @@ render show `fallback`, a skeleton by default.
 | `defaultValue` | `string` | `""` | the HTML to start with |
 | `value`, `onChange` | `string`, `(html) => void` | | the HTML, when you keep the value; `onChange` gets `""` when there is no text |
 | `name` | `string` | | puts the HTML in a hidden input of this name |
-| `disabled` | `boolean` | `false` | shows the text without letting anyone change it |
+| `disabled` | `boolean` | `false` | shows the text without letting anyone change it; like a disabled input, it is not posted with the form |
 | `id`, `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-invalid` | | | go to the editable area |
 | `labels` | `Partial<RichTextEditorLabels>` | English | the toolbar's texts |
 | `fallback` | `ReactNode` | a skeleton | shown before the editor exists |
@@ -57,8 +57,9 @@ name), `bold`, `italic`, `underline`, `strike`, `heading2`, `heading3`, `bulletL
 
 ## Accessibility
 
-- The editable area is a multi-line `textbox`: name it with a `<label htmlFor={id}>`, `aria-labelledby` or
-  `aria-label`.
+- The editable area is a multi-line `textbox`: name it with `aria-labelledby` or `aria-label`. A
+  `<label htmlFor>` doesn't name it, because it is not a form field.
 - The toolbar is a named `toolbar`: Tab reaches it once, and the arrow keys move between its buttons. Toggles say
-  whether they are on with `aria-pressed`.
+  whether they are on with `aria-pressed`. Link opens a small dialog for the address, and needs selected text or
+  the cursor in a link.
 - TipTap's keyboard shortcuts work: Ctrl or Cmd with B, I, U, Z, and Shift+Z.

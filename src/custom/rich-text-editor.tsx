@@ -123,7 +123,11 @@ export interface RichTextEditorProps {
   name?: string;
   /** Shows the text without letting anyone change it. */
   disabled?: boolean;
-  /** The editable area's id, for a `<label htmlFor>`. */
+  /**
+   * The editable area's id, for `aria-controls` or a link to it. A
+   * `<label htmlFor>` can't name it (it isn't a form field): name it with
+   * `aria-labelledby` or `aria-label`.
+   */
   id?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
@@ -298,7 +302,8 @@ function ToolbarToggle({
       type="button"
       aria-label={label}
       title={label}
-      aria-pressed={pressed}
+      // A button that opens a dialog says so instead of being a toggle.
+      aria-pressed={expanded === undefined ? pressed : undefined}
       aria-haspopup={expanded === undefined ? undefined : "dialog"}
       aria-expanded={expanded}
       data-state={pressed ? "on" : "off"}
@@ -358,6 +363,7 @@ function RichTextToolbar({
       orderedList: current.isActive("orderedList"),
       quote: current.isActive("blockquote"),
       link: current.isActive("link"),
+      empty: current.state.selection.empty,
       canUndo: current.can().undo(),
       canRedo: current.can().redo(),
     }),
@@ -450,7 +456,9 @@ function RichTextToolbar({
           <ToolbarToggle
             label={labels.link}
             pressed={state.link}
-            disabled={disabled}
+            // Without a selection or a link under the cursor there is
+            // nothing to link.
+            disabled={disabled || (state.empty && !state.link)}
             expanded={linkOpen}
             onClick={() => setLinkOpen(true)}
           >

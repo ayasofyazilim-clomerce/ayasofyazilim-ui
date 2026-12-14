@@ -150,6 +150,8 @@ describe("RichTextEditor", () => {
     await selectAll();
     const link = screen.getByRole("button", { name: "Link" });
     expect(link).toHaveAttribute("aria-expanded", "false");
+    expect(link).toHaveAttribute("aria-haspopup", "dialog");
+    expect(link).not.toHaveAttribute("aria-pressed");
     await userEvent.click(link);
     expect(link).toHaveAttribute("aria-expanded", "true");
     await userEvent.type(
@@ -245,6 +247,39 @@ describe("RichTextEditor", () => {
     );
     expect(input?.value).toBe(editor.getHTML());
     expect(input?.value).not.toContain("<img");
+  });
+
+  it("is named by aria-labelledby", async () => {
+    render(
+      <>
+        <span id="content-label">Section text</span>
+        <RichTextEditor aria-labelledby="content-label" />
+      </>,
+    );
+    expect(
+      await screen.findByRole("textbox", { name: "Section text" }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers Link only with selected text or in a link", async () => {
+    render(
+      <RichTextEditor
+        aria-label="Text"
+        defaultValue='<p>Plain <a href="https://example.com">linked</a></p>'
+      />,
+    );
+    const { editor } = await editorOf();
+    const link = screen.getByRole("button", { name: "Link" });
+    act(() => {
+      editor.commands.setTextSelection(2);
+    });
+    await waitFor(() => expect(link).toBeDisabled());
+    act(() => {
+      editor.commands.setTextSelection(9);
+    });
+    await waitFor(() => expect(link).toBeEnabled());
+    await selectAll();
+    await waitFor(() => expect(link).toBeEnabled());
   });
 
   it("passes id, description and invalid state to the editable area", async () => {
