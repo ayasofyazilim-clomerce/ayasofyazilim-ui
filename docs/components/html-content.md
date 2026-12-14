@@ -51,6 +51,9 @@ Other props (`className`, `aria-label`, `role` …) go to the `div`. The element
   is no DOM.
 - `htmlContentClassName`: the prose styles, so a rich text editor can give its content the same look.
 
+Both come from a client module (`"use client"`), so use them in client components. A server component that
+imports them gets client references, not the function and the string.
+
 DOMPurify runs on an instance of its own: settings or hooks your app gives its own DOMPurify are not changed.
 
 ## Texts
