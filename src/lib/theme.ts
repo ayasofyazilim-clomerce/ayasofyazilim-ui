@@ -1,8 +1,8 @@
 /**
  * The theme configuration a tenant admin picks (base colour or a custom base colour, theme or a custom primary colour,
- * chart colour, radius, menu
- * style, body font), its option lists, a forgiving parser, a shuffle and the CSS it turns into, and applying and storing it. No React, and DOM access
- * only inside `applyThemeCss` (guarded), so it is safe to import on the server.
+ * chart colour, radius, menu style, body font), its option lists, a forgiving parser, a shuffle and the CSS it turns
+ * into, and applying and storing it. No React, and DOM access only inside `applyThemeCss` (guarded), so it is safe to
+ * import on the server.
  */
 
 import {
