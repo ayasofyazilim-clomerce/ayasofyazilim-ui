@@ -10,9 +10,12 @@ import { AppShell, type AppShellNavGroup } from "../custom/app-shell";
  * diff here means a flat nav renders differently: the change has to go, not
  * the snapshot.
  *
- * One approved change since: the primitive's `SidebarContent` lets the icon
- * rail scroll (`overflow-x-hidden` and a hidden scrollbar instead of
- * `overflow-hidden`), for every sidebar, flat navs included.
+ * Two approved changes since:
+ * - The primitive's `SidebarContent` lets the icon rail scroll
+ *   (`overflow-x-hidden` and a hidden scrollbar instead of `overflow-hidden`),
+ *   for every sidebar, flat navs included.
+ * - A crumb before the page cuts its own text (`block truncate`), so a
+ *   squeezed header no longer runs one crumb over the next.
  *
  * Two normalisations keep the strings exact but stable:
  * - React's `useId` values (`_r_3_`) count up across every render in the file,
@@ -180,7 +183,7 @@ describe("AppShell: markup without the opt-in nav features", () => {
 <nav aria-label="Breadcrumb" data-slot="breadcrumb" class="min-w-0">
 <ol data-slot="breadcrumb-list" class="text-muted-foreground flex items-center gap-1.5 text-sm wrap-break-word sm:gap-2.5 flex-nowrap">
 <li data-slot="breadcrumb-item" class="items-center gap-1.5 min-w-0 hidden sm:inline-flex">
-<span>Workspace</span>
+<span class="block truncate">Workspace</span>
 </li>
 <li data-slot="breadcrumb-separator" role="presentation" aria-hidden="true" class="[&amp;>svg]:size-3.5 hidden sm:block">
 <svg data-lucide="ChevronRight" data-testid="lucide-chevron-right">

@@ -9,6 +9,10 @@ import { AppShell, type AppShellNavGroup } from "../custom/app-shell";
  * layout existed, so a diff here means the default layout renders
  * differently: the change has to go, not the snapshot.
  *
+ * One approved change since: a crumb before the page cuts its own text
+ * (`block truncate`) in the tree too, as it already did in the rail, so a
+ * squeezed header no longer runs one crumb over the next.
+ *
  * React's `useId` values become `_r_ID_`, and a newline goes between
  * adjacent tags (see `app-shell-unchanged-markup.test.tsx`).
  */
@@ -189,7 +193,7 @@ describe("AppShell: the default tree layout", () => {
 <nav aria-label="Breadcrumb" data-slot="breadcrumb" class="min-w-0">
 <ol data-slot="breadcrumb-list" class="text-muted-foreground flex items-center gap-1.5 text-sm wrap-break-word sm:gap-2.5 flex-nowrap">
 <li data-slot="breadcrumb-item" class="items-center gap-1.5 min-w-0 hidden sm:inline-flex">
-<span>Reports</span>
+<span class="block truncate">Reports</span>
 </li>
 <li data-slot="breadcrumb-separator" role="presentation" aria-hidden="true" class="[&amp;>svg]:size-3.5 hidden sm:block">
 <svg data-lucide="ChevronRight" data-testid="lucide-chevron-right">
@@ -317,7 +321,7 @@ describe("AppShell: the default tree layout", () => {
 <nav aria-label="Breadcrumb" data-slot="breadcrumb" class="min-w-0">
 <ol data-slot="breadcrumb-list" class="text-muted-foreground flex items-center gap-1.5 text-sm wrap-break-word sm:gap-2.5 flex-nowrap">
 <li data-slot="breadcrumb-item" class="items-center gap-1.5 min-w-0 hidden sm:inline-flex">
-<span>Reports</span>
+<span class="block truncate">Reports</span>
 </li>
 <li data-slot="breadcrumb-separator" role="presentation" aria-hidden="true" class="[&amp;>svg]:size-3.5 hidden sm:block">
 <svg data-lucide="ChevronRight" data-testid="lucide-chevron-right">
