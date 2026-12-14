@@ -10,6 +10,7 @@ export type {
   FilterType,
   GenericObjectType,
   SchemaFormCoreProps,
+  SchemaFormErrorMessages,
   UiSchema,
 } from "@ayasofyazilim-clomerce/schema-form-core";
 export type {

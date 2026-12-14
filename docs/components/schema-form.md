@@ -42,7 +42,7 @@ No `validator` is needed: SchemaForm uses RJSF's ajv8 validator unless you pass 
 | `validator` | required | optional, RJSF's ajv8 validator |
 | `showErrorList` | `"top"` | `false`: errors show under each field |
 | `noHtml5Validate` | `false` | `true` |
-| `transformErrors` | yours only | first drops `format`, `minLength` and `pattern` errors on empty values (an empty optional email is not "invalid"), then calls yours with `(errors, uiSchema)` |
+| `transformErrors` | yours only | first drops `format`, `minLength` and `pattern` errors on empty values (an empty optional email is not "invalid") and the errors of `dependencies` branches the value did not take, puts in the `errorMessages` texts, then calls yours with `(errors, uiSchema)` |
 | `experimental_defaultFormStateBehavior.requiredBooleanDefault` | `"populateFalse"` (a required boolean starts as `false`) | `"skip"` (left unset, so `required` means "must be answered"); pass `"populateFalse"` for RJSF's behaviour |
 | `formData` | re-read whenever any prop changes | a seed: the user's edits survive unrelated prop changes (such as `disabled` flipping during a save); the form resets only when `formData` changes by value |
 | `widgets`, `templates` | registry for this form | merged over SchemaForm's own, per form; your templates win |
@@ -56,6 +56,33 @@ No `validator` is needed: SchemaForm uses RJSF's ajv8 validator unless you pass 
 | `stripSchemaKeys` | none | Keys removed from the schema at any depth before rendering and validation. `LEGACY_STRIP_SCHEMA_KEYS` (`extraProperties`, `additionalProperties`) restores the behaviour before 0.5.0 |
 | `fieldDependencies` | none | `{ [field]: { HIDES?: Rule[], REQUIRES?: Rule[] } }` with `Rule = { when(value), targets, fieldCondition? }`: hide or require other fields from one field's value. Hidden fields are removed from the submitted data. A field in a nested object (a form section) is a dotted path, `"validity.kind"`, and so are its targets, `["validity.months"]`: they must be in the same object, because JSON Schema `dependencies` act on one object; a target elsewhere is ignored with a console warning |
 | `runtimeDependencyConfig` | none | `{ [objectPath]: { triggerFields, requiredFields, minFilledCount = 2, errorMessage = "Required", emptyChecks?, removeFromSubmit? } }`: a nested object stays optional until `minFilledCount` trigger fields are filled, then all `requiredFields` are required. Follows the live value. With `removeFromSubmit`, an untriggered object is dropped from the submitted data |
+| `errorMessages` | none (the validator's English) | Texts for the validation messages by keyword, for example `{ required: "Bu alan zorunlu", minimum: "En az {limit}" }`. `{param}` takes the error's params as the validator returns them (`{limit}`, `{missingProperty}`, `{format}`, `{pattern}`), `{title}` the field's title; a function gets the error. Keywords not listed keep the validator's text. See [Validation messages](#validation-messages) |
+
+## Validation messages
+
+Errors show under their field, in the validator's English unless `errorMessages` gives a text for the keyword:
+
+```tsx
+<SchemaForm
+  schema={schema}
+  errorMessages={{
+    required: t.Required,
+    minimum: t.AtLeast, // "At least {limit}"
+    pattern: (error) => t.Pattern.replace("{field}", error.title ?? ""),
+  }}
+/>
+```
+
+A `fieldDependencies` rule, or any `dependencies` `oneOf` in the schema, is checked branch by branch. SchemaForm reports
+only the branch the controlling field's value takes: a REQUIRES rule that is not met shows the missing field's
+`required` error, not "must be equal to one of the allowed values" under the controlling field or "must match exactly
+one schema in oneOf" on the form. A branch whose condition on the field is not an `enum` or a `const` keeps its errors,
+and a value that matches more than one branch keeps the `oneOf` error. When dropping would leave none of a `oneOf`'s
+errors, all of them stay: the form never submits data the validator rejected.
+
+[ajv-i18n](https://ajv.js.org/packages/ajv-i18n) can translate the validator's messages through
+`customizeValidator(options, localizer)` from `@rjsf/validator-ajv8`, passed as `validator`, for the languages it
+ships. `errorMessages` works for any language and needs no extra package.
 
 ## Widgets
 

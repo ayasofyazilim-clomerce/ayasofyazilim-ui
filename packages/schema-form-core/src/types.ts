@@ -7,6 +7,7 @@ import type {
   DependencyConfig,
   RuntimeDependencyConfig,
 } from "./schema-dependency";
+import type { SchemaFormErrorMessages } from "./validation-messages";
 
 export type GenericObjectType = _GenericObjectType;
 
@@ -34,6 +35,13 @@ export type SchemaFormCoreProps<T = unknown> = Omit<
    * the pre-0.5.0 behaviour (`extraProperties`, `additionalProperties`).
    */
   stripSchemaKeys?: readonly string[];
+  /**
+   * Texts for the validation messages, by keyword (`required`, `minimum`,
+   * `pattern` …), in place of the validator's English. `{limit}`-style
+   * placeholders take the error's params, `{title}` the field's title; a
+   * function gets the error. Applied before `transformErrors`.
+   */
+  errorMessages?: SchemaFormErrorMessages;
 };
 
 export type CreateFieldConfigWithResourceProps = {
