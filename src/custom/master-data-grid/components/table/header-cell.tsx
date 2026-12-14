@@ -58,9 +58,11 @@ export function HeaderCell<TData>({
     <div className="flex items-center size-full relative">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
+          {/* px-2 puts the label where a cell's text starts (the cell's p-2);
+              has-[>svg]:px-2 overrides the button's own 12 px beside an icon. */}
           <Button
             variant="ghost"
-            className="data-[state=open]:bg-accent w-full rounded-none h-full"
+            className="data-[state=open]:bg-accent w-full rounded-none h-full px-2 has-[>svg]:px-2"
           >
             <span className="font-semibold mr-auto truncate">{label}</span>
             {isSorted === "asc" ? (
