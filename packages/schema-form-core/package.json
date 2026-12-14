@@ -1,6 +1,6 @@
 {
   "name": "@ayasofyazilim-clomerce/schema-form-core",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "SchemaForm behaviour on top of react-jsonschema-form, shared by the web and React Native SchemaForm: no DOM, no React Native, no styling.",
   "license": "MIT",
   "type": "module",

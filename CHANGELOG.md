@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.1 (2026-12-14)
+
+Depends on `@ayasofyazilim-clomerce/schema-form-core` 0.2.0.
+
+### Added
+
+- `SchemaForm`: `errorMessages`, texts for the validation messages by keyword (`required`, `minimum` …), with `{limit}`-style placeholders, so an app can show them in its own language. (#1238)
+- `SchemaForm`: `createSchemaSections` (from `custom/schema-form`) puts a flat API schema's fields in titled sections and moves the data between the flat and sectioned shapes. See the Sections part of the SchemaForm docs. (#1240)
+
+### Fixed
+
+- `SchemaForm`: `fieldDependencies` works for a field inside a nested object (a form section), with dotted keys and targets in the same object. A target in another object is ignored, with a console warning. (#1237)
+- `SchemaForm`: a `fieldDependencies` rule that is not met shows only the missing field's error, without "must be equal to one of the allowed values" and "must match exactly one schema in oneOf". (#1238)
+
 ## 0.9.0 (2026-12-14)
 
 ### Changed
