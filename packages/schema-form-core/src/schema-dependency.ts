@@ -72,8 +72,37 @@ function getFieldValues(schema: JSONSchema, fieldPath: string): unknown[] {
   return [];
 }
 
+const warnedTargets = new Set<string>();
+
+/**
+ * A rule's target as a property of the object that holds the controlling
+ * field. Targets are dotted paths from the form's root, like the controlling
+ * field's key, so a field in a section is `"section.field"`. JSON Schema
+ * `dependencies` can only show, hide or require properties of the object
+ * they are on, so a target in another object is left out, with a warning.
+ */
+function siblingName(
+  target: string,
+  parentPath: string,
+  fieldPath: string
+): string | undefined {
+  const prefix = parentPath ? `${parentPath}.` : "";
+  const name = target.startsWith(prefix) ? target.slice(prefix.length) : "";
+  if (name && !name.includes(".")) return name;
+  const message = `[SchemaForm] fieldDependencies: "${target}" is not next to "${fieldPath}". A rule can only hide or require fields of the object its field is in; this target is ignored.`;
+  // Callers pass the rules inline, so the schema is rebuilt on every render:
+  // say it once.
+  if (!warnedTargets.has(message)) {
+    warnedTargets.add(message);
+    console.warn(message);
+  }
+  return undefined;
+}
+
 /**
  * Main function to apply HIDES and REQUIRES field dependencies on a JSON Schema.
+ * A key may name a field inside a nested object (`"section.field"`); its
+ * targets are then fields of that same object, also written from the root.
  */
 function applyFieldDependencies(
   originalSchema: GenericObjectType,
@@ -92,20 +121,36 @@ function applyFieldDependencies(
       const fieldName = fieldPath.split(".").pop()!;
 
       if (parentSchema) {
-        // Collect all HIDES targets globally, to remove from root properties
+        // Each target as a property of the controlling field's object, keyed
+        // by the path it was given with; null when it is in another object.
+        const siblings = new Map<string, string | null>();
+        const resolve = (targets: string[]) =>
+          targets.flatMap((target) => {
+            if (!siblings.has(target)) {
+              siblings.set(
+                target,
+                siblingName(target, parentPath, fieldPath) ?? null
+              );
+            }
+            const name = siblings.get(target);
+            return name ? [name] : [];
+          });
+
+        // Collect all HIDES targets, to remove from the object's properties
         const allHidesTargets = new Set<string>();
         if (fieldDeps.HIDES) {
           for (const rule of fieldDeps.HIDES) {
-            rule.targets.forEach((t) => allHidesTargets.add(t));
+            resolve(rule.targets).forEach((t) => allHidesTargets.add(t));
           }
         }
 
-        // Remove all HIDES targets from root properties immediately
+        // Remove all HIDES targets from the object's properties immediately:
+        // the branches below add them back for the values that show them.
         for (const hiddenTarget of Array.from(allHidesTargets)) {
-          if (schema.properties[hiddenTarget]) {
-            delete schema.properties[hiddenTarget];
-            if (schema.required?.includes(hiddenTarget)) {
-              schema.required = schema.required.filter(
+          if (parentSchema.properties?.[hiddenTarget]) {
+            delete parentSchema.properties[hiddenTarget];
+            if (parentSchema.required?.includes(hiddenTarget)) {
+              parentSchema.required = parentSchema.required.filter(
                 (r) => r !== hiddenTarget
               );
             }
@@ -121,8 +166,9 @@ function applyFieldDependencies(
           if (fieldDeps.REQUIRES) {
             for (const rule of fieldDeps.REQUIRES) {
               if (rule.when(value)) {
-                requiredFields.push(...rule.targets);
-                visibleFields.push(...rule.targets);
+                const targets = resolve(rule.targets);
+                requiredFields.push(...targets);
+                visibleFields.push(...targets);
               }
             }
           }
@@ -135,7 +181,7 @@ function applyFieldDependencies(
                 // So we skip these targets here
               } else {
                 // For other values where fields are not hidden, add them visible
-                visibleFields.push(...rule.targets);
+                visibleFields.push(...resolve(rule.targets));
               }
             }
           }
@@ -159,7 +205,7 @@ function applyFieldDependencies(
               // Else get original schema for that target field
               const originalFieldSchema = getNestedProperty(
                 originalSchema,
-                targetField
+                parentPath ? `${parentPath}.${targetField}` : targetField
               );
               if (originalFieldSchema) {
                 conditionalProperties[targetField] = { ...originalFieldSchema };
