@@ -98,6 +98,7 @@
     "culori": "4.0.2",
     "date-fns": "^4.1.0",
     "docx-preview": "0.4.1",
+    "dompurify": "^3.5.1",
     "embla-carousel-react": "^8.6.0",
     "input-otp": "^1.4.2",
     "json-edit-react": "^1.29.0",
@@ -789,6 +790,10 @@
         "types": "./dist/custom/filter-component/fields/multi-select.d.ts",
         "default": "./dist/custom/filter-component/fields/multi-select.js"
       },
+      "./custom/html-content": {
+        "types": "./dist/custom/html-content.d.ts",
+        "default": "./dist/custom/html-content.js"
+      },
       "./custom/icons": {
         "types": "./dist/custom/icons/index.d.ts",
         "default": "./dist/custom/icons/index.js"
@@ -1249,6 +1254,10 @@
         "types": "./dist/custom/star-rating.d.ts",
         "default": "./dist/custom/star-rating.js"
       },
+      "./custom/status-board": {
+        "types": "./dist/custom/status-board.d.ts",
+        "default": "./dist/custom/status-board.js"
+      },
       "./custom/stepper": {
         "types": "./dist/custom/stepper.d.ts",
         "default": "./dist/custom/stepper.js"
@@ -1631,6 +1640,7 @@
     "./custom/filter-component/fields/async-select": "./src/custom/filter-component/fields/async-select.tsx",
     "./custom/filter-component/fields/date": "./src/custom/filter-component/fields/date.tsx",
     "./custom/filter-component/fields/multi-select": "./src/custom/filter-component/fields/multi-select.tsx",
+    "./custom/html-content": "./src/custom/html-content.tsx",
     "./custom/icons": "./src/custom/icons/index.tsx",
     "./custom/icons/ai-providers": "./src/custom/icons/ai-providers.tsx",
     "./custom/icons/android": "./src/custom/icons/android.tsx",
@@ -1746,6 +1756,7 @@
     "./custom/select-tabs": "./src/custom/select-tabs.tsx",
     "./custom/selectable": "./src/custom/selectable.tsx",
     "./custom/star-rating": "./src/custom/star-rating.tsx",
+    "./custom/status-board": "./src/custom/status-board.tsx",
     "./custom/stepper": "./src/custom/stepper.tsx",
     "./custom/tab-layout": "./src/custom/tab-layout.tsx",
     "./custom/tag-input": "./src/custom/tag-input.tsx",
