@@ -191,6 +191,28 @@ describe("AppShell rail layout: the header", () => {
     );
   });
 
+  it("names the page on phones too, in the room headerStart leaves", () => {
+    renderShell();
+    const bar = header();
+    const crumbs = within(bar).getByRole("navigation", { name: "Breadcrumb" });
+    // Below md only the page shows (the trail waits for lg), and it gets
+    // whatever room is left after headerStart, cut with an ellipsis.
+    const wrapper = crumbs.parentElement!;
+    expect(wrapper).not.toHaveClass("hidden");
+    expect(wrapper).toHaveClass("flex", "min-w-0");
+    expect(within(crumbs).getByText("Monthly")).toHaveClass("block", "truncate");
+    // With headerStart, a phone header leaves out the brand: the sheet has it.
+    const brand = bar.querySelector('[data-slot="app-shell-brand"]');
+    expect(brand).toHaveClass("hidden", "sm:flex", "min-w-0");
+  });
+
+  it("keeps the brand on phones without headerStart", () => {
+    renderShell({ headerStart: undefined });
+    const brand = header().querySelector('[data-slot="app-shell-brand"]');
+    expect(brand).toHaveClass("flex", "min-w-0");
+    expect(brand).not.toHaveClass("hidden");
+  });
+
   it("spans the full width above the rail", () => {
     const { container } = renderShell();
     const wrapper = container.firstElementChild as HTMLElement;
@@ -661,5 +683,8 @@ describe("AppShell rail layout: texts and phones", () => {
     expect(
       screen.queryByRole("button", { name: "Collapse sidebar" })
     ).toBeNull();
+    // The brand heads the sheet, as in the tree layout, so a phone header
+    // can leave it out.
+    expect(within(sheet).getByText("Brand")).toBeInTheDocument();
   });
 });
