@@ -688,3 +688,65 @@ describe("AppShell rail layout: texts and phones", () => {
     expect(within(sheet).getByText("Brand")).toBeInTheDocument();
   });
 });
+
+describe("AppShell rail layout: filled chrome", () => {
+  const FILLED_SURFACE = "in-data-[app-shell-chrome=filled]:chrome-surface";
+  const FILLED_CANVAS = "in-data-[app-shell-chrome=filled]:bg-chrome-canvas";
+  const root = () =>
+    document.querySelector('[data-slot="sidebar-wrapper"]') as HTMLElement;
+  const rail = () =>
+    document.querySelector('[data-slot="sidebar-container"]') as HTMLElement;
+  const main = () =>
+    document.querySelector('[data-slot="sidebar-inset"]') as HTMLElement;
+  const classes = (element: HTMLElement) => element.className.split(/\s+/);
+
+  it("is off by default: nothing carries the attribute or a bare chrome class", () => {
+    renderShell({ pageListFrom: "md" });
+    expect(document.querySelector("[data-app-shell-chrome]")).toBeNull();
+    for (const element of [header(), rail(), main(), pageList()]) {
+      expect(classes(element)).not.toContain("chrome-surface");
+      expect(classes(element)).not.toContain("bg-chrome-canvas");
+    }
+  });
+
+  it("fills the header and the rail, not the page list, when chrome is filled", () => {
+    renderShell({ chrome: "filled", pageListFrom: "md" });
+    expect(root()).toHaveAttribute("data-app-shell-chrome", "filled");
+    expect(classes(header())).toContain(FILLED_SURFACE);
+    expect(classes(header())).toContain(
+      "in-data-[app-shell-chrome=filled]:border-b-chrome-highlight"
+    );
+    expect(classes(rail())).toContain(
+      "in-data-[app-shell-chrome=filled]:chrome-rail"
+    );
+    expect(classes(main())).toContain(FILLED_CANVAS);
+    // The page list keeps the page's colours.
+    expect(pageList().className).not.toContain("chrome");
+  });
+
+  it("takes the attribute from an element the app wraps the shell in", () => {
+    render(<div data-app-shell-chrome="filled">{shell()}</div>);
+    expect(root()).not.toHaveAttribute("data-app-shell-chrome");
+    expect(header().closest('[data-app-shell-chrome="filled"]')).not.toBeNull();
+    expect(rail().closest('[data-app-shell-chrome="filled"]')).not.toBeNull();
+  });
+
+  it("keeps a phone's sheet out of the filled chrome", async () => {
+    mockIsMobile = true;
+    renderShell({ chrome: "filled" });
+    await act(async () => {
+      await userEvent.click(
+        screen.getByRole("button", { name: "Toggle Sidebar" })
+      );
+    });
+    const sheet = screen.getByRole("dialog", { name: "Navigation" });
+    expect(sheet.closest("[data-app-shell-chrome]")).toBeNull();
+    expect(header().closest('[data-app-shell-chrome="filled"]')).not.toBeNull();
+  });
+
+  it("leaves the tree layout as it is", () => {
+    renderShell({ chrome: "filled", navLayout: "tree" });
+    expect(document.querySelector("[data-app-shell-chrome]")).toBeNull();
+    expect(header().className).not.toContain("chrome");
+  });
+});

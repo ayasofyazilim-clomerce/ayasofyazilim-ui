@@ -114,6 +114,7 @@ export function Frame({
 | `railBelow`           | `number` (px)                                 | none              | From the mobile breakpoint (768px) up to just below this width, the sidebar shows as the icon rail whatever the saved state is, and opening it there is not saved. See [Narrow screens](#narrow-screens). Passed to `SidebarProvider` as `collapseBelow`.     |
 | `navLayout`           | `"tree" \| "rail"`                            | `"tree"`          | `"tree"`: one sidebar with the whole tree. `"rail"`: a full-width header, a rail of the top-level items and a page list for the current one. See [Rail layout](#rail-layout).                                                                                  |
 | `pageListFrom`        | `"md" \| "lg" \| "xl" \| "2xl"`               | `"md"`            | With `navLayout="rail"`: the breakpoint from which the page list is a column next to the rail. Below it, from 768px up, a header button opens it in a sheet. See [Rail layout](#rail-layout).                                                               |
+| `chrome`              | `"default" \| "filled"`                       | `"default"`       | With `navLayout="rail"`: `"filled"` paints the header and the rail in the theme's chrome colours. See [Filled chrome](#filled-chrome).                                                                                                                      |
 | `isActive`            | `(href: string, pathname: string) => boolean` | `matchActiveHref` | Decides the highlighted item. Without it, the item whose `href` is the longest whole-segment prefix of the path is highlighted.                                                                                                                               |
 | `navPrefetch`         | `"viewport" \| "intent"`                      | `"viewport"`      | When sidebar links (items, folders and action links) prefetch their page. `"viewport"` is Next's default: every link in view. `"intent"` prefetches only on hover, keyboard focus or touch, so a dynamic app does not render each sidebar page on every load. |
 | `onNavigate`          | `(href: string) => void`                      | `router.push`     | Called with the `href` of a nav item chosen in ⌘K, in place of `router.push(href)`. To guard every link of the shell against unsaved work, use `NavigationGuardProvider` instead (see below). Commands and links do not call it.                                                                                 |
@@ -230,6 +231,29 @@ With many top-level modules the full sidebar takes too much of a laptop or table
 - **Narrow screens.** From `pageListFrom` up the page list is a column. Below it, from 768px up, the column is hidden and a header button (`labels.pages`) opens the list in a sheet over the page. Choosing a page, any other navigation, or a window that grows to `pageListFrom` closes it, and focus goes back to the button. This is a CSS breakpoint, so the server's HTML is right at every width and nothing moves after hydration.
 - **The header is 4rem tall** (`h-16`), and the rail and the page list start under it (`top-16`). Keep that height if `classNames.header` changes the header.
 - **Phones** (below 768px) have one sheet with `brand` at its top and the whole tree, as in the tree layout: the header's toggle opens it, and there is no page list.
+
+### Filled chrome
+
+`chrome="filled"` fills the header and the rail with a brand colour, for an app whose frame should carry its brand. The page list and the pages stay light:
+
+```tsx
+<AppShell nav={nav} navLayout="rail" chrome="filled" …>
+```
+
+- **Colours come from theme tokens**, defined in `globals.css` for light and dark. Set them in the app's theme:
+
+  | Token | What |
+  |---|---|
+  | `--chrome` / `--chrome-foreground` | the header's and the rail's fill, and their text and icons |
+  | `--chrome-highlight` / `--chrome-highlight-foreground` | the 2px line under the header, the current entry's chip, and any primary or secondary element in the header or the rail (a count badge, a primary button) |
+  | `--chrome-canvas` | the page area behind the content |
+  | `--chrome-rail` | optional: the rail's fill, when it differs from the header's; without it the rail takes `--chrome` |
+
+  Keep `--chrome-foreground` on `--chrome`, and `--chrome-highlight-foreground` on `--chrome-highlight`, at 4.5:1 or more in both themes.
+- **The header's and the rail's contents follow** through the `chrome-surface` utility (`chrome-rail` on the rail, the same on `--chrome-rail`): inside it `--background`, `--foreground`, `--muted-foreground`, `--accent`, `--border`, `--input`, `--ring` and the `--sidebar-*` tokens are mixed from the chrome colours, and `--primary` and `--secondary` become the highlight. So the search button, the breadcrumb, the rail's active entry (a lighter square) and the app's own `headerStart`, `headerActions` and `userMenu` read on the fill without changes. Menus, popovers and dialogs open in portals and keep the page's colours. An element of the app's own can use `chrome-surface` too.
+- **The attribute.** `chrome="filled"` sets `data-app-shell-chrome="filled"` on the shell's root. An element the app wraps the shell in can carry that attribute instead, with the same effect, when the code that renders `AppShell` is not the app's own. The app's header content can adapt to it with `in-data-[app-shell-chrome=filled]:…`, for example to swap a logo for its light version.
+- **Phones** keep the page's colours in the sheet, which opens in a portal outside the attribute. The header stays filled.
+- **The tree layout** has no filled chrome: there `chrome` does nothing.
 
 ## Item actions
 
