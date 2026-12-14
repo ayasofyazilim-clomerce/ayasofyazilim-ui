@@ -34,7 +34,7 @@ export const htmlContentClassName = [
   "[&_li]:my-1",
   "[&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4",
   "[&_blockquote]:my-3 [&_blockquote]:border-s-2 [&_blockquote]:ps-4 [&_blockquote]:text-muted-foreground",
-  "[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-xs",
+  "[&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-xs",
   "[&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-3",
   "[&_pre_code]:bg-transparent [&_pre_code]:p-0",
   "[&_hr]:my-4 [&_hr]:border-border",
@@ -97,6 +97,7 @@ export function sanitizeHtml(
     ...CONFIG,
     RETURN_DOM_FRAGMENT: true,
   });
+  if (!fragment) return "";
   fragment.querySelectorAll("a").forEach((link) => {
     const href = link.getAttribute("href");
     // Links within the content (#section) stay in the page.
