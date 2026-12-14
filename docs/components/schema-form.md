@@ -35,6 +35,47 @@ const schema = {
 
 No `validator` is needed: SchemaForm uses RJSF's ajv8 validator unless you pass one.
 
+## Sections
+
+A long form reads better in titled groups. A nested object with a `title` renders as one, but an API schema has every
+field at the top level. `createSchemaSections` builds the sectioned schema and uiSchema from the flat ones, and moves
+the data between the two shapes:
+
+```tsx
+const sectioned = createSchemaSections({
+  schema, // flat, as the API describes the record
+  uiSchema: createUiSchemaWithResource({ schema, resources, name: "Form.Item" }),
+  sections: [
+    { key: "general", title: t.General, fields: ["code", "name"] },
+    { key: "validity", title: t.Validity, fields: ["kind", "months"] },
+  ],
+});
+const { path } = sectioned;
+
+<SchemaForm
+  schema={sectioned.schema}
+  uiSchema={sectioned.uiSchema}
+  formData={sectioned.nest(record)}
+  onSubmit={({ formData }) => save(sectioned.flatten(formData))}
+  fieldDependencies={{
+    [path("kind")]: {
+      HIDES: [{ when: (v) => v !== "fixed", targets: [path("months")] }],
+    },
+  }}
+/>;
+```
+
+- Each section takes the place of its first field. Fields in no section stay at the top level, where they were.
+- `required` moves with the fields. Field entries in the uiSchema move into their sections, and each section shows its
+  fields in the order listed. A top-level `ui:order` names each section where its first field was.
+- `section.uiSchema` styles the section object itself, for example `{ "ui:classNames": "grid grid-cols-2 gap-4" }`.
+- Build the uiSchema from the flat schema, as above, so the labels keep their flat resource keys (`Form.Item.months`,
+  not `Form.Item.validity.months`).
+- `path(field)` gives a field's path in the sectioned form (`"validity.months"`). A `fieldDependencies` rule works when
+  its field and its targets are in the same section, or all at the top level.
+- A section key must not be a field's name. A field listed in two sections stays in the first, and names the schema
+  doesn't have are skipped. With no sections, the schema and uiSchema come back unchanged.
+
 ## Where SchemaForm differs from plain RJSF
 
 | | RJSF | SchemaForm |
@@ -167,6 +208,8 @@ React Native SchemaForm uses the same core with native widgets.
 
 - `createUiSchemaWithResource({ schema, resources, name, extend })`: a uiSchema with `ui:title`, `ui:placeholder` and enum names from a flat resource map keyed `<name>.<path>` (`Form.address.city`, `Form.address.city.ui:placeholder`, `Form.status.ACTIVE`). Objects get a `ui:title` too, which renders as a heading.
 - `createSchemaWithFilters`, `bulkCreateUiSchema`, `mergeUISchemaObjects`.
+- `createSchemaSections({ schema, uiSchema, sections })`: a flat schema in titled sections, with `nest`, `flatten` and
+  `path` (see [Sections](#sections)).
 - `applyFieldDependencies`, `createDynamicSchema`, `getActiveRuntimeRequirements`, `applyRuntimeRequirements`, `createRuntimeValidator` for using the dependency rules outside the component.
 - `customPasswordValidate` for "the two passwords match".
 - `EMPTY_GUID`, and `isValueEmpty` (treats `""`, whitespace, `null`, `undefined` and the empty GUID as empty).

@@ -23,6 +23,7 @@ export type {
 } from "./types";
 export * from "./schema-dependency";
 export * from "./schemas";
+export * from "./sections";
 export * from "./validation";
 export {
   applyErrorMessages,
