@@ -913,7 +913,9 @@ function AppShellBreadcrumbs({
 }) {
   const lastIndex = crumbs.length - 1;
   const trail = CRUMB_TRAIL_FROM[trailFrom];
-  const shorten = trailFrom === "lg" ? "block truncate" : undefined;
+  // A narrow header squeezes every crumb: each cuts its own text rather than
+  // spilling over the separator and the next crumb.
+  const shorten = "block truncate";
   const { onNavigate } = useGuardedNavigation();
   return (
     <Breadcrumb aria-label={label} className="min-w-0">

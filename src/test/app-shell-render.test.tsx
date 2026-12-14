@@ -334,6 +334,24 @@ describe("AppShell: header", () => {
     expect(page.closest("a")).toBeNull();
   });
 
+  it("shortens a crumb before the page instead of letting it spill over the next", () => {
+    renderShell({ breadcrumbs: crumbs });
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    // A narrow header squeezes every crumb; each one cuts its own text.
+    expect(within(breadcrumb).getByRole("link", { name: "Studio" })).toHaveClass(
+      "block",
+      "truncate"
+    );
+    expect(within(breadcrumb).getByText("Workspace")).toHaveClass(
+      "block",
+      "truncate"
+    );
+    expect(within(breadcrumb).getByText("Playground")).toHaveClass(
+      "block",
+      "truncate"
+    );
+  });
+
   it("renders no breadcrumb without crumbs", () => {
     renderShell();
     expect(

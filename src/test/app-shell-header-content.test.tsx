@@ -136,7 +136,7 @@ describe("AppShell headerContent", () => {
              data-slot="breadcrumb-item"
            >
              <a
-               class="hover:text-foreground transition-colors"
+               class="hover:text-foreground transition-colors block truncate"
                data-slot="breadcrumb-link"
                href="/"
              >
