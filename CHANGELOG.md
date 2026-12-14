@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2 (2026-12-14)
+
+### Fixed
+
+- `NavigationGuardProvider`: after Stay, focus goes back to the link or button that asked, or to the menu's button when a menu item asked. It used to fall to the page body. (#1242)
+
 ## 0.9.1 (2026-12-14)
 
 Depends on `@ayasofyazilim-clomerce/schema-form-core` 0.2.0.
