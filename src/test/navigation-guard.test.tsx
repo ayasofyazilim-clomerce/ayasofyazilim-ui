@@ -10,6 +10,15 @@ import {
 } from "../custom/navigation-guard";
 import { AppShell, type AppShellNavGroup } from "../custom/app-shell";
 import { PageSidebar } from "../custom/app-shell/page-sidebar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "../components/dropdown-menu";
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -305,6 +314,86 @@ function renderShell(dirty: boolean) {
     </NavigationGuardProvider>
   );
 }
+
+// An account menu in the header of a page with unsaved changes.
+function GuardedAccountMenu() {
+  useNavigationGuard({ when: true });
+  const { push } = useGuardedNavigation();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger>Account</DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuItem onSelect={() => push("/profile")}>
+          Profile
+        </DropdownMenuItem>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>Language</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuItem onSelect={() => push("/de/orders")}>
+              Deutsch
+            </DropdownMenuItem>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+async function stay() {
+  await userEvent.click(screen.getByTestId("navigation-guard-stay"));
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+  );
+}
+
+describe("navigation-guard focus after Stay", () => {
+  it("gives focus back to the link that asked", async () => {
+    renderGuarded({ dirty: true });
+    const link = screen.getByRole("link", { name: "Reports" });
+    await userEvent.click(link);
+    await stay();
+    await waitFor(() => expect(link).toHaveFocus());
+  });
+
+  it("gives focus to the menu's button when a menu item asked", async () => {
+    render(
+      <NavigationGuardProvider>
+        <GuardedAccountMenu />
+      </NavigationGuardProvider>
+    );
+    const account = screen.getByRole("button", { name: "Account" });
+    await userEvent.click(account);
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Profile" })
+    );
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await stay();
+    expect(mockPush).not.toHaveBeenCalled();
+    await waitFor(() => expect(account).toHaveFocus());
+  });
+
+  it("gives focus to the outer menu's button when a submenu item asked", async () => {
+    render(
+      <NavigationGuardProvider>
+        <GuardedAccountMenu />
+      </NavigationGuardProvider>
+    );
+    const account = screen.getByRole("button", { name: "Account" });
+    account.focus();
+    await userEvent.keyboard("{Enter}");
+    await screen.findByRole("menu");
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Language" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    await waitFor(() =>
+      expect(screen.getByRole("menuitem", { name: "Deutsch" })).toHaveFocus()
+    );
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await stay();
+    await waitFor(() => expect(account).toHaveFocus());
+  });
+});
 
 describe("navigation-guard in AppShell", () => {
   it("asks before a sidebar link leaves a guarded page", async () => {

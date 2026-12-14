@@ -73,7 +73,7 @@ function RanksEditor({ dirtyCount }: { dirtyCount: number }) {
 
 `options`: `{ replace?: boolean; scroll?: boolean }`. "Leave" navigates once with `router.replace` when `replace` is set, else `router.push`.
 
-The dialog's buttons carry `data-testid="navigation-guard-leave"` and `data-testid="navigation-guard-stay"`. Focus starts on Stay.
+The dialog's buttons carry `data-testid="navigation-guard-leave"` and `data-testid="navigation-guard-stay"`. Focus starts on Stay. When the dialog closes, focus goes back to the link or button that asked. For a choice made in a menu, which closes as the dialog opens, it goes to the button that opened the menu: the element whose `aria-controls` names the menu, or for a submenu the outer menu's button.
 
 ## Behaviour
 
