@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.3 (2026-12-14)
+
+### Fixed
+
+- `MasterDataGrid`: a cell whose renderer returns a button (a name that opens a side panel, say) keeps the cell's padding; only the row actions cell, whose menu fills it, drops it. A sortable header's label starts at 8 px, where its cells' text starts, instead of 12 px. A custom cell that relied on losing its padding around a bare button gets it now; wrap the button in a `div` to fill the cell. (#1244)
+
 ## 0.9.2 (2026-12-14)
 
 ### Fixed
