@@ -96,8 +96,8 @@ a spinner, even when it has an `href`.
 
 ## Texts
 
-Every text has an English default and a prop to replace it: `countLabel` (the count for screen readers, default
-"1 item" / "N items"), the children of `StatusBoardEmpty` and `StatusBoardMore`, and `loadingLabel`. Name the board
+Every text has an English default and a prop to replace it: `countLabel` (the count for screen readers, a string
+such as "12 open tasks"; default "1 item" / "N items"), the children of `StatusBoardEmpty` and `StatusBoardMore`, and `loadingLabel`. Name the board
 itself with `aria-label`.
 
 ## Accessibility
