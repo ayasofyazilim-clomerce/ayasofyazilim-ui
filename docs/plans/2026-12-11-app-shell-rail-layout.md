@@ -32,8 +32,9 @@ Acceptance:
 - **The rows learn their placement.** `NavTreeState` gains `tooltips` and `ariaCurrent`, and `AppShellNav` gains
   `placement: "sidebar" | "pageList"`. In the page list, the tree never reads or changes the sidebar's state: a
   folder never expands a collapsed rail. Its rows have no tooltips.
-- **The rail reuses `NavLinkRow`.** Each entry renders as a top-level link to `firstHref(item)`, without its items
-  or actions. The current entry gets `aria-current="true"`, because it holds the page rather than being it.
+- **The rail reuses `NavLinkRow`.** Each entry renders as a top-level link to `firstHref(item)`, without its items.
+  Its own actions stay, shown while the rail is expanded. The current entry gets `aria-current="true"` when it holds
+  the page, and `"page"` when its own `href` is the page.
 - **`pageListFrom` is a Tailwind breakpoint, not a number.** Literal classes (`lg:flex`,
   `hidden md:inline-flex lg:hidden`) make the server's HTML right at every width. There is no measurement, and
   nothing moves after hydration. `railBelow` keeps its number and its measurement.

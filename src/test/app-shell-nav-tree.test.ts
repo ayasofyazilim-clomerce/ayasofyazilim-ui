@@ -1,5 +1,7 @@
 import {
+  currentEntry,
   filterNav,
+  firstHref,
   foldNavText,
   foldersAbove,
   navFolderIds,
@@ -138,5 +140,62 @@ describe("pruneNav", () => {
 describe("navFolderIds", () => {
   it("lists every folder in tree order", () => {
     expect(navFolderIds(NAV)).toEqual(["sales", "orders"]);
+  });
+});
+
+describe("firstHref", () => {
+  it("is the item's own href, else the first href under it in tree order", () => {
+    expect(
+      firstHref({
+        id: "a",
+        label: "A",
+        href: "/a",
+        items: [{ id: "b", label: "B", href: "/b" }],
+      })
+    ).toBe("/a");
+    expect(
+      firstHref({
+        id: "a",
+        label: "A",
+        items: [
+          { id: "b", label: "B", items: [{ id: "c", label: "C", href: "/c" }] },
+          { id: "d", label: "D", href: "/d" },
+        ],
+      })
+    ).toBe("/c");
+  });
+
+  it("is undefined for an item with no href anywhere", () => {
+    expect(firstHref({ id: "a", label: "A", items: [] })).toBeUndefined();
+  });
+});
+
+describe("currentEntry", () => {
+  it("is the top-level item that is, or holds, the current page", () => {
+    expect(currentEntry(NAV, (href) => href === "/")?.id).toBe("home");
+    expect(
+      currentEntry(NAV, (href) => href === "/sales/orders/drafts")?.id
+    ).toBe("sales");
+    expect(currentEntry(NAV, () => false)).toBeUndefined();
+  });
+
+  it("takes the longest href when the test accepts several", () => {
+    const nav: AppShellNavGroup[] = [
+      {
+        id: "main",
+        label: "Main",
+        items: [
+          { id: "a", href: "/a", label: "A" },
+          {
+            id: "b",
+            label: "B",
+            items: [{ id: "ab", href: "/a/b", label: "AB" }],
+          },
+        ],
+      },
+    ];
+    const prefix = (href: string) =>
+      "/a/b" === href || "/a/b".startsWith(`${href}/`);
+    expect(currentEntry(nav, prefix)?.id).toBe("b");
   });
 });

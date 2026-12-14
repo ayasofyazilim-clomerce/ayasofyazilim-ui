@@ -16,7 +16,11 @@ jest.mock("../custom/app-shell/use-app-shell-navigate", () => ({
 
 jest.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), prefetch: jest.fn() }),
+  useRouter: () => ({
+    push: jest.fn(),
+    replace: jest.fn(),
+    prefetch: jest.fn(),
+  }),
 }));
 
 jest.mock("next/link", () => ({
@@ -98,7 +102,11 @@ const NAV: AppShellNavGroup[] = [
 ];
 
 function renderShell(props: Partial<AppShellProps> = {}) {
-  return render(
+  return render(shell(props));
+}
+
+function shell(props: Partial<AppShellProps> = {}) {
+  return (
     <AppShell
       nav={NAV}
       navLayout="rail"
@@ -138,7 +146,9 @@ describe("AppShell rail layout: the header", () => {
       ).toBeTruthy();
     }
     // The user menu and search sit in the header, not in the sidebar.
-    expect(within(bar).getByRole("button", { name: "User" })).toBeInTheDocument();
+    expect(
+      within(bar).getByRole("button", { name: "User" })
+    ).toBeInTheDocument();
     expect(sidebar().contains(within(bar).getByText("Brand"))).toBe(false);
   });
 
@@ -164,7 +174,10 @@ describe("AppShell rail layout: the header", () => {
       "block",
       "truncate"
     );
-    expect(within(crumbs).getByText("Archive")).toHaveClass("block", "truncate");
+    expect(within(crumbs).getByText("Archive")).toHaveClass(
+      "block",
+      "truncate"
+    );
     for (const separator of crumbs.querySelectorAll(
       '[data-slot="breadcrumb-separator"]'
     )) {
@@ -211,16 +224,19 @@ describe("AppShell rail layout: the rail", () => {
   it("lists each group's top-level items, linking a folder to its first page", () => {
     renderShell();
     const links = within(rail()).getAllByRole("link");
-    expect(links.map((link) => [link.textContent, link.getAttribute("href")]))
-      .toEqual([
-        ["Home", "/"],
-        ["Reports", "/reports/monthly"],
-        ["Settings", "/settings"],
-        ["Users", "/admin/users"],
-      ]);
+    expect(
+      links.map((link) => [link.textContent, link.getAttribute("href")])
+    ).toEqual([
+      ["Home", "/"],
+      ["Reports", "/reports/monthly"],
+      ["Settings", "/settings"],
+      ["Users", "/admin/users"],
+    ]);
     // Folders and their pages are not in the rail.
     expect(within(rail()).queryByText("Monthly")).toBeNull();
-    expect(within(rail()).queryByRole("button", { name: /Archive/ })).toBeNull();
+    expect(
+      within(rail()).queryByRole("button", { name: /Archive/ })
+    ).toBeNull();
     // An entry shows its own badge.
     expect(within(rail()).getByText("3")).toBeInTheDocument();
   });
@@ -230,19 +246,22 @@ describe("AppShell rail layout: the rail", () => {
     const reports = within(rail()).getByRole("link", { name: "Reports" });
     expect(reports).toHaveAttribute("aria-current", "true");
     expect(reports).toHaveAttribute("data-active", "true");
-    expect(within(rail()).getByRole("link", { name: "Home" })).not.toHaveAttribute(
-      "aria-current"
-    );
+    expect(
+      within(rail()).getByRole("link", { name: "Home" })
+    ).not.toHaveAttribute("aria-current");
   });
 
   it("collapses to icons and expands again from its bottom toggle, saved", async () => {
     const onOpenChange = jest.fn();
     renderShell({ onOpenChange });
-    await userEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Collapse sidebar" })
+    );
     expect(sidebar()).toHaveAttribute("data-state", "collapsed");
     expect(onOpenChange).toHaveBeenLastCalledWith(false);
     const expand = screen.getByRole("button", { name: "Expand sidebar" });
-    expect(expand).toHaveAttribute("aria-expanded", "false");
+    // Its name carries the state, so it has no aria-expanded too.
+    expect(expand).not.toHaveAttribute("aria-expanded");
     await userEvent.click(expand);
     expect(sidebar()).toHaveAttribute("data-state", "expanded");
     expect(onOpenChange).toHaveBeenLastCalledWith(true);
@@ -255,8 +274,135 @@ describe("AppShell rail layout: the rail", () => {
     expect(sidebar()).toHaveAttribute("data-state", "collapsed");
     expect(onOpenChange).toHaveBeenCalledTimes(1);
     expect(onOpenChange).toHaveBeenCalledWith(false);
-    // The page list has no state of its own: it is still there.
+    // The page list has no state of its own: it is still there, and the rail
+    // is the only sidebar, with the only saved state.
     expect(pageList()).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-slot="sidebar"]')).toHaveLength(1);
+    expect(
+      document.cookie
+        .split("; ")
+        .filter((cookie) => cookie.startsWith("sidebar_state_"))
+    ).toEqual(["sidebar_state_app-shell=false"]);
+  });
+
+  it("names its entries on keyboard focus while collapsed", async () => {
+    renderShell({ defaultOpen: false });
+    act(() => within(rail()).getByRole("link", { name: "Settings" }).focus());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Settings");
+  });
+
+  it("puts back the icon rail after a choice on a narrow screen", async () => {
+    // jsdom's window is 1024px wide: below railBelow, the rail starts as icons.
+    renderShell({ railBelow: 1280 });
+    expect(sidebar()).toHaveAttribute("data-state", "collapsed");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Expand sidebar" })
+    );
+    expect(sidebar()).toHaveAttribute("data-state", "expanded");
+    await userEvent.click(within(rail()).getByRole("link", { name: "Users" }));
+    expect(sidebar()).toHaveAttribute("data-state", "collapsed");
+  });
+
+  it("marks an entry that is the page as the page, and one that holds it as current", () => {
+    mockPathname = "/admin/users";
+    const { rerender } = renderShell();
+    expect(within(rail()).getByRole("link", { name: "Users" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    mockPathname = "/settings";
+    rerender(shell());
+    const settings = within(rail()).getByRole("link", { name: "Settings" });
+    expect(settings).toHaveAttribute("aria-current", "page");
+    mockPathname = "/settings/profile";
+    rerender(shell());
+    expect(settings).toHaveAttribute("aria-current", "true");
+  });
+
+  it("marks one entry when two open the same page", () => {
+    mockPathname = "/x";
+    renderShell({
+      nav: [
+        {
+          id: "main",
+          label: "Main",
+          items: [
+            { id: "x", href: "/x", label: "X" },
+            {
+              id: "y",
+              label: "Y",
+              items: [{ id: "y1", href: "/x", label: "Y1" }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(
+      within(rail())
+        .getAllByRole("link")
+        .filter((link) => link.hasAttribute("aria-current"))
+        .map((link) => link.textContent)
+    ).toEqual(["X"]);
+  });
+
+  it("keeps an entry's own actions and shortcut on the expanded rail", async () => {
+    const onSelect = jest.fn();
+    renderShell({
+      nav: [
+        {
+          id: "admin",
+          label: "Admin",
+          items: [
+            {
+              id: "users",
+              href: "/admin/users",
+              label: "Users",
+              actions: [{ id: "invite", label: "Invite user", onSelect }],
+            },
+          ],
+        },
+      ],
+      shortcuts: { value: { "item:users": "alt+u" }, onChange: jest.fn() },
+    });
+    expect(within(rail()).getByRole("link", { name: "Users" })).toHaveAttribute(
+      "aria-keyshortcuts"
+    );
+    await userEvent.click(
+      within(rail()).getByRole("button", { name: "Invite user" })
+    );
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the most specific entry when isActive accepts several", () => {
+    mockPathname = "/a/b";
+    renderShell({
+      nav: [
+        {
+          id: "main",
+          label: "Main",
+          items: [
+            { id: "a", href: "/a", label: "A" },
+            {
+              id: "b",
+              label: "B",
+              items: [{ id: "ab", href: "/a/b", label: "AB" }],
+            },
+          ],
+        },
+      ],
+      isActive: (href, pathname) =>
+        pathname === href || pathname.startsWith(`${href}/`),
+    });
+    expect(
+      document.querySelector('[data-slot="app-shell-current-entry"]')
+    ).toHaveTextContent("B");
+    expect(within(rail()).getByRole("link", { name: "B" })).toHaveAttribute(
+      "aria-current",
+      "true"
+    );
+    expect(
+      within(pageList()).getByRole("link", { name: "AB" })
+    ).toBeInTheDocument();
   });
 });
 
@@ -265,23 +411,27 @@ describe("AppShell rail layout: the page list", () => {
     renderShell();
     const pages = within(pageList()).getByRole("navigation", { name: "Pages" });
     expect(within(pages).getByText("Reports")).toBeInTheDocument();
-    expect(within(pages).getByRole("link", { name: "Monthly" })).toHaveAttribute(
-      "aria-current",
-      "page"
-    );
-    expect(within(pages).getByRole("button", { name: /Archive/ })).toBeInTheDocument();
+    expect(
+      within(pages).getByRole("link", { name: "Monthly" })
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      within(pages).getByRole("button", { name: /Archive/ })
+    ).toBeInTheDocument();
     expect(within(pages).queryByRole("link", { name: "Profile" })).toBeNull();
   });
 
   it("follows the page: another entry's items, and none for an entry without items", () => {
+    const { rerender } = renderShell();
     mockPathname = "/settings/profile";
-    const { unmount } = renderShell();
+    rerender(shell());
     expect(
       within(pageList()).getByRole("link", { name: "Profile" })
     ).toBeInTheDocument();
-    unmount();
+    expect(
+      within(pageList()).queryByRole("link", { name: "Monthly" })
+    ).toBeNull();
     mockPathname = "/";
-    renderShell();
+    rerender(shell());
     expect(pageList()).toBeNull();
     expect(
       document.querySelector('[data-slot="app-shell-current-entry"]')
@@ -300,23 +450,70 @@ describe("AppShell rail layout: the page list", () => {
     ).toBeInTheDocument();
     expect(sidebar()).toHaveAttribute("data-state", "collapsed");
     expect(onOpenChange).not.toHaveBeenCalled();
-    expect(document.cookie).not.toContain("sidebar_state_app-shell=true");
+    expect(document.cookie).not.toContain("sidebar_state_app-shell");
+  });
+
+  it("shows a page two levels down, under its open folder", () => {
+    mockPathname = "/reports/archive/old";
+    renderShell();
+    expect(
+      document.querySelector('[data-slot="app-shell-current-entry"]')
+    ).toHaveTextContent("Reports");
+    expect(
+      within(pageList()).getByRole("link", { name: "Old reports" })
+    ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("expands and collapses only its own folders", async () => {
+    const onOpenFoldersChange = jest.fn();
+    const { rerender } = renderShell({
+      navFilter: true,
+      openFolders: ["settings"],
+      onOpenFoldersChange,
+    });
+    await userEvent.click(
+      within(pageList()).getByRole("button", { name: "Expand all" })
+    );
+    expect(onOpenFoldersChange).toHaveBeenLastCalledWith([
+      "settings",
+      "archive",
+    ]);
+    rerender(
+      shell({
+        navFilter: true,
+        openFolders: ["settings", "archive"],
+        onOpenFoldersChange,
+      })
+    );
+    await userEvent.click(
+      within(pageList()).getByRole("button", { name: "Collapse all" })
+    );
+    expect(onOpenFoldersChange).toHaveBeenLastCalledWith(["settings"]);
+  });
+
+  it("takes classNames.pageList", () => {
+    renderShell({ classNames: { pageList: "page-list-extra" } });
+    expect(pageList()).toHaveClass("page-list-extra", "md:flex");
   });
 
   it("names no page in a tooltip while the rail is collapsed", async () => {
     renderShell({ defaultOpen: false });
     // The collapsed rail names its entries...
-    await userEvent.hover(within(rail()).getByRole("link", { name: "Reports" }));
+    await userEvent.hover(
+      within(rail()).getByRole("link", { name: "Reports" })
+    );
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Reports");
-    await userEvent.unhover(within(rail()).getByRole("link", { name: "Reports" }));
+    await userEvent.unhover(
+      within(rail()).getByRole("link", { name: "Reports" })
+    );
     // ...but the page list, never collapsed, does not.
     const monthly = within(pageList()).getByRole("link", { name: "Monthly" });
     await userEvent.hover(monthly);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(
-      screen.queryAllByRole("tooltip").filter((tip) =>
-        tip.textContent?.includes("Monthly")
-      )
+      screen
+        .queryAllByRole("tooltip")
+        .filter((tip) => tip.textContent?.includes("Monthly"))
     ).toEqual([]);
   });
 
@@ -330,9 +527,9 @@ describe("AppShell rail layout: the page list", () => {
   it("is always a column on desktop by default", () => {
     renderShell();
     expect(pageList()).toHaveClass("hidden", "md:flex");
-    expect(screen.getByRole("button", { name: "Pages", hidden: true })).toHaveClass(
-      "hidden"
-    );
+    expect(
+      screen.getByRole("button", { name: "Pages", hidden: true })
+    ).toHaveClass("hidden");
   });
 
   it("opens in a sheet from the header button, and a choice closes it", async () => {
@@ -344,6 +541,67 @@ describe("AppShell rail layout: the page list", () => {
     expect(button).toHaveAttribute("aria-expanded", "true");
     await userEvent.click(within(sheet).getByRole("link", { name: "Monthly" }));
     expect(screen.queryByRole("dialog", { name: "Pages" })).toBeNull();
+  });
+
+  it("gives focus back to its button when the sheet closes", async () => {
+    renderShell({ pageListFrom: "xl" });
+    const button = screen.getByRole("button", { name: "Pages" });
+    await userEvent.click(button);
+    expect(screen.getByRole("dialog", { name: "Pages" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Pages" })).toBeNull();
+    expect(button).toHaveFocus();
+  });
+
+  it("closes the sheet on another page, and doesn't open it again by itself", async () => {
+    const { rerender } = renderShell({ pageListFrom: "xl" });
+    await userEvent.click(screen.getByRole("button", { name: "Pages" }));
+    expect(screen.getByRole("dialog", { name: "Pages" })).toBeInTheDocument();
+    // Back to a page whose entry has no pages, then on to one that has.
+    mockPathname = "/";
+    rerender(shell({ pageListFrom: "xl" }));
+    mockPathname = "/settings/profile";
+    rerender(shell({ pageListFrom: "xl" }));
+    expect(screen.queryByRole("dialog", { name: "Pages" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Pages" })).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    );
+    // And from one page with pages straight to another.
+    await userEvent.click(screen.getByRole("button", { name: "Pages" }));
+    mockPathname = "/reports/monthly";
+    rerender(shell({ pageListFrom: "xl" }));
+    expect(screen.queryByRole("dialog", { name: "Pages" })).toBeNull();
+  });
+
+  it("closes the sheet when the window grows wide enough for the column", async () => {
+    const listeners: ((event: MediaQueryListEvent) => void)[] = [];
+    const original = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      ({
+        matches: false,
+        media: query,
+        addEventListener: (
+          _type: string,
+          listener: (event: MediaQueryListEvent) => void
+        ) => {
+          if (query === "(min-width: 80rem)") listeners.push(listener);
+        },
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList;
+    try {
+      renderShell({ pageListFrom: "xl" });
+      await userEvent.click(screen.getByRole("button", { name: "Pages" }));
+      expect(screen.getByRole("dialog", { name: "Pages" })).toBeInTheDocument();
+      act(() => {
+        for (const listener of listeners) {
+          listener({ matches: true } as MediaQueryListEvent);
+        }
+      });
+      expect(screen.queryByRole("dialog", { name: "Pages" })).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
   });
 });
 
@@ -362,11 +620,20 @@ describe("AppShell rail layout: texts and phones", () => {
       within(pageList()).getByRole("navigation", { name: "Sayfalar" })
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Daralt" }));
-    expect(screen.getByRole("button", { name: "Genişlet" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Genişlet" })
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Sayfalar" }));
     const sheet = screen.getByRole("dialog", { name: "Sayfalar" });
-    expect(within(sheet).getByRole("button", { name: "Kapat" })).toBeInTheDocument();
-    for (const english of ["Collapse sidebar", "Expand sidebar", "Pages", "Close"]) {
+    expect(
+      within(sheet).getByRole("button", { name: "Kapat" })
+    ).toBeInTheDocument();
+    for (const english of [
+      "Collapse sidebar",
+      "Expand sidebar",
+      "Pages",
+      "Close",
+    ]) {
       expect(screen.queryByText(english)).toBeNull();
       expect(screen.queryByRole("button", { name: english })).toBeNull();
     }
@@ -376,15 +643,23 @@ describe("AppShell rail layout: texts and phones", () => {
     mockIsMobile = true;
     renderShell();
     await act(async () => {
-      await userEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+      await userEvent.click(
+        screen.getByRole("button", { name: "Toggle Sidebar" })
+      );
     });
     const sheet = screen.getByRole("dialog", { name: "Navigation" });
-    const tree = within(sheet).getByRole("navigation", { name: "Main navigation" });
+    const tree = within(sheet).getByRole("navigation", {
+      name: "Main navigation",
+    });
     expect(within(tree).getByRole("link", { name: "Monthly" })).toHaveAttribute(
       "aria-current",
       "page"
     );
-    expect(within(tree).getByRole("button", { name: /Archive/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Collapse sidebar" })).toBeNull();
+    expect(
+      within(tree).getByRole("button", { name: /Archive/ })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Collapse sidebar" })
+    ).toBeNull();
   });
 });

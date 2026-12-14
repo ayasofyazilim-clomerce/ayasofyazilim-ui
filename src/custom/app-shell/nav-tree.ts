@@ -108,20 +108,28 @@ export function firstHref(item: AppShellNavItem): string | undefined {
 
 /**
  * The top-level item that is, or holds, the page `isCurrent` accepts: the
- * current entry of the rail layout. `undefined` when no page matches.
+ * current entry of the rail layout. When it accepts several, the longest
+ * `href` is the page, so `/a/b` beats `/a`. `undefined` when no page matches.
  */
 export function currentEntry(
   nav: AppShellNavGroup[],
   isCurrent: (href: string) => boolean
 ): AppShellNavItem | undefined {
-  const holds = (item: AppShellNavItem): boolean =>
-    (item.href !== undefined && isCurrent(item.href)) ||
-    (item.items ?? []).some(holds);
-  for (const group of nav) {
-    const found = group.items.find(holds);
-    if (found) return found;
-  }
-  return undefined;
+  let found: AppShellNavItem | undefined;
+  let length = -1;
+  const visit = (entry: AppShellNavItem, item: AppShellNavItem) => {
+    if (
+      item.href !== undefined &&
+      item.href.length > length &&
+      isCurrent(item.href)
+    ) {
+      found = entry;
+      length = item.href.length;
+    }
+    for (const child of item.items ?? []) visit(entry, child);
+  };
+  for (const group of nav) for (const item of group.items) visit(item, item);
+  return found;
 }
 
 /**

@@ -56,6 +56,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  SheetTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/sheet";
 import {
   Sidebar,
@@ -83,6 +84,7 @@ import {
   useGuardedNavigation,
   type LinkNavigateEvent,
 } from "@ayasofyazilim-clomerce/ui/custom/navigation-guard";
+import { useMediaQuery } from "@ayasofyazilim-clomerce/ui/hooks/use-media-query";
 import { hasContent, ItemIcon } from "./item-icon";
 import { matchActiveHref } from "./match-active-href";
 import {
@@ -153,7 +155,8 @@ function resolveLabels(
 
 /** What every row of the sidebar tree needs from the nav around it. */
 type NavTreeState = {
-  isItemActive: (href: string) => boolean;
+  /** Whether the row of `item`, a link to `href`, is the active one. */
+  isItemActive: (href: string, item: AppShellNavItem) => boolean;
   isFolderOpen: (id: string) => boolean;
   onFolderOpenChange: (id: string, open: boolean) => void;
   onLinkClick: () => void;
@@ -174,10 +177,10 @@ type NavTreeState = {
   /** Whether a top-level row names itself in a tooltip while the sidebar is the icon rail. */
   tooltips: boolean;
   /**
-   * The active link's `aria-current`: `"page"` in a tree of pages, `"true"`
-   * in the rail, whose active entry holds the page rather than being it.
+   * The active link's `aria-current`: `"page"` in a tree of pages. In the
+   * rail, `"true"` for an entry that holds the page rather than being it.
    */
-  ariaCurrent: "page" | "true";
+  ariaCurrent: (item: AppShellNavItem) => "page" | "true";
 };
 
 type IntentPrefetchProps = {
@@ -356,7 +359,7 @@ function NavLinkRow({
   depth: number;
 }) {
   const tree = useNavTree();
-  const active = tree.isItemActive(href);
+  const active = tree.isItemActive(href, item);
   const hasActions = (item.actions?.length ?? 0) > 0;
   if (depth === 0) {
     return (
@@ -372,7 +375,7 @@ function NavLinkRow({
             {...tree.linkPrefetch(href)}
             href={href}
             onNavigate={tree.linkGuard(href)}
-            aria-current={active ? tree.ariaCurrent : undefined}
+            aria-current={active ? tree.ariaCurrent(item) : undefined}
             aria-keyshortcuts={tree.keyShortcut(itemShortcutKey(item.id))}
             onClick={tree.onLinkClick}
           >
@@ -401,7 +404,7 @@ function NavLinkRow({
           {...tree.linkPrefetch(href)}
           href={href}
           onNavigate={tree.linkGuard(href)}
-          aria-current={active ? tree.ariaCurrent : undefined}
+          aria-current={active ? tree.ariaCurrent(item) : undefined}
           aria-keyshortcuts={tree.keyShortcut(itemShortcutKey(item.id))}
           onClick={tree.onLinkClick}
         >
@@ -432,7 +435,7 @@ function NavFolderRow({
 }) {
   const tree = useNavTree();
   const open = tree.isFolderOpen(item.id);
-  const active = item.href !== undefined && tree.isItemActive(item.href);
+  const active = item.href !== undefined && tree.isItemActive(item.href, item);
   const badge = hasContent(item.badge) ? item.badge : null;
   const hasActions = (item.actions?.length ?? 0) > 0;
   const Row = depth === 0 ? SidebarMenuItem : SidebarMenuSubItem;
@@ -487,7 +490,7 @@ function NavFolderRow({
         {...tree.linkPrefetch(item.href)}
         href={item.href}
         onNavigate={tree.linkGuard(item.href)}
-        aria-current={active ? tree.ariaCurrent : undefined}
+        aria-current={active ? tree.ariaCurrent(item) : undefined}
         aria-keyshortcuts={tree.keyShortcut(itemShortcutKey(item.id))}
         onClick={tree.onLinkClick}
       >
@@ -664,7 +667,18 @@ function NavFilterBox({
           aria-label={toggleLabel}
           title={toggleLabel}
           disabled={filtering}
-          onClick={() => folders.set(anyOpen ? [] : folderIds)}
+          onClick={() =>
+            // Only this list's folders: in the rail layout the page list holds
+            // one entry's folders, and the others keep their state.
+            folders.set(
+              anyOpen
+                ? folders.ids.filter((id) => !folderIds.includes(id))
+                : [
+                    ...folders.ids,
+                    ...folderIds.filter((id) => !folders.ids.includes(id)),
+                  ]
+            )
+          }
         >
           {anyOpen ? (
             <ListCollapseIcon aria-hidden="true" />
@@ -709,6 +723,16 @@ function useNavLinkProps(prefetch: "viewport" | "intent") {
           }
         : {},
     linkGuard: (href: string) => guarded.onNavigate(href),
+  };
+}
+
+/** The `aria-keyshortcuts` of a `shortcuts` key, when one is assigned. */
+function shortcutLabel(
+  shortcuts: AppShellShortcuts | undefined
+): NavTreeState["keyShortcut"] {
+  return (key) => {
+    const shortcut = shortcuts?.value[key];
+    return shortcut ? ariaKeyShortcut(shortcut) : undefined;
   };
 }
 
@@ -813,14 +837,11 @@ function AppShellNav({
       else if (isNarrow && state === "expanded") setOpen(false);
     },
     moreActionsLabel: labels.moreActions,
-    keyShortcut: (key) => {
-      const shortcut = shortcuts?.value[key];
-      return shortcut ? ariaKeyShortcut(shortcut) : undefined;
-    },
+    keyShortcut: shortcutLabel(shortcuts),
     linkPrefetch: links.linkPrefetch,
     linkGuard: links.linkGuard,
     tooltips: inSidebar,
-    ariaCurrent: "page",
+    ariaCurrent: () => "page",
   };
 
   return (
@@ -905,19 +926,14 @@ function AppShellBreadcrumbs({
                 <BreadcrumbSeparator className={trail.separator} />
               ) : null}
               {/* Below `sm` only the page itself is shown. */}
-              <BreadcrumbItem
-                className={cn("min-w-0", !isLast && trail.item)}
-              >
+              <BreadcrumbItem className={cn("min-w-0", !isLast && trail.item)}>
                 {isLast ? (
                   <BreadcrumbPage className="block truncate">
                     {crumb.label}
                   </BreadcrumbPage>
                 ) : crumb.href ? (
                   <BreadcrumbLink asChild className={shorten}>
-                    <Link
-                      href={crumb.href}
-                      onNavigate={onNavigate(crumb.href)}
-                    >
+                    <Link href={crumb.href} onNavigate={onNavigate(crumb.href)}>
                       {crumb.label}
                     </Link>
                   </BreadcrumbLink>
@@ -1385,6 +1401,85 @@ const PAGE_LIST_BUTTON = {
   "2xl": "hidden md:inline-flex 2xl:hidden",
 } as const;
 
+/** Tailwind's breakpoints, for the width the page list shows as a column from. */
+const PAGE_LIST_MEDIA = {
+  md: "(min-width: 48rem)",
+  lg: "(min-width: 64rem)",
+  xl: "(min-width: 80rem)",
+  "2xl": "(min-width: 96rem)",
+} as const;
+
+/** The longest of `hrefs`, the most specific page; null when there is none. */
+function longest(hrefs: readonly string[]): string | null {
+  let best: string | null = null;
+  for (const href of hrefs)
+    if (best === null || href.length > best.length) best = href;
+  return best;
+}
+
+/**
+ * The header's page-list button and its sheet, below `pageListFrom`. Rendered
+ * only while the current entry has pages, so leaving them drops its state.
+ */
+function PageListSheet({
+  from,
+  title,
+  description,
+  labels,
+  children,
+}: {
+  from: NonNullable<AppShellProps["pageListFrom"]>;
+  title: string;
+  description: React.ReactNode;
+  labels: Required<AppShellLabels>;
+  children: (close: () => void) => React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const [open, setOpen] = React.useState(false);
+  const [openedOn, setOpenedOn] = React.useState(pathname);
+  const column = useMediaQuery(PAGE_LIST_MEDIA[from]);
+  // Another page (Back, ⌘K, a shortcut), or a window wide enough for the
+  // column, closes the sheet.
+  if (open && (openedOn !== pathname || column)) setOpen(false);
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setOpenedOn(pathname);
+      }}
+    >
+      <SheetTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={title}
+          title={title}
+          data-slot="app-shell-page-list-button"
+          className={cn("-ml-1", PAGE_LIST_BUTTON[from])}
+        >
+          <PanelLeftIcon aria-hidden="true" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent
+        side="left"
+        closeLabel={labels.close}
+        data-slot="app-shell-page-list-sheet"
+        className="bg-sidebar text-sidebar-foreground w-72 gap-0 p-0"
+      >
+        <SheetHeader className="sr-only">
+          <SheetTitle>{title}</SheetTitle>
+          <SheetDescription>{description}</SheetDescription>
+        </SheetHeader>
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto pt-10">
+          {children(() => setOpen(false))}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 /** The items under the rail's current entry, as one group headed by its label. */
 function pageListGroups(entry: AppShellNavItem): AppShellNavGroup[] {
   return [{ id: entry.id, label: entry.label, items: entry.items ?? [] }];
@@ -1397,12 +1492,16 @@ function pageListGroups(entry: AppShellNavItem): AppShellNavGroup[] {
 function RailNav({
   groups,
   current,
+  activeHref,
   labels,
+  shortcuts,
   prefetch,
 }: {
   groups: AppShellNavGroup[];
   current: AppShellNavItem | undefined;
+  activeHref: string | null;
   labels: Required<AppShellLabels>;
+  shortcuts?: AppShellShortcuts;
   prefetch: "viewport" | "intent";
 }) {
   const links = useNavLinkProps(prefetch);
@@ -1426,11 +1525,10 @@ function RailNav({
       if (href !== undefined) entryHrefs.set(item.id, href);
     }
   }
-  const currentHref =
-    currentId === undefined ? undefined : entryHrefs.get(currentId);
 
   const tree: NavTreeState = {
-    isItemActive: (href) => href === currentHref,
+    // By id: two entries may open the same first page.
+    isItemActive: (_href, item) => item.id === currentId,
     isFolderOpen: () => false,
     onFolderOpenChange: () => {},
     // On a narrow screen, a choice puts back the icon rail the toggle expanded.
@@ -1438,11 +1536,12 @@ function RailNav({
       if (isNarrow && state === "expanded") setOpen(false);
     },
     moreActionsLabel: labels.moreActions,
-    keyShortcut: () => undefined,
+    keyShortcut: shortcutLabel(shortcuts),
     linkPrefetch: links.linkPrefetch,
     linkGuard: links.linkGuard,
     tooltips: true,
-    ariaCurrent: "true",
+    // An entry that is the page says so; one that holds it is only current.
+    ariaCurrent: (item) => (item.href === activeHref ? "page" : "true"),
   };
 
   return (
@@ -1465,10 +1564,15 @@ function RailNav({
                 {group.items.map((item) => {
                   const href = entryHrefs.get(item.id);
                   if (href === undefined) return null;
-                  // Only the entry itself: its folders live in the page list.
-                  const entry = { ...item, items: undefined, actions: undefined };
+                  // The entry and its actions: its folders live in the page list.
+                  const entry = { ...item, items: undefined };
                   return (
-                    <NavLinkRow key={item.id} item={entry} href={href} depth={0} />
+                    <NavLinkRow
+                      key={item.id}
+                      item={entry}
+                      href={href}
+                      depth={0}
+                    />
                   );
                 })}
               </SidebarMenu>
@@ -1492,7 +1596,6 @@ function RailToggle({ labels }: { labels: Required<AppShellLabels> }) {
         <SidebarMenuButton
           name={APP_SHELL_SIDEBAR_NAME}
           tooltip={label}
-          aria-expanded={expanded}
           data-slot="app-shell-rail-toggle"
           onClick={toggleSidebar}
         >
@@ -1511,6 +1614,7 @@ function RailToggle({ labels }: { labels: Required<AppShellLabels> }) {
 function RailSidebarBody({
   groups,
   current,
+  activeHref,
   isActive,
   labels,
   folders,
@@ -1520,6 +1624,7 @@ function RailSidebarBody({
 }: {
   groups: AppShellNavGroup[];
   current: AppShellNavItem | undefined;
+  activeHref: string | null;
   isActive?: (href: string, pathname: string) => boolean;
   labels: Required<AppShellLabels>;
   folders: OpenFolders;
@@ -1549,7 +1654,9 @@ function RailSidebarBody({
         <RailNav
           groups={groups}
           current={current}
+          activeHref={activeHref}
           labels={labels}
+          shortcuts={shortcuts}
           prefetch={prefetch}
         />
       </SidebarContent>
@@ -1609,17 +1716,22 @@ export function AppShell({
   const navigate = onNavigate ?? push;
   const pathname = usePathname();
   const rail = navLayout === "rail";
-  // The rail's current entry: the top-level item that holds the active page.
-  const current = React.useMemo(() => {
-    if (!rail) return undefined;
-    const activeHref = isActive
-      ? null
-      : matchActiveHref(navHrefs(groups), pathname);
-    return currentEntry(groups, (href) =>
-      isActive ? isActive(href, pathname) : href === activeHref
-    );
+  // The rail's active page and current entry, the top-level item that holds
+  // it. With `isActive`, the longest href it accepts is the page.
+  const { current, activeHref } = React.useMemo(() => {
+    if (!rail) return { current: undefined, activeHref: null };
+    const hrefs = navHrefs(groups);
+    const page = isActive
+      ? longest(hrefs.filter((href) => isActive(href, pathname)))
+      : matchActiveHref(hrefs, pathname);
+    return {
+      current:
+        page === null
+          ? undefined
+          : currentEntry(groups, (href) => href === page),
+      activeHref: page,
+    };
   }, [rail, groups, pathname, isActive]);
-  const [pageListOpen, setPageListOpen] = React.useState(false);
   const navGroups = React.useMemo(
     () => groups.map((group) => ({ group, entries: navCommandEntries(group) })),
     [groups]
@@ -1759,20 +1871,14 @@ export function AppShell({
             className="-ml-1 md:hidden"
           />
           {pages ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={text.pages}
+            <PageListSheet
+              from={pageListFrom}
               title={text.pages}
-              aria-haspopup="dialog"
-              aria-expanded={pageListOpen}
-              data-slot="app-shell-page-list-button"
-              className={cn("-ml-1", PAGE_LIST_BUTTON[pageListFrom])}
-              onClick={() => setPageListOpen(true)}
+              description={current?.label}
+              labels={text}
             >
-              <PanelLeftIcon aria-hidden="true" />
-            </Button>
+              {pageListNav}
+            </PageListSheet>
           ) : null}
           <div
             data-slot="app-shell-brand"
@@ -1828,6 +1934,7 @@ export function AppShell({
             <RailSidebarBody
               groups={groups}
               current={current}
+              activeHref={activeHref}
               isActive={isActive}
               labels={text}
               folders={folders}
@@ -1858,24 +1965,6 @@ export function AppShell({
             {children}
           </SidebarInset>
         </div>
-        {pages ? (
-          <Sheet open={pageListOpen} onOpenChange={setPageListOpen}>
-            <SheetContent
-              side="left"
-              closeLabel={text.close}
-              data-slot="app-shell-page-list-sheet"
-              className="bg-sidebar text-sidebar-foreground w-72 gap-0 p-0"
-            >
-              <SheetHeader className="sr-only">
-                <SheetTitle>{text.pages}</SheetTitle>
-                <SheetDescription>{current?.label}</SheetDescription>
-              </SheetHeader>
-              <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto pt-10">
-                {pageListNav(() => setPageListOpen(false))}
-              </div>
-            </SheetContent>
-          </Sheet>
-        ) : null}
         {commandMenu}
       </SidebarProvider>
     );
