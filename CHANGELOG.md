@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.0 (2026-12-14)
+
+### Changed
+
+- `AppShell` (`navLayout="rail"`): the header names the current page at every width, cut with an ellipsis in the room left after `headerStart`. Below 768px it used to hide the breadcrumb. The crumbs before the page still show from 1024px (`lg`). (#1236)
+- `AppShell` (`navLayout="rail"`): with `headerStart`, the brand leaves the header below 640px (`sm`), where it could only shrink to a sliver, and heads the phone sheet instead, as in the tree layout. Without `headerStart` it stays in the header. An app that wants its brand in a phone header with `headerStart` finds it in the sheet. (#1236)
+
+### Fixed
+
+- `AppShell` (default `tree` layout): a crumb before the page cuts its text with an ellipsis when the header is narrow, instead of running over the separator and the next crumb, as the rail layout already did. (#1235)
+
 ## 0.8.0 (2026-12-14)
 
 ### Added
