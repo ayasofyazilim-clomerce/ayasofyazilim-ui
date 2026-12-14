@@ -262,6 +262,153 @@ describe("theme config", () => {
     expect(parseThemeConfig(draw)).toEqual(draw);
   });
 
+  describe("custom base colour", () => {
+    const NAVY = "#082c56";
+    const customBase = (overrides: Record<string, unknown>) =>
+      parseThemeConfig({
+        ...DEFAULT_THEME_CONFIG,
+        baseColor: "custom",
+        customBaseColor: NAVY,
+        ...overrides,
+      });
+
+    it("offers the accents only", () => {
+      expect(themeColorsFor("custom")).toEqual([...ACCENTS]);
+    });
+
+    it("keeps a valid customBaseColor as lower-case #rrggbb", () => {
+      expect(customBase({ customBaseColor: "#082C56", theme: "blue" })).toEqual(
+        {
+          ...DEFAULT_THEME_CONFIG,
+          baseColor: "custom",
+          customBaseColor: NAVY,
+          theme: "blue",
+        },
+      );
+      expect(
+        customBase({ customBaseColor: "#abc", theme: "blue" }).customBaseColor,
+      ).toBe("#aabbcc");
+    });
+
+    it.each([undefined, "", "navy", "#08c56", 0x082c56])(
+      "falls back to the default base colour without a valid customBaseColor (%p)",
+      (customBaseColor) => {
+        const parsed = customBase({ customBaseColor, theme: "blue" });
+        expect(parsed.baseColor).toBe(DEFAULT_THEME_CONFIG.baseColor);
+        expect("customBaseColor" in parsed).toBe(false);
+        expect(parsed.theme).toBe("blue");
+      },
+    );
+
+    it("drops customBaseColor unless the base colour is custom", () => {
+      const parsed = parseThemeConfig({
+        ...DEFAULT_THEME_CONFIG,
+        baseColor: "zinc",
+        customBaseColor: NAVY,
+      });
+      expect("customBaseColor" in parsed).toBe(false);
+      expect(parsed.baseColor).toBe("zinc");
+    });
+
+    it("keeps an accent and a custom theme with its own colour", () => {
+      expect(customBase({ theme: "amber" }).theme).toBe("amber");
+      expect(
+        customBase({
+          theme: "custom",
+          customColor: "#D4A62A",
+          exactColor: true,
+        }),
+      ).toMatchObject({
+        theme: "custom",
+        customColor: "#d4a62a",
+        exactColor: true,
+      });
+    });
+
+    it.each([
+      ["a base colour name", { theme: "zinc" }],
+      ["an unknown theme", { theme: "navy" }],
+      ["no theme", { theme: undefined }],
+      [
+        "a custom theme without a colour",
+        { theme: "custom", customColor: "x" },
+      ],
+    ])(
+      "turns %s into a custom theme in the base colour",
+      (_name, overrides) => {
+        const parsed = customBase({
+          ...overrides,
+          customColor: (overrides as { customColor?: string }).customColor,
+        });
+        expect(parsed.theme).toBe("custom");
+        expect(parsed.customColor).toBe(NAVY);
+      },
+    );
+
+    it("takes a chart colour from the accents, or custom with a custom theme, else default", () => {
+      expect(customBase({ theme: "blue", chartColor: "teal" }).chartColor).toBe(
+        "teal",
+      );
+      expect(customBase({ theme: "blue", chartColor: "zinc" }).chartColor).toBe(
+        "default",
+      );
+      expect(
+        customBase({ theme: "blue", chartColor: "custom" }).chartColor,
+      ).toBe("default");
+      expect(
+        customBase({ theme: "blue", chartColor: "default" }).chartColor,
+      ).toBe("default");
+      expect(
+        customBase({ theme: "custom", customColor: NAVY, chartColor: "custom" })
+          .chartColor,
+      ).toBe("custom");
+    });
+
+    it("leaves every config it returns unchanged on a second parse", () => {
+      const random = seeded(7);
+      const pick = <T>(options: readonly T[]): T =>
+        options[Math.floor(random() * options.length)] as T;
+      const names = [
+        ...BASE_COLORS,
+        ...ACCENTS,
+        "custom",
+        "default",
+        "x",
+        undefined,
+      ];
+      const hexes = [NAVY, "#ABC", "#fff", "nope", undefined];
+      for (let i = 0; i < 500; i += 1) {
+        const raw = {
+          version: 1,
+          baseColor: pick([...BASE_COLORS, "custom", "custom", "x"]),
+          customBaseColor: pick(hexes),
+          theme: pick(names),
+          customColor: pick(hexes),
+          exactColor: pick([true, false, undefined]),
+          chartColor: pick(names),
+          radius: "default",
+          menuColor: "default",
+          menuAppearance: "solid",
+          menuAccent: "subtle",
+          font: "default",
+        };
+        const once = parseThemeConfig(raw);
+        expect(parseThemeConfig(once)).toEqual(once);
+        expect(() =>
+          themeConfigToCss(raw as unknown as ThemeConfig),
+        ).not.toThrow();
+        if (once.baseColor === "custom") {
+          expect(
+            once.theme === "custom" || ACCENTS.some((a) => a === once.theme),
+          ).toBe(true);
+        }
+        if (once.chartColor === "custom") expect(once.theme).toBe("custom");
+        if (once.theme === "custom")
+          expect(once.customColor).toMatch(/^#[0-9a-f]{6}$/);
+      }
+    });
+  });
+
   // Last in the file: before the freeze, the assignment below changed the shared default for every later test.
   it("freezes the default, so no consumer can change it for the whole app", () => {
     expect(Object.isFrozen(DEFAULT_THEME_CONFIG)).toBe(true);

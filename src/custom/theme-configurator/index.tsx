@@ -23,6 +23,7 @@ import { CopyButton } from "@ayasofyazilim-clomerce/ui/custom/copy-button";
 import {
   BASE_COLORS,
   DEFAULT_THEME_CONFIG,
+  type BaseColorName,
   RADII,
   THEME_FONTS,
   parseThemeConfig,
@@ -42,6 +43,7 @@ import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
 export interface ThemeConfiguratorLabels {
   baseColor: string;
+  customBaseColor: string;
   theme: string;
   custom: string;
   customColor: string;
@@ -80,6 +82,7 @@ export interface ThemeConfiguratorLabels {
 
 export const DEFAULT_THEME_CONFIGURATOR_LABELS: ThemeConfiguratorLabels = {
   baseColor: "Base colour",
+  customBaseColor: "Custom base colour",
   theme: "Theme",
   custom: "Custom",
   customColor: "Custom colour",
@@ -380,6 +383,40 @@ export function ThemeConfigurator({
     label: text.custom,
     swatch: <Swatch color={isCustom ? value.customColor : undefined} />,
   };
+  const isCustomBase = value.baseColor === "custom";
+  const customBaseOption: Option = {
+    value: "custom",
+    label: text.custom,
+    swatch: (
+      <Swatch color={isCustomBase ? value.customBaseColor : undefined} />
+    ),
+  };
+
+  const changeBaseColor = (next: string) => {
+    if (next !== "custom" || value.baseColor === "custom") {
+      return change("baseColor", next);
+    }
+    // A custom base starts from the current base colour's swatch, so the grays barely move. Its own theme (the near
+    // black primary) is not offered on a custom base, so it becomes a custom theme in that same colour.
+    const current = value.baseColor as BaseColorName;
+    const primary = PALETTES.get(current)?.light.primary;
+    const swatch = swatchColor(current);
+    onChange(
+      parseThemeConfig({
+        ...value,
+        baseColor: "custom",
+        customBaseColor: (swatch && cssColorToHex(swatch)) ?? undefined,
+        ...(value.theme === current
+          ? {
+              theme: "custom",
+              customColor: (primary && cssColorToHex(primary)) ?? undefined,
+            }
+          : {}),
+      }),
+    );
+  };
+  const changeCustomBaseColor = (hex: string) =>
+    onChange(parseThemeConfig({ ...value, customBaseColor: hex }));
 
   const changeTheme = (next: string) => {
     if (next !== "custom") return change("theme", next);
@@ -402,7 +439,11 @@ export function ThemeConfigurator({
     onChange(parseThemeConfig(next));
   };
   const shuffle = () => {
-    const next = { ...randomThemeConfig(), font: value.font };
+    const next: ThemeConfig = { ...randomThemeConfig(), font: value.font };
+    if (isCustomBase) {
+      next.baseColor = "custom";
+      next.customBaseColor = value.customBaseColor;
+    }
     onChange(
       isCustom
         ? parseThemeConfig({
@@ -411,7 +452,7 @@ export function ThemeConfigurator({
             customColor: value.customColor,
             exactColor: value.exactColor,
           })
-        : next,
+        : parseThemeConfig(next),
     );
   };
   const radiusLabels: Record<RadiusName, string> = {
@@ -427,10 +468,23 @@ export function ThemeConfigurator({
       <SelectField
         label={text.baseColor}
         value={value.baseColor}
-        options={BASE_COLORS.map(colorOption)}
-        onValueChange={(next) => change("baseColor", next)}
+        options={[...BASE_COLORS.map(colorOption), customBaseOption]}
+        onValueChange={changeBaseColor}
         testId={testId("base-color")}
       />
+      {isCustomBase && value.customBaseColor ? (
+        <InlineColorPicker
+          value={value.customBaseColor}
+          onChange={changeCustomBaseColor}
+          labels={{
+            label: text.customBaseColor,
+            area: text.customColorArea,
+            hue: text.customColorHue,
+            hex: text.customColorHex,
+          }}
+          testIdPrefix={testId("custom-base-color")}
+        />
+      ) : null}
       <SelectField
         label={text.theme}
         value={value.theme}
