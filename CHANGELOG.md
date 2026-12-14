@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.4 (2026-12-14)
+
+### Added
+
+- `Timeline`: `tone` on `TimelineIndicator` fills it with a theme colour (`primary`, `success`, `info`, `warning`, `destructive`, `muted`) and draws its icon in the token's `-foreground` colour; `indicatorSize="lg"` on `Timeline` makes room for the icon, with the items and separators moving along; `step` on `TimelineItem` is optional, for lists with no steps; `TimelineGroup` and `TimelineGroupTitle` put items under a heading, with `dateTime` for a `<time>`. Without the new props the timeline renders as before. See `docs/components/timeline.md`. (#1246)
+
 ## 0.9.3 (2026-12-14)
 
 ### Fixed
