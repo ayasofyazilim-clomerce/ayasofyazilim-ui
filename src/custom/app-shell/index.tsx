@@ -1614,6 +1614,7 @@ function RailToggle({ labels }: { labels: Required<AppShellLabels> }) {
  * (where the sidebar is a sheet) the whole tree.
  */
 function RailSidebarBody({
+  brand,
   groups,
   current,
   activeHref,
@@ -1624,6 +1625,8 @@ function RailSidebarBody({
   shortcuts,
   prefetch,
 }: {
+  /** Heads the phone sheet, as in the tree layout. */
+  brand: React.ReactNode;
   groups: AppShellNavGroup[];
   current: AppShellNavItem | undefined;
   activeHref: string | null;
@@ -1637,17 +1640,22 @@ function RailSidebarBody({
   const { isMobile } = useSidebar(APP_SHELL_SIDEBAR_NAME);
   if (isMobile) {
     return (
-      <SidebarContent>
-        <AppShellNav
-          groups={groups}
-          isActive={isActive}
-          labels={labels}
-          folders={folders}
-          navFilter={navFilter}
-          shortcuts={shortcuts}
-          prefetch={prefetch}
-        />
-      </SidebarContent>
+      <>
+        <SidebarHeader className="min-h-16 justify-center border-b">
+          {brand}
+        </SidebarHeader>
+        <SidebarContent>
+          <AppShellNav
+            groups={groups}
+            isActive={isActive}
+            labels={labels}
+            folders={folders}
+            navFilter={navFilter}
+            shortcuts={shortcuts}
+            prefetch={prefetch}
+          />
+        </SidebarContent>
+      </>
     );
   }
   return (
@@ -1882,9 +1890,14 @@ export function AppShell({
               {pageListNav}
             </PageListSheet>
           ) : null}
+          {/* With headerStart, a phone header leaves the brand to the sheet,
+              so headerStart and the page name keep the room. */}
           <div
             data-slot="app-shell-brand"
-            className="flex min-w-0 items-center"
+            className={cn(
+              "min-w-0 items-center",
+              headerStartRow ? "hidden sm:flex" : "flex"
+            )}
           >
             {brand}
           </div>
@@ -1904,7 +1917,8 @@ export function AppShell({
                 orientation="vertical"
                 className="mx-1 hidden data-[orientation=vertical]:h-4 md:block"
               />
-              <div className="hidden min-w-0 md:flex">
+              {/* Below lg only the page shows, cut to the room left. */}
+              <div className="flex min-w-0">
                 <AppShellBreadcrumbs
                   crumbs={breadcrumbs}
                   label={text.breadcrumb}
@@ -1934,6 +1948,7 @@ export function AppShell({
             className={cn("top-16 h-[calc(100svh-4rem)]", classNames?.sidebar)}
           >
             <RailSidebarBody
+              brand={brand}
               groups={groups}
               current={current}
               activeHref={activeHref}
