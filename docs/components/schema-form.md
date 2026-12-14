@@ -55,8 +55,8 @@ No `validator` is needed: SchemaForm uses RJSF's ajv8 validator unless you pass 
 | `useTableForArrayFields` | `false` | Renders arrays of objects as a table: one column per item property in `ui:order`, leaving out what RJSF draws no cell for (`ui:widget: "hidden"`, a `deprecated` field with `deprecatedHandling: "hide"` in its ui options or `ui:globalOptions`, an empty schema), headings from `ui:title`, then the schema `title`, then the key. `ui:options.rowClassName(row, index)` styles rows. The add, remove, copy and move buttons are named by the array's `ui:options.labels` (`add`, `remove`, `copy`, `moveUp`, `moveDown`), else the form's `translateString` (RJSF's English: "Add Item", "Remove", "Copy", "Move up", "Move down"); `labels.actions` names the row menu ("Row actions" by default) |
 | `stripSchemaKeys` | none | Keys removed from the schema at any depth before rendering and validation. `LEGACY_STRIP_SCHEMA_KEYS` (`extraProperties`, `additionalProperties`) restores the behaviour before 0.5.0 |
 | `fieldDependencies` | none | `{ [field]: { HIDES?: Rule[], REQUIRES?: Rule[] } }` with `Rule = { when(value), targets, fieldCondition? }`: hide or require other fields from one field's value. Hidden fields are removed from the submitted data. A field in a nested object (a form section) is a dotted path, `"validity.kind"`, and so are its targets, `["validity.months"]`: they must be in the same object, because JSON Schema `dependencies` act on one object; a target elsewhere is ignored with a console warning |
-| `errorMessages` | none (the validator's English) | Texts for the validation messages by keyword, for example `{ required: "Bu alan zorunlu", minimum: "En az {limit}" }`. `{param}` takes the error's params as the validator returns them (`{limit}`, `{missingProperty}`, `{format}`, `{pattern}`), `{title}` the field's title; a function gets the error. Keywords not listed keep the validator's text. See [Validation messages](#validation-messages) |
 | `runtimeDependencyConfig` | none | `{ [objectPath]: { triggerFields, requiredFields, minFilledCount = 2, errorMessage = "Required", emptyChecks?, removeFromSubmit? } }`: a nested object stays optional until `minFilledCount` trigger fields are filled, then all `requiredFields` are required. Follows the live value. With `removeFromSubmit`, an untriggered object is dropped from the submitted data |
+| `errorMessages` | none (the validator's English) | Texts for the validation messages by keyword, for example `{ required: "Bu alan zorunlu", minimum: "En az {limit}" }`. `{param}` takes the error's params as the validator returns them (`{limit}`, `{missingProperty}`, `{format}`, `{pattern}`), `{title}` the field's title; a function gets the error. Keywords not listed keep the validator's text. See [Validation messages](#validation-messages) |
 
 ## Validation messages
 
@@ -76,7 +76,9 @@ Errors show under their field, in the validator's English unless `errorMessages`
 A `fieldDependencies` rule, or any `dependencies` `oneOf` in the schema, is checked branch by branch. SchemaForm reports
 only the branch the controlling field's value takes: a REQUIRES rule that is not met shows the missing field's
 `required` error, not "must be equal to one of the allowed values" under the controlling field or "must match exactly
-one schema in oneOf" on the form. A branch whose condition on the field is not an `enum` or a `const` keeps its errors.
+one schema in oneOf" on the form. A branch whose condition on the field is not an `enum` or a `const` keeps its errors,
+and a value that matches more than one branch keeps the `oneOf` error. When dropping would leave none of a `oneOf`'s
+errors, all of them stay: the form never submits data the validator rejected.
 
 [ajv-i18n](https://ajv.js.org/packages/ajv-i18n) can translate the validator's messages through
 `customizeValidator(options, localizer)` from `@rjsf/validator-ajv8`, passed as `validator`, for the languages it

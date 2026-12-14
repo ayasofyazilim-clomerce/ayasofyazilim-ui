@@ -91,6 +91,131 @@ describe("SchemaForm validation messages", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it("reads the value the validator checked, including a schema default", async () => {
+    const onSubmit = jest.fn();
+    render(
+      <SchemaForm
+        schema={{
+          ...schema,
+          properties: {
+            ...schema.properties,
+            kind: { ...(schema.properties?.kind as object), default: "fixed" },
+          },
+        }}
+        fieldDependencies={dependencies}
+        onSubmit={onSubmit}
+      />
+    );
+
+    await submit();
+
+    expect(
+      await screen.findByText(/must have required property 'Months'/i)
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("never lets a rule that is not met submit, when two values share it", async () => {
+    // Both values' branches require Months with the same message, and the
+    // validator keeps only the first copy: the branch of the value not chosen.
+    const onSubmit = jest.fn();
+    render(
+      <SchemaForm
+        schema={{
+          ...schema,
+          properties: {
+            ...schema.properties,
+            kind: { type: "string", enum: ["fixed", "open", "rolling"] },
+          },
+        }}
+        fieldDependencies={{
+          kind: {
+            REQUIRES: [
+              {
+                when: (value) => value === "fixed" || value === "rolling",
+                targets: ["months"],
+              },
+            ],
+          },
+        }}
+        formData={{ kind: "rolling" }}
+        onSubmit={onSubmit}
+      />
+    );
+
+    await submit();
+
+    expect(
+      await screen.findByText(/must have required property 'Months'/i)
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("keeps the oneOf error when a branch's condition is not an enum or const", async () => {
+    const onSubmit = jest.fn();
+    render(
+      <SchemaForm
+        schema={{
+          type: "object",
+          properties: {
+            kind: { type: "string", title: "Kind" },
+            months: { type: "integer", title: "Months" },
+          },
+          dependencies: {
+            kind: {
+              oneOf: [
+                {
+                  properties: { kind: { pattern: "^fixed" } },
+                  required: ["months"],
+                },
+                { properties: { kind: { pattern: "^open" } } },
+              ],
+            },
+          },
+        }}
+        formData={{ kind: "fixed-term" }}
+        onSubmit={onSubmit}
+      />
+    );
+
+    await submit();
+
+    expect(
+      await screen.findByText(/must have required property 'Months'/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/exactly one schema/i)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("keeps the oneOf error when the value matches more than one branch", async () => {
+    const onSubmit = jest.fn();
+    render(
+      <SchemaForm
+        schema={{
+          type: "object",
+          properties: {
+            kind: { type: "string", enum: ["fixed", "open"], title: "Kind" },
+          },
+          dependencies: {
+            kind: {
+              oneOf: [
+                { properties: { kind: { enum: ["fixed"] } } },
+                { properties: { kind: { enum: ["fixed", "open"] } } },
+              ],
+            },
+          },
+        }}
+        formData={{ kind: "fixed" }}
+        onSubmit={onSubmit}
+      />
+    );
+
+    await submit();
+
+    expect(await screen.findByText(/exactly one schema/i)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it("shows the texts passed in errorMessages, by keyword", async () => {
     render(
       <SchemaForm

@@ -78,6 +78,71 @@ function takesBranch(
   return undefined;
 }
 
+/** Where an error sits in a `dependencies` `oneOf`, or undefined if it does not. */
+type BranchError = {
+  /** The object's pointer and the field: one `oneOf`. */
+  group: string;
+  objectSegments: string[];
+  field: string;
+  /** Undefined for the `oneOf` error itself. */
+  index?: string;
+};
+
+function branchOf(error: RJSFValidationError): BranchError | undefined {
+  const match = error.schemaPath?.match(DEPENDENCY_BRANCH);
+  if (!match) return undefined;
+  const [, objectPointer = "", rawField = "", index] = match;
+  return {
+    group: `${objectPointer}/${rawField}`,
+    objectSegments: objectPointer
+      .split("/")
+      .filter(Boolean)
+      .map(unescapePointer),
+    field: unescapePointer(rawField),
+    index,
+  };
+}
+
+/**
+ * Whether to keep one error of a `dependencies` `oneOf`: an error of the
+ * branch the value takes, or of a branch whose condition this cannot read;
+ * the `oneOf` error itself when the value matched more than one branch, or
+ * when some branch's condition is unreadable.
+ */
+function keepsBranchError(
+  error: RJSFValidationError,
+  branch: BranchError,
+  schema: SchemaNode,
+  formData: unknown
+): boolean {
+  const branches = nodeAt(schema, [
+    ...branch.objectSegments,
+    "dependencies",
+    branch.field,
+  ])?.oneOf;
+  if (!Array.isArray(branches)) return true;
+  if (branch.index === undefined) {
+    // ajv names the branches that passed; more than one is an error of its
+    // own, and nothing else reports it.
+    const passing = (error.params as { passingSchemas?: unknown } | undefined)
+      ?.passingSchemas;
+    if (Array.isArray(passing) && passing.length > 1) return true;
+    return branches.some(
+      (candidate) =>
+        takesBranch(candidate as SchemaNode, branch.field, undefined) ===
+        undefined
+    );
+  }
+  const dataPath = dataPathOf(branch.objectSegments);
+  if (!dataPath) return true;
+  const taken = takesBranch(
+    branches[Number(branch.index)] as SchemaNode | undefined,
+    branch.field,
+    valueAt(formData, [...dataPath, branch.field])
+  );
+  return taken ?? true;
+}
+
 /**
  * Drops the errors of `dependencies` branches the form's value did not take.
  *
@@ -89,44 +154,36 @@ function takesBranch(
  * value takes are about something the user can change.
  *
  * Kept: every error outside a `dependencies` `oneOf`, the errors of the
- * branch the value takes, and the errors of a branch whose condition this
- * cannot read. Dropped: the `oneOf` error itself and the other branches'.
- * When the value takes no branch (an optional field left empty), nothing of
- * the `oneOf` is reported: the field's own schema says whether the value is
- * wrong.
+ * branch the value takes, and the errors of a branch whose condition on the
+ * field is not an `enum` or a `const`, with the `oneOf` error, and the
+ * `oneOf` error when the value matched more than one branch. A `oneOf`
+ * whose errors would all be dropped keeps them all, so the form never
+ * passes what the validator rejected: for example when the validator kept
+ * only the first of two identical messages, from a branch not taken.
  */
 export function dropOtherBranchErrors(
   errors: RJSFValidationError[],
   schema: SchemaNode,
   formData: unknown
 ): RJSFValidationError[] {
-  return errors.filter((error) => {
-    const match = error.schemaPath?.match(DEPENDENCY_BRANCH);
-    if (!match) return true;
-    const [, objectPointer = "", rawField = "", rawIndex] = match;
-    if (rawIndex === undefined) return false;
-
-    const objectSegments = objectPointer
-      .split("/")
-      .filter(Boolean)
-      .map(unescapePointer);
-    const field = unescapePointer(rawField);
-    const dataPath = dataPathOf(objectSegments);
-    if (!dataPath) return true;
-
-    const branch = nodeAt(schema, [
-      ...objectSegments,
-      "dependencies",
-      field,
-      "oneOf",
-      rawIndex,
-    ]);
-    const taken = takesBranch(
-      branch,
-      field,
-      valueAt(formData, [...dataPath, field])
-    );
-    return taken ?? true;
+  const decisions = errors.map((error) => {
+    const branch = branchOf(error);
+    return branch
+      ? {
+          group: branch.group,
+          keep: keepsBranchError(error, branch, schema, formData),
+        }
+      : undefined;
+  });
+  const groupsWithErrorsLeft = new Set(
+    decisions.flatMap((decision) =>
+      decision?.keep ? [decision.group] : []
+    )
+  );
+  return errors.filter((_, index) => {
+    const decision = decisions[index];
+    if (!decision) return true;
+    return decision.keep || !groupsWithErrorsLeft.has(decision.group);
   });
 }
 
