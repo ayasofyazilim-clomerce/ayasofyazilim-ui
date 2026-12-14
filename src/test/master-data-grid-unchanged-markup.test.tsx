@@ -127,7 +127,7 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors">
      <th data-slot="table-head" class="text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 has-[button]:px-0 not-last:border-r" colspan="1" style="position: relative; z-index: 0;">
      <div class="flex items-center size-full relative">
-     <button data-slot="dropdown-menu-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 px-4 py-2 has-[>svg]:px-3 data-[state=open]:bg-accent w-full rounded-none h-full" type="button" id="radix-_r_ID_" aria-haspopup="menu" aria-expanded="false" data-state="closed">
+     <button data-slot="dropdown-menu-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 py-2 data-[state=open]:bg-accent w-full rounded-none h-full px-2 has-[>svg]:px-2" type="button" id="radix-_r_ID_" aria-haspopup="menu" aria-expanded="false" data-state="closed">
      <span class="font-semibold mr-auto truncate">name</span>
      <svg class="ml-2 h-4 w-4" data-lucide="ChevronDown" data-testid="lucide-chevron-down">
      <path d="M0 0">
@@ -142,17 +142,17 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      </thead>
      <tbody data-slot="table-body" class="[&amp;_tr:last-child]:border-0">
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>Charlie</span>
      </td>
      </tr>
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>Alice</span>
      </td>
      </tr>
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>Bob</span>
      </td>
      </tr>
@@ -269,7 +269,7 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      </th>
      <th data-slot="table-head" class="text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 has-[button]:px-0 not-last:border-r" colspan="1" style="position: relative; z-index: 0;">
      <div class="flex items-center size-full relative">
-     <button data-slot="dropdown-menu-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 px-4 py-2 has-[>svg]:px-3 data-[state=open]:bg-accent w-full rounded-none h-full" type="button" id="radix-_r_ID_" aria-haspopup="menu" aria-expanded="false" data-state="closed">
+     <button data-slot="dropdown-menu-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 py-2 data-[state=open]:bg-accent w-full rounded-none h-full px-2 has-[>svg]:px-2" type="button" id="radix-_r_ID_" aria-haspopup="menu" aria-expanded="false" data-state="closed">
      <span class="font-semibold mr-auto truncate">name</span>
      <svg class="ml-2 h-4 w-4" data-lucide="ChevronDown" data-testid="lucide-chevron-down">
      <path d="M0 0">
@@ -284,35 +284,35 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      </thead>
      <tbody data-slot="table-body" class="[&amp;_tr:last-child]:border-0">
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 40px; min-width: 40px; max-width: 40px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 40px; min-width: 40px; max-width: 40px; position: relative; z-index: 0;">
      <div class="flex items-center justify-center">
      <button type="button" role="checkbox" aria-checked="false" data-state="unchecked" value="on" data-slot="checkbox" class="peer group border-input dark:bg-input/30 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground dark:data-[state=indeterminate]:bg-primary data-[state=indeterminate]:border-primary focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive size-4 shrink-0 rounded-[min(4px,var(--radius))] border shadow-xs transition-shadow outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50" aria-label="column.selectRow">
      </button>
      </div>
      </td>
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>Charlie</span>
      </td>
      </tr>
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 40px; min-width: 40px; max-width: 40px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 40px; min-width: 40px; max-width: 40px; position: relative; z-index: 0;">
      <div class="flex items-center justify-center">
      <button type="button" role="checkbox" aria-checked="false" data-state="unchecked" value="on" data-slot="checkbox" class="peer group border-input dark:bg-input/30 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground dark:data-[state=indeterminate]:bg-primary data-[state=indeterminate]:border-primary focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive size-4 shrink-0 rounded-[min(4px,var(--radius))] border shadow-xs transition-shadow outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50" aria-label="column.selectRow">
      </button>
      </div>
      </td>
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>Alice</span>
      </td>
      </tr>
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 40px; min-width: 40px; max-width: 40px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 40px; min-width: 40px; max-width: 40px; position: relative; z-index: 0;">
      <div class="flex items-center justify-center">
      <button type="button" role="checkbox" aria-checked="false" data-state="unchecked" value="on" data-slot="checkbox" class="peer group border-input dark:bg-input/30 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground dark:data-[state=indeterminate]:bg-primary data-[state=indeterminate]:border-primary focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive size-4 shrink-0 rounded-[min(4px,var(--radius))] border shadow-xs transition-shadow outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50" aria-label="column.selectRow">
      </button>
      </div>
      </td>
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>Bob</span>
      </td>
      </tr>
@@ -425,7 +425,7 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors">
      <th data-slot="table-head" class="text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 has-[button]:px-0 not-last:border-r" colspan="1" style="position: relative; z-index: 0;">
      <div class="flex items-center size-full relative">
-     <button data-slot="dropdown-menu-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 px-4 py-2 has-[>svg]:px-3 data-[state=open]:bg-accent w-full rounded-none h-full" type="button" id="radix-_r_ID_" aria-haspopup="menu" aria-expanded="false" data-state="closed">
+     <button data-slot="dropdown-menu-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 py-2 data-[state=open]:bg-accent w-full rounded-none h-full px-2 has-[>svg]:px-2" type="button" id="radix-_r_ID_" aria-haspopup="menu" aria-expanded="false" data-state="closed">
      <span class="font-semibold mr-auto truncate">id</span>
      <svg class="ml-2 h-4 w-4" data-lucide="ChevronDown" data-testid="lucide-chevron-down">
      <path d="M0 0">
@@ -438,7 +438,7 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      </th>
      <th data-slot="table-head" class="text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 has-[button]:px-0 not-last:border-r" colspan="1" style="position: relative; z-index: 0;">
      <div class="flex items-center size-full relative">
-     <button data-slot="dropdown-menu-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 px-4 py-2 has-[>svg]:px-3 data-[state=open]:bg-accent w-full rounded-none h-full" type="button" id="radix-_r_ID_" aria-haspopup="menu" aria-expanded="false" data-state="closed">
+     <button data-slot="dropdown-menu-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 py-2 data-[state=open]:bg-accent w-full rounded-none h-full px-2 has-[>svg]:px-2" type="button" id="radix-_r_ID_" aria-haspopup="menu" aria-expanded="false" data-state="closed">
      <span class="font-semibold mr-auto truncate">name</span>
      <svg class="ml-2 h-4 w-4" data-lucide="ChevronDown" data-testid="lucide-chevron-down">
      <path d="M0 0">
@@ -469,18 +469,18 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      </td>
      </tr>
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0 pl-9" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 pl-9" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>c1</span>
      </td>
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>Child One</span>
      </td>
      </tr>
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0 pl-9" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 pl-9" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>c2</span>
      </td>
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>Child Two</span>
      </td>
      </tr>
@@ -490,10 +490,10 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      </td>
      </tr>
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0 pl-9" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 pl-9" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>c3</span>
      </td>
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>Orphan Three</span>
      </td>
      </tr>
@@ -565,7 +565,7 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      </th>
      <th data-slot="table-head" class="text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 has-[button]:px-0 not-last:border-r" colspan="1" style="position: relative; z-index: 0;">
      <div class="flex items-center size-full relative">
-     <button data-slot="dropdown-menu-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 px-4 py-2 has-[>svg]:px-3 data-[state=open]:bg-accent w-full rounded-none h-full" type="button" id="radix-_r_ID_" aria-haspopup="menu" aria-expanded="false" data-state="closed">
+     <button data-slot="dropdown-menu-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 py-2 data-[state=open]:bg-accent w-full rounded-none h-full px-2 has-[>svg]:px-2" type="button" id="radix-_r_ID_" aria-haspopup="menu" aria-expanded="false" data-state="closed">
      <span class="font-semibold mr-auto truncate">name</span>
      <svg class="ml-2 h-4 w-4" data-lucide="ChevronDown" data-testid="lucide-chevron-down">
      <path d="M0 0">
@@ -718,7 +718,7 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors">
      <th data-slot="table-head" class="text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 has-[button]:px-0 not-last:border-r" colspan="1" style="position: relative; z-index: 0;">
      <div class="flex items-center size-full relative">
-     <button data-slot="dropdown-menu-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 px-4 py-2 has-[>svg]:px-3 data-[state=open]:bg-accent w-full rounded-none h-full" type="button" id="radix-_r_ID_" aria-haspopup="menu" aria-expanded="false" data-state="closed">
+     <button data-slot="dropdown-menu-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 py-2 data-[state=open]:bg-accent w-full rounded-none h-full px-2 has-[>svg]:px-2" type="button" id="radix-_r_ID_" aria-haspopup="menu" aria-expanded="false" data-state="closed">
      <span class="font-semibold mr-auto truncate">name</span>
      <svg class="ml-2 h-4 w-4" data-lucide="ChevronDown" data-testid="lucide-chevron-down">
      <path d="M0 0">
@@ -733,7 +733,7 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      </thead>
      <tbody data-slot="table-body" class="[&amp;_tr:last-child]:border-0">
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <div class="cursor-pointer hover:bg-muted/50 h-full flex items-center px-2 expander">
      <span>Charlie</span>
      </div>
@@ -745,7 +745,7 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      </td>
      </tr>
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <div class="cursor-pointer hover:bg-muted/50 h-full flex items-center px-2 expander">
      <span>Alice</span>
      </div>
@@ -757,7 +757,7 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      </td>
      </tr>
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <div class="cursor-pointer hover:bg-muted/50 h-full flex items-center px-2 expander">
      <span>Bob</span>
      </div>
@@ -875,7 +875,7 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors">
      <th data-slot="table-head" class="text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 has-[button]:px-0 not-last:border-r" colspan="1" style="position: relative; z-index: 0;">
      <div class="flex items-center size-full relative">
-     <button data-slot="dropdown-menu-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 px-4 py-2 has-[>svg]:px-3 data-[state=open]:bg-accent w-full rounded-none h-full" type="button" id="radix-_r_ID_" aria-haspopup="menu" aria-expanded="false" data-state="closed">
+     <button data-slot="dropdown-menu-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 py-2 data-[state=open]:bg-accent w-full rounded-none h-full px-2 has-[>svg]:px-2" type="button" id="radix-_r_ID_" aria-haspopup="menu" aria-expanded="false" data-state="closed">
      <span class="font-semibold mr-auto truncate">name</span>
      <svg class="ml-2 h-4 w-4" data-lucide="ChevronDown" data-testid="lucide-chevron-down">
      <path d="M0 0">
@@ -891,10 +891,10 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      </thead>
      <tbody data-slot="table-body" class="[&amp;_tr:last-child]:border-0">
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0 border hover:border-muted-foreground/40" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 border hover:border-muted-foreground/40" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>Charlie</span>
      </td>
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0 border hover:border-muted-foreground/40" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 border hover:border-muted-foreground/40" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <div class="flex gap-1 px-2">
      <button data-slot="button" data-variant="ghost" data-size="sm" class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 rounded-md gap-1.5 has-[>svg]:px-2.5 h-7 px-2" aria-label="column.edit">
      <svg class="size-3.5" data-lucide="Pencil" data-testid="lucide-pencil">
@@ -905,10 +905,10 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      </td>
      </tr>
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0 border hover:border-muted-foreground/40" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 border hover:border-muted-foreground/40" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>Alice</span>
      </td>
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0 border hover:border-muted-foreground/40" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 border hover:border-muted-foreground/40" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <div class="flex gap-1 px-2">
      <button data-slot="button" data-variant="ghost" data-size="sm" class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 rounded-md gap-1.5 has-[>svg]:px-2.5 h-7 px-2" aria-label="column.edit">
      <svg class="size-3.5" data-lucide="Pencil" data-testid="lucide-pencil">
@@ -919,10 +919,10 @@ describe("MasterDataGrid markup without opt-in options (unchanged)", () => {
      </td>
      </tr>
      <tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors group" data-state="false">
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0 border hover:border-muted-foreground/40" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 border hover:border-muted-foreground/40" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <span>Bob</span>
      </td>
-     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0 border hover:border-muted-foreground/40" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
+     <td data-slot="table-cell" class="p-2 align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 border hover:border-muted-foreground/40" style="width: 150px; min-width: 20px; max-width: 9007199254740991px; position: relative; z-index: 0;">
      <div class="flex gap-1 px-2">
      <button data-slot="button" data-variant="ghost" data-size="sm" class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 rounded-md gap-1.5 has-[>svg]:px-2.5 h-7 px-2" aria-label="column.edit">
      <svg class="size-3.5" data-lucide="Pencil" data-testid="lucide-pencil">

@@ -211,7 +211,11 @@ export function GridRow<TData>({
               style={getPinningCellStyles(cell)}
               className={cn(
                 cellClass,
-                "last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0 has-[button]:px-0",
+                "last:border-0! first:border-0! group-last:border-b-0! py-0 h-9 has-[div>input]:px-0 has-[div>button]:px-0 has-[.expander]:px-0",
+                // The actions menu trigger fills its cell; a button that a
+                // cell renderer returns, such as a name that opens a peek,
+                // keeps the cell's padding like any other value.
+                columnId === "actions" && "px-0",
                 getPinningCellClassNames(cell),
                 isDirty && cell.column.getIsPinned() && PINNED_DIRTY_TINT,
                 isGroupedChild && "pl-9",
@@ -220,7 +224,7 @@ export function GridRow<TData>({
                 editingEnabled &&
                   !isEditing &&
                   "hover:border-muted-foreground/40",
-                // The has-[button]:px-0 rules above would drop the padding
+                // The has-[div>button]:px-0 rule above would drop the padding
                 // only on rows with a toggle, shifting them off the spacer rows.
                 treeCell && "px-2!"
               )}
