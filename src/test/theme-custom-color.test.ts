@@ -313,8 +313,8 @@ describe("theme-custom-color", () => {
   });
 
   describe("chromeVars", () => {
-    const NAVY = "#0b2a5b";
-    const GOLD = "#d4a62a";
+    const NAVY = "#172554";
+    const GOLD = "#eab308";
 
     it("fills with the colour, white-ish text, and a darker rail it reads on", () => {
       const vars = chromeVars(NAVY);
@@ -341,7 +341,7 @@ describe("theme-custom-color", () => {
     });
 
     it("writes the highlight's text in the fill when it reads, else near-white or near-black", () => {
-      const gold = chromeVars(NAVY, "#D4A62A");
+      const gold = chromeVars(NAVY, "#EAB308");
       expect(gold["chrome-highlight"]).toBe(GOLD);
       expect(gold["chrome-highlight-foreground"]).toBe(NAVY);
       expect(contrastRatio(NAVY, GOLD)).toBeGreaterThanOrEqual(4.5);

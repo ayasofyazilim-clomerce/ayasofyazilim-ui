@@ -429,18 +429,18 @@ describe("theme config", () => {
         parseThemeConfig({
           ...DEFAULT_THEME_CONFIG,
           chromeColor: "primary",
-          chromeHighlight: "#D4A62A",
+          chromeHighlight: "#EAB308",
         }),
       ).toEqual({
         ...DEFAULT_THEME_CONFIG,
         chromeColor: "primary",
-        chromeHighlight: "#d4a62a",
+        chromeHighlight: "#eab308",
       });
       expect(
         "chromeHighlight" in
           parseThemeConfig({
             ...DEFAULT_THEME_CONFIG,
-            chromeHighlight: "#d4a62a",
+            chromeHighlight: "#eab308",
           }),
       ).toBe(false);
       expect(

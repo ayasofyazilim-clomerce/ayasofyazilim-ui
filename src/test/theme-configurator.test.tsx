@@ -622,7 +622,7 @@ describe("ThemeConfigurator", () => {
     });
 
     it("choosing Default drops chromeColor and the highlight", async () => {
-      const { user, onChange } = setup({ ...PRIMARY, chromeHighlight: "#d4a62a" });
+      const { user, onChange } = setup({ ...PRIMARY, chromeHighlight: "#eab308" });
 
       await choose(user, "chrome-color", "Default");
 
@@ -653,7 +653,7 @@ describe("ThemeConfigurator", () => {
 
       render(
         <ThemeConfigurator
-          value={{ ...PRIMARY, chromeHighlight: "#d4a62a" }}
+          value={{ ...PRIMARY, chromeHighlight: "#eab308" }}
           onChange={jest.fn()}
         />,
       );
@@ -681,24 +681,24 @@ describe("ThemeConfigurator", () => {
         "theme-configurator-chrome-highlight-color-hex",
       );
       await user.clear(field);
-      await user.type(field, "#D4A62A");
+      await user.type(field, "#EAB308");
       await user.tab();
 
       expect(onChange).toHaveBeenCalledWith({
         ...value,
-        chromeHighlight: "#d4a62a",
+        chromeHighlight: "#eab308",
       });
     });
 
     it("shuffle keeps the header and rail", async () => {
-      const value: ThemeConfig = { ...PRIMARY, chromeHighlight: "#d4a62a" };
+      const value: ThemeConfig = { ...PRIMARY, chromeHighlight: "#eab308" };
       const { user, onChange } = setup(value);
 
       await user.click(screen.getByTestId("theme-configurator-shuffle"));
 
       const next = onChange.mock.calls[0][0] as ThemeConfig;
       expect(next.chromeColor).toBe("primary");
-      expect(next.chromeHighlight).toBe("#d4a62a");
+      expect(next.chromeHighlight).toBe("#eab308");
     });
   });
 

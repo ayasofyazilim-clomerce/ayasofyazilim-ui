@@ -452,7 +452,7 @@ describe("themeConfigToCss", () => {
   });
 
   describe("header and rail colour", () => {
-    const NAVY = "#0b2a5b";
+    const NAVY = "#172554";
     const navy = withConfig({
       baseColor: "zinc",
       theme: "custom",
@@ -487,9 +487,9 @@ describe("themeConfigToCss", () => {
     });
 
     it("sets the highlight and its text from chromeHighlight", () => {
-      const css = themeConfigToCss({ ...navy, chromeHighlight: "#d4a62a" });
+      const css = themeConfigToCss({ ...navy, chromeHighlight: "#eab308" });
       const light = block(css, LIGHT);
-      expect(light.get("--chrome-highlight")).toBe("#d4a62a");
+      expect(light.get("--chrome-highlight")).toBe("#eab308");
       expect(light.get("--chrome-highlight-foreground")).toBe(NAVY);
     });
 

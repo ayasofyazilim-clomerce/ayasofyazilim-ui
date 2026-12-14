@@ -226,11 +226,13 @@ carries its brand. It sets `chromeColor: "primary"` in the config; the CSS then 
 AppShell, Filled chrome). The colours come from the theme, so a new theme or custom colour moves them too:
 
 ```ts
-{ ...DEFAULT_THEME_CONFIG, theme: "custom", customColor: "#0b2a5b", chromeColor: "primary", chromeHighlight: "#d4a62a" }
+{ ...DEFAULT_THEME_CONFIG, theme: "custom", customColor: "#172554", chromeColor: "primary", chromeHighlight: "#eab308" }
 ```
 
 - **The fill** (`--chrome`) is the light primary, in both modes: the header keeps the brand colour in dark mode too.
-  Its text (`--chrome-foreground`) is near-white or near-black, whichever reads better.
+  Its text (`--chrome-foreground`) is near-white or near-black, whichever reads better. An app that wants another
+  fill in dark mode sets `--chrome` and `--chrome-rail` in its own CSS, under a selector stronger than the theme's
+  `:root:root`, such as `html.dark:root`.
 - **The rail** (`--chrome-rail`) is the fill 25% darker. A light fill, where darker would read worse, leaves the rail
   on `--chrome`.
 - **The highlight** (the line under the header, the current entry): Default keeps the stylesheet's light gray. Custom
