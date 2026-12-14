@@ -367,7 +367,7 @@ describe("themeConfigToCss", () => {
   });
 
   describe("custom base colour", () => {
-    const NAVY = "#082c56";
+    const NAVY = "#172554";
     const derived = customBaseVars(NAVY);
     const customBase = (overrides: Partial<ThemeConfig>): ThemeConfig =>
       withConfig({

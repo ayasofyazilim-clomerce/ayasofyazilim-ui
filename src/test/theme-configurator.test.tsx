@@ -448,7 +448,7 @@ describe("ThemeConfigurator", () => {
     const CUSTOM_BASE: ThemeConfig = {
       ...DEFAULT_THEME_CONFIG,
       baseColor: "custom",
-      customBaseColor: "#082c56",
+      customBaseColor: "#172554",
       theme: "blue",
     };
 
@@ -531,13 +531,13 @@ describe("ThemeConfigurator", () => {
         "theme-configurator-custom-base-color-hex",
       );
       await user.clear(field);
-      await user.type(field, "#0B2A5B");
+      await user.type(field, "#1E40AF");
       await user.tab();
 
       expect(onChange).toHaveBeenCalledTimes(1);
       expect(onChange).toHaveBeenCalledWith({
         ...CUSTOM_BASE,
-        customBaseColor: "#0b2a5b",
+        customBaseColor: "#1e40af",
       });
     });
 
@@ -564,7 +564,7 @@ describe("ThemeConfigurator", () => {
       // The selected option's first hidden span is its check mark: find the swatch by its style.
       const custom = await screen.findByRole("option", { name: "Custom" });
       expect(custom.querySelector("span[style]")).toHaveStyle({
-        backgroundColor: "#082c56",
+        backgroundColor: "#172554",
       });
     });
 
@@ -586,7 +586,7 @@ describe("ThemeConfigurator", () => {
 
       const next = onChange.mock.calls[0][0] as ThemeConfig;
       expect(next.baseColor).toBe("custom");
-      expect(next.customBaseColor).toBe("#082c56");
+      expect(next.customBaseColor).toBe("#172554");
       expect(parseThemeConfig(next)).toEqual(next);
     });
 

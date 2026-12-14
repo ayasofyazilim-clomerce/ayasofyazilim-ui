@@ -10,7 +10,7 @@ import {
 
 /**
  * Every config a named base colour can make, rendered to CSS and hashed. The
- * hash was taken before the custom base colour existed (0.9.4), so a change
+ * hash was taken on main before the custom base colour existed (0.10.0), so a change
  * that alters the CSS of any old config fails here.
  */
 function oldConfigs(): unknown[] {
@@ -30,7 +30,7 @@ function oldConfigs(): unknown[] {
         configs.push({ ...base, baseColor, theme, chartColor });
       }
     }
-    for (const customColor of ["#14213d", "#ffc300", "#808080", "#0b2a5b"]) {
+    for (const customColor of ["#14213d", "#ffc300", "#808080", "#1e40af"]) {
       for (const chartColor of ["default", "custom", "blue", baseColor]) {
         for (const exactColor of [undefined, true]) {
           configs.push({
@@ -84,7 +84,7 @@ function oldConfigs(): unknown[] {
 }
 
 describe("themeConfigToCss for configs without a custom base colour", () => {
-  it("is byte for byte what 0.9.4 rendered", () => {
+  it("is byte for byte what 0.10.0 rendered", () => {
     const configs = oldConfigs();
     const hash = createHash("sha256");
     for (const config of configs) {
@@ -95,7 +95,7 @@ describe("themeConfigToCss for configs without a custom base colour", () => {
     }
     expect(configs).toHaveLength(2791);
     expect(hash.digest("hex")).toBe(
-      "78626389776523626550a6d8b26068f5638df118a73e5b8c5300b3ae795682fd",
+      "3369afbfc48beb7ef4ac0acc8f4c8b4810d60e9d05cb8fc5c756e0f91b4041b7",
     );
   });
 });

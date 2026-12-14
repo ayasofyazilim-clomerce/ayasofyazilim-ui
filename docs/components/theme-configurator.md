@@ -180,7 +180,7 @@ inputs, rings and the sidebar, and their text) with any colour, for a brand whos
 colour is stored: `customBaseColor`, a `"#rrggbb"` hex. The panel edits it with the same picker as the custom theme.
 
 ```ts
-{ ...DEFAULT_THEME_CONFIG, baseColor: "custom", customBaseColor: "#082c56", theme: "custom", customColor: "#082c56" }
+{ ...DEFAULT_THEME_CONFIG, baseColor: "custom", customBaseColor: "#172554", theme: "custom", customColor: "#172554" }
 ```
 
 How the grays are drawn (`customBaseVars` in `@ayasofyazilim-clomerce/ui/lib/theme-custom-color`):
