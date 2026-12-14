@@ -59,19 +59,19 @@ describe("MonthCalendar", () => {
     const { container } = render(
       <MonthCalendar
         items={[
-          { id: "a", date: "2026-12-03", label: "Load line" },
-          { id: "b", date: "2026-12-22", label: "Pollution prevention" },
-          { id: "c", date: "2026-12-03", label: "Safety radio" },
+          { id: "a", date: "2026-12-03", label: "Annual review" },
+          { id: "b", date: "2026-12-22", label: "Contract renewal" },
+          { id: "c", date: "2026-12-03", label: "Fire drill" },
         ]}
         today={today}
       />
     );
     expect(chipTexts(cell(container, "2026-12-03"))).toEqual([
-      "Load line",
-      "Safety radio",
+      "Annual review",
+      "Fire drill",
     ]);
     expect(chipTexts(cell(container, "2026-12-22"))).toEqual([
-      "Pollution prevention",
+      "Contract renewal",
     ]);
     expect(chipTexts(cell(container, "2026-12-04"))).toEqual([]);
   });
@@ -151,7 +151,7 @@ describe("MonthCalendar", () => {
           {
             id: "a",
             date: "2026-12-03",
-            label: "Load line",
+            label: "Annual review",
             href: "/records/a",
             tone: "destructive",
           },
@@ -162,7 +162,7 @@ describe("MonthCalendar", () => {
       />
     );
     const link = within(cell(container, "2026-12-03")).getByRole("link", {
-      name: "Load line",
+      name: "Annual review",
     });
     expect(link).toHaveAttribute("href", "/records/a");
     expect(link).toHaveAttribute("data-tone", "destructive");
@@ -248,6 +248,10 @@ describe("MonthCalendar", () => {
       />
     );
     expect(caption(container)).toBe("Aralık 2026");
+    expect(cell(container, "2026-12-14")).toHaveAttribute(
+      "aria-label",
+      "14 Aralık 2026 Pazartesi"
+    );
     const weekdays = container.querySelectorAll("th");
     expect(weekdays[0]).toHaveTextContent("Pzt");
     expect(screen.getByRole("button", { name: "Bugün" })).toBeInTheDocument();
@@ -270,15 +274,27 @@ describe("MonthCalendar", () => {
     expect(container.querySelectorAll("th")[0]).toHaveTextContent("Paz");
   });
 
-  it("marks today only when it can trust the clock", () => {
-    const html = renderToString(
-      <MonthCalendar items={[]} defaultMonth={new Date(2026, 11, 1)} />
-    );
-    expect(html).not.toMatch(/data-today/);
+  it("leaves today unmarked in a server render, even in today's month", () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 14, 9) });
+    try {
+      const html = renderToString(
+        <MonthCalendar items={[]} defaultMonth={new Date(2026, 11, 1)} />
+      );
+      expect(html).toContain('data-day="2026-12-14"');
+      expect(html).not.toMatch(/data-today|rdp-today|aria-current|Today,/);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 
+  it("marks a trusted today for sight and for screen readers", () => {
     const { container } = render(<MonthCalendar items={[]} today={today} />);
-    expect(cell(container, "2026-12-14")).toHaveAttribute("data-today");
+    const day = cell(container, "2026-12-14");
+    expect(day).toHaveAttribute("data-today");
+    expect(day).toHaveAttribute("aria-current", "date");
+    expect(day).toHaveAttribute("aria-label", "Monday, December 14th, 2026");
     expect(cell(container, "2026-12-13")).not.toHaveAttribute("data-today");
+    expect(cell(container, "2026-12-13")).not.toHaveAttribute("aria-current");
   });
 
   it("skips an item whose date is not a date", () => {

@@ -16,7 +16,7 @@ Acceptance:
 
 ## Context
 
-- The app that needs it shows certificate due dates in a month view next to an agenda list. Its UX decision says the
+- The app that needs it shows due dates in a month view next to an agenda list. Its UX decision says the
   month grid is built on this library's `components/calendar` (react-day-picker), with no calendar library, because the
   items are all-day markers. The custom code (one module, about 250 lines) was approved there on 2026-12-10.
 - `components/calendar` is a date picker: square day buttons for selecting a day. It has no room for content in a cell.

@@ -38,12 +38,12 @@ jest.mock("react-day-picker", () => {
 it("finds a day's items without CalendarDay.isoDate", () => {
   const { container } = render(
     <MonthCalendar
-      items={[{ id: "a", date: "2026-12-03", label: "Load line" }]}
+      items={[{ id: "a", date: "2026-12-03", label: "Annual review" }]}
       today={new Date(2026, 11, 14)}
     />
   );
   const cell = container.querySelector('td[data-day="2026-12-03"]');
   expect(
     cell?.querySelector('ul [data-slot="month-calendar-item"]')
-  ).toHaveTextContent("Load line");
+  ).toHaveTextContent("Annual review");
 });

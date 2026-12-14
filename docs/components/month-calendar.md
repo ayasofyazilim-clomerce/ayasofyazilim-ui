@@ -110,7 +110,7 @@ count, as a button that opens the day's list. The chips need at least about 80 p
 
 Month names, weekday names and day numbers come from date-fns, so the server and the browser render the same text.
 Today depends on the clock and the time zone, so without a `today` prop no day is marked until the component has
-mounted. Without `month` or `defaultMonth`, the first month is read from the clock too: a server-rendered page should
+mounted. Then today's cell gets `data-today` and `aria-current="date"`; its label is the date alone, in the locale. Without `month` or `defaultMonth`, the first month is read from the clock too: a server-rendered page should
 pass `month`, for example from the URL as in the example.
 
 ## Common mistakes

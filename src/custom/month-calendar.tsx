@@ -237,6 +237,7 @@ function MonthCalendarDay({ day, modifiers, children, ...props }: DayProps) {
     <td
       {...cellProps}
       className={cn(className, day.outside && "bg-muted/40")}
+      aria-current={isToday ? "date" : undefined}
       data-today={isToday || undefined}
     >
       <div className="flex h-full min-h-12 flex-col gap-0.5 p-1 @xl/month-calendar:min-h-24">
@@ -416,8 +417,15 @@ function MonthCalendar({
             week: "",
             day: "border-border h-px border align-top",
             hidden: "invisible",
+            // DayPicker marks today from the runtime's clock; the cell does it
+            // only once that can be trusted.
+            today: "",
           }}
           components={components}
+          labels={{
+            // The default adds an English "Today, " from the runtime's clock.
+            labelGridcell: (date) => format(date, "PPPP", { locale }),
+          }}
           formatters={{
             formatWeekdayName: (weekday) => format(weekday, "EEE", { locale }),
           }}
