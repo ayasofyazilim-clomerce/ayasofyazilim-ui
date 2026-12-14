@@ -444,6 +444,166 @@ describe("ThemeConfigurator", () => {
     });
   });
 
+  describe("custom base colour", () => {
+    const CUSTOM_BASE: ThemeConfig = {
+      ...DEFAULT_THEME_CONFIG,
+      baseColor: "custom",
+      customBaseColor: "#172554",
+      theme: "blue",
+    };
+
+    it("lists Custom last in Base colour", async () => {
+      const { user } = setup(DEFAULT_THEME_CONFIG);
+
+      await user.click(screen.getByTestId("theme-configurator-base-color"));
+
+      const options = await screen.findAllByRole("option");
+      expect(options).toHaveLength(8);
+      expect(options[options.length - 1]).toHaveTextContent("Custom");
+    });
+
+    it("choosing Custom starts from the base colour's swatch and keeps an accent theme", async () => {
+      const value: ThemeConfig = {
+        ...DEFAULT_THEME_CONFIG,
+        baseColor: "zinc",
+        theme: "blue",
+        chartColor: "teal",
+      };
+      const { user, onChange } = setup(value);
+
+      await choose(user, "base-color", "Custom");
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith({
+        ...value,
+        baseColor: "custom",
+        customBaseColor: cssColorToHex(lightVar("zinc", "muted-foreground") ?? ""),
+      });
+    });
+
+    it("choosing Custom turns the base colour's own theme into a custom one in its primary", async () => {
+      const value: ThemeConfig = {
+        ...DEFAULT_THEME_CONFIG,
+        baseColor: "zinc",
+        theme: "zinc",
+        chartColor: "zinc",
+      };
+      const { user, onChange } = setup(value);
+
+      await choose(user, "base-color", "Custom");
+
+      expect(onChange).toHaveBeenCalledWith({
+        ...value,
+        baseColor: "custom",
+        customBaseColor: cssColorToHex(lightVar("zinc", "muted-foreground") ?? ""),
+        theme: "custom",
+        customColor: cssColorToHex(lightVar("zinc", "primary") ?? ""),
+        chartColor: "default",
+      });
+    });
+
+    it("shows the base colour picker only while Base colour is Custom", () => {
+      const { unmount } = render(
+        <ThemeConfigurator value={CUSTOM_BASE} onChange={jest.fn()} />,
+      );
+      for (const part of ["area", "hue", "hex"]) {
+        expect(
+          screen.getByTestId(`theme-configurator-custom-base-color-${part}`),
+        ).toBeInTheDocument();
+      }
+      expect(
+        screen.getByRole("group", { name: "Custom base colour" }),
+      ).toBeInTheDocument();
+      unmount();
+
+      render(
+        <ThemeConfigurator value={DEFAULT_THEME_CONFIG} onChange={jest.fn()} />,
+      );
+      expect(
+        screen.queryByTestId("theme-configurator-custom-base-color-hex"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("typing a hex in the base colour picker sets customBaseColor", async () => {
+      const { user, onChange } = setup(CUSTOM_BASE);
+
+      const field = screen.getByTestId(
+        "theme-configurator-custom-base-color-hex",
+      );
+      await user.clear(field);
+      await user.type(field, "#1E40AF");
+      await user.tab();
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith({
+        ...CUSTOM_BASE,
+        customBaseColor: "#1e40af",
+      });
+    });
+
+    it("lists the accents and Custom in Theme, and no base colour", async () => {
+      const { user } = setup(CUSTOM_BASE);
+
+      await user.click(screen.getByTestId("theme-configurator-theme"));
+
+      const options = await screen.findAllByRole("option");
+      expect(options).toHaveLength(18);
+      for (const name of ["Neutral", "Zinc", "Stone"]) {
+        expect(
+          screen.queryByRole("option", { name }),
+        ).not.toBeInTheDocument();
+      }
+      expect(options[options.length - 1]).toHaveTextContent("Custom");
+    });
+
+    it("draws the Custom option's swatch in the base colour", async () => {
+      const { user } = setup(CUSTOM_BASE);
+
+      await user.click(screen.getByTestId("theme-configurator-base-color"));
+
+      // The selected option's first hidden span is its check mark: find the swatch by its style.
+      const custom = await screen.findByRole("option", { name: "Custom" });
+      expect(custom.querySelector("span[style]")).toHaveStyle({
+        backgroundColor: "#172554",
+      });
+    });
+
+    it("choosing a named base colour drops customBaseColor", async () => {
+      const { user, onChange } = setup(CUSTOM_BASE);
+
+      await choose(user, "base-color", "Stone");
+
+      const next = onChange.mock.calls[0][0] as ThemeConfig;
+      expect(next.baseColor).toBe("stone");
+      expect("customBaseColor" in next).toBe(false);
+      expect(next.theme).toBe("blue");
+    });
+
+    it("shuffle keeps a custom base colour", async () => {
+      const { user, onChange } = setup(CUSTOM_BASE);
+
+      await user.click(screen.getByTestId("theme-configurator-shuffle"));
+
+      const next = onChange.mock.calls[0][0] as ThemeConfig;
+      expect(next.baseColor).toBe("custom");
+      expect(next.customBaseColor).toBe("#172554");
+      expect(parseThemeConfig(next)).toEqual(next);
+    });
+
+    it("shows the base colour picker's label passed in", () => {
+      render(
+        <ThemeConfigurator
+          value={CUSTOM_BASE}
+          onChange={jest.fn()}
+          labels={{ customBaseColor: "Özel temel renk" }}
+        />,
+      );
+      expect(
+        screen.getByRole("group", { name: "Özel temel renk" }),
+      ).toBeInTheDocument();
+    });
+  });
+
   it("labels every control", () => {
     render(
       <ThemeConfigurator value={DEFAULT_THEME_CONFIG} onChange={jest.fn()} />,

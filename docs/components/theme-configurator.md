@@ -1,7 +1,7 @@
 # ThemeConfigurator
 
 `ThemeConfigurator` from `@ayasofyazilim-clomerce/ui/custom/theme-configurator` is the panel a tenant admin uses to
-pick the app's look: base colour, theme (the accent, or a custom colour), chart colour, radius, three menu options and a body font, plus Shuffle, Reset
+pick the app's look: base colour (one of seven grays, or a custom colour), theme (the accent, or a custom colour), chart colour, radius, three menu options and a body font, plus Shuffle, Reset
 and Copy CSS. The helpers it works with live in `@ayasofyazilim-clomerce/ui/lib/theme`.
 
 ## When to use
@@ -87,11 +87,11 @@ Translated texts go in through `labels` and `colorLabels`:
 | Prop           | Type                                      | Default                             | Notes                                                                                                                                                                                       |
 | -------------- | ----------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `value`        | `ThemeConfig`                             | required                            | The config the panel shows.                                                                                                                                                                 |
-| `onChange`     | `(next: ThemeConfig) => void`             | required                            | Called with the whole next config, always valid. A new base colour moves a `theme` or `chartColor` it no longer offers to itself.                                                           |
+| `onChange`     | `(next: ThemeConfig) => void`             | required                            | Called with the whole next config, always valid. A new base colour moves a `theme` or `chartColor` it no longer offers to itself (see Custom base colour for a custom one).                 |
 | `labels`       | `Partial<ThemeConfiguratorLabels>`        | `DEFAULT_THEME_CONFIGURATOR_LABELS` | Each key on its own; the defaults are below.                                                                                                                                                |
 | `colorLabels`  | `Partial<Record<ThemeColorName, string>>` | the palette titles                  | Colour names in the base colour, theme and chart colour selects ("Zinc", "Blue" …).                                                                                                         |
 | `fonts`        | `readonly ThemeFontName[]`                | none                                | The fonts the app loaded (see Fonts). The Font select shows only when this is given and not empty.                                                                                          |
-| `testIdPrefix` | `string`                                  | `"theme-configurator"`              | Every control gets `data-testid="<prefix>-<part>"`: `base-color`, `theme`, `custom-color-area`, `custom-color-hue`, `custom-color-hex` and `exact-color` (while Theme is Custom), `chart-color`, `radius`, `menu-color`, `menu-appearance`, `menu-accent`, `font`, `shuffle`, `reset`, `copy-css`. |
+| `testIdPrefix` | `string`                                  | `"theme-configurator"`              | Every control gets `data-testid="<prefix>-<part>"`: `base-color`, `custom-base-color-area`, `custom-base-color-hue` and `custom-base-color-hex` (while Base colour is Custom), `theme`, `custom-color-area`, `custom-color-hue`, `custom-color-hex` and `exact-color` (while Theme is Custom), `chart-color`, `radius`, `menu-color`, `menu-appearance`, `menu-accent`, `font`, `shuffle`, `reset`, `copy-css`. |
 | `className`    | `string`                                  |                                     | Applied to the panel.                                                                                                                                                                       |
 
 ### Labels
@@ -115,14 +115,16 @@ Translated texts go in through `labels` and `colorLabels`:
 | `custom`            | `Custom`          | `customColorHex`  | `Hex`         |
 | `customColor`       | `Custom colour`   | `exactColor`      | `Use the exact colour everywhere` |
 | `customColorArea`   | `Saturation and brightness` | `exactColorHint` | `Dark mode and links may be hard to read.` |
-| `customColorHue`    | `Hue`             |                   |               |
+| `customColorHue`    | `Hue`             | `customBaseColor` | `Custom base colour` |
 
 Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tooltip.
 
 ## The options
 
-- **Base colour**: the gray family (Neutral, Stone, Zinc, Mauve, Olive, Mist, Taupe).
-- **Theme**: the base colour itself, one of the 17 accents, or Custom (last). Another base colour is never offered. Choosing Custom starts from the current theme's light primary and shows the colour picker and the exact-colour box (see Custom colour).
+- **Base colour**: the gray family (Neutral, Stone, Zinc, Mauve, Olive, Mist, Taupe), or Custom (last), which shows a
+  colour picker and draws the grays from that colour (see Custom base colour).
+- **Theme**: the base colour itself, one of the 17 accents, or Custom (last). Another base colour is never offered. A
+  custom base colour has no theme of its own: it offers the 17 accents and Custom. Choosing Custom starts from the current theme's light primary and shows the colour picker and the exact-colour box (see Custom colour).
 - **Chart colour**: Default (the stylesheet's own chart colours), then the same list as Theme; Custom is listed only while Theme is Custom, and draws the five chart colours from the custom colour.
 - **Radius**: Default (the stylesheet's own), None, Small, Medium, Large.
 - **Menu colour** (Default or Inverted), **Menu appearance** (Solid or Translucent) and **Menu accent** (Subtle, or Bold
@@ -132,7 +134,7 @@ Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tool
   an info popover) keeps the stylesheet's look.
 - **Font**: Default (the app's own font), then the `fonts` the app passes, grouped Sans, Mono and Serif, each name
   drawn in its own font. Font names are proper names and are not translated. See Fonts.
-- **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font, and a custom theme with its `customColor` and `exactColor`), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
+- **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font, a custom base colour with its `customBaseColor`, and a custom theme with its `customColor` and `exactColor`), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
   copies `themeConfigToCss(value)` to paste into an app's own `globals.css` (disabled for the default config, which
   needs no CSS).
 
@@ -170,6 +172,46 @@ Known limit: ten places colour text or small marks with `text-primary` instead o
 master-data-grid link cells, the link hover in `Empty`, `Field` and `Item`, the section-layout-v2 title, the radio dot,
 select-tabs, the email-input highlight and the annotated-document-viewer outlines. They keep the exact colour, so a
 light brand colour (a yellow) can be hard to read on a white page. Moving them to `link` is a follow-up.
+
+## Custom base colour
+
+Choosing Custom in Base colour lets the admin tint the grays (the page, cards, popovers, muted surfaces, borders,
+inputs, rings and the sidebar, and their text) with any colour, for a brand whose neutrals are not among the seven. One
+colour is stored: `customBaseColor`, a `"#rrggbb"` hex. The panel edits it with the same picker as the custom theme.
+
+```ts
+{ ...DEFAULT_THEME_CONFIG, baseColor: "custom", customBaseColor: "#172554", theme: "custom", customColor: "#172554" }
+```
+
+How the grays are drawn (`customBaseVars` in `@ayasofyazilim-clomerce/ui/lib/theme-custom-color`):
+
+- Every token Neutral draws as a gray keeps Neutral's lightness and takes the colour's hue. The chroma peaks at mid
+  lightness and falls to 0 towards white and black, capped at 0.05 (about Tailwind's slate), so the light page and
+  cards stay white and the dark page is a deep tint. A colour with less chroma tints less: a gray, white or black gives
+  Neutral's grays. Only the hue and chroma count, so a navy and a pale blue of the same hue give the same grays.
+- Neutral's coloured and see-through tokens stay as they are: `destructive`, the dark `sidebar-primary`, and the dark
+  borders and inputs (white at 10 and 15%).
+- Every text token reaches 4.5:1 (WCAG AA) on each surface it sits on, in both modes: `foreground` and
+  `muted-foreground` on the page, cards, popovers, muted, secondary, accent and the sidebar, and each `*-foreground` on
+  its own surface. Where the tint costs contrast the text is shaded. In light mode `muted-foreground` is always a
+  little darker than Neutral's, which reaches only 4.34:1 on `muted`.
+- No chart colours and no radius: those come from Chart colour and Radius as usual.
+
+With a custom base colour:
+
+- **Theme** offers the 17 accents and Custom (`themeColorsFor("custom")` gives the accents). There is no "base colour
+  itself" theme. When the panel switches to Custom from a named base whose own theme was chosen, the theme becomes
+  Custom in that base's light primary, so the page does not jump. In a config, any theme a custom base does not offer
+  (a base colour name, an unknown value, or Custom without a valid `customColor`) becomes Custom in the base colour
+  itself: `customColor` = `customBaseColor`.
+- **Chart colour** offers Default, the accents and, with a custom theme, Custom. A base colour name becomes Default.
+- A custom primary is measured against the derived page and card, so the readability rules of Custom colour hold.
+- Switching to Custom starts from the current base colour's swatch (its light `muted-foreground`), so the grays barely
+  move until the admin picks a colour.
+
+The saved shape: `customBaseColor` exists only while `baseColor` is `"custom"` and must be a valid `#rrggbb` (`#rgb` is
+widened, upper case lowered). `parseThemeConfig` falls back to the default base colour when it is missing or invalid,
+and drops it under a named base colour. A config without it renders exactly as before.
 
 ## Fonts
 

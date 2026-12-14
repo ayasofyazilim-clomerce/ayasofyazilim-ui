@@ -1,6 +1,7 @@
 import { THEME_PALETTES, type ThemePalette } from "../lib/theme-palettes";
 import {
   contrastRatio,
+  customBaseVars,
   customChartVars,
   customColorVars,
 } from "../lib/theme-custom-color";
@@ -362,6 +363,89 @@ describe("themeConfigToCss", () => {
 
       expect(invertedRule(css, LIGHT).get("--primary")).toBe(dark.primary);
       expect(invertedRule(css, LIGHT).get("--link")).toBe(dark.link);
+    });
+  });
+
+  describe("custom base colour", () => {
+    const NAVY = "#172554";
+    const derived = customBaseVars(NAVY);
+    const customBase = (overrides: Partial<ThemeConfig>): ThemeConfig =>
+      withConfig({
+        baseColor: "custom",
+        customBaseColor: NAVY,
+        ...overrides,
+      });
+    const grays = (vars: Record<string, string>) =>
+      Object.entries(vars).filter(
+        ([name]) => !name.includes("primary") && name !== "link",
+      );
+
+    it("emits the derived grays in both blocks, under an accent", () => {
+      const css = themeConfigToCss(customBase({ theme: "teal" }));
+      const light = block(css, LIGHT);
+      const dark = block(css, DARK);
+      for (const [name, value] of grays(derived.light)) {
+        if (palette("teal").light[name] !== undefined) continue;
+        expect(light.get(`--${name}`)).toBe(value);
+      }
+      for (const [name, value] of grays(derived.dark)) {
+        if (palette("teal").dark[name] !== undefined) continue;
+        expect(dark.get(`--${name}`)).toBe(value);
+      }
+      expect(light.get("--primary")).toBe(palette("teal").light.primary);
+      expect(light.get("--link")).toBe("var(--primary)");
+      expect(light.has("--chart-1")).toBe(false);
+    });
+
+    it("gives no theme of its own: an unknown theme is a custom one in the base colour", () => {
+      const css = themeConfigToCss(customBase({ theme: "zinc" }));
+      expect(block(css, LIGHT).get("--primary")).toBe(NAVY);
+      expect(block(css, LIGHT).get("--background")).toBe(derived.light.background);
+    });
+
+    it("measures a custom primary against the derived page and card", () => {
+      const css = themeConfigToCss(
+        customBase({ theme: "custom", customColor: NAVY }),
+      );
+      const dark = block(css, DARK);
+      const page = derived.dark.background!;
+      const card = derived.dark.card!;
+      for (const surface of [page, card]) {
+        expect(
+          contrastRatio(dark.get("--primary")!, surface),
+        ).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(dark.get("--link")!, surface)).toBeGreaterThanOrEqual(
+          4.5,
+        );
+      }
+      expect(
+        contrastRatio(block(css, LIGHT).get("--link")!, derived.light.background!),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("gives inverted menus the other mode's derived grays", () => {
+      const css = themeConfigToCss(
+        customBase({ theme: "teal", menuColor: "inverted" }),
+      );
+      const lightMenu = surfaceVars(css, "light", "dropdown-menu-content");
+      expect(lightMenu.get("--background")).toBe(derived.dark.background);
+      expect(lightMenu.get("--muted")).toBe(derived.dark.muted);
+      expect(lightMenu.has("--sidebar")).toBe(false);
+    });
+
+    it("never reads a palette called custom", () => {
+      for (const theme of ["custom", "teal", "neutral", "nope"] as const) {
+        for (const chartColor of ["default", "custom", "teal", "zinc"] as const) {
+          expect(() =>
+            themeConfigToCss(
+              customBase({
+                theme: theme as ThemeConfig["theme"],
+                chartColor: chartColor as ThemeConfig["chartColor"],
+              }),
+            ),
+          ).not.toThrow();
+        }
+      }
     });
   });
 

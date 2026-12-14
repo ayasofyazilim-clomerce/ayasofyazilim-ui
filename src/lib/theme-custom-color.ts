@@ -1,6 +1,7 @@
 /**
- * Turns one hex colour into the theme tokens it drives (primary, its foreground, the sidebar pair, the link colour and
- * five chart shades), keeping each readable on the backgrounds it sits on. Pure: no React, no DOM, safe on the server.
+ * Turns one hex colour into the theme tokens it drives: as the primary (primary, its foreground, the sidebar pair, the
+ * link colour and five chart shades), or as the base colour (the grays of every surface, its text, border and the
+ * sidebar), keeping each readable on the backgrounds it sits on. Pure: no React, no DOM, safe on the server.
  */
 
 import {
@@ -13,7 +14,7 @@ import {
   useMode as registerColorMode,
   wcagContrast,
 } from "culori/fn";
-import type { CssVars } from "./theme-palettes";
+import { THEME_PALETTES, type CssVars } from "./theme-palettes";
 
 registerColorMode(modeRgb);
 registerColorMode(modeLrgb);
@@ -24,6 +25,41 @@ const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 /** Chart lightness steps (shadcn's blue ramp) for chart-1 … chart-5. */
 const CHART_LIGHTNESS = [0.809, 0.623, 0.546, 0.488, 0.424];
+
+/**
+ * The base tint's chroma at mid lightness (0.5); it falls to 0 towards white and black. A pick with less chroma tints
+ * less. 0.05 is about Tailwind's slate.
+ */
+const BASE_TINT_CHROMA = 0.05;
+
+/** Each text token of a base palette and the surfaces it must reach 4.5:1 on, in both modes. */
+const BASE_TEXT_PAIRS: readonly (readonly [string, readonly string[]])[] = [
+  [
+    "foreground",
+    ["background", "card", "popover", "muted", "secondary", "accent"],
+  ],
+  ["card-foreground", ["card"]],
+  ["popover-foreground", ["popover"]],
+  [
+    "muted-foreground",
+    [
+      "background",
+      "card",
+      "popover",
+      "muted",
+      "secondary",
+      "accent",
+      "sidebar",
+      "sidebar-accent",
+    ],
+  ],
+  ["primary-foreground", ["primary"]],
+  ["secondary-foreground", ["secondary"]],
+  ["accent-foreground", ["accent"]],
+  ["sidebar-foreground", ["sidebar", "sidebar-accent"]],
+  ["sidebar-primary-foreground", ["sidebar-primary"]],
+  ["sidebar-accent-foreground", ["sidebar-accent"]],
+];
 
 const NEAR_WHITE = "#fafafa";
 const NEAR_BLACK = "#0a0a0a";
@@ -156,4 +192,63 @@ export function customChartVars(hex: string): CssVars {
     );
   });
   return vars;
+}
+
+/** Neutral's colours for one mode: the lightness every token of a custom base takes. */
+function neutralVars(mode: "light" | "dark"): CssVars {
+  const neutral = THEME_PALETTES.find((palette) => palette.name === "neutral");
+  if (!neutral) throw new Error('Missing the "neutral" theme palette');
+  return neutral[mode];
+}
+
+/** Shades each text token in `tokens`, where needed, until it reaches 4.5:1 on every surface it sits on. */
+function readableText(tokens: Record<string, string>): void {
+  for (const [text, surfaces] of BASE_TEXT_PAIRS) {
+    let colour = tokens[text];
+    const first = tokens[surfaces[0]!];
+    if (!colour || !first) continue;
+    const direction =
+      contrastRatio(colour, "#000000") > contrastRatio(first, "#000000")
+        ? "lighter"
+        : "darker";
+    for (const surface of surfaces) {
+      const background = tokens[surface];
+      if (background) colour = shade(colour, background, 4.5, direction);
+    }
+    tokens[text] = colour;
+  }
+}
+
+/**
+ * A whole base palette (the grays) for light and dark, tinted with `hex`'s hue: every token neutral draws as a gray
+ * (`oklch(L 0 0)`) takes its lightness and the pick's hue, with a chroma that peaks at mid lightness and falls to 0
+ * towards white and black, capped at `BASE_TINT_CHROMA`. The pick's own lightness is not used, so a navy and a pale
+ * blue give the same palette. Tokens neutral draws in colour (`destructive`, the dark `sidebar-primary`) or with alpha
+ * (the dark borders and inputs) are neutral's own. Then every text token is shaded, where needed, to 4.5:1 on each
+ * surface it sits on (`muted-foreground` on `muted` is the one neutral itself misses). No `chart-*` and no `radius`:
+ * those come from Chart colour and Radius. A grey, white or black pick gives neutral's grays. `hex` is `#rrggbb` or
+ * `#rgb`; anything else throws an `Error`.
+ */
+export function customBaseVars(hex: string): { light: CssVars; dark: CssVars } {
+  const { c, h } = toOklch(requireHex(hex, "customBaseVars"))!;
+  const chroma = Math.min(c ?? 0, BASE_TINT_CHROMA);
+  const tint = (l: number) =>
+    formatHex(
+      fitToRgb({ mode: "oklch", l, c: chroma * 4 * l * (1 - l), h: h ?? 0 }),
+    );
+  const build = (mode: "light" | "dark"): CssVars => {
+    const tokens: Record<string, string> = {};
+    for (const [name, value] of Object.entries(neutralVars(mode))) {
+      if (name === "radius" || name.startsWith("chart-")) continue;
+      const parsed = toOklch(parse(value));
+      const isGray =
+        parsed !== undefined &&
+        parsed.alpha === undefined &&
+        (parsed.c ?? 0) < 1e-6;
+      tokens[name] = isGray ? tint(parsed.l) : value;
+    }
+    readableText(tokens);
+    return tokens;
+  };
+  return { light: build("light"), dark: build("dark") };
 }

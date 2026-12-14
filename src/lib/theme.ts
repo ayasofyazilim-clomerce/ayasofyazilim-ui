@@ -1,11 +1,13 @@
 /**
- * The theme configuration a tenant admin picks (base colour, theme or a custom primary colour, chart colour, radius, menu
- * style, body font), its option lists, a forgiving parser, a shuffle and the CSS it turns into, and applying and storing it. No React, and DOM access
- * only inside `applyThemeCss` (guarded), so it is safe to import on the server.
+ * The theme configuration a tenant admin picks (base colour or a custom base colour, theme or a custom primary colour,
+ * chart colour, radius, menu style, body font), its option lists, a forgiving parser, a shuffle and the CSS it turns
+ * into, and applying and storing it. No React, and DOM access only inside `applyThemeCss` (guarded), so it is safe to
+ * import on the server.
  */
 
 import {
   contrastRatio,
+  customBaseVars,
   customChartVars,
   customColorVars,
   normalizeHexColor,
@@ -18,6 +20,8 @@ import {
 
 export type BaseColorName =
   "neutral" | "stone" | "zinc" | "mauve" | "olive" | "mist" | "taupe";
+/** A base colour name, or "custom": the grays come from `ThemeConfig.customBaseColor`. */
+export type BaseName = BaseColorName | "custom";
 export type AccentName =
   | "amber"
   | "blue"
@@ -78,7 +82,9 @@ export type FontName = "default" | ThemeFontName;
 
 export interface ThemeConfig {
   version: 1;
-  baseColor: BaseColorName;
+  baseColor: BaseName;
+  /** "#rrggbb"; present only while baseColor is "custom". */
+  customBaseColor?: string;
   theme: ThemeName;
   /** "#rrggbb"; present only while theme is "custom". */
   customColor?: string;
@@ -198,10 +204,16 @@ const MENU_COLORS: readonly MenuColor[] = ["default", "inverted"];
 const MENU_APPEARANCES: readonly MenuAppearance[] = ["solid", "translucent"];
 const MENU_ACCENTS: readonly MenuAccent[] = ["subtle", "bold"];
 
-/** The themes a base colour offers: itself, then every accent (never another base colour). */
-export function themeColorsFor(baseColor: BaseColorName): ThemeColorName[] {
-  return [baseColor, ...ACCENTS];
+/**
+ * The themes a base colour offers: itself, then every accent (never another base colour). A custom base offers the
+ * accents only; its own colour is a custom theme (`theme: "custom"`), which the configurator lists separately.
+ */
+export function themeColorsFor(baseColor: BaseName): ThemeColorName[] {
+  return baseColor === "custom" ? [...ACCENTS] : [baseColor, ...ACCENTS];
 }
+
+const isBaseColorName = (value: unknown): value is BaseColorName =>
+  BASE_COLORS.some((name) => name === value);
 
 /** Returns `value` when it is one of `options`, else `fallback`. */
 function oneOf<T extends string>(
@@ -220,6 +232,11 @@ function oneOf<T extends string>(
  * `theme: "custom"` needs a valid `customColor` (`#rgb` or `#rrggbb`, kept as lower-case `#rrggbb`); without one the
  * theme falls back to `baseColor`. `chartColor: "custom"` is kept only with a custom theme, else it becomes "default".
  * `customColor` and `exactColor` (kept only as `true`) are dropped unless the theme is "custom".
+ * `baseColor: "custom"` needs a valid `customBaseColor` (normalised like `customColor`); without one the base colour
+ * falls back to the default. `customBaseColor` is dropped unless the base colour is "custom". A custom base offers the
+ * accents and a custom theme (`themeColorsFor`); any other theme (a base colour name, or "custom" without a valid
+ * `customColor`) becomes a custom theme in the base colour itself (`customColor` = `customBaseColor`). Its chart colour
+ * is "default", an accent, or "custom" with a custom theme; anything else becomes "default".
  */
 export function parseThemeConfig(value: unknown): ThemeConfig {
   let source: unknown = value;
@@ -236,21 +253,33 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
   const raw = source as Record<string, unknown>;
   const defaults = DEFAULT_THEME_CONFIG;
 
-  const baseColor = oneOf(BASE_COLORS, raw.baseColor, defaults.baseColor);
+  const customBaseColor = normalizeHexColor(raw.customBaseColor);
+  const isCustomBase = raw.baseColor === "custom" && customBaseColor !== null;
+  const baseColor: BaseName = isCustomBase
+    ? "custom"
+    : oneOf(BASE_COLORS, raw.baseColor, defaults.baseColor);
   const colors = themeColorsFor(baseColor);
+
+  const rawCustomColor = normalizeHexColor(raw.customColor);
+  const keepsCustom = raw.theme === "custom" && rawCustomColor !== null;
+  const offered = colors.some((name) => name === raw.theme);
+  // A custom base has no theme of its own: anything it does not offer becomes a custom theme in the base colour.
+  const isCustom = keepsCustom || (isCustomBase && !offered);
+  const customColor = keepsCustom ? rawCustomColor : customBaseColor;
+
+  // "default" is no colour name, so an unknown chart colour (and "default" itself) takes the fallback.
   const chartFallback: ChartColorName =
-    typeof raw.chartColor === "string" &&
-    BASE_COLORS.some((name) => name === raw.chartColor)
+    baseColor !== "custom" && isBaseColorName(raw.chartColor)
       ? baseColor
       : defaults.chartColor;
-
-  const customColor = normalizeHexColor(raw.customColor);
-  const isCustom = raw.theme === "custom" && customColor !== null;
 
   return {
     version: 1,
     baseColor,
-    theme: isCustom ? "custom" : oneOf(colors, raw.theme, baseColor),
+    ...(isCustomBase ? { customBaseColor } : {}),
+    theme: isCustom
+      ? "custom"
+      : oneOf(colors, raw.theme, baseColor as BaseColorName),
     chartColor: oneOf<ChartColorName>(
       isCustom ? [...colors, "custom"] : colors,
       raw.chartColor,
@@ -269,7 +298,7 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
     ),
     menuAccent: oneOf(MENU_ACCENTS, raw.menuAccent, defaults.menuAccent),
     font: oneOf(FONT_NAMES, raw.font, defaults.font),
-    ...(isCustom
+    ...(isCustom && customColor
       ? {
           customColor,
           ...(raw.exactColor === true ? { exactColor: true } : {}),
@@ -359,18 +388,31 @@ function colourVars(vars: CssVars): CssVars {
   );
 }
 
+type ModeVars = Record<Mode, CssVars>;
+
+/** The base colour's variables per mode: its palette, or the grays drawn from `customBaseColor` for a custom base. */
+function baseVars(config: ThemeConfig): ModeVars {
+  if (config.baseColor === "custom") {
+    if (!config.customBaseColor) {
+      throw new Error('A "custom" base colour needs a customBaseColor');
+    }
+    return customBaseVars(config.customBaseColor);
+  }
+  return palette(config.baseColor);
+}
+
 /** The base colour's variables, then the accent's on top when Theme is not the base colour (as shadcn's `buildTheme`). */
 function effectiveVars(
   config: ThemeConfig,
   mode: Mode,
-  custom: { light: CssVars; dark: CssVars } | null,
+  base: ModeVars,
+  custom: ModeVars | null,
 ): CssVars {
-  const base = palette(config.baseColor);
   const accent = custom
     ? custom[mode]
-    : config.theme === config.baseColor
+    : config.theme === config.baseColor || config.theme === "custom"
       ? {}
-      : palette(config.theme as ThemeColorName)[mode];
+      : palette(config.theme)[mode];
   return {
     ...colourVars(base[mode]),
     ...colourVars(accent),
@@ -493,7 +535,7 @@ function fontRule(config: ThemeConfig): string {
  */
 export function themeConfigToCss(config: ThemeConfig): string {
   const parsed = parseThemeConfig(config);
-  const base = palette(parsed.baseColor);
+  const base = baseVars(parsed);
   // One shade search per call, not one per mode. Light mode measures against the page; dark mode against the lighter
   // of the page and the card (popovers and the sidebar share the card's colour), where the colours read worst.
   const custom =
@@ -507,9 +549,9 @@ export function themeConfigToCss(config: ThemeConfig): string {
           { exact: parsed.exactColor },
         )
       : null;
-  const colours: Record<Mode, CssVars> = {
-    light: effectiveVars(parsed, "light", custom),
-    dark: effectiveVars(parsed, "dark", custom),
+  const colours: ModeVars = {
+    light: effectiveVars(parsed, "light", base, custom),
+    dark: effectiveVars(parsed, "dark", base, custom),
   };
   return [
     ...MODES.map(({ mode, selector }) =>

@@ -1,7 +1,14 @@
-import { modeOklch, modeRgb, parse, useMode as registerColorMode } from "culori/fn";
+import {
+  formatHex,
+  modeOklch,
+  modeRgb,
+  parse,
+  useMode as registerColorMode,
+} from "culori/fn";
 import {
   contrastRatio,
   cssColorToHex,
+  customBaseVars,
   customChartVars,
   customColorVars,
   normalizeHexColor,
@@ -32,6 +39,12 @@ function token(vars: Readonly<Record<string, string>>, key: string): string {
 }
 
 const NEUTRAL = { light: "oklch(1 0 0)", dark: "oklch(0.145 0 0)" };
+
+function palette(name: string) {
+  const found = THEME_PALETTES.find((candidate) => candidate.name === name);
+  if (!found) throw new Error(`missing palette ${name}`);
+  return found;
+}
 
 describe("theme-custom-color", () => {
   it("normalises a hex colour or gives null", () => {
@@ -160,5 +173,141 @@ describe("theme-custom-color", () => {
       expect(r).toBeCloseTo(g, 5);
       expect(g).toBeCloseTo(b, 5);
     }
+  });
+
+  describe("customBaseVars", () => {
+    const PICKS = [
+      "#172554",
+      "#1e40af",
+      "#ffc300",
+      "#ffff00",
+      "#0000ff",
+      "#ff0000",
+      "#808080",
+      "#ffffff",
+      "#000000",
+    ];
+    const neutral = palette("neutral");
+    const surfaces: Record<string, string[]> = {
+      foreground: [
+        "background",
+        "card",
+        "popover",
+        "muted",
+        "secondary",
+        "accent",
+      ],
+      "muted-foreground": [
+        "background",
+        "card",
+        "popover",
+        "muted",
+        "secondary",
+        "accent",
+        "sidebar",
+        "sidebar-accent",
+      ],
+      "card-foreground": ["card"],
+      "popover-foreground": ["popover"],
+      "primary-foreground": ["primary"],
+      "secondary-foreground": ["secondary"],
+      "accent-foreground": ["accent"],
+      "sidebar-foreground": ["sidebar", "sidebar-accent"],
+      "sidebar-primary-foreground": ["sidebar-primary"],
+      "sidebar-accent-foreground": ["sidebar-accent"],
+    };
+
+    it("sets every colour token neutral sets, and no chart colours or radius", () => {
+      const expected = (mode: "light" | "dark") =>
+        Object.keys(neutral[mode])
+          .filter((name) => name !== "radius" && !name.startsWith("chart-"))
+          .sort();
+      for (const pick of PICKS) {
+        const vars = customBaseVars(pick);
+        expect(Object.keys(vars.light).sort()).toEqual(expected("light"));
+        expect(Object.keys(vars.dark).sort()).toEqual(expected("dark"));
+      }
+    });
+
+    it("keeps neutral's coloured and see-through tokens as they are", () => {
+      const vars = customBaseVars("#172554");
+      for (const mode of ["light", "dark"] as const) {
+        expect(vars[mode].destructive).toBe(
+          token(neutral[mode], "destructive"),
+        );
+      }
+      expect(vars.dark["sidebar-primary"]).toBe(
+        token(neutral.dark, "sidebar-primary"),
+      );
+      expect(vars.dark.border).toBe("oklch(1 0 0 / 10%)");
+      expect(vars.dark.input).toBe("oklch(1 0 0 / 15%)");
+    });
+
+    it.each(PICKS)(
+      "keeps every text token at 4.5:1 on its surfaces for %s",
+      (pick) => {
+        const vars = customBaseVars(pick);
+        for (const mode of ["light", "dark"] as const) {
+          for (const [text, on] of Object.entries(surfaces)) {
+            for (const surface of on) {
+              expect(
+                contrastRatio(
+                  token(vars[mode], text),
+                  token(vars[mode], surface),
+                ),
+              ).toBeGreaterThanOrEqual(4.5);
+            }
+          }
+        }
+      },
+    );
+
+    it("tints with the pick's hue, most at mid lightness, and keeps the page white", () => {
+      const vars = customBaseVars("#172554");
+      const hue = toOklch("#172554")!.h ?? 0;
+      const lch = (value: string) => toOklch(parse(value)!)!;
+      expect(vars.light.background).toBe("#ffffff");
+      for (const name of ["muted-foreground", "border", "ring", "muted"]) {
+        const { c, h } = lch(token(vars.light, name));
+        expect(c).toBeGreaterThan(0.004);
+        // A pale tint's hue moves a few degrees when it is rounded to a hex, so measure how far it sits off the pick's
+        // hue line instead: under 0.003 in OKLab, about one 8-bit step (a 10° error at chroma 0.05 is 0.009).
+        const off = c * Math.abs(Math.sin((((h ?? 0) - hue) * Math.PI) / 180));
+        expect(off).toBeLessThan(0.003);
+      }
+      const { c: mid } = lch(token(vars.light, "muted-foreground"));
+      const { c: pale } = lch(token(vars.light, "muted"));
+      expect(mid).toBeGreaterThan(pale);
+      expect(mid).toBeLessThanOrEqual(0.051);
+      // The dark page is tinted too.
+      expect(lch(token(vars.dark, "background")).c).toBeGreaterThan(0.01);
+    });
+
+    it("uses only the pick's hue and chroma: a navy and a pale blue of the same hue match", () => {
+      const navy = toOklch("#172554")!;
+      const pale = formatHex({ mode: "oklch", l: 0.8, c: navy.c, h: navy.h });
+      expect(customBaseVars(pale)).toEqual(customBaseVars("#172554"));
+    });
+
+    it("gives neutral's grays for a grey, white or black pick", () => {
+      for (const pick of ["#808080", "#ffffff", "#000000"]) {
+        const vars = customBaseVars(pick);
+        for (const mode of ["light", "dark"] as const) {
+          for (const [name, value] of Object.entries(vars[mode])) {
+            if (!HEX.test(value)) continue;
+            const { r, g, b } = toRgb(parse(value)!)!;
+            expect(r).toBeCloseTo(g, 2);
+            expect(g).toBeCloseTo(b, 2);
+            if (name === "muted-foreground") continue; // shaded past neutral's own 4.34:1
+            expect(value).toBe(cssColorToHex(token(neutral[mode], name)));
+          }
+        }
+      }
+    });
+
+    it("takes #rgb like #rrggbb and throws on anything else", () => {
+      expect(customBaseVars("#ABC")).toEqual(customBaseVars("#aabbcc"));
+      expect(() => customBaseVars("navy")).toThrow(/customBaseVars/);
+    });
   });
 });
