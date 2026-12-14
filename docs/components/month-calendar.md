@@ -99,7 +99,7 @@ import { tr } from "date-fns/locale";
 | `label` | `string` | The chip's text. |
 | `description` | `string` | A second line in the day list and the chip's tooltip. |
 | `href` | `string` | Opens with `next/link`. Without it the item is plain text (or a button with `onItemClick`). |
-| `tone` | `"default" \| "destructive" \| "warning" \| "info" \| "success" \| "muted"` | The chip's colour, from the theme tokens; the same tones as `Badge`. |
+| `tone` | `"default" \| "destructive" \| "warning" \| "info" \| "success" \| "muted"` | The tint and the bar on the left of the chip, from the theme tokens. The text stays the foreground colour, so every tone is readable at chip size. |
 
 ## Narrow screens
 
@@ -119,3 +119,5 @@ pass `month`, for example from the URL as in the example.
   string `"2026-12-03"` instead.
 - Expecting the order to follow the date or the tone. Items keep the order of `items`; sort them before passing them.
 - Putting the calendar in a narrow column and expecting chips. Under 36rem of width it shows counts.
+- Letting the tone carry the meaning alone. Some tones' bars are faint on some themes, and colour is lost on screen
+  readers: say the state in the `label` or `description` too ("Overdue", "Due in 12 days").

@@ -93,14 +93,15 @@ const DEFAULT_LABELS: Required<MonthCalendarLabels> = {
   items: (count) => (count === 1 ? "1 item" : `${count} items`),
 };
 
+// The text is always the foreground colour, so every tone stays readable at
+// chip size; the tone shows in the tint and the bar on the left.
 const TONE_CLASSES: Record<MonthCalendarTone, string> = {
-  default: "bg-primary/10 text-primary dark:bg-primary/20",
-  destructive: "bg-destructive/10 text-destructive dark:bg-destructive/20",
-  warning:
-    "bg-warning/15 text-warning-foreground dark:bg-warning/20 dark:text-warning",
-  info: "bg-info/10 text-info dark:bg-info/20",
-  success: "bg-success/10 text-success dark:bg-success/20",
-  muted: "bg-muted text-muted-foreground",
+  default: "border-primary bg-primary/10 dark:bg-primary/25",
+  destructive: "border-destructive bg-destructive/10 dark:bg-destructive/25",
+  warning: "border-warning bg-warning/15 dark:bg-warning/25",
+  info: "border-info bg-info/10 dark:bg-info/25",
+  success: "border-success bg-success/10 dark:bg-success/25",
+  muted: "border-muted-foreground/50 bg-muted",
 };
 
 /** The `yyyy-MM-dd` key of an item's local day, or undefined if it is not a date. */
@@ -133,7 +134,7 @@ function ItemChip({
   onItemClick?: (item: MonthCalendarItem) => void;
 }) {
   const className = cn(
-    "block w-full rounded-sm px-1.5 py-0.5 text-left text-xs leading-snug",
+    "text-foreground block w-full rounded-sm border-l-[3px] px-1.5 py-0.5 text-left text-xs leading-snug",
     TONE_CLASSES[item.tone ?? "default"],
     inList ? "py-1" : "truncate",
     (item.href || onItemClick) &&
@@ -224,7 +225,10 @@ function MonthCalendarDay({ day, modifiers, children, ...props }: DayProps) {
   const { className, ...cellProps } = props;
   delete (cellProps as Record<string, unknown>)["data-today"];
   const isToday = showToday && modifiers.today;
-  const items = modifiers.hidden ? [] : (byDay.get(day.isoDate) ?? []);
+  // Not `day.isoDate`: react-day-picker 9.11, which the range allows, lacks it.
+  const items = modifiers.hidden
+    ? []
+    : (byDay.get(format(day.date, "yyyy-MM-dd")) ?? []);
   const visible = items.slice(0, maxItemsPerDay);
   const hidden = items.length - visible.length;
   const moreButton = "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm px-1.5 text-left text-xs outline-none focus-visible:ring-[3px]";
@@ -278,7 +282,7 @@ function MonthCalendarDay({ day, modifiers, children, ...props }: DayProps) {
                 trigger={
                   <button
                     aria-label={labels.items(items.length)}
-                    className="bg-primary/10 text-primary focus-visible:ring-ring/50 rounded-full px-2 text-xs font-medium tabular-nums outline-none focus-visible:ring-[3px] dark:bg-primary/20"
+                    className="bg-primary/10 text-foreground focus-visible:ring-ring/50 dark:bg-primary/25 rounded-full px-2 text-xs font-medium tabular-nums outline-none focus-visible:ring-[3px]"
                     data-slot="month-calendar-count"
                     type="button"
                   >
