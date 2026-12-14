@@ -24,6 +24,7 @@ import {
   createSchemaWithFilters,
   removeFieldsfromGenericSchema,
 } from "./schemas";
+import { applyErrorMessages, dropOtherBranchErrors } from "./validation-messages";
 
 // RJSF 6.9+ starts a required boolean with no default as `false`, which lets a
 // required "I agree" submit unanswered. SchemaForm keeps the earlier behaviour
@@ -72,7 +73,8 @@ export type SchemaFormCoreFormProps<T = unknown> = Omit<
  *   `runtimeDependencyConfig` shape the schema, the validation and the
  *   submitted data.
  * - `transformErrors` first drops format / minLength / pattern errors on empty
- *   values, then calls the caller's.
+ *   values and the errors of `dependencies` branches the value did not take,
+ *   puts in the `errorMessages` texts, then calls the caller's.
  * - Defaults: RJSF's ajv8 validator, `showErrorList: false`,
  *   `requiredBooleanDefault: "skip"`.
  */
@@ -92,6 +94,7 @@ export function useSchemaForm<T = unknown>(
     customValidate: userCustomValidate,
     experimental_defaultFormStateBehavior,
     stripSchemaKeys,
+    errorMessages,
     ...restProps
   } = props;
 
@@ -184,6 +187,11 @@ export function useSchemaForm<T = unknown>(
     fieldDependencies,
   ]);
 
+  // transformErrors reads the schema the validator used, to tell which
+  // `dependencies` branch each error comes from.
+  const processedSchemaRef = useRef(processedSchema);
+  processedSchemaRef.current = processedSchema;
+
   const transformErrors = useCallback(
     (
       errors: RJSFValidationError[],
@@ -215,13 +223,20 @@ export function useSchemaForm<T = unknown>(
         return !isValueEmpty(value);
       });
 
+      filteredErrors = dropOtherBranchErrors(
+        filteredErrors,
+        processedSchemaRef.current,
+        liveFormDataRef.current
+      );
+      filteredErrors = applyErrorMessages(filteredErrors, errorMessages);
+
       if (userTransformErrors) {
         filteredErrors = userTransformErrors(filteredErrors, uiSchema);
       }
 
       return filteredErrors;
     },
-    [userTransformErrors]
+    [userTransformErrors, errorMessages]
   );
 
   const combinedCustomValidate = useCallback(
