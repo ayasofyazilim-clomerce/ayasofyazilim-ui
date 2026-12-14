@@ -263,7 +263,7 @@ describe("theme config", () => {
   });
 
   describe("custom base colour", () => {
-    const NAVY = "#082c56";
+    const NAVY = "#172554";
     const customBase = (overrides: Record<string, unknown>) =>
       parseThemeConfig({
         ...DEFAULT_THEME_CONFIG,
@@ -277,7 +277,7 @@ describe("theme config", () => {
     });
 
     it("keeps a valid customBaseColor as lower-case #rrggbb", () => {
-      expect(customBase({ customBaseColor: "#082C56", theme: "blue" })).toEqual(
+      expect(customBase({ customBaseColor: "#172554", theme: "blue" })).toEqual(
         {
           ...DEFAULT_THEME_CONFIG,
           baseColor: "custom",
@@ -290,7 +290,7 @@ describe("theme config", () => {
       ).toBe("#aabbcc");
     });
 
-    it.each([undefined, "", "navy", "#08c56", 0x082c56])(
+    it.each([undefined, "", "navy", "#17255", 0x172554])(
       "falls back to the default base colour without a valid customBaseColor (%p)",
       (customBaseColor) => {
         const parsed = customBase({ customBaseColor, theme: "blue" });
@@ -315,12 +315,12 @@ describe("theme config", () => {
       expect(
         customBase({
           theme: "custom",
-          customColor: "#D4A62A",
+          customColor: "#EAB308",
           exactColor: true,
         }),
       ).toMatchObject({
         theme: "custom",
-        customColor: "#d4a62a",
+        customColor: "#eab308",
         exactColor: true,
       });
     });

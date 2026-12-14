@@ -178,8 +178,8 @@ describe("theme-custom-color", () => {
 
   describe("customBaseVars", () => {
     const PICKS = [
-      "#082c56",
-      "#0b2a5b",
+      "#172554",
+      "#1e40af",
       "#ffc300",
       "#ffff00",
       "#0000ff",
@@ -231,7 +231,7 @@ describe("theme-custom-color", () => {
     });
 
     it("keeps neutral's coloured and see-through tokens as they are", () => {
-      const vars = customBaseVars("#082c56");
+      const vars = customBaseVars("#172554");
       for (const mode of ["light", "dark"] as const) {
         expect(vars[mode].destructive).toBe(
           token(neutral[mode], "destructive"),
@@ -264,14 +264,17 @@ describe("theme-custom-color", () => {
     );
 
     it("tints with the pick's hue, most at mid lightness, and keeps the page white", () => {
-      const vars = customBaseVars("#082c56");
-      const hue = toOklch("#082c56")!.h ?? 0;
+      const vars = customBaseVars("#172554");
+      const hue = toOklch("#172554")!.h ?? 0;
       const lch = (value: string) => toOklch(parse(value)!)!;
       expect(vars.light.background).toBe("#ffffff");
       for (const name of ["muted-foreground", "border", "ring", "muted"]) {
         const { c, h } = lch(token(vars.light, name));
         expect(c).toBeGreaterThan(0.004);
-        expect(Math.abs((h ?? 0) - hue)).toBeLessThan(3);
+        // A pale tint's hue moves a few degrees when it is rounded to a hex, so measure how far it sits off the pick's
+        // hue line instead: under 0.003 in OKLab, about one 8-bit step (a 10° error at chroma 0.05 is 0.009).
+        const off = c * Math.abs(Math.sin((((h ?? 0) - hue) * Math.PI) / 180));
+        expect(off).toBeLessThan(0.003);
       }
       const { c: mid } = lch(token(vars.light, "muted-foreground"));
       const { c: pale } = lch(token(vars.light, "muted"));
@@ -282,9 +285,9 @@ describe("theme-custom-color", () => {
     });
 
     it("uses only the pick's hue and chroma: a navy and a pale blue of the same hue match", () => {
-      const navy = toOklch("#082c56")!;
+      const navy = toOklch("#172554")!;
       const pale = formatHex({ mode: "oklch", l: 0.8, c: navy.c, h: navy.h });
-      expect(customBaseVars(pale)).toEqual(customBaseVars("#082c56"));
+      expect(customBaseVars(pale)).toEqual(customBaseVars("#172554"));
     });
 
     it("gives neutral's grays for a grey, white or black pick", () => {
