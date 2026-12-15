@@ -70,6 +70,10 @@
   --chrome-highlight: oklch(0.922 0 0);
   --chrome-highlight-foreground: oklch(0.205 0 0);
   --chrome-canvas: oklch(0.97 0 0);
+  /* What a form field, a table and an outline badge are filled with. Transparent, so they take the
+     surface they sit on; a surface that is not the page colour (AppShell's filled canvas) sets it to
+     the colour fields should have there. */
+  --field: transparent;
 }
 
 .dark {
@@ -170,6 +174,7 @@
   --color-chrome-highlight: var(--chrome-highlight);
   --color-chrome-highlight-foreground: var(--chrome-highlight-foreground);
   --color-chrome-canvas: var(--chrome-canvas);
+  --color-field: var(--field);
   /* The line under a filled header: its own token when set, else the highlight. */
   --color-chrome-line: var(--chrome-line, var(--chrome-highlight));
 }
@@ -218,7 +223,58 @@
   --sidebar: var(--chrome-rail, var(--chrome));
 }
 
+/*
+ * The page canvas of AppShell's chrome="filled" in light mode: the gray the content sits on. The theme's gray
+ * steps (`muted`, `accent`, `secondary`) share the canvas's own colour (the page area is the base's `muted`),
+ * so a fill drawn with them, such as a tab track, a selected toggle or a hover, would vanish. Directly on the
+ * canvas these are re-pointed one step towards the text colour, and `muted-foreground` a little further so it
+ * keeps its contrast on the new fill. Everything derives from `--chrome-canvas`, `--foreground` and the theme's
+ * own values, so it follows any base colour. A form field, a table and an outline badge are transparent by
+ * default; `--field` gives them the card colour on the canvas.
+ *
+ * A white surface inside the page (a card, a nested page area, an element with `bg-card` or `bg-background`)
+ * is not the canvas: it keeps the theme's own fills. The theme's values are copied under `--page-*` on the
+ * shell's root, because a custom property cannot be defined in terms of itself. Dark mode and the default
+ * header and rail are left as they are, and menus and dialogs open in portals outside this scope.
+ */
+[data-app-shell-chrome="filled"] {
+  --page-muted: var(--muted);
+  --page-accent: var(--accent);
+  --page-secondary: var(--secondary);
+  --page-muted-foreground: var(--muted-foreground);
+}
+
+[data-app-shell-chrome="filled"]:not(.dark *)
+  [data-slot="sidebar-inset"]:not([data-slot="sidebar-inset"] *) {
+  --muted: color-mix(in oklab, var(--chrome-canvas) 94%, var(--foreground));
+  --accent: color-mix(in oklab, var(--chrome-canvas) 94%, var(--foreground));
+  --secondary: color-mix(in oklab, var(--chrome-canvas) 94%, var(--foreground));
+  --muted-foreground: color-mix(in oklab, var(--page-muted-foreground) 75%, var(--foreground));
+  --field: var(--card);
+}
+
+[data-app-shell-chrome="filled"]:not(.dark *)
+  [data-slot="sidebar-inset"]
+  :is([data-slot="sidebar-inset"], [data-slot="card"], .bg-card, .bg-background) {
+  --muted: var(--page-muted);
+  --accent: var(--page-accent);
+  --secondary: var(--page-secondary);
+  --muted-foreground: var(--page-muted-foreground);
+  --field: transparent;
+}
+
 @layer base {
+  /*
+   * The radio buttons of a third-party form theme draw no fill of their own and take no class from outside, so
+   * on the canvas they get the field fill here. Light mode only, like the rest of this scope. It is in the base
+   * layer so that a utility class on an item (an app's own fill, a hover or checked colour) still wins.
+   */
+  [data-app-shell-chrome="filled"]:not(.dark *)
+    [data-slot="sidebar-inset"]
+    [data-slot="radio-group-item"] {
+    background-color: var(--field);
+  }
+
   * {
     @apply border-border outline-ring/50;
   }

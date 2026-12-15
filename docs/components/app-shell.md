@@ -283,6 +283,18 @@ theme config (`sidebarCollapse`, `sidebarVariant` and `sidebarSide`, which the t
 
   Keep `--chrome-foreground` on `--chrome`, and `--chrome-highlight-foreground` on `--chrome-highlight`, at 4.5:1 or more in both themes.
 - **The header's and the rail's contents follow** through the `chrome-surface` utility (`chrome-rail` on the rail, the same on `--chrome-rail`): inside it `--background`, `--foreground`, `--muted-foreground`, `--accent`, `--border`, `--input`, `--ring` and the `--sidebar-*` tokens are mixed from the chrome colours, and `--primary` and `--secondary` become the highlight. So the search button, the breadcrumb, the rail's active entry (a lighter square) and the app's own `headerStart`, `headerActions` and `userMenu` read on the fill without changes. Menus, popovers and dialogs open in portals and keep the page's colours. An element of the app's own can use `chrome-surface` too.
+- **The page canvas follows too** (light mode). The canvas is the theme's own gray (`--chrome-canvas`, by default the
+  base's `muted`), which is also what `--muted`, `--accent` and `--secondary` are, so a tab track, a selected toggle, a
+  hover or a secondary badge drawn with them would vanish on it, and the controls that are transparent (a form field, a
+  table, an outline badge or toggle) would show the gray through. Inside the page area (`sidebar-inset`) the library
+  therefore re-points the tokens, from the canvas, `--foreground` and the page's muted text, so it follows any base
+  colour: `--muted`, `--accent` and `--secondary` become the canvas one step towards the text (94% canvas), and
+  `--muted-foreground` moves 25% towards the text so it keeps 4.5:1 on that fill. The `--field` token, transparent by
+  default, becomes `--card`. Input, Textarea, Select, InputGroup, Table, the outline Badge and Toggle, the date
+  picker and TagInput are filled with `bg-field`, so a field is a white well on the gray page, and still transparent
+  anywhere else. An app's own background class on any of them wins over `bg-field`. Dark mode, the default header and
+  rail, and the portals (menus, dialogs) are unchanged. A panel of the app's own on the canvas, such as a summary strip
+  or a side list, takes `bg-card` and a border like a card.
 - **The attribute.** `chrome="filled"` sets `data-app-shell-chrome="filled"` on the shell's root. An element the app wraps the shell in can carry that attribute instead, with the same effect, when the code that renders `AppShell` is not the app's own. The app's header content can adapt to it with `in-data-[app-shell-chrome=filled]:…`, for example to swap a logo for its light version.
 - **Phones** keep the page's colours in the sheet, which opens in a portal outside the attribute. The header stays filled.
 - **The tree layout** has no filled chrome: there `chrome` does nothing.

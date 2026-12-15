@@ -323,7 +323,7 @@ export const MultiSelect = React.forwardRef<
               onClick={handleTogglePopover}
               aria-labelledby={triggerLabelledBy}
               className={cn(
-                "col-start-1 row-start-1 flex w-full p-1 rounded-md border min-h-9 h-auto items-center justify-between bg-inherit hover:bg-inherit",
+                "col-start-1 row-start-1 flex w-full p-1 rounded-md border min-h-9 h-auto items-center justify-between bg-field hover:bg-field",
                 className
               )}
             >
