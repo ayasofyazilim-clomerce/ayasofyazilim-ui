@@ -14,6 +14,7 @@ import {
 import { DescriptionFieldTemplate, SubmitButton } from "./templates";
 import { SchemaFormProps } from "./types";
 import {
+  CheckboxesWidget,
   CheckboxWidget,
   DateTimeWidget,
   DateWidget,
@@ -23,6 +24,7 @@ import {
   PhoneWithValueWidget,
   SelectWidget,
   SwitchWidget,
+  TextareaWidget,
   URLInputWidget,
 } from "./widgets";
 
@@ -40,6 +42,7 @@ export {
 const INTERNAL_WIDGETS = {
   switch: SwitchWidget,
   checkbox: CheckboxWidget,
+  checkboxes: CheckboxesWidget,
   date: DateWidget,
   "date-time": DateTimeWidget,
   email: EmailInputWidget,
@@ -47,6 +50,7 @@ const INTERNAL_WIDGETS = {
   phone: PhoneWithValueWidget,
   "phone-with-parse": PhoneWithParseWidget,
   select: SelectWidget,
+  textarea: TextareaWidget,
   url: URLInputWidget,
 };
 

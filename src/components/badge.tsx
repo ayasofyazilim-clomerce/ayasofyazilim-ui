@@ -37,7 +37,7 @@ const badgeVariants = cva(
         rose: "border-rose-300 dark:border-rose-900 bg-rose-100 text-rose-500 [a&]:hover:bg-rose-900/90 focus-visible:ring-rose-100/20 dark:focus-visible:ring-rose-900/40 dark:bg-rose-900/60",
 
         outline:
-          "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+          "bg-field text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
       },
       size: {
         sm: "px-1 py-0.1 text-[10px]",
