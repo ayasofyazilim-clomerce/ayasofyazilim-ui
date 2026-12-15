@@ -235,9 +235,10 @@ AppShell, Filled chrome). The colours come from the theme, so a new theme or cus
   `:root:root`, such as `html.dark:root`.
 - **The rail** (`--chrome-rail`) is the fill 25% darker. A light fill, where darker would read worse, leaves the rail
   on `--chrome`.
-- **The highlight** (the line under the header, the current entry): Default keeps the stylesheet's light gray. Custom
-  stores `chromeHighlight`, a `"#rrggbb"`; its text is the fill when that reaches 4.5:1 on it (navy on gold), else
-  near-white or near-black.
+- **The highlight** (the line under the header, the current entry): Default keeps the stylesheet's light gray for the
+  current entry, and draws the line (`--chrome-line`) as the fill at half strength over the page area, a soft edge.
+  Custom stores `chromeHighlight`, a `"#rrggbb"`, which colours both; its text is the fill when that reaches 4.5:1 on
+  it (navy on gold), else near-white or near-black.
 - **The page area** (`--chrome-canvas`) is the base colour's `muted` in light mode, so cards stand out from it, and
   the page itself in dark mode.
 

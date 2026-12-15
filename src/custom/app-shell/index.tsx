@@ -1688,8 +1688,8 @@ function RailSidebarBody({
 const FILLED = {
   surface: "in-data-[app-shell-chrome=filled]:chrome-surface",
   rail: "in-data-[app-shell-chrome=filled]:chrome-rail",
-  // The header's own bottom border, so it stays 4rem tall (border-box).
-  line: "in-data-[app-shell-chrome=filled]:border-b-2 in-data-[app-shell-chrome=filled]:border-b-chrome-highlight",
+  // The header's own bottom border, so it stays 4rem tall (border-box): `--chrome-line` when set, else the highlight.
+  line: "in-data-[app-shell-chrome=filled]:border-b-2 in-data-[app-shell-chrome=filled]:border-b-chrome-line",
   canvas: "in-data-[app-shell-chrome=filled]:bg-chrome-canvas",
 } as const;
 

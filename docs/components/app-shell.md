@@ -246,6 +246,7 @@ With many top-level modules the full sidebar takes too much of a laptop or table
   |---|---|
   | `--chrome` / `--chrome-foreground` | the header's and the rail's fill, and their text and icons |
   | `--chrome-highlight` / `--chrome-highlight-foreground` | the 2px line under the header, the current entry's chip, and any primary or secondary element in the header or the rail (a count badge, a primary button) |
+  | `--chrome-line` | optional: the 2px line under the header, when it differs from the highlight; without it the line takes `--chrome-highlight` |
   | `--chrome-canvas` | the page area behind the content |
   | `--chrome-rail` | optional: the rail's fill, when it differs from the header's; without it the rail takes `--chrome` |
 

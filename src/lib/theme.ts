@@ -491,6 +491,9 @@ function modeDeclarations(
  * the fill, its text, the rail and the highlight, so the header keeps the light primary in dark mode too. The pages sit
  * on the base's light `muted` in light mode; in dark mode the dark block points the canvas back at the dark page.
  */
+/** The line under a filled header when the config has no highlight of its own. */
+const CHROME_LINE = "color-mix(in oklab,var(--chrome) 50%,var(--chrome-canvas))";
+
 function chromeDeclarations(
   config: ThemeConfig,
   mode: Mode,
@@ -504,7 +507,13 @@ function chromeDeclarations(
   const declarations: Declarations = Object.entries(
     chromeVars(fill, config.chromeHighlight),
   );
-  if (colours.muted) declarations.push(["chrome-canvas", colours.muted]);
+  if (colours.muted) {
+    declarations.push(["chrome-canvas", colours.muted]);
+    // Without a highlight of its own, the line under the header is the fill at half strength over the page area
+    // (a soft edge), not the stylesheet's light gray. Opaque, as the header is sticky and the page scrolls under it.
+    // Through `var()`, so it follows an app's own `--chrome` and the dark block's canvas.
+    if (!config.chromeHighlight) declarations.push(["chrome-line", CHROME_LINE]);
+  }
   return declarations;
 }
 

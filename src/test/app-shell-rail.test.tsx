@@ -714,7 +714,7 @@ describe("AppShell rail layout: filled chrome", () => {
     expect(root()).toHaveAttribute("data-app-shell-chrome", "filled");
     expect(classes(header())).toContain(FILLED_SURFACE);
     expect(classes(header())).toContain(
-      "in-data-[app-shell-chrome=filled]:border-b-chrome-highlight"
+      "in-data-[app-shell-chrome=filled]:border-b-chrome-line"
     );
     expect(classes(rail())).toContain(
       "in-data-[app-shell-chrome=filled]:chrome-rail"

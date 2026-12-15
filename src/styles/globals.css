@@ -167,6 +167,8 @@
   --color-chrome-highlight: var(--chrome-highlight);
   --color-chrome-highlight-foreground: var(--chrome-highlight-foreground);
   --color-chrome-canvas: var(--chrome-canvas);
+  /* The line under a filled header: its own token when set, else the highlight. */
+  --color-chrome-line: var(--chrome-line, var(--chrome-highlight));
 }
 
 /*

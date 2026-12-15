@@ -103,6 +103,14 @@ describe("globals.css chrome tokens", () => {
     }
   });
 
+  it("draws the header's line from --chrome-line, else the highlight, with no default of its own", () => {
+    expect(themeBlock()).toContain(
+      "--color-chrome-line: var(--chrome-line, var(--chrome-highlight));",
+    );
+    expect(rootBlock()).not.toContain("--chrome-line:");
+    expect(darkBlock()).not.toContain("--chrome-line:");
+  });
+
   it("points a chrome surface's tokens at the chrome, and primary at the highlight", () => {
     expect(surface()).toContain("background-color: var(--chrome);");
     expect(surface()).toContain("--background: var(--chrome);");

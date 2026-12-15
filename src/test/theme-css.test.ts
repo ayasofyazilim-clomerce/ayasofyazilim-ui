@@ -493,6 +493,20 @@ describe("themeConfigToCss", () => {
       expect(light.get("--chrome-highlight-foreground")).toBe(NAVY);
     });
 
+    it("draws the line under the header from the fill and the page area without a highlight", () => {
+      const css = themeConfigToCss(navy);
+      expect(block(css, LIGHT).get("--chrome-line")).toBe(
+        "color-mix(in oklab,var(--chrome) 50%,var(--chrome-canvas))",
+      );
+      // One declaration on the root: the dark block's canvas changes it in dark mode.
+      expect(block(css, DARK).has("--chrome-line")).toBe(false);
+    });
+
+    it("leaves the line to the highlight when chromeHighlight is set", () => {
+      const css = themeConfigToCss({ ...navy, chromeHighlight: "#eab308" });
+      expect(css).not.toContain("--chrome-line");
+    });
+
     it("fills with an accent's light primary, and with the base's own on neutral", () => {
       expect(
         block(
