@@ -225,6 +225,13 @@ export type AppShellProps = {
    * at every width. Default `"md"`: always next to the rail.
    */
   pageListFrom?: "md" | "lg" | "xl" | "2xl";
+  /**
+   * With `navLayout="rail"`: the current entry's name as a badge in the header,
+   * after `headerStart`. Default `true`. `false` leaves it out, for an app whose
+   * rail already marks the current entry; the page list sheet still names it in
+   * its description.
+   */
+  currentEntryBadge?: boolean;
   isActive?: (href: string, pathname: string) => boolean;
   /**
    * When sidebar links prefetch their page. `"viewport"` (default) is Next's own
