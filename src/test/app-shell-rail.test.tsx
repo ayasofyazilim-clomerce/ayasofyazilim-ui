@@ -337,6 +337,51 @@ describe("AppShell rail layout: the rail", () => {
       expect(text()).toHaveTextContent("Collapse sidebar");
     });
 
+    it("keeps the current entry in view by scrolling only up or down", () => {
+      // jsdom has no layout: the rail's content scrolls (100px over 500px,
+      // wider than its box), and the current entry, Reports, sits below it.
+      const style = document.createElement("style");
+      style.textContent =
+        '[data-slot="sidebar-content"] { overflow-y: auto; }';
+      document.head.append(style);
+      jest
+        .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+        .mockReturnValue(500);
+      jest
+        .spyOn(HTMLElement.prototype, "clientHeight", "get")
+        .mockReturnValue(100);
+      jest
+        .spyOn(Element.prototype, "getBoundingClientRect")
+        .mockImplementation(function (this: Element) {
+          if (this.matches('[data-slot="sidebar-content"]')) {
+            return { top: 0, bottom: 100, left: 0, right: 200 } as DOMRect;
+          }
+          const top = this.matches('a[data-active="true"]') ? 300 : 10;
+          return { top, bottom: top + 32, left: 0, right: 300 } as DOMRect;
+        });
+      jest.spyOn(Element.prototype, "scrollTop", "get").mockReturnValue(0);
+      const scrollTop = jest
+        .spyOn(Element.prototype, "scrollTop", "set")
+        .mockImplementation(() => undefined);
+      const scrollLeft = jest
+        .spyOn(Element.prototype, "scrollLeft", "set")
+        .mockImplementation(() => undefined);
+      try {
+        renderShell();
+        const reports = within(rail()).getByRole("link", { name: "Reports" });
+        expect(reports).toHaveAttribute("data-active", "true");
+        expect(scrollTop.mock.contexts).toEqual([
+          reports.closest('[data-slot="sidebar-content"]'),
+        ]);
+        expect(scrollTop.mock.calls).toEqual([[232]]);
+        expect(scrollLeft).not.toHaveBeenCalled();
+        expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+      } finally {
+        style.remove();
+        jest.restoreAllMocks();
+      }
+    });
+
     it("leaves the tree layout's rows as they were", () => {
       renderShell({ navLayout: "tree" });
       const home = screen.getByRole("link", { name: "Home" });

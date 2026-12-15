@@ -200,7 +200,7 @@ const nav: AppShellNavGroup[] = [
 ## Icon rail and narrow screens
 
 - **The rail scrolls.** When the nav is taller than the screen, the icon rail scrolls by wheel, touch and keyboard, without a visible scrollbar, instead of cutting off the items below the fold. This is the `SidebarContent` primitive, so every icon sidebar does it.
-- **The current page stays in view.** After each navigation, and when the sidebar collapses to the rail or expands again, the active link is scrolled into view (`scrollIntoView({ block: "nearest" })`). In the rail a page inside a folder is hidden, so its top-level row is scrolled instead. Nothing scrolls when no item is active or the active page is inside a closed folder.
+- **The current page stays in view.** After each navigation, and when the sidebar collapses to the rail or expands again, the active link is scrolled into view, up or down only: to the nearest edge, as `scrollIntoView({ block: "nearest" })` does, but never sideways, so the icons don't slide while the sidebar expands. In the rail a page inside a folder is hidden, so its top-level row is scrolled instead. Nothing scrolls when no item is active or the active page is inside a closed folder.
 
 ### Narrow screens
 

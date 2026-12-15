@@ -695,6 +695,34 @@ function NavFilterBox({
 }
 
 /** The top-level sidebar row (`SidebarMenuItem`) an element sits in, or the element itself. */
+/**
+ * Scrolls the nearest scrolling ancestor so `element` is in view, as
+ * `scrollIntoView({ block: "nearest" })` does, but only up or down. For a few
+ * frames while the sidebar expands, its content is wider than its box, and
+ * the sideways half of `scrollIntoView` scrolled it there (smoothly, as the
+ * stylesheet asks): the icons slid left and back.
+ */
+function scrollIntoViewVertically(element: Element) {
+  let container = element.parentElement;
+  while (container && !scrollsVertically(container)) {
+    container = container.parentElement;
+  }
+  if (!container) return;
+  const box = element.getBoundingClientRect();
+  const view = container.getBoundingClientRect();
+  if (box.top < view.top) container.scrollTop -= view.top - box.top;
+  else if (box.bottom > view.bottom) {
+    container.scrollTop += box.bottom - view.bottom;
+  }
+}
+
+/** Whether `element` scrolls its content up and down. */
+function scrollsVertically(element: HTMLElement): boolean {
+  if (element.scrollHeight <= element.clientHeight) return false;
+  const { overflowY } = getComputedStyle(element);
+  return overflowY === "auto" || overflowY === "scroll";
+}
+
 function outermostMenuItem(element: Element): Element {
   let outermost = element;
   let item = element.closest('[data-sidebar="menu-item"]');
@@ -788,7 +816,7 @@ function AppShellNav({
     // an `href` is never marked active: its top-level row stands for it.
     const target =
       state === "collapsed" && !isMobile ? outermostMenuItem(active) : active;
-    target.scrollIntoView?.({ block: "nearest" });
+    scrollIntoViewVertically(target);
   }, [pathname, state, isMobile]);
   // Folders the user opened or closed while filtering; the filter itself
   // opens every folder it shows, without touching `folders`.
@@ -1538,9 +1566,8 @@ function RailNav({
 
   // Keep the current entry in view, as the tree does with the current page.
   React.useEffect(() => {
-    navRef.current
-      ?.querySelector('[data-active="true"]')
-      ?.scrollIntoView?.({ block: "nearest" });
+    const active = navRef.current?.querySelector('[data-active="true"]');
+    if (active) scrollIntoViewVertically(active);
   }, [pathname, state]);
 
   const entryHrefs = new Map<string, string>();
