@@ -152,6 +152,9 @@ describe("AppShell sidebarCollapse='offcanvas'", () => {
     renderShell({ navLayout: "rail", sidebarCollapse: "offcanvas" });
     expect(trigger()).not.toHaveClass("md:hidden");
     expect(pageList()).toHaveClass("peer-data-[collapsible=offcanvas]:hidden");
+    // The rule reads the rail as the page list's earlier sibling with `peer`.
+    expect(sidebar()).toHaveClass("peer");
+    expect(pageList().previousElementSibling).toBe(sidebar());
     expect(
       document.querySelector('[data-slot="app-shell-rail-toggle"]'),
     ).toBeInTheDocument();
@@ -218,6 +221,20 @@ describe("AppShell sidebarCollapse='none'", () => {
     ).toBeNull();
     expect(trigger()).toHaveClass("md:hidden");
     expect(tooltipTriggers()).toHaveLength(0);
+  });
+
+  it("keeps the filled chrome's rail colour on the rail layout's column", () => {
+    renderShell({ navLayout: "rail", sidebarCollapse: "none", chrome: "filled" });
+    expect(sidebar()).toHaveClass(
+      "in-data-[app-shell-chrome=filled]:chrome-rail",
+      "md:sticky",
+    );
+    // A column has no container or inner part.
+    expect(
+      sidebar().querySelector(
+        '[data-slot="sidebar-container"], [data-slot="sidebar-inner"]',
+      ),
+    ).toBeNull();
   });
 
   it("leaves ⌘B / Ctrl+B alone: nothing is toggled, saved or reported", async () => {

@@ -234,7 +234,8 @@ theme config (`sidebarCollapse`, `sidebarVariant` and `sidebarSide`, which the t
 - **`sidebarCollapse="none"`** keeps the sidebar open as a column that stays in view while the page scrolls. A desktop
   has no toggle, edge strip or rail toggle, ⌘B / Ctrl+B leaves it alone, and `railBelow` is ignored. A phone still gets
   the sheet. The server renders the column hidden below 768px, so a phone's first paint shows no sidebar until the
-  sheet takes over.
+  sheet takes over. The column is a single element (`data-slot="sidebar"`) with no `sidebar-container` or
+  `sidebar-inner` inside, so a style that targets those slots does not reach it; the filled chrome still colours it.
 - **`sidebarVariant`** (tree layout only): `"floating"` draws the sidebar as a rounded, outlined panel; `"inset"` sets
   the page in a rounded panel next to the sidebar, on the sidebar's colour. The rail layout sits under a full-width
   header, so it has no style of its own; a column has none either.

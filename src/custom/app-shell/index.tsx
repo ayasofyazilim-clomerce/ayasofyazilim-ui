@@ -240,10 +240,11 @@ function ShellSidebar({
 const COLUMN_BORDER = { left: "md:border-r", right: "md:border-l" } as const;
 
 /**
- * The tree layout's inset frame: the page in a rounded panel next to the
- * sidebar. `SidebarInset`'s own inset classes need it to be the sidebar's
- * sibling, and in the tree it sits inside the frame. `overflow-clip` rounds
- * the sticky header's corners without making a scroll container.
+ * The tree layout's inset frame: the page in a panel with round corners next
+ * to the sidebar. `SidebarInset`'s own inset classes need it to be the
+ * sidebar's sibling, and in the tree it sits inside the frame.
+ * `overflow-clip` rounds the sticky header's corners without making a scroll
+ * container.
  */
 const INSET_FRAME = {
   left: "bg-background md:m-2 md:ml-0 md:rounded-xl md:shadow-sm md:overflow-clip md:peer-data-[state=collapsed]:ml-2",
