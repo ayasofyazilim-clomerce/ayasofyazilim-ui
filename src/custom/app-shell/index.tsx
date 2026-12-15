@@ -1432,12 +1432,13 @@ const RAIL_INSET = "ps-[calc((var(--sidebar-width-icon)-2rem)/2)]";
  * rail's own pace (200ms linear, not the button's 150ms ease), so its chip
  * keeps up with the rail's edge. The label fades, and is clipped rather than
  * ellipsized: an ellipsis moved a letter at a time as the button narrowed or
- * widened, while a clipped label stays still under the moving edge.
+ * widened, while a clipped label stays still under the moving edge. With
+ * reduced motion both snap.
  */
 const RAIL_MOTION = {
-  button: "duration-200 ease-linear",
+  button: "duration-200 ease-linear motion-reduce:transition-none",
   label:
-    "text-clip! transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:opacity-0",
+    "text-clip! transition-opacity duration-200 ease-linear motion-reduce:transition-none group-data-[collapsible=icon]:opacity-0",
 } as const;
 
 /** The page list next to the rail, from `pageListFrom` up. */

@@ -312,15 +312,20 @@ describe("AppShell rail layout: the rail", () => {
       }
     });
 
-    it("resizes its buttons at the rail's pace, and clips and fades their labels", () => {
+    it("resizes its buttons at the rail's pace, and clips and fades their labels, unless motion is reduced", () => {
       renderShell();
       const home = within(rail()).getByRole("link", { name: "Home" });
       for (const button of [home, toggle()]) {
-        expect(button).toHaveClass("duration-200", "ease-linear");
+        expect(button).toHaveClass(
+          "duration-200",
+          "ease-linear",
+          "motion-reduce:transition-none"
+        );
         const label = button.querySelector("span:last-child") as HTMLElement;
         expect(label).toHaveClass(
           "text-clip!",
           "transition-opacity",
+          "motion-reduce:transition-none",
           "group-data-[collapsible=icon]:opacity-0"
         );
       }
