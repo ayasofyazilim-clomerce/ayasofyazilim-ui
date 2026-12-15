@@ -176,6 +176,8 @@ type NavTreeState = {
   linkGuard: (href: string) => ((event: LinkNavigateEvent) => void) | undefined;
   /** Whether a top-level row names itself in a tooltip while the sidebar is the icon rail. */
   tooltips: boolean;
+  /** The rail's classes for a top-level row's button and label (`RAIL_MOTION`); none in the tree. */
+  rowMotion?: { button: string; label: string };
   /**
    * The active link's `aria-current`: `"page"` in a tree of pages. In the
    * rail, `"true"` for an entry that holds the page rather than being it.
@@ -369,6 +371,7 @@ function NavLinkRow({
           asChild
           isActive={active}
           tooltip={tree.tooltips ? item.label : undefined}
+          className={tree.rowMotion?.button}
         >
           <Link
             {...item.dataAttributes}
@@ -380,7 +383,7 @@ function NavLinkRow({
             onClick={tree.onLinkClick}
           >
             <ItemIcon icon={item.icon} />
-            <span>{item.label}</span>
+            <span className={tree.rowMotion?.label}>{item.label}</span>
           </Link>
         </SidebarMenuButton>
         {hasContent(item.badge) ? (
@@ -1387,6 +1390,26 @@ const RAIL_WIDTHS = {
   "--sidebar-width-icon": "4.25rem",
 } as React.CSSProperties;
 
+/*
+ * The rail's sides: a 2rem entry sits in the middle of the collapsed rail, and
+ * stays at that spot while the rail collapses or expands. Centring the entries
+ * in the icon rail instead moved them on the first frame, while the rail was
+ * still wide, and they slid back as it narrowed.
+ */
+const RAIL_INSET = "px-[calc((var(--sidebar-width-icon)-2rem)/2)]";
+
+/*
+ * The rail's entries while it collapses or expands: each button resizes at the
+ * rail's own pace (200ms linear, not the button's 150ms ease), so its chip
+ * keeps up with the rail's edge, and the label fades instead of being cut a
+ * letter at a time.
+ */
+const RAIL_MOTION = {
+  button: "duration-200 ease-linear",
+  label:
+    "transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:opacity-0",
+} as const;
+
 /** The page list next to the rail, from `pageListFrom` up. */
 const PAGE_LIST_FROM = {
   md: "md:flex",
@@ -1542,6 +1565,7 @@ function RailNav({
     linkPrefetch: links.linkPrefetch,
     linkGuard: links.linkGuard,
     tooltips: true,
+    rowMotion: RAIL_MOTION,
     // An entry that is the page says so; one that holds it is only current.
     ariaCurrent: (item) => (item.href === activeHref ? "page" : "true"),
   };
@@ -1557,12 +1581,9 @@ function RailNav({
         {groups.map((group, groupIndex) => {
           const labelId = `${idPrefix}-group-${groupIndex}`;
           return (
-            <SidebarGroup key={group.id}>
+            <SidebarGroup key={group.id} className={RAIL_INSET}>
               <SidebarGroupLabel id={labelId}>{group.label}</SidebarGroupLabel>
-              <SidebarMenu
-                aria-labelledby={labelId}
-                className="group-data-[collapsible=icon]:items-center"
-              >
+              <SidebarMenu aria-labelledby={labelId}>
                 {group.items.map((item) => {
                   const href = entryHrefs.get(item.id);
                   if (href === undefined) return null;
@@ -1593,16 +1614,21 @@ function RailToggle({ labels }: { labels: Required<AppShellLabels> }) {
   const label = expanded ? labels.collapseRail : labels.expandRail;
   const Icon = expanded ? PanelLeftCloseIcon : PanelLeftOpenIcon;
   return (
-    <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+    <SidebarMenu>
       <SidebarMenuItem>
         <SidebarMenuButton
           name={APP_SHELL_SIDEBAR_NAME}
           tooltip={label}
+          aria-label={label}
           data-slot="app-shell-rail-toggle"
           onClick={toggleSidebar}
+          className={RAIL_MOTION.button}
         >
           <Icon aria-hidden="true" />
-          <span>{label}</span>
+          {/* Shown only while the rail is expanded, so it keeps that text: a
+              swap to "expand" on the first frame would show while the label
+              is still on screen. The button's name follows the state. */}
+          <span className={RAIL_MOTION.label}>{labels.collapseRail}</span>
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>
@@ -1670,7 +1696,7 @@ function RailSidebarBody({
           prefetch={prefetch}
         />
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className={RAIL_INSET}>
         <RailToggle labels={labels} />
       </SidebarFooter>
     </>

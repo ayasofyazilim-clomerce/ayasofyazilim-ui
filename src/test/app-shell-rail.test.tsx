@@ -289,6 +289,64 @@ describe("AppShell rail layout: the rail", () => {
     expect(onOpenChange).toHaveBeenLastCalledWith(true);
   });
 
+  // jsdom runs no transitions, so these check what keeps the motion smooth.
+  describe("while it collapses or expands", () => {
+    const INSET = "px-[calc((var(--sidebar-width-icon)-2rem)/2)]";
+    const toggle = () =>
+      document.querySelector(
+        '[data-slot="app-shell-rail-toggle"]'
+      ) as HTMLElement;
+
+    it("keeps its entries at one spot: a fixed inset, not centring in the icon rail", () => {
+      renderShell();
+      const groups = rail().querySelectorAll('[data-slot="sidebar-group"]');
+      expect(groups.length).toBeGreaterThan(0);
+      for (const group of groups) expect(group).toHaveClass(INSET);
+      expect(toggle().closest('[data-slot="sidebar-footer"]')).toHaveClass(
+        INSET
+      );
+      const menus = sidebar().querySelectorAll('[data-slot="sidebar-menu"]');
+      expect(menus.length).toBeGreaterThan(0);
+      for (const menu of menus) {
+        expect(menu.className).not.toContain("items-center");
+      }
+    });
+
+    it("resizes its buttons at the rail's pace and fades their labels in the icon rail", () => {
+      renderShell();
+      const home = within(rail()).getByRole("link", { name: "Home" });
+      for (const button of [home, toggle()]) {
+        expect(button).toHaveClass("duration-200", "ease-linear");
+        const label = button.querySelector("span:last-child") as HTMLElement;
+        expect(label).toHaveClass(
+          "transition-opacity",
+          "group-data-[collapsible=icon]:opacity-0"
+        );
+      }
+    });
+
+    it("keeps the toggle's text while its name follows the state", async () => {
+      renderShell();
+      const text = () => toggle().querySelector("span:last-child");
+      expect(toggle()).toHaveAccessibleName("Collapse sidebar");
+      expect(text()).toHaveTextContent("Collapse sidebar");
+      await userEvent.click(toggle());
+      expect(sidebar()).toHaveAttribute("data-state", "collapsed");
+      expect(toggle()).toHaveAccessibleName("Expand sidebar");
+      // Hidden in the icon rail; a swap would show while it fades out.
+      expect(text()).toHaveTextContent("Collapse sidebar");
+    });
+
+    it("leaves the tree layout's rows as they were", () => {
+      renderShell({ navLayout: "tree" });
+      const home = screen.getByRole("link", { name: "Home" });
+      expect(home).not.toHaveClass("duration-200");
+      expect(home.querySelector("span:last-child")).not.toHaveClass(
+        "transition-opacity"
+      );
+    });
+  });
+
   it("toggles only the rail with ⌘B / Ctrl+B", async () => {
     const onOpenChange = jest.fn();
     renderShell({ onOpenChange });
