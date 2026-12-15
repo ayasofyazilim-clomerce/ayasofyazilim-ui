@@ -21,12 +21,14 @@ describe("SchemaForm textarea widget", () => {
   };
   const uiSchema: UiSchema = { notes: { "ui:widget": "textarea" } };
 
-  it("draws the library's Textarea with the field fill", () => {
+  it("draws the textarea with the field fill", () => {
     render(<SchemaForm schema={schema} uiSchema={uiSchema} />);
     const textarea = screen.getByLabelText("Notes");
     expect(textarea.tagName).toBe("TEXTAREA");
     expect(textarea).toHaveClass("bg-field");
     expect(textarea).not.toHaveClass("bg-transparent");
+    // The stock widget sets the height from `rows`; a content-sized box would shrink every textarea.
+    expect(textarea).not.toHaveClass("field-sizing-content");
   });
 
   it("keeps the row count, the value and the empty value", async () => {
@@ -126,7 +128,7 @@ describe("SchemaForm checkboxes widget", () => {
 
   const uiSchema: UiSchema = { tags: { "ui:widget": "checkboxes" } };
 
-  it("draws the library's checkboxes with the field fill", () => {
+  it("draws the checkboxes with the field fill", () => {
     render(<SchemaForm schema={schema} uiSchema={uiSchema} />);
     const boxes = screen.getAllByRole("checkbox");
     expect(boxes).toHaveLength(3);
