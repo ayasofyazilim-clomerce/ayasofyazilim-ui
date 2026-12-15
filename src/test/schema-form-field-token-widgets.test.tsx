@@ -4,9 +4,11 @@ import type { RJSFSchema, UiSchema } from "@rjsf/utils";
 import { SchemaForm } from "../custom/schema-form";
 
 /**
- * `ui:widget` "textarea", "radio" and "checkboxes" used the `@rjsf/shadcn` widgets, which draw their own copies of the
- * Textarea, RadioGroup and Checkbox with a transparent fill. On a filled AppShell's gray page that left them without a
- * surface. The library's own widgets replace them, so the fields use the theme's field fill (`--field`).
+ * `ui:widget` "textarea" and "checkboxes" used the `@rjsf/shadcn` widgets, which draw their own Textarea and Checkbox
+ * with no light fill. On a filled AppShell's gray page that left them without a surface. The library's widgets wrap the
+ * stock ones and add the theme's field fill (`--field`) through the `className` the stock widgets pass on. The stock
+ * radio items take no class from outside; a rule in the canvas scope of `globals.css` fills them
+ * (see chrome-canvas-tokens.test.tsx).
  */
 
 const submitValue = async (onSubmit: jest.Mock) => {
@@ -74,42 +76,6 @@ describe("SchemaForm textarea widget", () => {
       />
     );
     expect(screen.getByLabelText("Notes")).toBeDisabled();
-  });
-});
-
-describe("SchemaForm radio widget", () => {
-  const schema: RJSFSchema = {
-    type: "object",
-    properties: {
-      size: { type: "string", title: "Size", enum: ["s", "m", "l"] },
-    },
-  };
-  const uiSchema: UiSchema = { size: { "ui:widget": "radio" } };
-
-  it("draws the library's radio buttons with the field fill", () => {
-    render(<SchemaForm schema={schema} uiSchema={uiSchema} />);
-    const radios = screen.getAllByRole("radio");
-    expect(radios).toHaveLength(3);
-    for (const radio of radios) {
-      expect(radio).toHaveClass("bg-field");
-      expect(radio).not.toHaveClass("bg-transparent");
-    }
-  });
-
-  it("selects and submits the chosen option", async () => {
-    const onSubmit = jest.fn();
-    render(
-      <SchemaForm
-        schema={schema}
-        uiSchema={uiSchema}
-        formData={{ size: "s" }}
-        onSubmit={onSubmit}
-      />
-    );
-    expect(screen.getByRole("radio", { name: "s" })).toBeChecked();
-    await userEvent.click(screen.getByRole("radio", { name: "l" }));
-    expect(screen.getByRole("radio", { name: "l" })).toBeChecked();
-    expect((await submitValue(onSubmit)).size).toBe("l");
   });
 });
 

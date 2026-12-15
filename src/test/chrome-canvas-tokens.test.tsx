@@ -142,6 +142,11 @@ describe("the filled canvas scope in globals.css", () => {
     });
   });
 
+  it("fills the radio buttons of a third-party form theme with the field colour, in light mode on the canvas only", () => {
+    const rule = `${ROOT}:not(.dark *) [data-slot="sidebar-inset"] [data-slot="radio-group-item"] { background-color: var(--field); }`;
+    expect(css).toContain(rule);
+  });
+
   it("derives from the canvas, the text colour and the theme's muted text only", () => {
     const fill = parseMix(declarations["--muted"]!);
     const text = parseMix(declarations["--muted-foreground"]!);

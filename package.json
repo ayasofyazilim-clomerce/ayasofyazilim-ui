@@ -1229,10 +1229,6 @@
         "types": "./dist/custom/schema-form/widgets/phone.d.ts",
         "default": "./dist/custom/schema-form/widgets/phone.js"
       },
-      "./custom/schema-form/widgets/radio": {
-        "types": "./dist/custom/schema-form/widgets/radio.d.ts",
-        "default": "./dist/custom/schema-form/widgets/radio.js"
-      },
       "./custom/schema-form/widgets/select": {
         "types": "./dist/custom/schema-form/widgets/select.d.ts",
         "default": "./dist/custom/schema-form/widgets/select.js"
@@ -1768,7 +1764,6 @@
     "./custom/schema-form/widgets/email": "./src/custom/schema-form/widgets/email.tsx",
     "./custom/schema-form/widgets/password": "./src/custom/schema-form/widgets/password.tsx",
     "./custom/schema-form/widgets/phone": "./src/custom/schema-form/widgets/phone.tsx",
-    "./custom/schema-form/widgets/radio": "./src/custom/schema-form/widgets/radio.tsx",
     "./custom/schema-form/widgets/select": "./src/custom/schema-form/widgets/select.tsx",
     "./custom/schema-form/widgets/selectable": "./src/custom/schema-form/widgets/selectable.tsx",
     "./custom/schema-form/widgets/string-array": "./src/custom/schema-form/widgets/string-array.tsx",
