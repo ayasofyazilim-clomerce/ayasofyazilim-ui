@@ -46,6 +46,11 @@ export type BarChartProps = {
     };
     card?: CardClassNames;
   };
+  /**
+   * Passed to `ChartContainer`: milliseconds to wait before the chart redraws while its container resizes, e.g. `300`
+   * beside `AppShell`'s sidebar. Leave it out to redraw on every resize.
+   */
+  resizeDelay?: number;
 } & EmptyConfig;
 
 export function BarChart({ layout = "vertical", ...props }: BarChartProps) {
@@ -71,6 +76,7 @@ function HorizontalBarChart({
   valuePrefix,
   valueSuffix,
   emptyState,
+  resizeDelay,
 }: BarChartProps) {
   return (
     <ChartCard
@@ -85,6 +91,7 @@ function HorizontalBarChart({
     >
       <ChartContainer
         config={config}
+        resizeDelay={resizeDelay}
         className={cn("mx-auto max-h-full", classNames?.chart?.container)}
       >
         <RechartsBarChart
@@ -161,6 +168,7 @@ function VerticalBarChart({
   valuePrefix,
   valueSuffix,
   emptyState,
+  resizeDelay,
 }: BarChartProps) {
   return (
     <ChartCard
@@ -175,6 +183,7 @@ function VerticalBarChart({
     >
       <ChartContainer
         config={config}
+        resizeDelay={resizeDelay}
         className={cn("mx-auto max-h-full", classNames?.chart?.container)}
       >
         <RechartsBarChart

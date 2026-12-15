@@ -58,6 +58,11 @@ export type AreaChartProps = {
   };
   valuePrefix?: string;
   valueSuffix?: string;
+  /**
+   * Passed to `ChartContainer`: milliseconds to wait before the chart redraws while its container resizes, e.g. `300`
+   * beside `AppShell`'s sidebar. Leave it out to redraw on every resize.
+   */
+  resizeDelay?: number;
 } & EmptyConfig;
 
 export function AreaChart({
@@ -75,6 +80,7 @@ export function AreaChart({
   valuePrefix,
   valueSuffix,
   emptyState,
+  resizeDelay,
 }: AreaChartProps) {
   return (
     <ChartCard
@@ -89,6 +95,7 @@ export function AreaChart({
     >
       <ChartContainer
         config={config}
+        resizeDelay={resizeDelay}
         className={cn("mx-auto max-h-full", classNames?.chart?.container)}
       >
         <RechartsAreaChart

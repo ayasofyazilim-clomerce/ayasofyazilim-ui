@@ -39,15 +39,25 @@ function ChartContainer({
   className,
   children,
   config,
+  resizeDelay,
   ...props
 }: React.ComponentProps<"div"> & {
   config: ChartConfig;
   children: React.ComponentProps<
     typeof RechartsPrimitive.ResponsiveContainer
   >["children"];
+  /**
+   * Milliseconds to wait, once the container starts to resize, before the chart redraws at its latest size (recharts'
+   * `debounce`, which throttles the redraw to the end of the wait). Pick a value longer than the resize itself: `300`
+   * for a chart beside `AppShell`'s sidebar, whose slide takes 200 ms, so the chart redraws once after the slide instead
+   * of on every frame. Meanwhile the previous drawing stays and is clipped to the container. Leave it out to redraw on
+   * every resize, as before.
+   */
+  resizeDelay?: number;
 }) {
   const uniqueId = React.useId();
   const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`;
+  const delayed = resizeDelay !== undefined && resizeDelay > 0;
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -55,13 +65,16 @@ function ChartContainer({
         data-slot="chart"
         data-chart={chartId}
         className={cn(
+          delayed && "overflow-clip",
           "[&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border flex aspect-video justify-center text-xs [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
           className
         )}
         {...props}
       >
         <ChartStyle id={chartId} config={config} />
-        <RechartsPrimitive.ResponsiveContainer>
+        <RechartsPrimitive.ResponsiveContainer
+          {...(delayed ? { debounce: resizeDelay } : {})}
+        >
           {children}
         </RechartsPrimitive.ResponsiveContainer>
       </div>

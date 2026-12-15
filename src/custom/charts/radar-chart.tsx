@@ -44,6 +44,11 @@ export type RadarChartProps = {
     };
     card?: CardClassNames;
   };
+  /**
+   * Passed to `ChartContainer`: milliseconds to wait before the chart redraws while its container resizes, e.g. `300`
+   * beside `AppShell`'s sidebar. Leave it out to redraw on every resize.
+   */
+  resizeDelay?: number;
 } & EmptyConfig;
 
 export function RadarChart({
@@ -62,6 +67,7 @@ export function RadarChart({
   valuePrefix,
   valueSuffix,
   emptyState,
+  resizeDelay,
 }: RadarChartProps) {
   return (
     <ChartCard
@@ -76,6 +82,7 @@ export function RadarChart({
     >
       <ChartContainer
         config={config}
+        resizeDelay={resizeDelay}
         className={cn("mx-auto max-h-full", classNames?.chart?.container)}
       >
         <RechartsRadarChart
