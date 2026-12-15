@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.1 (2026-12-15)
+
+A patch release: a breadcrumb no longer loses a record's step on a full page load. No new dependencies.
+
+### Added
+
+- `AppShellBreadcrumb.pending` (optional) and the `pendingIds` option of `breadcrumbTrail`: a crumb that holds the place of an id segment no title names yet, with an empty `label`. `AppShell` draws it as a placeholder. (#1267)
+
+### Fixed
+
+- `AppShell` breadcrumbs: on a hard page load a record's step was missing from the server HTML and the first client render, and appeared only after hydration. An id segment that no `BreadcrumbTitle` names yet now keeps a placeholder crumb on the server and while hydrating (the same output on both, so no mismatch), and the title replaces it when it arrives. The title itself is not in the first HTML for a page under a route-level loading boundary, because its record is not fetched yet when the header is sent. An id segment that no page names is left out again once the document has loaded. An app that renders its own trail from `useBreadcrumbs()` should draw or skip a crumb with `pending: true`. (#1267)
+
 ## 0.12.0 (2026-12-15)
 
 A minor release: an item menu of `PageSidebar` gets a visible collapse button by default (see Changed). No new dependencies.
