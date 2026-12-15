@@ -39,15 +39,26 @@ function ChartContainer({
   className,
   children,
   config,
+  resizeDelay,
   ...props
 }: React.ComponentProps<"div"> & {
   config: ChartConfig;
   children: React.ComponentProps<
     typeof RechartsPrimitive.ResponsiveContainer
   >["children"];
+  /**
+   * Milliseconds to wait, once the container starts to resize, before the chart redraws at its latest size (recharts'
+   * `debounce`, which throttles the redraw to the end of the wait). Pick a value longer than the resize itself: `300`
+   * for a chart beside `AppShell`'s sidebar, whose slide takes 200 ms, so the chart redraws once after the slide instead
+   * of on every frame. Meanwhile the previous drawing stays: it scales down to a narrower container and keeps its size
+   * in a wider one, so a chart that grows a lot shows small until it redraws. Leave it out to redraw on every resize,
+   * as before.
+   */
+  resizeDelay?: number;
 }) {
   const uniqueId = React.useId();
   const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`;
+  const delayed = resizeDelay !== undefined && resizeDelay > 0;
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -61,7 +72,9 @@ function ChartContainer({
         {...props}
       >
         <ChartStyle id={chartId} config={config} />
-        <RechartsPrimitive.ResponsiveContainer>
+        <RechartsPrimitive.ResponsiveContainer
+          {...(delayed ? { debounce: resizeDelay } : {})}
+        >
           {children}
         </RechartsPrimitive.ResponsiveContainer>
       </div>

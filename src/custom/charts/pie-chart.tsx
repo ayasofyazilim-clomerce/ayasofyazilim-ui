@@ -40,6 +40,11 @@ export type PieChartProps = {
     };
     card?: CardClassNames;
   };
+  /**
+   * Passed to `ChartContainer`: milliseconds to wait before the chart redraws while its container resizes, e.g. `300`
+   * beside `AppShell`'s sidebar. Leave it out to redraw on every resize.
+   */
+  resizeDelay?: number;
 } & EmptyConfig;
 
 export function PieChart({
@@ -62,6 +67,7 @@ export function PieChart({
   valueSuffix,
   showLegend = true,
   emptyState,
+  resizeDelay,
 }: PieChartProps) {
   const totalCount = useMemo(
     () => data.reduce((acc, curr) => acc + (Number(curr[valueKey]) || 0), 0),
@@ -115,6 +121,7 @@ export function PieChart({
     >
       <ChartContainer
         config={config}
+        resizeDelay={resizeDelay}
         className={cn("max-h-[300px]", classNames?.chart?.container)}
       >
         <RechartsPieChart className={cn("relative", classNames?.chart?.pie)}>
