@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.11.0 (2026-12-15)
+
+A minor release: `ThemeConfiguratorLabels` gains required keys and `ThemeConfig.baseColor` is wider (see Changed). No new dependencies.
+
+### Added
+
+- Theme: a custom base colour. `baseColor: "custom"` with `customBaseColor: "#rrggbb"` draws the grays (page, cards, popovers, muted, borders, inputs, rings, sidebar and their text) from any colour, in light and dark, with every text token at 4.5:1 on its surfaces (`customBaseVars` in `lib/theme-custom-color`). A custom base offers the accents and a custom theme; any other theme becomes a custom one in the base colour. `ThemeConfigurator` lists Custom in Base colour with a colour picker. See [Custom base colour](docs/components/theme-configurator.md#custom-base-colour). (#1254)
+- Theme: `chromeColor: "primary"` fills `AppShell`'s filled-chrome tokens from the theme's light primary: the header and rail fill and its text, a rail 25% darker, the page area on the base's `muted`, and without a highlight a soft line under the header (`--chrome-line`). An optional `chromeHighlight` hex sets the highlight, with its text picked by contrast (`chromeVars` in `lib/theme-custom-color`). The app still passes `chrome="filled"` when it is set. `ThemeConfigurator` has a Header and rail toggle, a Highlight toggle and a highlight colour picker. See [Header and rail colour](docs/components/theme-configurator.md#header-and-rail-colour). (#1255)
+- `AppShell`: the filled header's line reads an optional `--chrome-line` token, else `--chrome-highlight` as before. (#1255)
+- Theme: `cardShadow` (`none`, `small`, `medium`, `large`) and `cardBorder` (`on`, `off`), with `CARD_SHADOWS` and `CARD_BORDERS`. The theme CSS sets `--card-shadow` and `--card-border-width`. `ThemeConfigurator` has Card shadow and Card border controls (`card-shadow`, `card-border`). (#1257)
+- `AppShell`: `sidebarCollapse` (`icon`, `offcanvas`, `none`), `sidebarVariant` (`sidebar`, `floating`, `inset`; tree layout) and `sidebarSide` (`left`, `right`). A right sidebar never collapses to icons. See [Sidebar options](docs/components/app-shell.md#sidebar-options). (#1258)
+- Theme: `sidebarCollapse`, `sidebarVariant` and `sidebarSide`, with `SIDEBAR_COLLAPSES`, `SIDEBAR_VARIANTS` and `SIDEBAR_SIDES`, and the matching `ThemeConfigurator` controls (`sidebar-collapse`, `sidebar-variant`, `sidebar-side`). They are layout, so the theme CSS writes nothing for them; the app passes them to `AppShell`. (#1258)
+- `ChartContainer`: `resizeDelay`, milliseconds to wait before the chart redraws while its container resizes (recharts' `debounce`). `AreaChart`, `BarChart`, `PieChart` and `RadarChart` forward it. With `300`, a chart beside `AppShell`'s sidebar redraws once after its slide instead of on every frame. Until then it shows its previous drawing, which looks small when the chart grows a lot (for example when its grid changes its column count). (#1259)
+
+### Changed
+
+- `ThemeConfig.baseColor` is now `BaseName` (`BaseColorName | "custom"`), and `themeColorsFor` takes a `BaseName`. Code that passes `config.baseColor` where a `BaseColorName` is expected must handle `"custom"`. (#1254)
+- `ThemeConfiguratorLabels` has 27 new required keys. Code that builds the whole object (not a `Partial` for `labels`) must add them:
+  - `customBaseColor` (#1254);
+  - `chromeColor`, `chromeColorDefault`, `chromeColorPrimary`, `chromeHighlight`, `chromeHighlightDefault`, `chromeHighlightCustom` and `chromeHighlightColor` (#1255);
+  - `cardShadow`, `cardShadowNone`, `cardShadowSmall`, `cardShadowMedium`, `cardShadowLarge`, `cardBorder`, `cardBorderOn` and `cardBorderOff` (#1257);
+  - `sidebarCollapse`, `sidebarCollapseIcon`, `sidebarCollapseOffcanvas`, `sidebarCollapseNone`, `sidebarVariant`, `sidebarVariantSidebar`, `sidebarVariantFloating`, `sidebarVariantInset`, `sidebarSide`, `sidebarSideLeft` and `sidebarSideRight` (#1258).
+- `Card` draws its shadow and border width from `--card-shadow` and `--card-border-width`, which `globals.css` defaults to the previous `shadow-sm` and `1px`. (#1257)
+
+### Fixed
+
+- `AppShell`: the sidebar no longer jumps while it collapses or expands. In the rail layout the entries and the toggle keep one spot, the labels are clipped instead of ellipsized and fade, and the buttons resize at the rail's pace. In both layouts the current page is scrolled into view up or down only, never sideways. (#1256)
+- `Sidebar`: ⌘B / Ctrl+B leaves a sidebar with `collapsible="none"` alone instead of flipping and saving a state nobody sees. (#1258)
+- `Combobox`: with `freeText`, a search that matches nothing lists only the free-text option instead of every item. The narrow-screen drawer has a visually hidden title (the `label`, then `searchPlaceholder`, then "Search..."), which stops Radix's warning about a missing `DialogTitle`. (#1260)
+
 ## 0.10.0 (2026-12-14)
 
 New runtime dependencies: `dompurify` (for `HtmlContent`) and `@tiptap/react`, `@tiptap/starter-kit` and `@tiptap/pm` (for `RichTextEditor`). Each is used only by its own subpath export.
