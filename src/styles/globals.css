@@ -263,17 +263,18 @@
   --field: transparent;
 }
 
-/*
- * The radio buttons of a third-party form theme draw no fill of their own and take no class from outside, so
- * on the canvas they get the field fill here. Light mode only, like the rest of this scope.
- */
-[data-app-shell-chrome="filled"]:not(.dark *)
-  [data-slot="sidebar-inset"]
-  [data-slot="radio-group-item"] {
-  background-color: var(--field);
-}
-
 @layer base {
+  /*
+   * The radio buttons of a third-party form theme draw no fill of their own and take no class from outside, so
+   * on the canvas they get the field fill here. Light mode only, like the rest of this scope. It is in the base
+   * layer so that a utility class on an item (an app's own fill, a hover or checked colour) still wins.
+   */
+  [data-app-shell-chrome="filled"]:not(.dark *)
+    [data-slot="sidebar-inset"]
+    [data-slot="radio-group-item"] {
+    background-color: var(--field);
+  }
+
   * {
     @apply border-border outline-ring/50;
   }

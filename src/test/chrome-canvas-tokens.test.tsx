@@ -142,9 +142,15 @@ describe("the filled canvas scope in globals.css", () => {
     });
   });
 
-  it("fills the radio buttons of a third-party form theme with the field colour, in light mode on the canvas only", () => {
+  it("fills the radio buttons of a third-party form theme with the field colour, in the base layer, in light mode on the canvas only", () => {
     const rule = `${ROOT}:not(.dark *) [data-slot="sidebar-inset"] [data-slot="radio-group-item"] { background-color: var(--field); }`;
-    expect(css).toContain(rule);
+    const at = css.indexOf(rule);
+    expect(at).toBeGreaterThan(-1);
+    // Unlayered CSS beats every Tailwind utility, so an app's own fill on an item would lose to this rule.
+    const layer = css.lastIndexOf("@layer base {", at);
+    expect(layer).toBeGreaterThan(-1);
+    expect(css.slice(layer, at)).not.toContain("}}");
+    expect(css.indexOf("@layer", layer + 1)).toBeGreaterThan(at);
   });
 
   it("derives from the canvas, the text colour and the theme's muted text only", () => {
