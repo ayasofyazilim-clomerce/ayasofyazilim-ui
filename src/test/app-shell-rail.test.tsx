@@ -289,6 +289,115 @@ describe("AppShell rail layout: the rail", () => {
     expect(onOpenChange).toHaveBeenLastCalledWith(true);
   });
 
+  // jsdom runs no transitions, so these check what keeps the motion smooth.
+  describe("while it collapses or expands", () => {
+    const INSET = "ps-[calc((var(--sidebar-width-icon)-2rem)/2)]";
+    const toggle = () =>
+      document.querySelector(
+        '[data-slot="app-shell-rail-toggle"]'
+      ) as HTMLElement;
+
+    it("keeps its entries at one spot: a fixed inset, not centring in the icon rail", () => {
+      renderShell();
+      const groups = rail().querySelectorAll('[data-slot="sidebar-group"]');
+      expect(groups.length).toBeGreaterThan(0);
+      for (const group of groups) expect(group).toHaveClass(INSET);
+      expect(toggle().closest('[data-slot="sidebar-footer"]')).toHaveClass(
+        INSET
+      );
+      const menus = sidebar().querySelectorAll('[data-slot="sidebar-menu"]');
+      expect(menus.length).toBeGreaterThan(0);
+      for (const menu of menus) {
+        expect(menu.className).not.toContain("items-center");
+      }
+    });
+
+    it("resizes its buttons at the rail's pace, and clips and fades their labels, unless motion is reduced", () => {
+      renderShell();
+      const home = within(rail()).getByRole("link", { name: "Home" });
+      for (const button of [home, toggle()]) {
+        expect(button).toHaveClass(
+          "duration-200",
+          "ease-linear",
+          "motion-reduce:transition-none"
+        );
+        const label = button.querySelector("span:last-child") as HTMLElement;
+        expect(label).toHaveClass(
+          "text-clip!",
+          "transition-opacity",
+          "motion-reduce:transition-none",
+          "group-data-[collapsible=icon]:opacity-0"
+        );
+      }
+    });
+
+    it("keeps the toggle's text while its name follows the state", async () => {
+      renderShell();
+      const text = () => toggle().querySelector("span:last-child");
+      expect(toggle()).toHaveAccessibleName("Collapse sidebar");
+      expect(text()).toHaveTextContent("Collapse sidebar");
+      await userEvent.click(toggle());
+      expect(sidebar()).toHaveAttribute("data-state", "collapsed");
+      expect(toggle()).toHaveAccessibleName("Expand sidebar");
+      // Hidden in the icon rail; a swap would show while it fades out.
+      expect(text()).toHaveTextContent("Collapse sidebar");
+    });
+
+    it("keeps the current entry in view by scrolling only up or down", () => {
+      // jsdom has no layout: the rail's content scrolls (100px over 500px,
+      // wider than its box), and the current entry, Reports, sits below it.
+      const style = document.createElement("style");
+      style.textContent =
+        '[data-slot="sidebar-content"] { overflow-y: auto; }';
+      document.head.append(style);
+      jest
+        .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+        .mockReturnValue(500);
+      jest
+        .spyOn(HTMLElement.prototype, "clientHeight", "get")
+        .mockReturnValue(100);
+      jest
+        .spyOn(Element.prototype, "getBoundingClientRect")
+        .mockImplementation(function (this: Element) {
+          if (this.matches('[data-slot="sidebar-content"]')) {
+            return { top: 0, bottom: 100, left: 0, right: 200 } as DOMRect;
+          }
+          const top = this.matches('a[data-active="true"]') ? 300 : 10;
+          return { top, bottom: top + 32, left: 0, right: 300 } as DOMRect;
+        });
+      jest.spyOn(Element.prototype, "scrollTop", "get").mockReturnValue(0);
+      const scrollTop = jest
+        .spyOn(Element.prototype, "scrollTop", "set")
+        .mockImplementation(() => undefined);
+      const scrollLeft = jest
+        .spyOn(Element.prototype, "scrollLeft", "set")
+        .mockImplementation(() => undefined);
+      try {
+        renderShell();
+        const reports = within(rail()).getByRole("link", { name: "Reports" });
+        expect(reports).toHaveAttribute("data-active", "true");
+        expect(scrollTop.mock.contexts).toEqual([
+          reports.closest('[data-slot="sidebar-content"]'),
+        ]);
+        expect(scrollTop.mock.calls).toEqual([[232]]);
+        expect(scrollLeft).not.toHaveBeenCalled();
+        expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+      } finally {
+        style.remove();
+        jest.restoreAllMocks();
+      }
+    });
+
+    it("leaves the tree layout's rows as they were", () => {
+      renderShell({ navLayout: "tree" });
+      const home = screen.getByRole("link", { name: "Home" });
+      expect(home).not.toHaveClass("duration-200");
+      expect(home.querySelector("span:last-child")).not.toHaveClass(
+        "transition-opacity"
+      );
+    });
+  });
+
   it("toggles only the rail with ⌘B / Ctrl+B", async () => {
     const onOpenChange = jest.fn();
     renderShell({ onOpenChange });
