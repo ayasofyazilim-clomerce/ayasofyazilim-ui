@@ -145,8 +145,9 @@ Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tool
 - **Menu colour** (Default or Inverted), **Menu appearance** (Solid or Translucent) and **Menu accent** (Subtle, or Bold
   with the primary colour on hover): rules on the dropdown, context menu, menubar and select surfaces, and on the
   comboboxes built from Popover + Command (`COMBOBOX_SURFACE`: a popover that holds a Command list, such as `Combobox`,
-  `AsyncSelect`, `MultiSelect`, `Selectable`, `CountrySelector` and the table filters). A plain popover (a date picker,
-  an info popover) keeps the stylesheet's look.
+  `AsyncSelect`, `MultiSelect`, `Selectable`, `CountrySelector` and the table filters), and on the command palette
+  (`COMMAND_DIALOG_SURFACE`: a dialog whose own child is a Command list, such as `AppShell`'s search). A plain popover
+  (a date picker, an info popover) and any other dialog keep the stylesheet's look.
 - **Header and rail**: Default (the stylesheet's colours), or Primary, which fills `AppShell`'s header and rail with
   the primary colour and shows **Highlight** (Default, or Custom with a colour picker). See Header and rail colour.
 - **Sidebar collapse** (Icons, Off screen, None), **Sidebar style** (Sidebar, Floating, Inset) and **Sidebar side**

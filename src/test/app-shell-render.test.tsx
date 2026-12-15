@@ -16,6 +16,7 @@ import {
   SidebarInset,
   SidebarProvider,
 } from "../components/sidebar";
+import { COMMAND_DIALOG_SURFACE } from "../lib/theme";
 
 const mockNavigate = jest.fn();
 let mockPathname = "/playground";
@@ -563,6 +564,8 @@ describe("AppShell: labels", () => {
 
     const dialog = await openWithSearchButton(labels.search);
     expect(dialog).toHaveAccessibleName(labels.commandTitle);
+    // The theme's menu options reach the palette through this selector.
+    expect(dialog.matches(COMMAND_DIALOG_SURFACE)).toBe(true);
     expect(dialog).toHaveAccessibleDescription(labels.commandPlaceholder);
     expect(
       within(dialog).getByRole("listbox", { name: labels.commandTitle })

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   ACCENTS,
   BASE_COLORS,
+  COMMAND_DIALOG_SURFACE,
   RADII,
   THEME_FONTS,
   themeConfigToCss,
@@ -13,6 +14,17 @@ import {
  * hash was taken on main before the custom base colour existed (0.10.0), so a change
  * that alters the CSS of any old config fails here.
  */
+
+/**
+ * The command palette's rules came after 0.10.0 (the menu options reach it now),
+ * each on a line of its own; everything else must still be what 0.10.0 rendered.
+ */
+function withoutPaletteRules(css: string): string {
+  return css
+    .split("\n")
+    .filter((line) => !line.includes(COMMAND_DIALOG_SURFACE))
+    .join("\n");
+}
 function oldConfigs(): unknown[] {
   const configs: unknown[] = [];
   const base = {
@@ -90,7 +102,7 @@ describe("themeConfigToCss for configs without a custom base colour", () => {
     for (const config of configs) {
       hash.update(JSON.stringify(config));
       hash.update("\0");
-      hash.update(themeConfigToCss(config as ThemeConfig));
+      hash.update(withoutPaletteRules(themeConfigToCss(config as ThemeConfig)));
       hash.update("\0");
     }
     expect(configs).toHaveLength(2791);
