@@ -12,7 +12,7 @@ A minor release: an item menu of `PageSidebar` gets a visible collapse button by
 
 ### Changed
 
-- `PageSidebar`: with `collapsible="icon"` the sidebar has a visible collapse button at the bottom, from the `md` breakpoint up, that stays in the icon rail. By default it shows when the sidebar is an item menu and every item has an `icon`, since an icon rail of `content` or of items without icons would be empty. `toggle` (`true` or `false`) decides it either way, and `labels.toggleSidebar` names the button and the rail. A page that adds its own `SidebarTrigger` to an item menu with icons now has two buttons: remove its own or pass `toggle={false}`. (#1264)
+- `PageSidebar`: with `collapsible="icon"` the sidebar has a visible collapse button at the bottom, from the `md` breakpoint up, that stays in the icon rail. By default it shows when the sidebar is an item menu and every item has an `icon`, since an icon rail of `content` or of items without icons would be empty. `toggle` (`true` or `false`) decides it either way, and `labels.toggleSidebar` names the button and the rail. A page's own `SidebarTrigger` that shows from `md` up now sits beside the new button: hide it from `md` up, or pass `toggle={false}`. A phone-only trigger (`md:hidden`) stays. (#1264)
 
 ### Fixed
 
