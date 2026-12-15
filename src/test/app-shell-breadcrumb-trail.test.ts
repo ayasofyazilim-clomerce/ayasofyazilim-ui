@@ -134,6 +134,50 @@ describe("breadcrumbTrail", () => {
     ]);
   });
 
+  it("keeps a pending crumb for an id no title names, with pendingIds", () => {
+    expect(
+      breadcrumbTrail({
+        pathname: `/en/ops/orders/${GUID}`,
+        nav,
+        rootPath: ROOT,
+        pendingIds: true,
+      })
+    ).toEqual([
+      { label: "Operations" },
+      { label: "Orders", href: "/en/ops/orders" },
+      { label: "", pending: true },
+    ]);
+    expect(
+      breadcrumbTrail({
+        pathname: `/en/ops/orders/${GUID}/claims`,
+        nav,
+        rootPath: ROOT,
+        pendingIds: true,
+      })
+    ).toEqual([
+      { label: "Operations" },
+      { label: "Orders", href: "/en/ops/orders" },
+      { label: "", href: `/en/ops/orders/${GUID}`, pending: true },
+      { label: "claims" },
+    ]);
+  });
+
+  it("names an id by its title even with pendingIds", () => {
+    expect(
+      breadcrumbTrail({
+        pathname: `/en/ops/orders/${GUID}`,
+        nav,
+        rootPath: ROOT,
+        pendingIds: true,
+        titles: titles({ segment: GUID, title: "Alpha" }),
+      })
+    ).toEqual([
+      { label: "Operations" },
+      { label: "Orders", href: "/en/ops/orders" },
+      { label: "Alpha" },
+    ]);
+  });
+
   it("replaces the label of a segment that is not an id", () => {
     expect(
       breadcrumbTrail({

@@ -323,6 +323,26 @@ describe("AppShell: header", () => {
     { label: "Playground", href: "/playground" },
   ];
 
+  it("holds the place of a crumb whose title is still on its way", () => {
+    renderShell({
+      breadcrumbs: [
+        { label: "Studio", href: "/" },
+        { label: "", href: "/records/1", pending: true },
+        { label: "claims" },
+      ],
+    });
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    const pending = breadcrumb.querySelector('[data-slot="breadcrumb-pending"]');
+    expect(pending).not.toBeNull();
+    expect(pending).toHaveAttribute("aria-hidden", "true");
+    expect(pending?.closest("a")).toBeNull();
+    expect(breadcrumb.querySelectorAll("a")).toHaveLength(1);
+    expect(within(breadcrumb).getByText("claims")).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+  });
+
   it("links the crumbs that have an href and makes the last one the page", () => {
     renderShell({ breadcrumbs: crumbs });
     const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
