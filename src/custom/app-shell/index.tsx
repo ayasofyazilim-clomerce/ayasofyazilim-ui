@@ -28,6 +28,7 @@ import {
 } from "@ayasofyazilim-clomerce/ui/components/breadcrumb";
 import { Badge } from "@ayasofyazilim-clomerce/ui/components/badge";
 import { Button } from "@ayasofyazilim-clomerce/ui/components/button";
+import { Skeleton } from "@ayasofyazilim-clomerce/ui/components/skeleton";
 import {
   Collapsible,
   CollapsibleContent,
@@ -1024,7 +1025,14 @@ function AppShellBreadcrumbs({
               ) : null}
               {/* Below `sm` only the page itself is shown. */}
               <BreadcrumbItem className={cn("min-w-0", !isLast && trail.item)}>
-                {isLast ? (
+                {crumb.pending ? (
+                  // A record's name still on its way: keep its place.
+                  <Skeleton
+                    aria-hidden="true"
+                    data-slot="breadcrumb-pending"
+                    className="h-4 w-24"
+                  />
+                ) : isLast ? (
                   <BreadcrumbPage className="block truncate">
                     {crumb.label}
                   </BreadcrumbPage>

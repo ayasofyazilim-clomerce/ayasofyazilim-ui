@@ -28,6 +28,11 @@ export type BreadcrumbTrailOptions = {
   isIdSegment?: (segment: string) => boolean;
   /** Default "Home". */
   homeLabel?: string;
+  /**
+   * Keep a place for an id segment that no title names yet, as a crumb with
+   * `pending: true`, instead of leaving it out. Default false.
+   */
+  pendingIds?: boolean;
 };
 
 const GUID =
@@ -82,7 +87,17 @@ export function breadcrumbTrail(
     trail.push({ label: options.homeLabel ?? "Home", href: root || "/" });
   }
 
-  trail.push(...segmentCrumbs(rest, root, labels, titles, isId, segments));
+  trail.push(
+    ...segmentCrumbs(
+      rest,
+      root,
+      labels,
+      titles,
+      isId,
+      segments,
+      options.pendingIds ?? false
+    )
+  );
   return withoutLastHref(trail);
 }
 
@@ -99,7 +114,8 @@ function segmentCrumbs(
   labels: Readonly<Record<string, string | undefined>>,
   titles: ReadonlyMap<string, BreadcrumbSegmentTitle>,
   isId: (segment: string) => boolean,
-  all: string[]
+  all: string[],
+  pendingIds: boolean
 ): AppShellBreadcrumb[] {
   const crumbs: AppShellBreadcrumb[] = [];
   const offset = all.length - rest.length;
@@ -110,7 +126,10 @@ function segmentCrumbs(
       crumbs.push({ label: title.title, href: title.href ?? href });
       return;
     }
-    if (isId(segment)) return;
+    if (isId(segment)) {
+      if (pendingIds) crumbs.push({ label: "", href, pending: true });
+      return;
+    }
     crumbs.push({ label: labels[segment] || segment, href });
   });
   return crumbs;
@@ -119,5 +138,8 @@ function segmentCrumbs(
 function withoutLastHref(trail: AppShellBreadcrumb[]): AppShellBreadcrumb[] {
   if (trail.length === 0) return trail;
   const last = trail[trail.length - 1]!;
-  return [...trail.slice(0, -1), { label: last.label }];
+  return [
+    ...trail.slice(0, -1),
+    last.pending ? { label: last.label, pending: true } : { label: last.label },
+  ];
 }

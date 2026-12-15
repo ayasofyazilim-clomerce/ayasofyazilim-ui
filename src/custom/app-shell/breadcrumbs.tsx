@@ -51,6 +51,13 @@ export function BreadcrumbsProvider({
   const [titles, setTitles] = React.useState<
     ReadonlyMap<string, BreadcrumbSegmentTitle>
   >(() => new Map());
+  // The first render, on the server and while hydrating, runs before any page
+  // has set its titles, so an id segment keeps a placeholder crumb: the trail
+  // is the same HTML on the server and the client, and it does not lose a
+  // step and then gain it. Once mounted, an id segment no page names is left
+  // out again.
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => setMounted(true), []);
 
   const setSegmentTitle = React.useCallback(
     (title: BreadcrumbSegmentTitle) => {
@@ -78,8 +85,19 @@ export function BreadcrumbsProvider({
         itemPath,
         isIdSegment,
         homeLabel: labels?.home,
+        pendingIds: !mounted,
       }),
-    [pathname, nav, rootPath, segmentLabels, titles, itemPath, isIdSegment, labels?.home]
+    [
+      pathname,
+      nav,
+      rootPath,
+      segmentLabels,
+      titles,
+      itemPath,
+      isIdSegment,
+      labels?.home,
+      mounted,
+    ]
   );
 
   const value = React.useMemo(

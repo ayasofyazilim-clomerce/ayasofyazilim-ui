@@ -70,7 +70,15 @@ export type AppShellCommand = {
   onSelect: () => void;
 };
 
-export type AppShellBreadcrumb = { label: string; href?: string };
+export type AppShellBreadcrumb = {
+  label: string;
+  href?: string;
+  /**
+   * The crumb holds the place of a record's name that its page has not set
+   * yet. `label` is empty; `AppShell` draws a placeholder in its place.
+   */
+  pending?: boolean;
+};
 
 /**
  * Shortcuts the user assigns from the ⌘K menu, keyed `item:<id>` for a nav
