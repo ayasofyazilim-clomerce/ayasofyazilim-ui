@@ -51,7 +51,8 @@ function ChartContainer({
    * `debounce`, which throttles the redraw to the end of the wait). Pick a value longer than the resize itself: `300`
    * for a chart beside `AppShell`'s sidebar, whose slide takes 200 ms, so the chart redraws once after the slide instead
    * of on every frame. Meanwhile the previous drawing stays: it scales down to a narrower container and keeps its size
-   * in a wider one. Leave it out to redraw on every resize, as before.
+   * in a wider one, so a chart that grows a lot shows small until it redraws. Leave it out to redraw on every resize,
+   * as before.
    */
   resizeDelay?: number;
 }) {

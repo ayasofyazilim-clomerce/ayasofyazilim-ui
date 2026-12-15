@@ -367,7 +367,10 @@ Also exported from the same path:
 - **Repeating a label within a group.** ⌘K matches and selects entries by group label plus item label, so two entries with the same pair highlight together.
 - **Long badges next to long labels.** The sidebar badge sits over the right edge of the link; keep it short (`Badge size="sm"`).
 - **Charts that stutter while the sidebar slides.** Collapsing or expanding the sidebar resizes the page on every frame
-  for 200 ms, and a chart redraws on each one. Pass `resizeDelay={300}` to the charts on pages beside the sidebar
-  (`ChartContainer` and the charts in `custom/charts` take it): the chart then redraws once, after the slide. Until
-  then its previous drawing scales down to a narrower container, or keeps its size in a wider one.
+  for 200 ms, and a chart redraws on each one, which costs frames. `resizeDelay` (on `ChartContainer` and the charts in
+  `custom/charts`) makes the chart redraw once instead: `300` waits out the slide, so the slide runs smoothly and the
+  chart redraws about 100 ms after it ends. Until then it shows its previous drawing: scaled down in a narrower
+  container, or at its old size with space beside it in a wider one. On a page whose chart grid changes its number of
+  columns with the page width, a chart can grow from half the page to all of it, and then shows at about a third of
+  its final size for that moment before it fills in. Weigh that against the stutter, page by page.
 - **A second `<main>` in a page.** The shell's content area is the page's one `main` landmark. For a page's own sidebar (a record's section menu), use [PageSidebar](page-sidebar.md), which keeps its inset and content area `<div>`s. A sidebar built from the primitives renders its inset with `<SidebarInset asChild><div>…</div></SidebarInset>`, and its own content area as a `<div>`, not a `<main>`.
