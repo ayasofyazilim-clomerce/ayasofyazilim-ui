@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.12.0 (2026-12-15)
+
+A minor release: an item menu of `PageSidebar` gets a visible collapse button by default (see Changed). No new dependencies.
+
+### Added
+
+- `AppShell`: `currentEntryBadge` (default `true`). With `navLayout="rail"`, `false` leaves the current entry's badge out of the header, for an app whose rail already marks the current entry; the page list sheet still names it. An app that wraps `AppShell` in its own frame forwards the prop to use it. (#1263)
+- `--field` token (transparent in `globals.css`): the fill of a form field, a table and an outline badge or toggle. On the filled page canvas it is the card colour. `Input`, `Textarea`, `Select`, `InputGroup`, `Table`, `Checkbox`, `RadioGroup`, `InputOTP`, the date picker, `TagInput` and SchemaForm's boolean widget draw it, and an app's own `bg-*` class still wins. (#1262)
+- SchemaForm: `TextareaWidget` and `CheckboxesWidget` (`custom/schema-form/widgets/textarea` and `custom/schema-form/widgets/checkboxes`), thin wrappers around the stock widgets of the default `textarea` and `checkboxes` form fields that add the `--field` fill. An app's own widgets still win. (#1262)
+
+### Changed
+
+- `PageSidebar`: with `collapsible="icon"` the sidebar has a visible collapse button at the bottom, from the `md` breakpoint up, that stays in the icon rail. By default it shows when the sidebar is an item menu and every item has an `icon`, since an icon rail of `content` or of items without icons would be empty. `toggle` (`true` or `false`) decides it either way, and `labels.toggleSidebar` names the button and the rail. A page's own `SidebarTrigger` that shows from `md` up now sits beside the new button: hide it from `md` up, or pass `toggle={false}`. A phone-only trigger (`md:hidden`) stays. (#1264)
+
+### Fixed
+
+- `AppShell` with `chrome="filled"`: the page canvas no longer hides tab tracks, selected toggles, hovers and secondary badges, and form fields, tables and outline badges are filled, for any base colour, in light mode (dark mode and the default chrome are unchanged). (#1262)
+- `MultiSelect` and `AsyncSelect` triggers and the rich text editor's loading placeholder take the `--field` fill. (#1262)
+- The command palette (`CommandDialog`, the `AppShell` search) follows the theme's Menu colour, Menu appearance and Menu accent options, like the menus and the combobox (new `COMMAND_DIALOG_SURFACE` export). (#1265)
+
 ## 0.11.0 (2026-12-15)
 
 A minor release: `ThemeConfiguratorLabels` gains required keys and `ThemeConfig.baseColor` is wider (see Changed). No new dependencies.
