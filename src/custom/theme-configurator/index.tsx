@@ -22,8 +22,10 @@ import {
 import { CopyButton } from "@ayasofyazilim-clomerce/ui/custom/copy-button";
 import {
   BASE_COLORS,
+  CARD_SHADOWS,
   DEFAULT_THEME_CONFIG,
   type BaseColorName,
+  type CardShadow,
   RADII,
   THEME_FONTS,
   parseThemeConfig,
@@ -60,6 +62,14 @@ export interface ThemeConfiguratorLabels {
   radiusSmall: string;
   radiusMedium: string;
   radiusLarge: string;
+  cardShadow: string;
+  cardShadowNone: string;
+  cardShadowSmall: string;
+  cardShadowMedium: string;
+  cardShadowLarge: string;
+  cardBorder: string;
+  cardBorderOn: string;
+  cardBorderOff: string;
   menuColor: string;
   menuColorDefault: string;
   menuColorInverted: string;
@@ -106,6 +116,14 @@ export const DEFAULT_THEME_CONFIGURATOR_LABELS: ThemeConfiguratorLabels = {
   radiusSmall: "Small",
   radiusMedium: "Medium",
   radiusLarge: "Large",
+  cardShadow: "Card shadow",
+  cardShadowNone: "None",
+  cardShadowSmall: "Small",
+  cardShadowMedium: "Medium",
+  cardShadowLarge: "Large",
+  cardBorder: "Card border",
+  cardBorderOn: "On",
+  cardBorderOff: "Off",
   menuColor: "Menu colour",
   menuColorDefault: "Default",
   menuColorInverted: "Inverted",
@@ -474,10 +492,12 @@ export function ThemeConfigurator({
     onChange(parseThemeConfig(next));
   };
   const shuffle = () => {
-    // The font and the header and rail stay: the app chose them.
+    // The font, the header and rail and the card style stay: the app chose them.
     const next: ThemeConfig = {
       ...randomThemeConfig(),
       font: value.font,
+      ...(value.cardShadow ? { cardShadow: value.cardShadow } : {}),
+      ...(value.cardBorder ? { cardBorder: value.cardBorder } : {}),
       ...(isPrimaryChrome
         ? {
             chromeColor: value.chromeColor,
@@ -506,6 +526,12 @@ export function ThemeConfigurator({
     small: text.radiusSmall,
     medium: text.radiusMedium,
     large: text.radiusLarge,
+  };
+  const cardShadowLabels: Record<CardShadow, string> = {
+    none: text.cardShadowNone,
+    small: text.cardShadowSmall,
+    medium: text.cardShadowMedium,
+    large: text.cardShadowLarge,
   };
 
   return (
@@ -579,6 +605,27 @@ export function ThemeConfigurator({
         }))}
         onValueChange={(next) => change("radius", next)}
         testId={testId("radius")}
+      />
+      {/* Absent means the stylesheet's own: a small shadow and a border. */}
+      <SelectField
+        label={text.cardShadow}
+        value={value.cardShadow ?? "small"}
+        options={CARD_SHADOWS.map(({ name }) => ({
+          value: name,
+          label: cardShadowLabels[name],
+        }))}
+        onValueChange={(next) => change("cardShadow", next)}
+        testId={testId("card-shadow")}
+      />
+      <ToggleField
+        label={text.cardBorder}
+        value={value.cardBorder ?? "on"}
+        options={[
+          { value: "on", label: text.cardBorderOn },
+          { value: "off", label: text.cardBorderOff },
+        ]}
+        onValueChange={(next) => change("cardBorder", next)}
+        testId={testId("card-border")}
       />
       <ToggleField
         label={text.menuColor}

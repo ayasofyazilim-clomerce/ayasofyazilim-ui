@@ -9,6 +9,7 @@ import {
 } from "../lib/theme-custom-color";
 import {
   BASE_COLORS,
+  CARD_SHADOWS,
   COMBOBOX_SURFACE,
   DEFAULT_THEME_CONFIG,
   MENU_SURFACES,
@@ -865,5 +866,50 @@ describe("themeConfigToCss", () => {
       expect(css.match(/ body\{/g)).toHaveLength(1);
       expect(css.endsWith("font-family:var(--font-sans)}")).toBe(true);
     });
+  });
+});
+
+describe("themeConfigToCss: card style", () => {
+  it("writes each shadow but small as a literal --card-shadow, in the light block only", () => {
+    expect(CARD_SHADOWS.map(({ name }) => name)).toEqual([
+      "none",
+      "small",
+      "medium",
+      "large",
+    ]);
+    for (const { name, value } of CARD_SHADOWS) {
+      const css = themeConfigToCss(
+        parseThemeConfig({ ...DEFAULT_THEME_CONFIG, cardShadow: name }),
+      );
+      // The light block (`:root:root`) holds it in both modes; the dark one does not override it.
+      expect(css).toBe(value ? `:root:root{--card-shadow:${value}}` : "");
+      expect(css).not.toContain("var(--shadow");
+    }
+  });
+
+  it("sets the border width to 0px for an off border", () => {
+    expect(
+      themeConfigToCss(
+        parseThemeConfig({ ...DEFAULT_THEME_CONFIG, cardBorder: "off" }),
+      ),
+    ).toBe(":root:root{--card-border-width:0px}");
+  });
+
+  it("adds the card tokens after a palette's colours in the light block", () => {
+    const css = themeConfigToCss(
+      parseThemeConfig({
+        ...DEFAULT_THEME_CONFIG,
+        theme: "blue",
+        cardShadow: "none",
+        cardBorder: "off",
+      }),
+    );
+    const light = css.slice(0, css.indexOf("}") + 1);
+    expect(light).toContain("--primary:");
+    expect(light).toContain("--card-shadow:0 0 #0000;--card-border-width:0px");
+    const dark = css.slice(light.length);
+    expect(dark).toContain("--primary:");
+    expect(dark).not.toContain("--card-shadow");
+    expect(dark).not.toContain("--card-border-width");
   });
 });

@@ -44,6 +44,9 @@
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
   --radius: 0.625rem;
+  /* Card's shadow (Tailwind's shadow-sm) and border width; the theme configurator overrides them. */
+  --card-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --card-border-width: 1px;
   --success: oklch(62.7% 0.194 149.214);
   --success-foreground: oklch(0.985 0 0);
   --warning: oklch(76.9% 0.188 70.08);
