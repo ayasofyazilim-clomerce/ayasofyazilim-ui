@@ -1419,23 +1419,25 @@ const RAIL_WIDTHS = {
 } as React.CSSProperties;
 
 /*
- * The rail's sides: a 2rem entry sits in the middle of the collapsed rail, and
- * stays at that spot while the rail collapses or expands. Centring the entries
- * in the icon rail instead moved them on the first frame, while the rail was
- * still wide, and they slid back as it narrowed.
+ * The rail's start side: a 2rem entry sits in the middle of the collapsed
+ * rail, and stays at that spot while the rail collapses or expands. Centring
+ * the entries in the icon rail instead moved them on the first frame, while
+ * the rail was still wide, and they slid back as it narrowed. The end side
+ * keeps the group's own padding, so labels keep their room.
  */
-const RAIL_INSET = "px-[calc((var(--sidebar-width-icon)-2rem)/2)]";
+const RAIL_INSET = "ps-[calc((var(--sidebar-width-icon)-2rem)/2)]";
 
 /*
  * The rail's entries while it collapses or expands: each button resizes at the
  * rail's own pace (200ms linear, not the button's 150ms ease), so its chip
- * keeps up with the rail's edge, and the label fades instead of being cut a
- * letter at a time.
+ * keeps up with the rail's edge. The label fades, and is clipped rather than
+ * ellipsized: an ellipsis moved a letter at a time as the button narrowed or
+ * widened, while a clipped label stays still under the moving edge.
  */
 const RAIL_MOTION = {
   button: "duration-200 ease-linear",
   label:
-    "transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:opacity-0",
+    "text-clip! transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:opacity-0",
 } as const;
 
 /** The page list next to the rail, from `pageListFrom` up. */

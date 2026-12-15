@@ -291,7 +291,7 @@ describe("AppShell rail layout: the rail", () => {
 
   // jsdom runs no transitions, so these check what keeps the motion smooth.
   describe("while it collapses or expands", () => {
-    const INSET = "px-[calc((var(--sidebar-width-icon)-2rem)/2)]";
+    const INSET = "ps-[calc((var(--sidebar-width-icon)-2rem)/2)]";
     const toggle = () =>
       document.querySelector(
         '[data-slot="app-shell-rail-toggle"]'
@@ -312,13 +312,14 @@ describe("AppShell rail layout: the rail", () => {
       }
     });
 
-    it("resizes its buttons at the rail's pace and fades their labels in the icon rail", () => {
+    it("resizes its buttons at the rail's pace, and clips and fades their labels", () => {
       renderShell();
       const home = within(rail()).getByRole("link", { name: "Home" });
       for (const button of [home, toggle()]) {
         expect(button).toHaveClass("duration-200", "ease-linear");
         const label = button.querySelector("span:last-child") as HTMLElement;
         expect(label).toHaveClass(
+          "text-clip!",
           "transition-opacity",
           "group-data-[collapsible=icon]:opacity-0"
         );
