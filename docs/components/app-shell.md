@@ -368,6 +368,6 @@ Also exported from the same path:
 - **Long badges next to long labels.** The sidebar badge sits over the right edge of the link; keep it short (`Badge size="sm"`).
 - **Charts that stutter while the sidebar slides.** Collapsing or expanding the sidebar resizes the page on every frame
   for 200 ms, and a chart redraws on each one. Pass `resizeDelay={300}` to the charts on pages beside the sidebar
-  (`ChartContainer` and the charts in `custom/charts` take it): the chart then redraws once, after the slide, and its
-  previous drawing is clipped to the container meanwhile.
+  (`ChartContainer` and the charts in `custom/charts` take it): the chart then redraws once, after the slide. Until
+  then its previous drawing scales down to a narrower container, or keeps its size in a wider one.
 - **A second `<main>` in a page.** The shell's content area is the page's one `main` landmark. For a page's own sidebar (a record's section menu), use [PageSidebar](page-sidebar.md), which keeps its inset and content area `<div>`s. A sidebar built from the primitives renders its inset with `<SidebarInset asChild><div>…</div></SidebarInset>`, and its own content area as a `<div>`, not a `<main>`.

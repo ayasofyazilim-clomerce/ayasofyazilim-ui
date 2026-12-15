@@ -55,25 +55,27 @@ beforeEach(() => {
 });
 
 describe("ChartContainer resizeDelay", () => {
-  it("passes no debounce and keeps the overflow when it is left out", () => {
-    const { container } = renderContainer();
+  it("passes no debounce when it is left out", () => {
+    renderContainer();
     expect(lastProps()).not.toHaveProperty("debounce");
-    const chart = container.querySelector("[data-slot=chart]");
-    expect(chart).not.toHaveClass("overflow-clip");
   });
 
-  it("passes the delay as recharts' debounce and clips the old drawing", () => {
-    const { container } = renderContainer(300);
+  it("passes the delay as recharts' debounce", () => {
+    renderContainer(300);
     expect(lastProps()).toHaveProperty("debounce", 300);
-    const chart = container.querySelector("[data-slot=chart]");
-    expect(chart).toHaveClass("overflow-clip");
   });
 
   it("treats 0 as no delay", () => {
-    const { container } = renderContainer(0);
+    renderContainer(0);
     expect(lastProps()).not.toHaveProperty("debounce");
-    const chart = container.querySelector("[data-slot=chart]");
-    expect(chart).not.toHaveClass("overflow-clip");
+  });
+
+  it("keeps the container's classes either way", () => {
+    const { container: plain } = renderContainer();
+    const { container: delayed } = renderContainer(300);
+    const chart = (root: HTMLElement) =>
+      root.querySelector("[data-slot=chart]")?.className;
+    expect(chart(delayed)).toBe(chart(plain));
   });
 });
 
