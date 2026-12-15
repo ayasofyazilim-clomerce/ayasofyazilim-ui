@@ -57,7 +57,19 @@ export function BreadcrumbsProvider({
   // step and then gain it. Once mounted, an id segment no page names is left
   // out again.
   const [mounted, setMounted] = React.useState(false);
-  React.useEffect(() => setMounted(true), []);
+  React.useEffect(() => {
+    // On a hard load the response may still be streaming: a page under a
+    // loading boundary has not reached the client yet, and its title would
+    // come after the placeholder was dropped. The document is complete once
+    // everything the server sent has arrived, so wait for that.
+    if (document.readyState === "complete") {
+      setMounted(true);
+      return;
+    }
+    const onLoad = () => setMounted(true);
+    window.addEventListener("load", onLoad, { once: true });
+    return () => window.removeEventListener("load", onLoad);
+  }, []);
 
   const setSegmentTitle = React.useCallback(
     (title: BreadcrumbSegmentTitle) => {

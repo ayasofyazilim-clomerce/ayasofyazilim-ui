@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import { act } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -95,5 +95,99 @@ describe("BreadcrumbsProvider hydration", () => {
     expect(onRecoverableError).not.toHaveBeenCalled();
     expect(logged).toBe(0);
     expect(items(container)).toEqual(["Operations", "Orders"]);
+  });
+});
+
+// A page under a loading boundary hydrates after the shell: the boundary is
+// still dehydrated when the provider mounts. The trail must go from the
+// placeholder straight to the title, and React must keep the server's page.
+describe("BreadcrumbsProvider hydration under a pending boundary", () => {
+  let gate: { promise: Promise<void>; open: () => void; opened: boolean } | null;
+
+  function Fetching({ children }: { children: React.ReactNode }) {
+    if (gate && !gate.opened) throw gate.promise;
+    return <>{children}</>;
+  }
+
+  function LoggedHeader({ log }: { log: string[] }) {
+    const { breadcrumbs } = useBreadcrumbs();
+    const key = breadcrumbs.map((c) => (c.pending ? "…" : c.label)).join(" > ");
+    React.useLayoutEffect(() => {
+      log.push(key);
+    }, [log, key]);
+    return <Header />;
+  }
+
+  function pageApp(log: string[]) {
+    return (
+      <BreadcrumbsProvider nav={nav} rootPath="/en">
+        <LoggedHeader log={log} />
+        <Suspense fallback={<p>Loading</p>}>
+          <Fetching>
+            <main>
+              <BreadcrumbTitle segment={GUID} title="Alpha" />
+            </main>
+          </Fetching>
+        </Suspense>
+      </BreadcrumbsProvider>
+    );
+  }
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("goes from the placeholder to the title without dropping the step", async () => {
+    gate = null;
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(pageApp([]));
+    document.body.append(container);
+    const serverMain = container.querySelector("main");
+    expect(serverMain).not.toBeNull();
+
+    let open = () => {};
+    gate = {
+      promise: new Promise<void>((resolve) => {
+        open = resolve;
+      }),
+      open: () => {},
+      opened: false,
+    };
+    gate.open = () => {
+      gate!.opened = true;
+      open();
+    };
+
+    const log: string[] = [];
+    const onRecoverableError = jest.fn();
+    const errors = jest.spyOn(console, "error").mockImplementation(() => {});
+    // A hard load: the document is still loading while the shell hydrates.
+    const readyState = jest
+      .spyOn(document, "readyState", "get")
+      .mockReturnValue("loading");
+    await act(async () => {
+      hydrateRoot(container, pageApp(log), { onRecoverableError });
+    });
+    // The shell has hydrated; the page has not.
+    expect(log).toEqual(["Operations > Orders > …"]);
+    await act(async () => {
+      gate!.open();
+      await gate!.promise;
+    });
+    // The page has hydrated and named the record; then the document loads.
+    expect(log.at(-1)).toBe("Operations > Orders > Alpha");
+    readyState.mockRestore();
+    await act(async () => {
+      window.dispatchEvent(new Event("load"));
+    });
+    const logged = errors.mock.calls.length;
+    errors.mockRestore();
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(logged).toBe(0);
+    expect(log).not.toContain("Operations > Orders");
+    expect(log[0]).toBe("Operations > Orders > …");
+    expect(log.at(-1)).toBe("Operations > Orders > Alpha");
+    expect(container.querySelector("main")).toBe(serverMain);
   });
 });
