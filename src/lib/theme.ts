@@ -1,6 +1,6 @@
 /**
  * The theme configuration a tenant admin picks (base colour or a custom base colour, theme or a custom primary colour,
- * chart colour, radius, menu style, the app shell's header and rail, body font), its option lists, a forgiving parser, a shuffle and the CSS it turns
+ * chart colour, radius, card shadow and border, menu style, the app shell's header and rail, body font), its option lists, a forgiving parser, a shuffle and the CSS it turns
  * into, and applying and storing it. No React, and DOM access only inside `applyThemeCss` (guarded), so it is safe to
  * import on the server.
  */
@@ -51,6 +51,10 @@ export type MenuAppearance = "solid" | "translucent";
 export type MenuAccent = "subtle" | "bold";
 /** AppShell's header and rail: the stylesheet's colours, or filled with the primary colour (`chrome="filled"`). */
 export type ChromeColor = "default" | "primary";
+/** A card's shadow; "small" is the stylesheet's own (Tailwind's `shadow-sm`). */
+export type CardShadow = "none" | "small" | "medium" | "large";
+/** A card's border; "on" is the stylesheet's own 1px line. */
+export type CardBorder = "on" | "off";
 
 export type ThemeFontCategory = "sans" | "mono" | "serif";
 export type ThemeFontName =
@@ -105,6 +109,10 @@ export interface ThemeConfig {
   chromeColor?: ChromeColor;
   /** "#rrggbb": the filled chrome's highlight (the line under the header, the current entry). Only with "primary". */
   chromeHighlight?: string;
+  /** The `Card` shadow; present only when it is not "small", the stylesheet's own. */
+  cardShadow?: CardShadow;
+  /** The `Card` border; present only as "off". */
+  cardBorder?: CardBorder;
   font: FontName;
 }
 
@@ -159,6 +167,26 @@ export const RADII: readonly { name: RadiusName; value: string | null }[] = [
   { name: "medium", value: "0.625rem" },
   { name: "large", value: "0.875rem" },
 ];
+
+/**
+ * `value` is the `--card-shadow` value; `null` keeps the stylesheet's own (`shadow-sm`). Literal shadows, as Tailwind
+ * writes `shadow-md` and `shadow-lg`, not `var(--shadow-md)`: an app's build may leave out a theme variable it never
+ * uses. `none` is Tailwind's `shadow-none`.
+ */
+export const CARD_SHADOWS: readonly { name: CardShadow; value: string | null }[] = [
+  { name: "none", value: "0 0 #0000" },
+  { name: "small", value: null },
+  {
+    name: "medium",
+    value: "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+  },
+  {
+    name: "large",
+    value: "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+  },
+];
+
+export const CARD_BORDERS: readonly CardBorder[] = ["on", "off"];
 
 /** shadcn's fonts in its order. The library ships no font files: the app loads each one it offers (see `themeFontVariable`). */
 export const THEME_FONTS: readonly {
@@ -280,6 +308,11 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
   const customColor = keepsCustom ? rawCustomColor : customBaseColor;
 
   const isPrimaryChrome = raw.chromeColor === "primary";
+  const cardShadow = oneOf<CardShadow>(
+    CARD_SHADOWS.map((shadow) => shadow.name),
+    raw.cardShadow,
+    "small",
+  );
   const chromeHighlight = normalizeHexColor(raw.chromeHighlight);
 
   // "default" is no colour name, so an unknown chart colour (and "default" itself) takes the fallback.
@@ -318,6 +351,8 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
           ...(chromeHighlight ? { chromeHighlight } : {}),
         }
       : {}),
+    ...(cardShadow !== "small" ? { cardShadow } : {}),
+    ...(raw.cardBorder === "off" ? { cardBorder: "off" as const } : {}),
     font: oneOf(FONT_NAMES, raw.font, defaults.font),
     ...(isCustom && customColor
       ? {
@@ -476,6 +511,14 @@ function modeDeclarations(
   if (mode === "light") {
     const radius = RADII.find((option) => option.name === config.radius)?.value;
     if (radius) declarations.push(["radius", radius]);
+    // The card's look is the same in both modes, so it goes in the light block, which the dark one does not override.
+    const shadow = CARD_SHADOWS.find(
+      (option) => option.name === config.cardShadow,
+    )?.value;
+    if (shadow) declarations.push(["card-shadow", shadow]);
+    if (config.cardBorder === "off") {
+      declarations.push(["card-border-width", "0px"]);
+    }
     if (ACCENTS.some((accent) => accent === config.theme)) {
       declarations.push(["link", "var(--primary)"]);
     }

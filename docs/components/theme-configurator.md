@@ -1,7 +1,7 @@
 # ThemeConfigurator
 
 `ThemeConfigurator` from `@ayasofyazilim-clomerce/ui/custom/theme-configurator` is the panel a tenant admin uses to
-pick the app's look: base colour (one of seven grays, or a custom colour), theme (the accent, or a custom colour), chart colour, radius, three menu options, the app shell's header and rail and a body font, plus Shuffle, Reset
+pick the app's look: base colour (one of seven grays, or a custom colour), theme (the accent, or a custom colour), chart colour, radius, card shadow and border, three menu options, the app shell's header and rail and a body font, plus Shuffle, Reset
 and Copy CSS. The helpers it works with live in `@ayasofyazilim-clomerce/ui/lib/theme`.
 
 ## When to use
@@ -91,7 +91,7 @@ Translated texts go in through `labels` and `colorLabels`:
 | `labels`       | `Partial<ThemeConfiguratorLabels>`        | `DEFAULT_THEME_CONFIGURATOR_LABELS` | Each key on its own; the defaults are below.                                                                                                                                                |
 | `colorLabels`  | `Partial<Record<ThemeColorName, string>>` | the palette titles                  | Colour names in the base colour, theme and chart colour selects ("Zinc", "Blue" …).                                                                                                         |
 | `fonts`        | `readonly ThemeFontName[]`                | none                                | The fonts the app loaded (see Fonts). The Font select shows only when this is given and not empty.                                                                                          |
-| `testIdPrefix` | `string`                                  | `"theme-configurator"`              | Every control gets `data-testid="<prefix>-<part>"`: `base-color`, `custom-base-color-area`, `custom-base-color-hue` and `custom-base-color-hex` (while Base colour is Custom), `theme`, `custom-color-area`, `custom-color-hue`, `custom-color-hex` and `exact-color` (while Theme is Custom), `chart-color`, `radius`, `menu-color`, `menu-appearance`, `menu-accent`, `chrome-color`, `chrome-highlight` (while Header and rail is Primary), `chrome-highlight-color-area`, `chrome-highlight-color-hue` and `chrome-highlight-color-hex` (while Highlight is Custom), `font`, `shuffle`, `reset`, `copy-css`. |
+| `testIdPrefix` | `string`                                  | `"theme-configurator"`              | Every control gets `data-testid="<prefix>-<part>"`: `base-color`, `custom-base-color-area`, `custom-base-color-hue` and `custom-base-color-hex` (while Base colour is Custom), `theme`, `custom-color-area`, `custom-color-hue`, `custom-color-hex` and `exact-color` (while Theme is Custom), `chart-color`, `radius`, `card-shadow`, `card-border`, `menu-color`, `menu-appearance`, `menu-accent`, `chrome-color`, `chrome-highlight` (while Header and rail is Primary), `chrome-highlight-color-area`, `chrome-highlight-color-hue` and `chrome-highlight-color-hex` (while Highlight is Custom), `font`, `shuffle`, `reset`, `copy-css`. |
 | `className`    | `string`                                  |                                     | Applied to the panel.                                                                                                                                                                       |
 
 ### Labels
@@ -119,7 +119,12 @@ Translated texts go in through `labels` and `colorLabels`:
 | `chromeColor`       | `Header and rail` | `chromeHighlightDefault` | `Default` |
 | `chromeColorDefault` | `Default`        | `chromeHighlightCustom` | `Custom` |
 | `chromeColorPrimary` | `Primary`        | `chromeHighlightColor` | `Highlight colour` |
-| `chromeHighlight`   | `Highlight`       |                   |               |
+| `chromeHighlight`   | `Highlight`       | `cardBorder`      | `Card border` |
+| `cardShadow`        | `Card shadow`     | `cardBorderOn`    | `On`          |
+| `cardShadowNone`    | `None`            | `cardBorderOff`   | `Off`         |
+| `cardShadowSmall`   | `Small`           |                   |               |
+| `cardShadowMedium`  | `Medium`          |                   |               |
+| `cardShadowLarge`   | `Large`           |                   |               |
 
 Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tooltip.
 
@@ -131,6 +136,8 @@ Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tool
   custom base colour has no theme of its own: it offers the 17 accents and Custom. Choosing Custom starts from the current theme's light primary and shows the colour picker and the exact-colour box (see Custom colour).
 - **Chart colour**: Default (the stylesheet's own chart colours), then the same list as Theme; Custom is listed only while Theme is Custom, and draws the five chart colours from the custom colour.
 - **Radius**: Default (the stylesheet's own), None, Small, Medium, Large.
+- **Card shadow** (None, Small, Medium, Large) and **Card border** (On or Off): the look of every `Card`. Small and On
+  are the stylesheet's own. See Card style.
 - **Menu colour** (Default or Inverted), **Menu appearance** (Solid or Translucent) and **Menu accent** (Subtle, or Bold
   with the primary colour on hover): rules on the dropdown, context menu, menubar and select surfaces, and on the
   comboboxes built from Popover + Command (`COMBOBOX_SURFACE`: a popover that holds a Command list, such as `Combobox`,
@@ -140,7 +147,7 @@ Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tool
   the primary colour and shows **Highlight** (Default, or Custom with a colour picker). See Header and rail colour.
 - **Font**: Default (the app's own font), then the `fonts` the app passes, grouped Sans, Mono and Serif, each name
   drawn in its own font. Font names are proper names and are not translated. See Fonts.
-- **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font, the header and rail with their highlight, a custom base colour with its `customBaseColor`, and a custom theme with its `customColor` and `exactColor`), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
+- **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font, the header and rail with their highlight, the card style, a custom base colour with its `customBaseColor`, and a custom theme with its `customColor` and `exactColor`), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
   copies `themeConfigToCss(value)` to paste into an app's own `globals.css` (disabled for the default config, which
   needs no CSS).
 
@@ -249,6 +256,31 @@ exists only in the rail layout; in the tree layout the tokens do nothing.
 The saved shape: `chromeColor` exists only as `"primary"` (`parseThemeConfig` drops anything else), and
 `chromeHighlight` only with it, as a valid hex (`#rgb` is widened, upper case lowered). A config without them renders
 exactly as before.
+
+## Card style
+
+`Card` draws its shadow and border width from two tokens that `globals.css` defaults to the stylesheet's own look:
+`--card-shadow` (Tailwind's `shadow-sm`) and `--card-border-width` (`1px`). The card's classes are
+`shadow-(--card-shadow)` and `border-(length:--card-border-width)`.
+
+| Option | Config | CSS (light block, both modes) |
+| --- | --- | --- |
+| Card shadow: None | `cardShadow: "none"` | `--card-shadow:0 0 #0000` |
+| Card shadow: Small | (absent) | nothing |
+| Card shadow: Medium | `cardShadow: "medium"` | `--card-shadow:` Tailwind's `shadow-md`, written out |
+| Card shadow: Large | `cardShadow: "large"` | `--card-shadow:` Tailwind's `shadow-lg`, written out |
+| Card border: On | (absent) | nothing |
+| Card border: Off | `cardBorder: "off"` | `--card-border-width:0px` |
+
+The shadows are written out rather than `var(--shadow-md)`, since an app's build may leave out a theme variable it
+never uses. Both tokens go in the light block (`:root:root`); the dark block does not override them.
+
+A card's own classes still win: tailwind-merge files the token classes with the shadows and border widths, so
+`<Card className="shadow-none border-0">` drops them. A `print:` override, a `ring-*` and a border colour apply next to
+them; the token shadow goes through `--tw-shadow`, so a ring still composes with it.
+
+The saved shape: `cardShadow` exists only as `"none"`, `"medium"` or `"large"`, and `cardBorder` only as `"off"`
+(`parseThemeConfig` drops anything else). A config without them renders exactly as before.
 
 ## Fonts
 

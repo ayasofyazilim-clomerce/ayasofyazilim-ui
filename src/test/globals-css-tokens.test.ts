@@ -82,6 +82,21 @@ describe("globals.css status, link and radius tokens", () => {
   });
 });
 
+describe("globals.css card tokens", () => {
+  const rootBlock = () => block(/^:root\s*\{([\s\S]*?)^\}/m);
+  const darkBlock = () => block(/^\.dark\s*\{([\s\S]*?)^\}/m);
+
+  it("defaults Card's shadow and border to today's look, once, in :root", () => {
+    // Tailwind's shadow-sm with its default shadow colour, and the 1px of `border`.
+    expect(rootBlock()).toContain(
+      "--card-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);",
+    );
+    expect(rootBlock()).toContain("--card-border-width: 1px;");
+    expect(darkBlock()).not.toContain("--card-shadow");
+    expect(darkBlock()).not.toContain("--card-border-width");
+  });
+});
+
 describe("globals.css chrome tokens", () => {
   const rootBlock = () => block(/^:root\s*\{([\s\S]*?)^\}/m);
   const darkBlock = () => block(/^\.dark\s*\{([\s\S]*?)^\}/m);

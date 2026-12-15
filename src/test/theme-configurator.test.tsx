@@ -702,12 +702,119 @@ describe("ThemeConfigurator", () => {
     });
   });
 
+  describe("card style", () => {
+    it("shows the stylesheet's own small shadow and border for a config without them", () => {
+      render(
+        <ThemeConfigurator value={DEFAULT_THEME_CONFIG} onChange={jest.fn()} />,
+      );
+      expect(
+        screen.getByTestId("theme-configurator-card-shadow"),
+      ).toHaveTextContent("Small");
+      expect(
+        within(screen.getByTestId("theme-configurator-card-border")).getByRole(
+          "radio",
+          { name: "On" },
+        ),
+      ).toBeChecked();
+    });
+
+    it("choosing Large sets cardShadow", async () => {
+      const { user, onChange } = setup(DEFAULT_THEME_CONFIG);
+      await choose(user, "card-shadow", "Large");
+      expect(onChange).toHaveBeenLastCalledWith({
+        ...DEFAULT_THEME_CONFIG,
+        cardShadow: "large",
+      });
+    });
+
+    it("choosing Small drops cardShadow", async () => {
+      const { user, onChange } = setup({
+        ...DEFAULT_THEME_CONFIG,
+        cardShadow: "none",
+      });
+      await choose(user, "card-shadow", "Small");
+      const next = onChange.mock.calls[0][0] as ThemeConfig;
+      expect("cardShadow" in next).toBe(false);
+    });
+
+    it("choosing Off sets cardBorder", async () => {
+      const { user, onChange } = setup(DEFAULT_THEME_CONFIG);
+      await choose(user, "card-border", "Off");
+      expect(onChange).toHaveBeenLastCalledWith({
+        ...DEFAULT_THEME_CONFIG,
+        cardBorder: "off",
+      });
+    });
+
+    it("choosing On drops cardBorder", async () => {
+      const { user, onChange } = setup({
+        ...DEFAULT_THEME_CONFIG,
+        cardBorder: "off",
+      });
+      await choose(user, "card-border", "On");
+      const next = onChange.mock.calls[0][0] as ThemeConfig;
+      expect("cardBorder" in next).toBe(false);
+    });
+
+    it("shuffle keeps the card style", async () => {
+      const { user, onChange } = setup({
+        ...DEFAULT_THEME_CONFIG,
+        cardShadow: "large",
+        cardBorder: "off",
+      });
+      await user.click(screen.getByTestId("theme-configurator-shuffle"));
+      const next = onChange.mock.calls[0][0] as ThemeConfig;
+      expect(next.cardShadow).toBe("large");
+      expect(next.cardBorder).toBe("off");
+    });
+
+    it("shows the card labels passed in", async () => {
+      const user = userEvent.setup();
+      render(
+        <ThemeConfigurator
+          value={DEFAULT_THEME_CONFIG}
+          onChange={jest.fn()}
+          labels={{
+            cardShadow: "Kart gölgesi",
+            cardShadowNone: "Yok",
+            cardShadowSmall: "Küçük",
+            cardShadowMedium: "Orta",
+            cardShadowLarge: "Büyük",
+            cardBorder: "Kart kenarlığı",
+            cardBorderOn: "Açık",
+            cardBorderOff: "Kapalı",
+          }}
+        />,
+      );
+      expect(
+        screen.getByRole("combobox", { name: "Kart gölgesi" }),
+      ).toHaveTextContent("Küçük");
+      const border = screen.getByRole("radiogroup", { name: "Kart kenarlığı" });
+      expect(within(border).getByRole("radio", { name: "Açık" })).toBeChecked();
+      expect(
+        within(border).getByRole("radio", { name: "Kapalı" }),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole("combobox", { name: "Kart gölgesi" }));
+      for (const name of ["Yok", "Küçük", "Orta", "Büyük"]) {
+        expect(
+          await screen.findByRole("option", { name }),
+        ).toBeInTheDocument();
+      }
+    });
+  });
+
   it("labels every control", () => {
     render(
       <ThemeConfigurator value={DEFAULT_THEME_CONFIG} onChange={jest.fn()} />,
     );
 
-    for (const name of ["Base colour", "Theme", "Chart colour", "Radius"]) {
+    for (const name of [
+      "Base colour",
+      "Theme",
+      "Chart colour",
+      "Radius",
+      "Card shadow",
+    ]) {
       expect(screen.getByRole("combobox", { name })).toBeInTheDocument();
     }
     for (const name of [
@@ -715,6 +822,7 @@ describe("ThemeConfigurator", () => {
       "Menu appearance",
       "Menu accent",
       "Header and rail",
+      "Card border",
     ]) {
       expect(screen.getByRole("radiogroup", { name })).toBeInTheDocument();
     }

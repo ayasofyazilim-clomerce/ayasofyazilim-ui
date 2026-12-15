@@ -2,6 +2,7 @@ import { THEME_PALETTES } from "../lib/theme-palettes";
 import {
   ACCENTS,
   BASE_COLORS,
+  CARD_SHADOWS,
   DEFAULT_THEME_CONFIG,
   RADII,
   THEME_FONTS,
@@ -462,5 +463,42 @@ describe("theme config", () => {
     }).toThrow(TypeError);
     expect(DEFAULT_THEME_CONFIG.radius).toBe("default");
     expect(themeConfigToCss(parseThemeConfig(undefined))).toBe("");
+  });
+});
+
+describe("card style", () => {
+  it("keeps a shadow other than small and an off border, as a fixed point", () => {
+    for (const { name } of CARD_SHADOWS.filter(({ name }) => name !== "small")) {
+      const parsed = parseThemeConfig({
+        ...DEFAULT_THEME_CONFIG,
+        cardShadow: name,
+        cardBorder: "off",
+      });
+      expect(parsed.cardShadow).toBe(name);
+      expect(parsed.cardBorder).toBe("off");
+      expect(parseThemeConfig(parsed)).toEqual(parsed);
+    }
+  });
+
+  it("leaves out the stylesheet's own small shadow and border, and unknown values", () => {
+    for (const raw of [
+      { cardShadow: "small", cardBorder: "on" },
+      { cardShadow: "huge", cardBorder: false },
+      { cardShadow: 3, cardBorder: "none" },
+    ]) {
+      const parsed = parseThemeConfig({ ...DEFAULT_THEME_CONFIG, ...raw });
+      expect("cardShadow" in parsed).toBe(false);
+      expect("cardBorder" in parsed).toBe(false);
+    }
+  });
+
+  it("is not in the default config, and a shuffle never draws it", () => {
+    expect("cardShadow" in DEFAULT_THEME_CONFIG).toBe(false);
+    expect("cardBorder" in DEFAULT_THEME_CONFIG).toBe(false);
+    for (const draw of [0, 0.5, 0.999]) {
+      const shuffled = randomThemeConfig(() => draw);
+      expect("cardShadow" in shuffled).toBe(false);
+      expect("cardBorder" in shuffled).toBe(false);
+    }
   });
 });
