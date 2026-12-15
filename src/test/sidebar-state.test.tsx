@@ -149,6 +149,29 @@ describe("sidebar Ctrl+B", () => {
     pressCtrlB(document.body);
     expect(state()).toBe("collapsed");
   });
+
+  it("leaves a sidebar that cannot collapse alone, and still toggles the others", () => {
+    const onOpenChange = jest.fn();
+    function Pair({ fixed }: { fixed: boolean }) {
+      return (
+        <SidebarProvider defaultOpen onOpenChange={onOpenChange}>
+          <Sidebar name="fixed" collapsible={fixed ? "none" : "icon"}>
+            x
+          </Sidebar>
+          <Sidebar name="other" collapsible="icon">
+            y
+          </Sidebar>
+        </SidebarProvider>
+      );
+    }
+    const { rerender } = render(<Pair fixed />);
+    pressCtrlB(document.body);
+    expect(onOpenChange).toHaveBeenLastCalledWith(["fixed"]);
+    // Once it can collapse again, the shortcut reaches it.
+    rerender(<Pair fixed={false} />);
+    pressCtrlB(document.body);
+    expect(onOpenChange).toHaveBeenLastCalledWith(["other"]);
+  });
 });
 
 describe("sidebar onOpenChange", () => {

@@ -162,6 +162,30 @@ export type AppShellProps = {
    */
   railBelow?: number;
   /**
+   * How the sidebar collapses on a desktop (phones always get the sheet).
+   *
+   * - `"icon"` (default): to the icon rail.
+   * - `"offcanvas"`: off the screen. The header's toggle brings it back (in the
+   *   rail layout too), and the rail layout hides its page list meanwhile.
+   * - `"none"`: never. The sidebar is a column that stays open, with no toggle
+   *   or rail on a desktop; ⌘B / Ctrl+B leaves it alone, and `railBelow` is
+   *   ignored.
+   *
+   * A right sidebar (`sidebarSide="right"`) never uses the icon rail: its
+   * icons could not stay put while it shrinks, so `"icon"` renders as
+   * `"offcanvas"` there.
+   */
+  sidebarCollapse?: "icon" | "offcanvas" | "none";
+  /**
+   * The tree layout's sidebar style: `"sidebar"` (default), `"floating"` (a
+   * rounded, outlined panel) or `"inset"` (the page sits in a rounded panel
+   * next to the sidebar). The rail layout ignores it, and so does
+   * `sidebarCollapse="none"`.
+   */
+  sidebarVariant?: "sidebar" | "floating" | "inset";
+  /** The side of the screen the sidebar is on (default `"left"`). The header keeps its toggle at the start. */
+  sidebarSide?: "left" | "right";
+  /**
    * How the nav is laid out.
    *
    * - `"tree"` (default): one sidebar holds the whole tree, its folders open

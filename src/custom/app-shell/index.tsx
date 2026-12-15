@@ -194,6 +194,63 @@ type IntentPrefetchProps = {
 
 const NavTreeContext = React.createContext<NavTreeState | null>(null);
 
+type ShellSidebarOptions = {
+  /** What renders: a right sidebar's "icon" is already "offcanvas" here. */
+  collapse: NonNullable<AppShellProps["sidebarCollapse"]>;
+  side: NonNullable<AppShellProps["sidebarSide"]>;
+};
+
+/** AppShell's sidebar options, for the pieces inside it. */
+const ShellSidebarContext = React.createContext<ShellSidebarOptions>({
+  collapse: "icon",
+  side: "left",
+});
+
+/**
+ * AppShell's `Sidebar`. With `collapse` "none" it is a plain column on a
+ * desktop and still the sheet on a phone. `Sidebar` hands its `className` to
+ * the phone's sheet too, so the column's classes (`max-md:hidden` among them)
+ * go on only off a phone. The server renders the column: a phone's first
+ * paint shows no sidebar until the sheet takes over.
+ */
+function ShellSidebar({
+  columnClassName,
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof Sidebar>, "collapsible" | "side"> & {
+  columnClassName: string;
+}) {
+  const { collapse, side } = React.useContext(ShellSidebarContext);
+  const { isMobile } = useSidebar(APP_SHELL_SIDEBAR_NAME);
+  const column = collapse === "none" && !isMobile;
+  let collapsible: React.ComponentProps<typeof Sidebar>["collapsible"] =
+    collapse;
+  if (collapse === "none") collapsible = column ? "none" : "offcanvas";
+  return (
+    <Sidebar
+      {...props}
+      side={side}
+      collapsible={collapsible}
+      className={cn(className, column && columnClassName)}
+    />
+  );
+}
+
+/** The column's own border, on the side next to the page. */
+const COLUMN_BORDER = { left: "md:border-r", right: "md:border-l" } as const;
+
+/**
+ * The tree layout's inset frame: the page in a rounded panel next to the
+ * sidebar. `SidebarInset`'s own inset classes need it to be the sidebar's
+ * sibling, and in the tree it sits inside the frame. `overflow-clip` rounds
+ * the sticky header's corners without making a scroll container.
+ */
+const INSET_FRAME = {
+  left: "bg-background md:m-2 md:ml-0 md:rounded-xl md:shadow-sm md:overflow-clip md:peer-data-[state=collapsed]:ml-2",
+  right:
+    "bg-background md:m-2 md:mr-0 md:rounded-xl md:shadow-sm md:overflow-clip md:peer-data-[state=collapsed]:mr-2",
+} as const;
+
 function useNavTree(): NavTreeState {
   const state = React.useContext(NavTreeContext);
   if (!state) throw new Error("AppShell nav rows render inside AppShellNav.");
@@ -259,6 +316,9 @@ function NavItemActions({
   nextToChevron: boolean;
 }) {
   const tree = useNavTree();
+  // Away from the screen edge: to the right of a left sidebar, to the left of a right one.
+  const menuSide =
+    React.useContext(ShellSidebarContext).side === "right" ? "left" : "right";
   const actions = item.actions ?? [];
   if (actions.length === 0) return null;
   const position = cn(depth > 0 && "top-1", nextToChevron && "right-7");
@@ -312,7 +372,7 @@ function NavItemActions({
           <EllipsisIcon aria-hidden="true" />
         </SidebarMenuAction>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="right" align="start" className="min-w-48">
+      <DropdownMenuContent side={menuSide} align="start" className="min-w-48">
         <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
           {item.label}
         </DropdownMenuLabel>
@@ -799,8 +859,11 @@ function AppShellNav({
   const sidebar = useSidebar(APP_SHELL_SIDEBAR_NAME);
   const { isMobile, isNarrow, setOpenMobile, setOpen } = sidebar;
   const inSidebar = placement === "sidebar";
-  // The page list is never the icon rail, whatever the sidebar's state.
-  const state = inSidebar ? sidebar.state : "expanded";
+  // Only a sidebar that collapses to icons is ever the icon rail: the page
+  // list, an off-screen sidebar and a column never are, whatever the state.
+  const { collapse } = React.useContext(ShellSidebarContext);
+  const iconRail = inSidebar && collapse === "icon";
+  const state = iconRail ? sidebar.state : "expanded";
   const navRef = React.useRef<HTMLElement>(null);
   const [query, setQuery] = React.useState("");
 
@@ -871,7 +934,7 @@ function AppShellNav({
     keyShortcut: shortcutLabel(shortcuts),
     linkPrefetch: links.linkPrefetch,
     linkGuard: links.linkGuard,
-    tooltips: inSidebar,
+    tooltips: iconRail,
     ariaCurrent: () => "page",
   };
 
@@ -1482,9 +1545,12 @@ function PageListSheet({
   title,
   description,
   labels,
+  side,
   children,
 }: {
   from: NonNullable<AppShellProps["pageListFrom"]>;
+  /** The sidebar's side: the sheet opens from it. */
+  side: "left" | "right";
   title: string;
   description: React.ReactNode;
   labels: Required<AppShellLabels>;
@@ -1519,7 +1585,7 @@ function PageListSheet({
         </Button>
       </SheetTrigger>
       <SheetContent
-        side="left"
+        side={side}
         closeLabel={labels.close}
         data-slot="app-shell-page-list-sheet"
         className="bg-sidebar text-sidebar-foreground w-72 gap-0 p-0"
@@ -1564,6 +1630,7 @@ function RailNav({
   const pathname = usePathname();
   const idPrefix = React.useId();
   const { isNarrow, state, setOpen } = useSidebar(APP_SHELL_SIDEBAR_NAME);
+  const { collapse } = React.useContext(ShellSidebarContext);
   const navRef = React.useRef<HTMLElement>(null);
   const currentId = current?.id;
 
@@ -1594,7 +1661,8 @@ function RailNav({
     keyShortcut: shortcutLabel(shortcuts),
     linkPrefetch: links.linkPrefetch,
     linkGuard: links.linkGuard,
-    tooltips: true,
+    // Names show in tooltips only while the rail can be icons.
+    tooltips: collapse === "icon",
     rowMotion: RAIL_MOTION,
     // An entry that is the page says so; one that holds it is only current.
     ariaCurrent: (item) => (item.href === activeHref ? "page" : "true"),
@@ -1694,6 +1762,7 @@ function RailSidebarBody({
   prefetch: "viewport" | "intent";
 }) {
   const { isMobile } = useSidebar(APP_SHELL_SIDEBAR_NAME);
+  const { collapse } = React.useContext(ShellSidebarContext);
   if (isMobile) {
     return (
       <>
@@ -1726,9 +1795,12 @@ function RailSidebarBody({
           prefetch={prefetch}
         />
       </SidebarContent>
-      <SidebarFooter className={RAIL_INSET}>
-        <RailToggle labels={labels} />
-      </SidebarFooter>
+      {/* A column never collapses, so it has no toggle. */}
+      {collapse === "none" ? null : (
+        <SidebarFooter className={RAIL_INSET}>
+          <RailToggle labels={labels} />
+        </SidebarFooter>
+      )}
     </>
   );
 }
@@ -1768,6 +1840,9 @@ export function AppShell({
   defaultOpen,
   onOpenChange,
   railBelow,
+  sidebarCollapse = "icon",
+  sidebarVariant = "sidebar",
+  sidebarSide = "left",
   navLayout = "tree",
   pageListFrom = "md",
   chrome = "default",
@@ -1800,6 +1875,21 @@ export function AppShell({
   const navigate = onNavigate ?? push;
   const pathname = usePathname();
   const rail = navLayout === "rail";
+  const side: ShellSidebarOptions["side"] =
+    sidebarSide === "right" ? "right" : "left";
+  // A right sidebar's icons cannot stay put while it shrinks: no icon rail there.
+  const collapse: ShellSidebarOptions["collapse"] =
+    side === "right" && sidebarCollapse === "icon"
+      ? "offcanvas"
+      : sidebarCollapse;
+  // The rail layout and a column have no style of their own.
+  const variant = rail || collapse === "none" ? "sidebar" : sidebarVariant;
+  const sidebarOptions = React.useMemo(
+    () => ({ collapse, side }),
+    [collapse, side]
+  );
+  // A column never collapses, so the narrow range does not apply to it.
+  const collapseBelow = collapse === "none" ? undefined : railBelow;
   // The rail's active page and current entry, the top-level item that holds
   // it. With `isActive`, the longest href it accepts is the page.
   const { current, activeHref } = React.useMemo(() => {
@@ -1934,105 +2024,188 @@ export function AppShell({
         />
       ) : null;
     return (
+      <ShellSidebarContext.Provider value={sidebarOptions}>
+        <SidebarProvider
+          defaultOpen={defaultOpen}
+          onOpenChange={handleOpenChange}
+          collapseBelow={collapseBelow}
+          className={cn("flex-col", className)}
+          style={RAIL_WIDTHS}
+          data-app-shell-layout="rail"
+          data-app-shell-chrome={chromeAttribute}
+        >
+          <header
+            data-slot="app-shell-header"
+            className={cn(
+              "bg-background sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b px-4",
+              FILLED.surface,
+              FILLED.line,
+              classNames?.header
+            )}
+          >
+            {/* On a desktop only an off-screen rail needs it to come back. */}
+            <SidebarTrigger
+              name={APP_SHELL_SIDEBAR_NAME}
+              label={text.toggleSidebar}
+              className={cn("-ml-1", collapse !== "offcanvas" && "md:hidden")}
+            />
+            {pages ? (
+              <PageListSheet
+                side={side}
+                from={pageListFrom}
+                title={text.pages}
+                description={current?.label}
+                labels={text}
+              >
+                {pageListNav}
+              </PageListSheet>
+            ) : null}
+            {/* With headerStart, a phone header leaves the brand to the sheet,
+                so headerStart and the page name keep the room. */}
+            <div
+              data-slot="app-shell-brand"
+              className={cn(
+                "min-w-0 items-center",
+                headerStartRow ? "hidden sm:flex" : "flex"
+              )}
+            >
+              {brand}
+            </div>
+            {headerStartRow}
+            {current ? (
+              <Badge
+                variant="secondary"
+                data-slot="app-shell-current-entry"
+                className="hidden shrink-0 md:inline-flex"
+              >
+                {current.label}
+              </Badge>
+            ) : null}
+            {hasBreadcrumbs ? (
+              <>
+                <Separator
+                  orientation="vertical"
+                  className="mx-1 hidden data-[orientation=vertical]:h-4 md:block"
+                />
+                {/* Below lg only the page shows, cut to the room left. */}
+                <div className="flex min-w-0">
+                  <AppShellBreadcrumbs
+                    crumbs={breadcrumbs}
+                    label={text.breadcrumb}
+                    trailFrom="lg"
+                  />
+                </div>
+              </>
+            ) : null}
+            {pageTitle ? <h1 className="sr-only">{pageTitle}</h1> : null}
+            {headerContent ? (
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                {headerContent}
+              </div>
+            ) : null}
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              {headerActions}
+              {searchButton}
+              {userMenu}
+            </div>
+          </header>
+          {/* A right sidebar reverses the row; the DOM order, and so the
+              peer-data selectors, stay. */}
+          <div
+            data-slot="app-shell-body"
+            className={cn(
+              "flex min-w-0 flex-1",
+              side === "right" && "flex-row-reverse"
+            )}
+          >
+            <ShellSidebar
+              name={APP_SHELL_SIDEBAR_NAME}
+              mobileTitle={text.mobileTitle}
+              mobileDescription={text.navigation}
+              className={cn(
+                "top-16 h-[calc(100svh-4rem)]",
+                FILLED.rail,
+                classNames?.sidebar
+              )}
+              columnClassName={cn(
+                "max-md:hidden md:sticky shrink-0 self-start",
+                COLUMN_BORDER[side]
+              )}
+            >
+              <RailSidebarBody
+                brand={brand}
+                groups={groups}
+                current={current}
+                activeHref={activeHref}
+                isActive={isActive}
+                labels={text}
+                folders={folders}
+                navFilter={navFilter}
+                shortcuts={shortcuts}
+                prefetch={navPrefetch}
+              />
+              {collapse === "none" ? null : (
+                <SidebarRail
+                  name={APP_SHELL_SIDEBAR_NAME}
+                  label={text.toggleSidebar}
+                />
+              )}
+            </ShellSidebar>
+            {pages ? (
+              <div
+                data-slot="app-shell-page-list"
+                className={cn(
+                  "bg-sidebar text-sidebar-foreground sticky top-16 hidden h-[calc(100svh-4rem)] w-[13.125rem] shrink-0 flex-col self-start",
+                  side === "right" ? "border-l" : "border-r",
+                  PAGE_LIST_FROM[pageListFrom],
+                  // An off-screen rail takes its page list with it.
+                  collapse === "offcanvas" &&
+                    "peer-data-[collapsible=offcanvas]:hidden",
+                  classNames?.pageList
+                )}
+              >
+                <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto">
+                  {pageListNav()}
+                </div>
+              </div>
+            ) : null}
+            <SidebarInset
+              className={cn("min-w-0", FILLED.canvas, classNames?.main)}
+            >
+              {children}
+            </SidebarInset>
+          </div>
+          {commandMenu}
+        </SidebarProvider>
+      </ShellSidebarContext.Provider>
+    );
+  }
+
+  return (
+    <ShellSidebarContext.Provider value={sidebarOptions}>
       <SidebarProvider
         defaultOpen={defaultOpen}
         onOpenChange={handleOpenChange}
-        collapseBelow={railBelow}
-        className={cn("flex-col", className)}
-        style={RAIL_WIDTHS}
-        data-app-shell-layout="rail"
-        data-app-shell-chrome={chromeAttribute}
+        collapseBelow={collapseBelow}
+        className={cn(side === "right" && "flex-row-reverse", className)}
       >
-        <header
-          data-slot="app-shell-header"
-          className={cn(
-            "bg-background sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b px-4",
-            FILLED.surface,
-            FILLED.line,
-            classNames?.header
+        <ShellSidebar
+          name={APP_SHELL_SIDEBAR_NAME}
+          variant={variant}
+          mobileTitle={text.mobileTitle}
+          mobileDescription={text.navigation}
+          className={classNames?.sidebar}
+          columnClassName={cn(
+            "max-md:hidden md:sticky md:top-0 md:h-svh shrink-0 self-start",
+            COLUMN_BORDER[side]
           )}
         >
-          <SidebarTrigger
-            name={APP_SHELL_SIDEBAR_NAME}
-            label={text.toggleSidebar}
-            className="-ml-1 md:hidden"
-          />
-          {pages ? (
-            <PageListSheet
-              from={pageListFrom}
-              title={text.pages}
-              description={current?.label}
-              labels={text}
-            >
-              {pageListNav}
-            </PageListSheet>
-          ) : null}
-          {/* With headerStart, a phone header leaves the brand to the sheet,
-              so headerStart and the page name keep the room. */}
-          <div
-            data-slot="app-shell-brand"
-            className={cn(
-              "min-w-0 items-center",
-              headerStartRow ? "hidden sm:flex" : "flex"
-            )}
-          >
+          <SidebarHeader className="min-h-16 justify-center border-b">
             {brand}
-          </div>
-          {headerStartRow}
-          {current ? (
-            <Badge
-              variant="secondary"
-              data-slot="app-shell-current-entry"
-              className="hidden shrink-0 md:inline-flex"
-            >
-              {current.label}
-            </Badge>
-          ) : null}
-          {hasBreadcrumbs ? (
-            <>
-              <Separator
-                orientation="vertical"
-                className="mx-1 hidden data-[orientation=vertical]:h-4 md:block"
-              />
-              {/* Below lg only the page shows, cut to the room left. */}
-              <div className="flex min-w-0">
-                <AppShellBreadcrumbs
-                  crumbs={breadcrumbs}
-                  label={text.breadcrumb}
-                  trailFrom="lg"
-                />
-              </div>
-            </>
-          ) : null}
-          {pageTitle ? <h1 className="sr-only">{pageTitle}</h1> : null}
-          {headerContent ? (
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              {headerContent}
-            </div>
-          ) : null}
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            {headerActions}
-            {searchButton}
-            {userMenu}
-          </div>
-        </header>
-        <div data-slot="app-shell-body" className="flex min-w-0 flex-1">
-          <Sidebar
-            name={APP_SHELL_SIDEBAR_NAME}
-            collapsible="icon"
-            mobileTitle={text.mobileTitle}
-            mobileDescription={text.navigation}
-            className={cn(
-              "top-16 h-[calc(100svh-4rem)]",
-              FILLED.rail,
-              classNames?.sidebar
-            )}
-          >
-            <RailSidebarBody
-              brand={brand}
+          </SidebarHeader>
+          <SidebarContent>
+            <AppShellNav
               groups={groups}
-              current={current}
-              activeHref={activeHref}
               isActive={isActive}
               labels={text}
               folders={folders}
@@ -2040,113 +2213,72 @@ export function AppShell({
               shortcuts={shortcuts}
               prefetch={navPrefetch}
             />
+          </SidebarContent>
+          <SidebarFooter>{userMenu}</SidebarFooter>
+          {collapse === "none" ? null : (
             <SidebarRail
               name={APP_SHELL_SIDEBAR_NAME}
               label={text.toggleSidebar}
             />
-          </Sidebar>
-          {pages ? (
-            <div
-              data-slot="app-shell-page-list"
-              className={cn(
-                "bg-sidebar text-sidebar-foreground sticky top-16 hidden h-[calc(100svh-4rem)] w-[13.125rem] shrink-0 flex-col self-start border-r",
-                PAGE_LIST_FROM[pageListFrom],
-                classNames?.pageList
-              )}
-            >
-              <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto">
-                {pageListNav()}
-              </div>
-            </div>
-          ) : null}
-          <SidebarInset
-            className={cn("min-w-0", FILLED.canvas, classNames?.main)}
+          )}
+        </ShellSidebar>
+        <div
+          data-slot="app-shell-frame"
+          className={cn(
+            "flex min-w-0 flex-1 flex-col",
+            variant === "inset" && INSET_FRAME[side]
+          )}
+        >
+          <header
+            data-slot="app-shell-header"
+            className={cn(
+              "bg-background sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b px-4",
+              classNames?.header
+            )}
           >
-            {children}
-          </SidebarInset>
+            {/* A column has nothing to toggle on a desktop. */}
+            <SidebarTrigger
+              name={APP_SHELL_SIDEBAR_NAME}
+              label={text.toggleSidebar}
+              className={cn("-ml-1", collapse === "none" && "md:hidden")}
+            />
+            <Separator
+              orientation="vertical"
+              className={cn(
+                "mr-2 data-[orientation=vertical]:h-4",
+                collapse === "none" && "md:hidden"
+              )}
+            />
+            {headerStartRow ? (
+              <>
+                {headerStartRow}
+                {hasBreadcrumbs ? (
+                  <Separator
+                    orientation="vertical"
+                    className="mr-2 data-[orientation=vertical]:h-4"
+                  />
+                ) : null}
+              </>
+            ) : null}
+            {hasBreadcrumbs ? (
+              <AppShellBreadcrumbs crumbs={breadcrumbs} label={text.breadcrumb} />
+            ) : null}
+            {pageTitle ? <h1 className="sr-only">{pageTitle}</h1> : null}
+            {headerContent ? (
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                {headerContent}
+              </div>
+            ) : null}
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              {headerActions}
+              {searchButton}
+            </div>
+          </header>
+          <SidebarInset className={classNames?.main}>{children}</SidebarInset>
         </div>
         {commandMenu}
       </SidebarProvider>
-    );
-  }
-
-  return (
-    <SidebarProvider
-      defaultOpen={defaultOpen}
-      onOpenChange={handleOpenChange}
-      collapseBelow={railBelow}
-      className={className}
-    >
-      <Sidebar
-        name={APP_SHELL_SIDEBAR_NAME}
-        collapsible="icon"
-        mobileTitle={text.mobileTitle}
-        mobileDescription={text.navigation}
-        className={classNames?.sidebar}
-      >
-        <SidebarHeader className="min-h-16 justify-center border-b">
-          {brand}
-        </SidebarHeader>
-        <SidebarContent>
-          <AppShellNav
-            groups={groups}
-            isActive={isActive}
-            labels={text}
-            folders={folders}
-            navFilter={navFilter}
-            shortcuts={shortcuts}
-            prefetch={navPrefetch}
-          />
-        </SidebarContent>
-        <SidebarFooter>{userMenu}</SidebarFooter>
-        <SidebarRail name={APP_SHELL_SIDEBAR_NAME} label={text.toggleSidebar} />
-      </Sidebar>
-      <div data-slot="app-shell-frame" className="flex min-w-0 flex-1 flex-col">
-        <header
-          data-slot="app-shell-header"
-          className={cn(
-            "bg-background sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b px-4",
-            classNames?.header
-          )}
-        >
-          <SidebarTrigger
-            name={APP_SHELL_SIDEBAR_NAME}
-            label={text.toggleSidebar}
-            className="-ml-1"
-          />
-          <Separator
-            orientation="vertical"
-            className="mr-2 data-[orientation=vertical]:h-4"
-          />
-          {headerStartRow ? (
-            <>
-              {headerStartRow}
-              {hasBreadcrumbs ? (
-                <Separator
-                  orientation="vertical"
-                  className="mr-2 data-[orientation=vertical]:h-4"
-                />
-              ) : null}
-            </>
-          ) : null}
-          {hasBreadcrumbs ? (
-            <AppShellBreadcrumbs crumbs={breadcrumbs} label={text.breadcrumb} />
-          ) : null}
-          {pageTitle ? <h1 className="sr-only">{pageTitle}</h1> : null}
-          {headerContent ? (
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              {headerContent}
-            </div>
-          ) : null}
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            {headerActions}
-            {searchButton}
-          </div>
-        </header>
-        <SidebarInset className={classNames?.main}>{children}</SidebarInset>
-      </div>
-      {commandMenu}
-    </SidebarProvider>
+    </ShellSidebarContext.Provider>
   );
 }
 
