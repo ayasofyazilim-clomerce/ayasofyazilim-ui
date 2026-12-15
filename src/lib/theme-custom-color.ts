@@ -252,3 +252,49 @@ export function customBaseVars(hex: string): { light: CssVars; dark: CssVars } {
   };
   return { light: build("light"), dark: build("dark") };
 }
+
+/** The rail's share of black in the filled chrome: the chrome mixed 25% towards black, as `color-mix(in oklab, …)`. */
+const RAIL_DARKEN = 0.25;
+
+/**
+ * The tokens of AppShell's filled chrome for a fill colour (any CSS colour; the theme passes its light primary):
+ * `chrome` (the fill as `#rrggbb`), `chrome-foreground` (near-white or near-black, whichever reads better), and
+ * `chrome-rail`: the fill mixed 25% towards black in OKLab, left out when the foreground would read worse on it (a
+ * light fill). With a `highlight` hex also `chrome-highlight` and `chrome-highlight-foreground`: the fill when it reaches
+ * 4.5:1 on the highlight (navy on gold), else near-white or near-black. Without one the stylesheet's highlight stays. A
+ * fill that does not parse throws an `Error`; an invalid highlight is ignored.
+ */
+export function chromeVars(fill: string, highlight?: string | null): CssVars {
+  const chrome = cssColorToHex(fill);
+  if (!chrome) {
+    throw new Error(
+      `chromeVars: expected a CSS colour, got ${JSON.stringify(fill)}`,
+    );
+  }
+  const foreground = readableForeground(chrome);
+  const { l, c, h } = toOklch(chrome)!;
+  const rail = formatHex(
+    fitToRgb({
+      mode: "oklch",
+      l: l * (1 - RAIL_DARKEN),
+      c: (c ?? 0) * (1 - RAIL_DARKEN),
+      h: h ?? 0,
+    }),
+  );
+  const vars: Record<string, string> = {
+    chrome,
+    "chrome-foreground": foreground,
+  };
+  if (contrastRatio(foreground, rail) >= contrastRatio(foreground, chrome)) {
+    vars["chrome-rail"] = rail;
+  }
+  const accent = normalizeHexColor(highlight);
+  if (accent) {
+    vars["chrome-highlight"] = accent;
+    vars["chrome-highlight-foreground"] =
+      contrastRatio(chrome, accent) >= 4.5
+        ? chrome
+        : readableForeground(accent);
+  }
+  return vars;
+}

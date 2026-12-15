@@ -1,11 +1,12 @@
 /**
  * The theme configuration a tenant admin picks (base colour or a custom base colour, theme or a custom primary colour,
- * chart colour, radius, menu style, body font), its option lists, a forgiving parser, a shuffle and the CSS it turns
+ * chart colour, radius, menu style, the app shell's header and rail, body font), its option lists, a forgiving parser, a shuffle and the CSS it turns
  * into, and applying and storing it. No React, and DOM access only inside `applyThemeCss` (guarded), so it is safe to
  * import on the server.
  */
 
 import {
+  chromeVars,
   contrastRatio,
   customBaseVars,
   customChartVars,
@@ -48,6 +49,8 @@ export type RadiusName = "default" | "none" | "small" | "medium" | "large";
 export type MenuColor = "default" | "inverted";
 export type MenuAppearance = "solid" | "translucent";
 export type MenuAccent = "subtle" | "bold";
+/** AppShell's header and rail: the stylesheet's colours, or filled with the primary colour (`chrome="filled"`). */
+export type ChromeColor = "default" | "primary";
 
 export type ThemeFontCategory = "sans" | "mono" | "serif";
 export type ThemeFontName =
@@ -95,6 +98,13 @@ export interface ThemeConfig {
   menuColor: MenuColor;
   menuAppearance: MenuAppearance;
   menuAccent: MenuAccent;
+  /**
+   * "primary" fills AppShell's header and rail with the light primary colour, in both modes (`chromeVars`). The app
+   * turns the filled chrome on from it (`chrome="filled"`, rail layout only). Present only as "primary".
+   */
+  chromeColor?: ChromeColor;
+  /** "#rrggbb": the filled chrome's highlight (the line under the header, the current entry). Only with "primary". */
+  chromeHighlight?: string;
   font: FontName;
 }
 
@@ -237,6 +247,8 @@ function oneOf<T extends string>(
  * accents and a custom theme (`themeColorsFor`); any other theme (a base colour name, or "custom" without a valid
  * `customColor`) becomes a custom theme in the base colour itself (`customColor` = `customBaseColor`). Its chart colour
  * is "default", an accent, or "custom" with a custom theme; anything else becomes "default".
+ * `chromeColor` is kept only as "primary" (anything else is the default and is left out); `chromeHighlight` only with
+ * it, and only as a valid hex (normalised like `customColor`).
  */
 export function parseThemeConfig(value: unknown): ThemeConfig {
   let source: unknown = value;
@@ -266,6 +278,9 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
   // A custom base has no theme of its own: anything it does not offer becomes a custom theme in the base colour.
   const isCustom = keepsCustom || (isCustomBase && !offered);
   const customColor = keepsCustom ? rawCustomColor : customBaseColor;
+
+  const isPrimaryChrome = raw.chromeColor === "primary";
+  const chromeHighlight = normalizeHexColor(raw.chromeHighlight);
 
   // "default" is no colour name, so an unknown chart colour (and "default" itself) takes the fallback.
   const chartFallback: ChartColorName =
@@ -297,6 +312,12 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
       defaults.menuAppearance,
     ),
     menuAccent: oneOf(MENU_ACCENTS, raw.menuAccent, defaults.menuAccent),
+    ...(isPrimaryChrome
+      ? {
+          chromeColor: "primary" as const,
+          ...(chromeHighlight ? { chromeHighlight } : {}),
+        }
+      : {}),
     font: oneOf(FONT_NAMES, raw.font, defaults.font),
     ...(isCustom && customColor
       ? {
@@ -458,6 +479,40 @@ function modeDeclarations(
     if (ACCENTS.some((accent) => accent === config.theme)) {
       declarations.push(["link", "var(--primary)"]);
     }
+  }
+  if (config.chromeColor === "primary") {
+    declarations.push(...chromeDeclarations(config, mode, colours));
+  }
+  return declarations;
+}
+
+/**
+ * The filled chrome's tokens. The light block (`:root:root`, which beats the stylesheet's `.dark` in both modes) holds
+ * the fill, its text, the rail and the highlight, so the header keeps the light primary in dark mode too. The pages sit
+ * on the base's light `muted` in light mode; in dark mode the dark block points the canvas back at the dark page.
+ */
+/** The line under a filled header when the config has no highlight of its own. */
+const CHROME_LINE = "color-mix(in oklab,var(--chrome) 50%,var(--chrome-canvas))";
+
+function chromeDeclarations(
+  config: ThemeConfig,
+  mode: Mode,
+  colours: CssVars,
+): Declarations {
+  if (mode === "dark") {
+    return colours.background ? [["chrome-canvas", colours.background]] : [];
+  }
+  const fill = colours.primary;
+  if (!fill) return [];
+  const declarations: Declarations = Object.entries(
+    chromeVars(fill, config.chromeHighlight),
+  );
+  if (colours.muted) {
+    declarations.push(["chrome-canvas", colours.muted]);
+    // Without a highlight of its own, the line under the header is the fill at half strength over the page area
+    // (a soft edge), not the stylesheet's light gray. Opaque, as the header is sticky and the page scrolls under it.
+    // Through `var()`, so it follows an app's own `--chrome` and the dark block's canvas.
+    if (!config.chromeHighlight) declarations.push(["chrome-line", CHROME_LINE]);
   }
   return declarations;
 }

@@ -1,6 +1,8 @@
 import { THEME_PALETTES, type ThemePalette } from "../lib/theme-palettes";
 import {
+  chromeVars,
   contrastRatio,
+  cssColorToHex,
   customBaseVars,
   customChartVars,
   customColorVars,
@@ -446,6 +448,82 @@ describe("themeConfigToCss", () => {
           ).not.toThrow();
         }
       }
+    });
+  });
+
+  describe("header and rail colour", () => {
+    const NAVY = "#172554";
+    const navy = withConfig({
+      baseColor: "zinc",
+      theme: "custom",
+      customColor: NAVY,
+      chromeColor: "primary",
+    });
+
+    it("fills the chrome with the light primary in the light block, which holds in dark mode", () => {
+      const css = themeConfigToCss(navy);
+      const light = block(css, LIGHT);
+      for (const [name, value] of Object.entries(chromeVars(NAVY))) {
+        expect(light.get(`--${name}`)).toBe(value);
+      }
+      expect(light.get("--chrome-canvas")).toBe(palette("zinc").light.muted);
+      const dark = block(css, DARK);
+      expect(dark.has("--chrome")).toBe(false);
+      expect(dark.has("--chrome-rail")).toBe(false);
+      expect(dark.get("--chrome-canvas")).toBe(palette("zinc").dark.background);
+    });
+
+    it("takes the canvas from a custom base's derived grays", () => {
+      const css = themeConfigToCss({
+        ...navy,
+        baseColor: "custom",
+        customBaseColor: NAVY,
+      });
+      const derived = customBaseVars(NAVY);
+      expect(block(css, LIGHT).get("--chrome-canvas")).toBe(derived.light.muted);
+      expect(block(css, DARK).get("--chrome-canvas")).toBe(
+        derived.dark.background,
+      );
+    });
+
+    it("sets the highlight and its text from chromeHighlight", () => {
+      const css = themeConfigToCss({ ...navy, chromeHighlight: "#eab308" });
+      const light = block(css, LIGHT);
+      expect(light.get("--chrome-highlight")).toBe("#eab308");
+      expect(light.get("--chrome-highlight-foreground")).toBe(NAVY);
+    });
+
+    it("draws the line under the header from the fill and the page area without a highlight", () => {
+      const css = themeConfigToCss(navy);
+      expect(block(css, LIGHT).get("--chrome-line")).toBe(
+        "color-mix(in oklab,var(--chrome) 50%,var(--chrome-canvas))",
+      );
+      // One declaration on the root: the dark block's canvas changes it in dark mode.
+      expect(block(css, DARK).has("--chrome-line")).toBe(false);
+    });
+
+    it("leaves the line to the highlight when chromeHighlight is set", () => {
+      const css = themeConfigToCss({ ...navy, chromeHighlight: "#eab308" });
+      expect(css).not.toContain("--chrome-line");
+    });
+
+    it("fills with an accent's light primary, and with the base's own on neutral", () => {
+      expect(
+        block(
+          themeConfigToCss(withConfig({ theme: "blue", chromeColor: "primary" })),
+          LIGHT,
+        ).get("--chrome"),
+      ).toBe(cssColorToHex(palette("blue").light.primary!));
+      const neutral = themeConfigToCss(withConfig({ chromeColor: "primary" }));
+      expect(neutral).not.toBe("");
+      expect(block(neutral, LIGHT).get("--chrome")).toBe(
+        cssColorToHex(palette("neutral").light.primary!),
+      );
+    });
+
+    it("emits no chrome token without chromeColor", () => {
+      const css = themeConfigToCss(withConfig({ baseColor: "zinc", theme: "blue" }));
+      expect(css).not.toContain("--chrome");
     });
   });
 

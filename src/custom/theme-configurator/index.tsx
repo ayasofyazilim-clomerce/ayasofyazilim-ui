@@ -69,6 +69,13 @@ export interface ThemeConfiguratorLabels {
   menuAccent: string;
   menuSubtle: string;
   menuBold: string;
+  chromeColor: string;
+  chromeColorDefault: string;
+  chromeColorPrimary: string;
+  chromeHighlight: string;
+  chromeHighlightDefault: string;
+  chromeHighlightCustom: string;
+  chromeHighlightColor: string;
   font: string;
   fontDefault: string;
   fontSans: string;
@@ -108,6 +115,13 @@ export const DEFAULT_THEME_CONFIGURATOR_LABELS: ThemeConfiguratorLabels = {
   menuAccent: "Menu accent",
   menuSubtle: "Subtle",
   menuBold: "Bold",
+  chromeColor: "Header and rail",
+  chromeColorDefault: "Default",
+  chromeColorPrimary: "Primary",
+  chromeHighlight: "Highlight",
+  chromeHighlightDefault: "Default",
+  chromeHighlightCustom: "Custom",
+  chromeHighlightColor: "Highlight colour",
   font: "Font",
   fontDefault: "Default",
   fontSans: "Sans",
@@ -136,6 +150,9 @@ export interface ThemeConfiguratorProps {
 }
 
 type Option = { value: string; label: string; swatch?: React.ReactNode };
+
+/** The stylesheet's own `--chrome-highlight` (`oklch(0.922 0 0)`), where a custom highlight starts. */
+const DEFAULT_CHROME_HIGHLIGHT = "#e5e5e5";
 
 const PALETTES = new Map(
   THEME_PALETTES.map((palette) => [palette.name, palette]),
@@ -349,8 +366,8 @@ function ToggleField({
 }
 
 /**
- * The theme options a tenant admin picks: base colour, theme, chart colour, radius, the three menu options and, when
- * the app passes `fonts`, the body font, plus Shuffle, Reset and Copy CSS. Controlled: it calls `onChange` with the
+ * The theme options a tenant admin picks: base colour, theme, chart colour, radius, the three menu options, the app
+ * shell's header and rail and, when the app passes `fonts`, the body font, plus Shuffle, Reset and Copy CSS. Controlled: it calls `onChange` with the
  * next config and stores or applies nothing; the app renders it (`themeConfigToCss(value)` in a `<style>` tag, or
  * `applyThemeCss`) and keeps the config it wants to ship.
  */
@@ -418,6 +435,24 @@ export function ThemeConfigurator({
   const changeCustomBaseColor = (hex: string) =>
     onChange(parseThemeConfig({ ...value, customBaseColor: hex }));
 
+  const isPrimaryChrome = value.chromeColor === "primary";
+  const changeChromeColor = (next: string) => {
+    const config: ThemeConfig = { ...value };
+    delete config.chromeHighlight;
+    if (next === "primary") config.chromeColor = "primary";
+    else delete config.chromeColor;
+    onChange(parseThemeConfig(config));
+  };
+  const changeChromeHighlight = (next: string) => {
+    const config: ThemeConfig = { ...value };
+    // Custom starts from the stylesheet's own highlight, a light gray.
+    if (next === "custom") config.chromeHighlight = DEFAULT_CHROME_HIGHLIGHT;
+    else delete config.chromeHighlight;
+    onChange(parseThemeConfig(config));
+  };
+  const changeChromeHighlightColor = (hex: string) =>
+    onChange(parseThemeConfig({ ...value, chromeHighlight: hex }));
+
   const changeTheme = (next: string) => {
     if (next !== "custom") return change("theme", next);
     // Custom starts from the colour the current theme shows in light mode.
@@ -439,7 +474,17 @@ export function ThemeConfigurator({
     onChange(parseThemeConfig(next));
   };
   const shuffle = () => {
-    const next: ThemeConfig = { ...randomThemeConfig(), font: value.font };
+    // The font and the header and rail stay: the app chose them.
+    const next: ThemeConfig = {
+      ...randomThemeConfig(),
+      font: value.font,
+      ...(isPrimaryChrome
+        ? {
+            chromeColor: value.chromeColor,
+            chromeHighlight: value.chromeHighlight,
+          }
+        : {}),
+    };
     if (isCustomBase) {
       next.baseColor = "custom";
       next.customBaseColor = value.customBaseColor;
@@ -565,6 +610,43 @@ export function ThemeConfigurator({
         onValueChange={(next) => change("menuAccent", next)}
         testId={testId("menu-accent")}
       />
+      <ToggleField
+        label={text.chromeColor}
+        value={isPrimaryChrome ? "primary" : "default"}
+        options={[
+          { value: "default", label: text.chromeColorDefault },
+          { value: "primary", label: text.chromeColorPrimary },
+        ]}
+        onValueChange={changeChromeColor}
+        testId={testId("chrome-color")}
+      />
+      {isPrimaryChrome ? (
+        <>
+          <ToggleField
+            label={text.chromeHighlight}
+            value={value.chromeHighlight ? "custom" : "default"}
+            options={[
+              { value: "default", label: text.chromeHighlightDefault },
+              { value: "custom", label: text.chromeHighlightCustom },
+            ]}
+            onValueChange={changeChromeHighlight}
+            testId={testId("chrome-highlight")}
+          />
+          {value.chromeHighlight ? (
+            <InlineColorPicker
+              value={value.chromeHighlight}
+              onChange={changeChromeHighlightColor}
+              labels={{
+                label: text.chromeHighlightColor,
+                area: text.customColorArea,
+                hue: text.customColorHue,
+                hex: text.customColorHex,
+              }}
+              testIdPrefix={testId("chrome-highlight-color")}
+            />
+          ) : null}
+        </>
+      ) : null}
       {fonts && fonts.length > 0 ? (
         <FontField
           label={text.font}
