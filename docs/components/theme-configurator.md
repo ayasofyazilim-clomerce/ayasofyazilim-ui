@@ -151,7 +151,8 @@ Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tool
   the primary colour and shows **Highlight** (Default, or Custom with a colour picker). See Header and rail colour.
 - **Sidebar collapse** (Icons, Off screen, None), **Sidebar style** (Sidebar, Floating, Inset) and **Sidebar side**
   (Left or Right): how `AppShell`'s sidebar behaves. Icons, Sidebar and Left are today's. While Right is chosen, Icons
-  is disabled, and choosing Right switches Icons to Off screen. See Sidebar.
+  is disabled, and choosing Right switches Icons to Off screen. Choosing Left again keeps Off screen (the config does
+  not remember the earlier mode); pick Icons to get the icon rail back. See Sidebar.
 - **Font**: Default (the app's own font), then the `fonts` the app passes, grouped Sans, Mono and Serif, each name
   drawn in its own font. Font names are proper names and are not translated. See Fonts.
 - **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font, the header and rail with their highlight, the card style, the sidebar options, a custom base colour with its `customBaseColor`, and a custom theme with its `customColor` and `exactColor`), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
