@@ -8,3 +8,6 @@ export * from "./phone";
 export * from "./selectable";
 export * from "./select";
 export * from "./string-array";
+export * from "./textarea";
+export * from "./radio";
+export * from "./checkboxes";

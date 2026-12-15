@@ -255,7 +255,7 @@ function RichTextEditor({
       <div
         data-slot="rich-text-editor"
         data-pending="true"
-        className={cn("rounded-md border border-input", className)}
+        className={cn("rounded-md border border-input bg-field", className)}
       >
         {fallback ?? <Skeleton className="h-52 w-full" />}
         {hidden}

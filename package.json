@@ -1205,6 +1205,10 @@
         "types": "./dist/custom/schema-form/widgets/boolean.d.ts",
         "default": "./dist/custom/schema-form/widgets/boolean.js"
       },
+      "./custom/schema-form/widgets/checkboxes": {
+        "types": "./dist/custom/schema-form/widgets/checkboxes.d.ts",
+        "default": "./dist/custom/schema-form/widgets/checkboxes.js"
+      },
       "./custom/schema-form/widgets/combobox": {
         "types": "./dist/custom/schema-form/widgets/combobox.d.ts",
         "default": "./dist/custom/schema-form/widgets/combobox.js"
@@ -1225,6 +1229,10 @@
         "types": "./dist/custom/schema-form/widgets/phone.d.ts",
         "default": "./dist/custom/schema-form/widgets/phone.js"
       },
+      "./custom/schema-form/widgets/radio": {
+        "types": "./dist/custom/schema-form/widgets/radio.d.ts",
+        "default": "./dist/custom/schema-form/widgets/radio.js"
+      },
       "./custom/schema-form/widgets/select": {
         "types": "./dist/custom/schema-form/widgets/select.d.ts",
         "default": "./dist/custom/schema-form/widgets/select.js"
@@ -1236,6 +1244,10 @@
       "./custom/schema-form/widgets/string-array": {
         "types": "./dist/custom/schema-form/widgets/string-array.d.ts",
         "default": "./dist/custom/schema-form/widgets/string-array.js"
+      },
+      "./custom/schema-form/widgets/textarea": {
+        "types": "./dist/custom/schema-form/widgets/textarea.d.ts",
+        "default": "./dist/custom/schema-form/widgets/textarea.js"
       },
       "./custom/schema-form/widgets/url": {
         "types": "./dist/custom/schema-form/widgets/url.d.ts",
@@ -1750,14 +1762,17 @@
     "./custom/schema-form/utils/validation": "./src/custom/schema-form/utils/validation.ts",
     "./custom/schema-form/widgets": "./src/custom/schema-form/widgets/index.tsx",
     "./custom/schema-form/widgets/boolean": "./src/custom/schema-form/widgets/boolean.tsx",
+    "./custom/schema-form/widgets/checkboxes": "./src/custom/schema-form/widgets/checkboxes.tsx",
     "./custom/schema-form/widgets/combobox": "./src/custom/schema-form/widgets/combobox.tsx",
     "./custom/schema-form/widgets/date": "./src/custom/schema-form/widgets/date.tsx",
     "./custom/schema-form/widgets/email": "./src/custom/schema-form/widgets/email.tsx",
     "./custom/schema-form/widgets/password": "./src/custom/schema-form/widgets/password.tsx",
     "./custom/schema-form/widgets/phone": "./src/custom/schema-form/widgets/phone.tsx",
+    "./custom/schema-form/widgets/radio": "./src/custom/schema-form/widgets/radio.tsx",
     "./custom/schema-form/widgets/select": "./src/custom/schema-form/widgets/select.tsx",
     "./custom/schema-form/widgets/selectable": "./src/custom/schema-form/widgets/selectable.tsx",
     "./custom/schema-form/widgets/string-array": "./src/custom/schema-form/widgets/string-array.tsx",
+    "./custom/schema-form/widgets/textarea": "./src/custom/schema-form/widgets/textarea.tsx",
     "./custom/schema-form/widgets/url": "./src/custom/schema-form/widgets/url.tsx",
     "./custom/schema-form/widgets/use-external-value-key": "./src/custom/schema-form/widgets/use-external-value-key.ts",
     "./custom/section-layout-v2": "./src/custom/section-layout-v2.tsx",

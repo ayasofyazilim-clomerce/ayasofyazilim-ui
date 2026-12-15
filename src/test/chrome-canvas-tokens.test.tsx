@@ -252,3 +252,31 @@ describe("the field token on the primitives", () => {
     expect(table).not.toHaveClass("bg-field");
   });
 });
+
+describe("the field token on the composed fields", () => {
+  const read = (file: string) =>
+    fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+
+  // These components draw their own field-like surface. They must use the token, so a theme's gray page does not show
+  // through them. A source check, because most of them need a browser to render.
+  it.each([
+    ["custom/date-picker/index.tsx"],
+    ["custom/date-picker/lazy.tsx"],
+    ["custom/tag-input.tsx"],
+    ["custom/multi-select.tsx"],
+    ["custom/async-select.tsx"],
+    ["custom/rich-text-editor.tsx"],
+    ["custom/schema-form/widgets/boolean.tsx"],
+    ["components/input-otp.tsx"],
+    ["components/checkbox.tsx"],
+    ["components/radio-group.tsx"],
+  ])("%s paints its field with bg-field", (file) => {
+    expect(read(file)).toMatch(/\bbg-field\b/);
+  });
+
+  it("has no select trigger that inherits its parent's background", () => {
+    for (const file of ["custom/multi-select.tsx", "custom/async-select.tsx"]) {
+      expect(read(file)).not.toMatch(/\bbg-inherit\b/);
+    }
+  });
+});
