@@ -19,6 +19,7 @@ import {
 import {
   Drawer,
   DrawerContent,
+  DrawerTitle,
   DrawerTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/drawer";
 import {
@@ -326,7 +327,10 @@ export function Combobox<T>(props: ComboboxProps<T>) {
         </DrawerTrigger>
         {triggerLink}
       </div>
-      <DrawerContent>
+      <DrawerContent aria-describedby={undefined}>
+        <DrawerTitle className="sr-only">
+          {label || props.searchPlaceholder || "Search..."}
+        </DrawerTitle>
         <div className="mt-4 border-t">
           <List
             {...props}
@@ -437,7 +441,7 @@ function List<T>({
       />
       <CommandList className="w-full min-w-full max-w-full">
         <CommandEmpty>{searchResultLabel || "0 search result."}</CommandEmpty>
-        <CommandGroup forceMount={showFreeText || undefined}>
+        <CommandGroup>
           {list?.map((item: T, index) => (
             <CommandItem
               data-testid={id ? `${id}_${index}` : undefined}
@@ -494,7 +498,6 @@ function List<T>({
           {showFreeText && freeText && (
             <CommandItem
               data-testid={id ? `${id}_free-text` : undefined}
-              forceMount
               onSelect={() => {
                 handleValueChange(freeText.toItem(freeTextValue));
                 setOpen(false);

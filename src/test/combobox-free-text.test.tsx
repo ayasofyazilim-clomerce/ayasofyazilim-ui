@@ -54,6 +54,33 @@ describe("Combobox freeText", () => {
     expect(screen.queryByPlaceholderText("Search...")).not.toBeInTheDocument();
   });
 
+  it("lists only the free-text option when the search matches no item", async () => {
+    renderCombobox({
+      freeText: { toItem: (text) => ({ id: text, name: text }) },
+    });
+    await openAndType("zzz");
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(1);
+    expect(options[0]).toHaveTextContent('Use "zzz"');
+    expect(screen.queryByText("0 search result.")).not.toBeInTheDocument();
+    expect(screen.queryByText("GPT-4o")).not.toBeInTheDocument();
+    expect(screen.queryByText("Claude")).not.toBeInTheDocument();
+  });
+
+  it("keeps matching items listed next to the free-text option", async () => {
+    renderCombobox({
+      freeText: { toItem: (text) => ({ id: text, name: text }) },
+    });
+    await openAndType("gpt-");
+    expect(screen.getByRole("option", { name: "GPT-4o" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { name: "Claude" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: 'Use "gpt-"' })
+    ).toBeInTheDocument();
+  });
+
   it("does not duplicate a real item whose label differs only in case", async () => {
     renderCombobox({
       freeText: { toItem: (text) => ({ id: text, name: text }) },
