@@ -1846,6 +1846,7 @@ export function AppShell({
   sidebarSide = "left",
   navLayout = "tree",
   pageListFrom = "md",
+  currentEntryBadge = true,
   chrome = "default",
   isActive,
   onNavigate,
@@ -2073,7 +2074,7 @@ export function AppShell({
               {brand}
             </div>
             {headerStartRow}
-            {current ? (
+            {current && currentEntryBadge ? (
               <Badge
                 variant="secondary"
                 data-slot="app-shell-current-entry"
