@@ -803,6 +803,155 @@ describe("ThemeConfigurator", () => {
     });
   });
 
+  describe("sidebar", () => {
+    it("shows the defaults (Icons, Sidebar, Left) for a config without them", () => {
+      render(
+        <ThemeConfigurator value={DEFAULT_THEME_CONFIG} onChange={jest.fn()} />,
+      );
+      expect(
+        screen.getByTestId("theme-configurator-sidebar-collapse"),
+      ).toHaveTextContent("Icons");
+      expect(
+        screen.getByTestId("theme-configurator-sidebar-variant"),
+      ).toHaveTextContent("Sidebar");
+      expect(
+        within(screen.getByTestId("theme-configurator-sidebar-side")).getByRole(
+          "radio",
+          { name: "Left" },
+        ),
+      ).toBeChecked();
+    });
+
+    it("choosing Off screen, Inset and back sets and drops the fields", async () => {
+      const { user, onChange } = setup(DEFAULT_THEME_CONFIG);
+      await choose(user, "sidebar-collapse", "Off screen");
+      expect(onChange).toHaveBeenLastCalledWith({
+        ...DEFAULT_THEME_CONFIG,
+        sidebarCollapse: "offcanvas",
+      });
+      await choose(user, "sidebar-variant", "Inset");
+      expect(onChange).toHaveBeenLastCalledWith({
+        ...DEFAULT_THEME_CONFIG,
+        sidebarVariant: "inset",
+      });
+    });
+
+    it("choosing Icons and Sidebar drops the fields", async () => {
+      const { user, onChange } = setup({
+        ...DEFAULT_THEME_CONFIG,
+        sidebarCollapse: "none",
+        sidebarVariant: "floating",
+      });
+      await choose(user, "sidebar-collapse", "Icons");
+      const collapsed = onChange.mock.calls[0][0] as ThemeConfig;
+      expect("sidebarCollapse" in collapsed).toBe(false);
+      await choose(user, "sidebar-variant", "Sidebar");
+      const styled = onChange.mock.calls[1][0] as ThemeConfig;
+      expect("sidebarVariant" in styled).toBe(false);
+    });
+
+    it("choosing Right switches Icons to Off screen", async () => {
+      const { user, onChange } = setup(DEFAULT_THEME_CONFIG);
+      await user.click(
+        within(screen.getByTestId("theme-configurator-sidebar-side")).getByRole(
+          "radio",
+          { name: "Right" },
+        ),
+      );
+      expect(onChange).toHaveBeenLastCalledWith({
+        ...DEFAULT_THEME_CONFIG,
+        sidebarCollapse: "offcanvas",
+        sidebarSide: "right",
+      });
+    });
+
+    it("with Right, Icons is disabled and the others are not", async () => {
+      const { user } = setup({
+        ...DEFAULT_THEME_CONFIG,
+        sidebarCollapse: "offcanvas",
+        sidebarSide: "right",
+      });
+      await user.click(
+        screen.getByTestId("theme-configurator-sidebar-collapse"),
+      );
+      expect(
+        await screen.findByRole("option", { name: "Icons" }),
+      ).toHaveAttribute("aria-disabled", "true");
+      expect(
+        screen.getByRole("option", { name: "None" }),
+      ).not.toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("with Left, Icons can be chosen", async () => {
+      const { user } = setup({
+        ...DEFAULT_THEME_CONFIG,
+        sidebarCollapse: "none",
+      });
+      await user.click(
+        screen.getByTestId("theme-configurator-sidebar-collapse"),
+      );
+      expect(
+        await screen.findByRole("option", { name: "Icons" }),
+      ).not.toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("shuffle keeps the sidebar options", async () => {
+      const { user, onChange } = setup({
+        ...DEFAULT_THEME_CONFIG,
+        sidebarCollapse: "none",
+        sidebarVariant: "inset",
+        sidebarSide: "right",
+      });
+      await user.click(screen.getByTestId("theme-configurator-shuffle"));
+      const next = onChange.mock.calls[0][0] as ThemeConfig;
+      expect(next.sidebarCollapse).toBe("none");
+      expect(next.sidebarVariant).toBe("inset");
+      expect(next.sidebarSide).toBe("right");
+    });
+
+    it("shows the sidebar labels passed in", async () => {
+      const user = userEvent.setup();
+      render(
+        <ThemeConfigurator
+          value={DEFAULT_THEME_CONFIG}
+          onChange={jest.fn()}
+          labels={{
+            sidebarCollapse: "Kenar çubuğu daralması",
+            sidebarCollapseIcon: "Simgeler",
+            sidebarCollapseOffcanvas: "Ekran dışı",
+            sidebarCollapseNone: "Yok",
+            sidebarVariant: "Kenar çubuğu stili",
+            sidebarVariantSidebar: "Kenar çubuğu",
+            sidebarVariantFloating: "Yüzen",
+            sidebarVariantInset: "İçe gömülü",
+            sidebarSide: "Kenar çubuğu yeri",
+            sidebarSideLeft: "Sol",
+            sidebarSideRight: "Sağ",
+          }}
+        />,
+      );
+      const side = screen.getByRole("radiogroup", { name: "Kenar çubuğu yeri" });
+      expect(within(side).getByRole("radio", { name: "Sol" })).toBeChecked();
+      expect(within(side).getByRole("radio", { name: "Sağ" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("combobox", { name: "Kenar çubuğu stili" }),
+      ).toHaveTextContent("Kenar çubuğu");
+      await user.click(
+        screen.getByRole("combobox", { name: "Kenar çubuğu daralması" }),
+      );
+      for (const name of ["Simgeler", "Ekran dışı", "Yok"]) {
+        expect(await screen.findByRole("option", { name })).toBeInTheDocument();
+      }
+      await user.keyboard("{Escape}");
+      await user.click(
+        screen.getByRole("combobox", { name: "Kenar çubuğu stili" }),
+      );
+      for (const name of ["Kenar çubuğu", "Yüzen", "İçe gömülü"]) {
+        expect(await screen.findByRole("option", { name })).toBeInTheDocument();
+      }
+    });
+  });
+
   it("labels every control", () => {
     render(
       <ThemeConfigurator value={DEFAULT_THEME_CONFIG} onChange={jest.fn()} />,
@@ -814,6 +963,8 @@ describe("ThemeConfigurator", () => {
       "Chart colour",
       "Radius",
       "Card shadow",
+      "Sidebar collapse",
+      "Sidebar style",
     ]) {
       expect(screen.getByRole("combobox", { name })).toBeInTheDocument();
     }
@@ -823,6 +974,7 @@ describe("ThemeConfigurator", () => {
       "Menu accent",
       "Header and rail",
       "Card border",
+      "Sidebar side",
     ]) {
       expect(screen.getByRole("radiogroup", { name })).toBeInTheDocument();
     }

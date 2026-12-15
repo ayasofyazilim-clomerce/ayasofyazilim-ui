@@ -59,6 +59,8 @@ type SidebarContextProps = {
     persist?: boolean
   ) => void;
   toggleSidebar: (name: string) => void;
+  /** Marks a sidebar that cannot collapse (`collapsible="none"`): ⌘B / Ctrl+B leaves it alone. */
+  setSidebarFixed: (name: string, fixed: boolean) => void;
   getInitialOpen: (name: string) => boolean;
   isMobile: boolean;
   isNarrow: boolean;
@@ -330,6 +332,12 @@ function SidebarProvider({
     });
   }, [isNarrow]);
 
+  const fixedSidebars = React.useRef<Set<string>>(new Set());
+  const setSidebarFixed = React.useCallback((name: string, fixed: boolean) => {
+    if (fixed) fixedSidebars.current.add(name);
+    else fixedSidebars.current.delete(name);
+  }, []);
+
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
@@ -343,7 +351,10 @@ function SidebarProvider({
           return;
         }
         event.preventDefault();
-        Object.keys(sidebars).forEach((name) => toggleSidebar(name));
+        // A sidebar that cannot collapse would only flip a state nobody sees, and save it.
+        Object.keys(sidebars)
+          .filter((name) => !fixedSidebars.current.has(name))
+          .forEach((name) => toggleSidebar(name));
       }
     };
 
@@ -358,6 +369,7 @@ function SidebarProvider({
       unregisterSidebar,
       setSidebarState,
       toggleSidebar,
+      setSidebarFixed,
       getInitialOpen,
       isMobile,
       isNarrow,
@@ -368,6 +380,7 @@ function SidebarProvider({
       unregisterSidebar,
       setSidebarState,
       toggleSidebar,
+      setSidebarFixed,
       getInitialOpen,
       isMobile,
       isNarrow,
@@ -427,12 +440,17 @@ function Sidebar({
     throw new Error("Sidebar must be used within a SidebarProvider.");
   }
 
-  const { registerSidebar, unregisterSidebar } = context;
+  const { registerSidebar, unregisterSidebar, setSidebarFixed } = context;
 
   React.useLayoutEffect(() => {
     registerSidebar(name);
     return () => unregisterSidebar(name);
   }, [name, registerSidebar, unregisterSidebar]);
+
+  React.useLayoutEffect(() => {
+    setSidebarFixed(name, collapsible === "none");
+    return () => setSidebarFixed(name, false);
+  }, [name, collapsible, setSidebarFixed]);
 
   const { state, openMobile, setOpenMobile } = useSidebar(name);
 

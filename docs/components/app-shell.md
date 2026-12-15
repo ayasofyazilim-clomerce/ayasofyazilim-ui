@@ -112,6 +112,9 @@ export function Frame({
 | `defaultOpen`         | `boolean`                                     | `true`            | The sidebar's state on the first render, server included.                                                                                                                                                                                                     |
 | `onOpenChange`        | `(open: boolean) => void`                     | none              | Called after each sidebar change, and also when the mobile sheet opens or closes (with the unchanged value). The library has already written the cookie. Not called for changes on a narrow screen (`railBelow`), which are not saved.                         |
 | `railBelow`           | `number` (px)                                 | none              | From the mobile breakpoint (768px) up to just below this width, the sidebar shows as the icon rail whatever the saved state is, and opening it there is not saved. See [Narrow screens](#narrow-screens). Passed to `SidebarProvider` as `collapseBelow`.     |
+| `sidebarCollapse` | `"icon" \| "offcanvas" \| "none"` | `"icon"` | How the sidebar collapses on a desktop: to the icon rail, off the screen, or never. A right sidebar never uses the icon rail. See [Sidebar options](#sidebar-options). |
+| `sidebarVariant` | `"sidebar" \| "floating" \| "inset"` | `"sidebar"` | The tree layout's sidebar style. Ignored by the rail layout and with `sidebarCollapse="none"`. See [Sidebar options](#sidebar-options). |
+| `sidebarSide` | `"left" \| "right"` | `"left"` | The side of the screen the sidebar is on. See [Sidebar options](#sidebar-options). |
 | `navLayout`           | `"tree" \| "rail"`                            | `"tree"`          | `"tree"`: one sidebar with the whole tree. `"rail"`: a full-width header, a rail of the top-level items and a page list for the current one. See [Rail layout](#rail-layout).                                                                                  |
 | `pageListFrom`        | `"md" \| "lg" \| "xl" \| "2xl"`               | `"md"`            | With `navLayout="rail"`: the breakpoint from which the page list is a column next to the rail. Below it, from 768px up, a header button opens it in a sheet. See [Rail layout](#rail-layout).                                                               |
 | `chrome`              | `"default" \| "filled"`                       | `"default"`       | With `navLayout="rail"`: `"filled"` paints the header and the rail in the theme's chrome colours. See [Filled chrome](#filled-chrome).                                                                                                                      |
@@ -158,7 +161,7 @@ The primitives' own English defaults never reach the page: the ⌘K dialog's des
 
 The sidebar filter reuses `commandEmpty` when nothing matches.
 
-Keyboard: ⌘K and Ctrl+K open the menu from anywhere, text fields included; the search button does too. ⌘B / Ctrl+B toggles the sidebar, except while typing in a text field. A folder toggle is a button: Enter or Space opens and closes it, and Tab moves into its items. In the filter box, Escape clears the filter.
+Keyboard: ⌘K and Ctrl+K open the menu from anywhere, text fields included; the search button does too. ⌘B / Ctrl+B toggles the sidebar, except while typing in a text field or with `sidebarCollapse="none"` (a sidebar with `collapsible="none"` never toggles). A folder toggle is a button: Enter or Space opens and closes it, and Tab moves into its items. In the filter box, Escape clears the filter.
 
 ## Folders
 
@@ -214,6 +217,33 @@ With many top-level modules the full sidebar takes too much of a laptop or table
 - **Opening it on a narrow screen is not saved.** The toggle, ⌘B / Ctrl+B and a folder in the rail expand the sidebar, but the cookie and `onOpenChange` keep the wide-screen choice. Choosing a link collapses it again. When the screen grows past `railBelow`, the saved state comes back; what was opened on the narrow screen is dropped.
 - **First paint.** The server does not know the screen's width, so it renders the saved state (usually expanded). On a narrow screen the page shows that until hydration, then the rail. The sidebar's transitions are off for that change (the wrapper carries `data-sidebar-settling="true"` for two frames), so the sidebar snaps to the rail instead of animating; the moment before hydration cannot be avoided.
 - `SidebarProvider` takes the same setting as `collapseBelow`, for every sidebar inside it, and `useSidebar(name)` returns `isNarrow`. `open` and `state` from `useSidebar` are the ones shown, narrow screens included.
+
+## Sidebar options
+
+Three props change how the sidebar behaves. Each defaults to today's behaviour. An app usually takes them from its
+theme config (`sidebarCollapse`, `sidebarVariant` and `sidebarSide`, which the theme configurator edits).
+
+```tsx
+<AppShell sidebarCollapse="offcanvas" sidebarVariant="inset" sidebarSide="right" …>
+```
+
+- **`sidebarCollapse="offcanvas"`** slides the whole sidebar off the screen; it does not become icons. The header's
+  toggle brings it back; the rail layout shows that toggle on a desktop too, and hides its page list while the rail is
+  away. On a narrow screen (`railBelow`) it starts hidden, opening it pushes the page and is not saved, and choosing a
+  link hides it again.
+- **`sidebarCollapse="none"`** keeps the sidebar open as a column that stays in view while the page scrolls. A desktop
+  has no toggle, edge strip or rail toggle, ⌘B / Ctrl+B leaves it alone, and `railBelow` is ignored. A phone still gets
+  the sheet. The server renders the column hidden below 768px, so a phone's first paint shows no sidebar until the
+  sheet takes over. The column is a single element (`data-slot="sidebar"`) with no `sidebar-container` or
+  `sidebar-inner` inside, so a style that targets those slots does not reach it; the filled chrome still colours it.
+- **`sidebarVariant`** (tree layout only): `"floating"` draws the sidebar as a rounded, outlined panel; `"inset"` sets
+  the page in a rounded panel next to the sidebar, on the sidebar's colour. The rail layout sits under a full-width
+  header, so it has no style of its own; a column has none either.
+- **`sidebarSide="right"`** puts the sidebar (and in the rail layout, the page list next to it) on the right. The
+  sheets open from the right and a row's actions menu opens to the left; the header keeps its toggle at the start.
+- **A right sidebar never uses the icon rail.** Its right edge stays put while it shrinks and its rows start at the
+  left, so its icons could not stay still. `sidebarCollapse="icon"` renders as `"offcanvas"` there, and a right sidebar
+  shows no tooltips.
 
 ## Rail layout
 

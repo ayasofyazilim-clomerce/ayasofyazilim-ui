@@ -27,6 +27,10 @@ import {
   type BaseColorName,
   type CardShadow,
   RADII,
+  SIDEBAR_COLLAPSES,
+  SIDEBAR_VARIANTS,
+  type SidebarCollapse,
+  type SidebarVariant,
   THEME_FONTS,
   parseThemeConfig,
   randomThemeConfig,
@@ -70,6 +74,17 @@ export interface ThemeConfiguratorLabels {
   cardBorder: string;
   cardBorderOn: string;
   cardBorderOff: string;
+  sidebarCollapse: string;
+  sidebarCollapseIcon: string;
+  sidebarCollapseOffcanvas: string;
+  sidebarCollapseNone: string;
+  sidebarVariant: string;
+  sidebarVariantSidebar: string;
+  sidebarVariantFloating: string;
+  sidebarVariantInset: string;
+  sidebarSide: string;
+  sidebarSideLeft: string;
+  sidebarSideRight: string;
   menuColor: string;
   menuColorDefault: string;
   menuColorInverted: string;
@@ -124,6 +139,17 @@ export const DEFAULT_THEME_CONFIGURATOR_LABELS: ThemeConfiguratorLabels = {
   cardBorder: "Card border",
   cardBorderOn: "On",
   cardBorderOff: "Off",
+  sidebarCollapse: "Sidebar collapse",
+  sidebarCollapseIcon: "Icons",
+  sidebarCollapseOffcanvas: "Off screen",
+  sidebarCollapseNone: "None",
+  sidebarVariant: "Sidebar style",
+  sidebarVariantSidebar: "Sidebar",
+  sidebarVariantFloating: "Floating",
+  sidebarVariantInset: "Inset",
+  sidebarSide: "Sidebar side",
+  sidebarSideLeft: "Left",
+  sidebarSideRight: "Right",
   menuColor: "Menu colour",
   menuColorDefault: "Default",
   menuColorInverted: "Inverted",
@@ -167,7 +193,12 @@ export interface ThemeConfiguratorProps {
   className?: string;
 }
 
-type Option = { value: string; label: string; swatch?: React.ReactNode };
+type Option = {
+  value: string;
+  label: string;
+  swatch?: React.ReactNode;
+  disabled?: boolean;
+};
 
 /** The stylesheet's own `--chrome-highlight` (`oklch(0.922 0 0)`), where a custom highlight starts. */
 const DEFAULT_CHROME_HIGHLIGHT = "#e5e5e5";
@@ -234,7 +265,11 @@ function SelectField({
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
+            <SelectItem
+              key={option.value}
+              value={option.value}
+              disabled={option.disabled}
+            >
               {option.swatch}
               {option.label}
             </SelectItem>
@@ -373,6 +408,7 @@ function ToggleField({
           <ToggleGroupItem
             key={option.value}
             value={option.value}
+            disabled={option.disabled}
             className="flex-1"
           >
             {option.label}
@@ -384,8 +420,8 @@ function ToggleField({
 }
 
 /**
- * The theme options a tenant admin picks: base colour, theme, chart colour, radius, the three menu options, the app
- * shell's header and rail and, when the app passes `fonts`, the body font, plus Shuffle, Reset and Copy CSS. Controlled: it calls `onChange` with the
+ * The theme options a tenant admin picks: base colour, theme, chart colour, radius, the card style, the three menu
+ * options, the app shell's header and rail and sidebar and, when the app passes `fonts`, the body font, plus Shuffle, Reset and Copy CSS. Controlled: it calls `onChange` with the
  * next config and stores or applies nothing; the app renders it (`themeConfigToCss(value)` in a `<style>` tag, or
  * `applyThemeCss`) and keeps the config it wants to ship.
  */
@@ -492,12 +528,17 @@ export function ThemeConfigurator({
     onChange(parseThemeConfig(next));
   };
   const shuffle = () => {
-    // The font, the header and rail and the card style stay: the app chose them.
+    // The font, the header and rail, the card style and the sidebar stay: the app chose them.
     const next: ThemeConfig = {
       ...randomThemeConfig(),
       font: value.font,
       ...(value.cardShadow ? { cardShadow: value.cardShadow } : {}),
       ...(value.cardBorder ? { cardBorder: value.cardBorder } : {}),
+      ...(value.sidebarCollapse
+        ? { sidebarCollapse: value.sidebarCollapse }
+        : {}),
+      ...(value.sidebarVariant ? { sidebarVariant: value.sidebarVariant } : {}),
+      ...(value.sidebarSide ? { sidebarSide: value.sidebarSide } : {}),
       ...(isPrimaryChrome
         ? {
             chromeColor: value.chromeColor,
@@ -527,6 +568,17 @@ export function ThemeConfigurator({
     medium: text.radiusMedium,
     large: text.radiusLarge,
   };
+  const sidebarCollapseLabels: Record<SidebarCollapse, string> = {
+    icon: text.sidebarCollapseIcon,
+    offcanvas: text.sidebarCollapseOffcanvas,
+    none: text.sidebarCollapseNone,
+  };
+  const sidebarVariantLabels: Record<SidebarVariant, string> = {
+    sidebar: text.sidebarVariantSidebar,
+    floating: text.sidebarVariantFloating,
+    inset: text.sidebarVariantInset,
+  };
+  const isRightSidebar = value.sidebarSide === "right";
   const cardShadowLabels: Record<CardShadow, string> = {
     none: text.cardShadowNone,
     small: text.cardShadowSmall,
@@ -694,6 +746,38 @@ export function ThemeConfigurator({
           ) : null}
         </>
       ) : null}
+      {/* A right sidebar never uses the icon rail, so Icons is disabled there (the parser makes it Off screen). */}
+      <SelectField
+        label={text.sidebarCollapse}
+        value={value.sidebarCollapse ?? "icon"}
+        options={SIDEBAR_COLLAPSES.map((name) => ({
+          value: name,
+          label: sidebarCollapseLabels[name],
+          disabled: isRightSidebar && name === "icon",
+        }))}
+        onValueChange={(next) => change("sidebarCollapse", next)}
+        testId={testId("sidebar-collapse")}
+      />
+      <SelectField
+        label={text.sidebarVariant}
+        value={value.sidebarVariant ?? "sidebar"}
+        options={SIDEBAR_VARIANTS.map((name) => ({
+          value: name,
+          label: sidebarVariantLabels[name],
+        }))}
+        onValueChange={(next) => change("sidebarVariant", next)}
+        testId={testId("sidebar-variant")}
+      />
+      <ToggleField
+        label={text.sidebarSide}
+        value={value.sidebarSide ?? "left"}
+        options={[
+          { value: "left", label: text.sidebarSideLeft },
+          { value: "right", label: text.sidebarSideRight },
+        ]}
+        onValueChange={(next) => change("sidebarSide", next)}
+        testId={testId("sidebar-side")}
+      />
       {fonts && fonts.length > 0 ? (
         <FontField
           label={text.font}
