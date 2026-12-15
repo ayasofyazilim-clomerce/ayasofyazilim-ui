@@ -442,6 +442,14 @@ export const MENU_SURFACES: readonly string[] = [
 export const COMBOBOX_SURFACE =
   '[data-slot="popover-content"]:has([data-slot="command-list"])';
 
+/**
+ * The command palette (`CommandDialog`, the AppShell's search): a dialog whose own child is a Command list. A dialog
+ * that holds a list further down, such as a form with an inline Command, keeps the stylesheet's look. The dialog is
+ * `position: fixed`, so the see-through rule leaves its position alone.
+ */
+export const COMMAND_DIALOG_SURFACE =
+  '[data-slot="dialog-content"]:has(> [data-slot="command"] [data-slot="command-list"])';
+
 type Mode = "light" | "dark";
 
 /**
@@ -597,13 +605,16 @@ function menuRules(
   colours: Record<Mode, CssVars>,
 ): string[] {
   const menus = MENU_SURFACES.map((slot) => `[data-slot="${slot}"]`);
-  const surfaces = [...menus, COMBOBOX_SURFACE];
+  // The menus and the combobox sit in Radix's positioned popper wrapper; the palette is a fixed dialog.
+  const popups = [...menus, COMBOBOX_SURFACE];
+  const surfaces = [...popups, COMMAND_DIALOG_SURFACE];
   const rules: string[] = [];
   // The whole palette, so text, labels and highlights inside the menu stay readable (and Bold's `var(--primary)`
-  // resolves to the flipped primary). One rule per mode, its selector listing every menu surface. The combobox gets
-  // rules of its own: a browser that can't parse `:has()` drops the whole rule, and it must not take the menus along.
+  // resolves to the flipped primary). One rule per mode, its selector listing every menu surface. The combobox and the
+  // palette get rules of their own: a browser that can't parse `:has()` drops the whole rule, and it must not take the
+  // menus along.
   if (config.menuColor === "inverted") {
-    for (const group of [menus, [COMBOBOX_SURFACE]]) {
+    for (const group of [menus, [COMBOBOX_SURFACE], [COMMAND_DIALOG_SURFACE]]) {
       for (const { other, selector } of MODES) {
         rules.push(
           rule(
@@ -621,15 +632,18 @@ function menuRules(
   // clip them. No open animation: while the surface fades in, its opacity hides the pseudo-element's blur.
   if (config.menuAppearance === "translucent") {
     for (const surface of surfaces) {
+      // A fixed dialog already anchors the pseudo-element; `relative` would take the palette out of its centred place.
+      const position = popups.includes(surface) ? "position:relative;" : "";
       rules.push(
-        `${surface}{position:relative;background-color:color-mix(in oklch,var(--popover) 80%,transparent);animation:none}`,
+        `${surface}{${position}background-color:color-mix(in oklch,var(--popover) 80%,transparent);animation:none}`,
         `${surface}::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;backdrop-filter:blur(12px);pointer-events:none}`,
       );
     }
-    // The combobox's Command paints its own `bg-popover` over the whole surface, which would hide the see-through one.
-    rules.push(
-      `${COMBOBOX_SURFACE} [data-slot="command"]{background-color:transparent}`,
-    );
+    // The combobox's and the palette's Command paint their own `bg-popover` over the whole surface, which would hide
+    // the see-through one. One rule each, for the same `:has()` reason.
+    for (const surface of [COMBOBOX_SURFACE, COMMAND_DIALOG_SURFACE]) {
+      rules.push(`${surface} [data-slot="command"]{background-color:transparent}`);
+    }
   }
   // After the inverted rules: same specificity, so with both on, Bold's accent wins.
   if (config.menuAccent === "bold") {

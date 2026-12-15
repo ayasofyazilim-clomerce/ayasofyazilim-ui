@@ -11,6 +11,7 @@ import {
   BASE_COLORS,
   CARD_SHADOWS,
   COMBOBOX_SURFACE,
+  COMMAND_DIALOG_SURFACE,
   DEFAULT_THEME_CONFIG,
   MENU_SURFACES,
   type ThemeConfig,
@@ -768,8 +769,13 @@ describe("themeConfigToCss", () => {
           menuAccent: "bold",
         }),
       );
+      // The palette's `:has()` rules are checked in its own block below.
       const withHas = rules(css).filter((rule) =>
-        rule.selectors.some((selector) => selector.includes(":has(")),
+        rule.selectors.some(
+          (selector) =>
+            selector.includes(":has(") &&
+            !selector.includes(COMMAND_DIALOG_SURFACE),
+        ),
       );
 
       expect(withHas.length).toBeGreaterThan(0);
@@ -777,6 +783,94 @@ describe("themeConfigToCss", () => {
         expect(rule.selectors).toEqual(
           rule.selectors.filter((selector) =>
             selector.includes(COMBOBOX_SURFACE),
+          ),
+        );
+      }
+    });
+  });
+
+  describe("the command palette surface", () => {
+    // Every palette rule has the same specificity (`:has()` adds the same to each), so as on the menus, order decides.
+    it.each<Partial<ThemeConfig>>([
+      { menuColor: "inverted" },
+      { menuAccent: "bold" },
+      { menuColor: "inverted", menuAccent: "bold" },
+    ])(
+      "gets what the select gets, in light and dark, for every base colour and theme: %o",
+      (options) => {
+        for (const config of allBaseAndThemeConfigs(options)) {
+          const css = themeConfigToCss(config);
+          for (const mode of ["light", "dark"] as const) {
+            const select = Object.fromEntries(
+              surfaceVars(css, mode, "select-content"),
+            );
+
+            expect(Object.keys(select).length).toBeGreaterThan(0);
+            expect({
+              ...config,
+              mode,
+              vars: Object.fromEntries(
+                selectorVars(css, mode, COMMAND_DIALOG_SURFACE),
+              ),
+            }).toEqual({ ...config, mode, vars: select });
+          }
+        }
+      },
+    );
+
+    it("takes the other mode's palette when inverted", () => {
+      const css = themeConfigToCss(withConfig({ menuColor: "inverted" }));
+
+      expect(
+        selectorVars(css, "light", COMMAND_DIALOG_SURFACE).get("--popover"),
+      ).toBe(palette("neutral").dark.popover);
+      expect(
+        selectorVars(css, "dark", COMMAND_DIALOG_SURFACE).get("--popover"),
+      ).toBe(palette("neutral").light.popover);
+    });
+
+    it("is see-through when translucent, keeps its fixed position and clears its Command's own background", () => {
+      const css = themeConfigToCss(
+        withConfig({ menuAppearance: "translucent" }),
+      );
+      const select = surface("select-content");
+      const { position, ...seeThrough } = Object.fromEntries(block(css, select));
+
+      expect(position).toBe("relative");
+      // `relative` would take the fixed, centred dialog out of its place.
+      expect(Object.fromEntries(block(css, COMMAND_DIALOG_SURFACE))).toEqual(
+        seeThrough,
+      );
+      expect(block(css, `${COMMAND_DIALOG_SURFACE}::before`)).toEqual(
+        block(css, `${select}::before`),
+      );
+      expect(
+        Object.fromEntries(
+          block(css, `${COMMAND_DIALOG_SURFACE} [data-slot="command"]`),
+        ),
+      ).toEqual({ "background-color": "transparent" });
+    });
+
+    it("has rules of its own, apart from the menus' and the combobox's", () => {
+      // A browser that can't parse one of the `:has()` selectors drops its whole rule; it must take nothing else along.
+      const css = themeConfigToCss(
+        withConfig({
+          menuColor: "inverted",
+          menuAppearance: "translucent",
+          menuAccent: "bold",
+        }),
+      );
+      const withPalette = rules(css).filter((rule) =>
+        rule.selectors.some((selector) =>
+          selector.includes(COMMAND_DIALOG_SURFACE),
+        ),
+      );
+
+      expect(withPalette.length).toBeGreaterThan(0);
+      for (const rule of withPalette) {
+        expect(rule.selectors).toEqual(
+          rule.selectors.filter((selector) =>
+            selector.includes(COMMAND_DIALOG_SURFACE),
           ),
         );
       }
@@ -802,6 +896,8 @@ describe("themeConfigToCss", () => {
 :root.dark [data-slot="dropdown-menu-content"],:root.dark [data-slot="dropdown-menu-sub-content"],:root.dark [data-slot="context-menu-content"],:root.dark [data-slot="context-menu-sub-content"],:root.dark [data-slot="menubar-content"],:root.dark [data-slot="menubar-sub-content"],:root.dark [data-slot="select-content"]{--background:oklch(1 0 0);--foreground:oklch(0.141 0.005 285.823);--card:oklch(1 0 0);--card-foreground:oklch(0.141 0.005 285.823);--popover:oklch(1 0 0);--popover-foreground:oklch(0.141 0.005 285.823);--primary:oklch(0.488 0.243 264.376);--primary-foreground:oklch(0.97 0.014 254.604);--secondary:oklch(0.967 0.001 286.375);--secondary-foreground:oklch(0.21 0.006 285.885);--muted:oklch(0.967 0.001 286.375);--muted-foreground:oklch(0.552 0.016 285.938);--accent:oklch(0.967 0.001 286.375);--accent-foreground:oklch(0.21 0.006 285.885);--destructive:oklch(0.577 0.245 27.325);--border:oklch(0.92 0.004 286.32);--input:oklch(0.92 0.004 286.32);--ring:oklch(0.705 0.015 286.067)}
 :root:root [data-slot="popover-content"]:has([data-slot="command-list"]){--background:oklch(0.141 0.005 285.823);--foreground:oklch(0.985 0 0);--card:oklch(0.21 0.006 285.885);--card-foreground:oklch(0.985 0 0);--popover:oklch(0.21 0.006 285.885);--popover-foreground:oklch(0.985 0 0);--primary:oklch(0.424 0.199 265.638);--primary-foreground:oklch(0.97 0.014 254.604);--secondary:oklch(0.274 0.006 286.033);--secondary-foreground:oklch(0.985 0 0);--muted:oklch(0.274 0.006 286.033);--muted-foreground:oklch(0.705 0.015 286.067);--accent:oklch(0.274 0.006 286.033);--accent-foreground:oklch(0.985 0 0);--destructive:oklch(0.704 0.191 22.216);--border:oklch(1 0 0 / 10%);--input:oklch(1 0 0 / 15%);--ring:oklch(0.552 0.016 285.938)}
 :root.dark [data-slot="popover-content"]:has([data-slot="command-list"]){--background:oklch(1 0 0);--foreground:oklch(0.141 0.005 285.823);--card:oklch(1 0 0);--card-foreground:oklch(0.141 0.005 285.823);--popover:oklch(1 0 0);--popover-foreground:oklch(0.141 0.005 285.823);--primary:oklch(0.488 0.243 264.376);--primary-foreground:oklch(0.97 0.014 254.604);--secondary:oklch(0.967 0.001 286.375);--secondary-foreground:oklch(0.21 0.006 285.885);--muted:oklch(0.967 0.001 286.375);--muted-foreground:oklch(0.552 0.016 285.938);--accent:oklch(0.967 0.001 286.375);--accent-foreground:oklch(0.21 0.006 285.885);--destructive:oklch(0.577 0.245 27.325);--border:oklch(0.92 0.004 286.32);--input:oklch(0.92 0.004 286.32);--ring:oklch(0.705 0.015 286.067)}
+:root:root [data-slot="dialog-content"]:has(> [data-slot="command"] [data-slot="command-list"]){--background:oklch(0.141 0.005 285.823);--foreground:oklch(0.985 0 0);--card:oklch(0.21 0.006 285.885);--card-foreground:oklch(0.985 0 0);--popover:oklch(0.21 0.006 285.885);--popover-foreground:oklch(0.985 0 0);--primary:oklch(0.424 0.199 265.638);--primary-foreground:oklch(0.97 0.014 254.604);--secondary:oklch(0.274 0.006 286.033);--secondary-foreground:oklch(0.985 0 0);--muted:oklch(0.274 0.006 286.033);--muted-foreground:oklch(0.705 0.015 286.067);--accent:oklch(0.274 0.006 286.033);--accent-foreground:oklch(0.985 0 0);--destructive:oklch(0.704 0.191 22.216);--border:oklch(1 0 0 / 10%);--input:oklch(1 0 0 / 15%);--ring:oklch(0.552 0.016 285.938)}
+:root.dark [data-slot="dialog-content"]:has(> [data-slot="command"] [data-slot="command-list"]){--background:oklch(1 0 0);--foreground:oklch(0.141 0.005 285.823);--card:oklch(1 0 0);--card-foreground:oklch(0.141 0.005 285.823);--popover:oklch(1 0 0);--popover-foreground:oklch(0.141 0.005 285.823);--primary:oklch(0.488 0.243 264.376);--primary-foreground:oklch(0.97 0.014 254.604);--secondary:oklch(0.967 0.001 286.375);--secondary-foreground:oklch(0.21 0.006 285.885);--muted:oklch(0.967 0.001 286.375);--muted-foreground:oklch(0.552 0.016 285.938);--accent:oklch(0.967 0.001 286.375);--accent-foreground:oklch(0.21 0.006 285.885);--destructive:oklch(0.577 0.245 27.325);--border:oklch(0.92 0.004 286.32);--input:oklch(0.92 0.004 286.32);--ring:oklch(0.705 0.015 286.067)}
 [data-slot="dropdown-menu-content"]{position:relative;background-color:color-mix(in oklch,var(--popover) 80%,transparent);animation:none}
 [data-slot="dropdown-menu-content"]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;backdrop-filter:blur(12px);pointer-events:none}
 [data-slot="dropdown-menu-sub-content"]{position:relative;background-color:color-mix(in oklch,var(--popover) 80%,transparent);animation:none}
@@ -818,7 +914,10 @@ describe("themeConfigToCss", () => {
 [data-slot="select-content"]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;backdrop-filter:blur(12px);pointer-events:none}
 [data-slot="popover-content"]:has([data-slot="command-list"]){position:relative;background-color:color-mix(in oklch,var(--popover) 80%,transparent);animation:none}
 [data-slot="popover-content"]:has([data-slot="command-list"])::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;backdrop-filter:blur(12px);pointer-events:none}
+[data-slot="dialog-content"]:has(> [data-slot="command"] [data-slot="command-list"]){background-color:color-mix(in oklch,var(--popover) 80%,transparent);animation:none}
+[data-slot="dialog-content"]:has(> [data-slot="command"] [data-slot="command-list"])::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;backdrop-filter:blur(12px);pointer-events:none}
 [data-slot="popover-content"]:has([data-slot="command-list"]) [data-slot="command"]{background-color:transparent}
+[data-slot="dialog-content"]:has(> [data-slot="command"] [data-slot="command-list"]) [data-slot="command"]{background-color:transparent}
 :root:root [data-slot="dropdown-menu-content"],:root.dark [data-slot="dropdown-menu-content"]{--accent:var(--primary);--accent-foreground:var(--primary-foreground)}
 :root:root [data-slot="dropdown-menu-sub-content"],:root.dark [data-slot="dropdown-menu-sub-content"]{--accent:var(--primary);--accent-foreground:var(--primary-foreground)}
 :root:root [data-slot="context-menu-content"],:root.dark [data-slot="context-menu-content"]{--accent:var(--primary);--accent-foreground:var(--primary-foreground)}
@@ -826,7 +925,8 @@ describe("themeConfigToCss", () => {
 :root:root [data-slot="menubar-content"],:root.dark [data-slot="menubar-content"]{--accent:var(--primary);--accent-foreground:var(--primary-foreground)}
 :root:root [data-slot="menubar-sub-content"],:root.dark [data-slot="menubar-sub-content"]{--accent:var(--primary);--accent-foreground:var(--primary-foreground)}
 :root:root [data-slot="select-content"],:root.dark [data-slot="select-content"]{--accent:var(--primary);--accent-foreground:var(--primary-foreground)}
-:root:root [data-slot="popover-content"]:has([data-slot="command-list"]),:root.dark [data-slot="popover-content"]:has([data-slot="command-list"]){--accent:var(--primary);--accent-foreground:var(--primary-foreground)}"
+:root:root [data-slot="popover-content"]:has([data-slot="command-list"]),:root.dark [data-slot="popover-content"]:has([data-slot="command-list"]){--accent:var(--primary);--accent-foreground:var(--primary-foreground)}
+:root:root [data-slot="dialog-content"]:has(> [data-slot="command"] [data-slot="command-list"]),:root.dark [data-slot="dialog-content"]:has(> [data-slot="command"] [data-slot="command-list"]){--accent:var(--primary);--accent-foreground:var(--primary-foreground)}"
 `);
   });
 
