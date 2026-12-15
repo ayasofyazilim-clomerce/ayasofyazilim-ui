@@ -277,6 +277,8 @@ function oneOf<T extends string>(
  * is "default", an accent, or "custom" with a custom theme; anything else becomes "default".
  * `chromeColor` is kept only as "primary" (anything else is the default and is left out); `chromeHighlight` only with
  * it, and only as a valid hex (normalised like `customColor`).
+ * `cardShadow` is kept only as "none", "medium" or "large", and `cardBorder` only as "off": "small" and "on" are the
+ * stylesheet's own and are left out.
  */
 export function parseThemeConfig(value: unknown): ThemeConfig {
   let source: unknown = value;
