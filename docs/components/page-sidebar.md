@@ -8,6 +8,7 @@ What it takes care of:
 - **One scroller.** Only the content area scrolls. The inset clips (`min-w-0 overflow-clip`) and stays the positioning frame, so a floating trigger stays put while the content scrolls, and an absolute child (a form control's hidden native input) can't make the inset scroll as well.
 - **The active item.** A link item is active when its `href` is the best match for the path, by whole segments (`matchActiveHref`), so the parent item stays active on a sub-page. `isActive` overrides that.
 - **Phones.** Below the mobile breakpoint the sidebar is a sheet that closes when an item is chosen. With `collapsible="none"` it stays a plain panel instead.
+- **A collapse button.** With `collapsible="icon"` the sidebar has a button at the bottom, from the `md` breakpoint up (`toggle={false}` leaves it out). It stays in the icon rail, so a collapsed sidebar opens again from where it is. The rail's invisible edge strip still works for a pointer. An item without an `icon` shows nothing in the icon rail: give every item one. With `collapsible="offcanvas"` the sidebar slides away with its button, so put a `SidebarTrigger` with the sidebar's `name` in the page instead.
 - **Collapsed stays collapsed.** A page that keeps its section in state re-renders PageSidebar on every choice; a sidebar the user collapsed stays collapsed.
 
 ## Props
@@ -20,8 +21,9 @@ What it takes care of:
 | `header`, `footer` | `ReactNode` | | Above and below the menu. |
 | `side` | `"left" \| "right"` | `"left"` | |
 | `collapsible` | `"icon" \| "offcanvas" \| "none"` | `"icon"` | `icon` keeps an icon rail; `offcanvas` slides the sidebar away. |
+| `toggle` | `boolean` | `true` | The collapse button at the bottom of the sidebar (from `md` up). Only with `collapsible="icon"`. |
 | `defaultOpen` | `boolean` | `true` | |
-| `labels` | `PageSidebarLabels` | English | `mobileTitle` ("Sections") and `mobileDescription` ("Page sections") name the phone sheet for screen readers; `toggleSidebar` ("Toggle sections") names the rail. |
+| `labels` | `PageSidebarLabels` | English | `mobileTitle` ("Sections") and `mobileDescription` ("Page sections") name the phone sheet for screen readers; `toggleSidebar` ("Toggle sections") names the collapse button and the rail. |
 | `classNames` | `{ root?, sidebar?, inset?, content? }` | | Classes for the provider, the sidebar, the inset and the scrolling content area. |
 | `style` | `CSSProperties` | | On the provider, e.g. `{ "--sidebar-width": "22rem" }`. |
 | `children` | `ReactNode` | required | The page. |

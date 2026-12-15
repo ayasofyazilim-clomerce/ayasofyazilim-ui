@@ -395,6 +395,119 @@ describe("PageSidebar: items", () => {
   });
 });
 
+describe("PageSidebar: the collapse button", () => {
+  const sidebar = () =>
+    document.querySelector('[data-slot="sidebar"]') as HTMLElement;
+  const footer = () =>
+    document.querySelector('[data-slot="sidebar-footer"]') as HTMLElement;
+  const toggle = () =>
+    within(footer()).getByRole("button", { name: "Toggle sections" });
+
+  it("is in the sidebar's footer from md up, named like the rail", () => {
+    render(
+      <PageSidebar name="order" items={ITEMS}>
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    expect(sidebar()).toContainElement(toggle());
+    expect(toggle()).toHaveClass("hidden", "md:inline-flex");
+    expect(toggle()).toHaveAttribute("data-slot", "sidebar-trigger");
+  });
+
+  it("collapses and expands the sidebar, and says which it is", async () => {
+    render(
+      <PageSidebar name="order" items={ITEMS}>
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    expect(sidebar()).toHaveAttribute("data-state", "expanded");
+    expect(toggle()).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(toggle());
+    expect(sidebar()).toHaveAttribute("data-state", "collapsed");
+    expect(toggle()).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(toggle());
+    expect(sidebar()).toHaveAttribute("data-state", "expanded");
+    expect(toggle()).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("stays in the icon rail, so a collapsed sidebar can be opened again", () => {
+    render(
+      <PageSidebar name="order" items={ITEMS} defaultOpen={false}>
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    expect(sidebar()).toHaveAttribute("data-state", "collapsed");
+    expect(toggle()).toBeInTheDocument();
+    expect(toggle()).toHaveClass("group-data-[collapsible=icon]:self-center");
+  });
+
+  it("keeps the app's footer above it", () => {
+    render(
+      <PageSidebar name="order" items={ITEMS} footer={<p>Order footer</p>}>
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    const note = within(footer()).getByText("Order footer");
+    expect(
+      note.compareDocumentPosition(toggle()) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it("uses the label passed in", () => {
+    render(
+      <PageSidebar
+        name="order"
+        items={ITEMS}
+        labels={{ toggleSidebar: "Bölümleri aç/kapat" }}
+      >
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    expect(
+      within(footer()).getByRole("button", { name: "Bölümleri aç/kapat" })
+    ).toBeInTheDocument();
+  });
+
+  it("is left out with toggle={false}; the rail stays", () => {
+    render(
+      <PageSidebar name="order" items={ITEMS} toggle={false}>
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    expect(document.querySelector('[data-slot="sidebar-footer"]')).toBeNull();
+    expect(document.querySelector('[data-slot="sidebar-trigger"]')).toBeNull();
+    expect(
+      document.querySelector('[data-slot="sidebar-rail"]')
+    ).toBeInTheDocument();
+  });
+
+  it.each(["offcanvas", "none"] as const)(
+    "is left out with collapsible=%s: off canvas it would slide away with the sidebar",
+    (collapsible) => {
+      render(
+        <PageSidebar name="order" items={ITEMS} collapsible={collapsible}>
+          <p>Order body</p>
+        </PageSidebar>
+      );
+      expect(
+        document.querySelector('[data-slot="sidebar-trigger"]')
+      ).toBeNull();
+    }
+  );
+
+  it("shares the sidebar with a SidebarTrigger the page adds", async () => {
+    render(
+      <PageSidebar name="order" items={ITEMS}>
+        <SidebarTrigger name="order" label="Page toggle" />
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Page toggle" }));
+    expect(sidebar()).toHaveAttribute("data-state", "collapsed");
+    expect(toggle()).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
 describe("PageSidebar: labels and the phone sheet", () => {
   it("uses English defaults for the rail", () => {
     render(

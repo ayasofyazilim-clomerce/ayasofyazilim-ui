@@ -16,6 +16,7 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarRail,
+  SidebarTrigger,
   useSidebar,
 } from "@ayasofyazilim-clomerce/ui/components/sidebar";
 import { useGuardedNavigation } from "@ayasofyazilim-clomerce/ui/custom/navigation-guard";
@@ -40,7 +41,7 @@ export type PageSidebarLabels = {
   mobileTitle?: string;
   /** Screen-reader description of that sheet. Default "Page sections". */
   mobileDescription?: string;
-  /** The rail's name. Default "Toggle sections". */
+  /** The name of the collapse button and of the rail beside it. Default "Toggle sections". */
   toggleSidebar?: string;
 };
 
@@ -55,6 +56,14 @@ export type PageSidebarProps = {
   footer?: React.ReactNode;
   side?: "left" | "right";
   collapsible?: "icon" | "offcanvas" | "none";
+  /**
+   * A collapse button at the bottom of the sidebar, from the `md` breakpoint
+   * up. It stays in the icon rail, so a collapsed sidebar can be opened again
+   * without hunting for the rail's edge. Only with `collapsible="icon"`: an
+   * off-canvas sidebar slides away with it, so put a `SidebarTrigger` (with
+   * this `name`) in the page instead. Default `true`.
+   */
+  toggle?: boolean;
   defaultOpen?: boolean;
   labels?: PageSidebarLabels;
   classNames?: {
@@ -163,6 +172,7 @@ export function PageSidebar({
   footer,
   side = "left",
   collapsible = "icon",
+  toggle = true,
   defaultOpen = true,
   labels,
   classNames,
@@ -170,6 +180,7 @@ export function PageSidebar({
   children,
 }: PageSidebarProps) {
   const text = { ...DEFAULT_LABELS, ...labels };
+  const showToggle = toggle && collapsible === "icon";
   // The provider re-registers the sidebar, back in its initial state, when
   // this list changes identity, so a collapsed sidebar would open again on
   // every re-render of the page (a section kept in the page's state).
@@ -205,7 +216,18 @@ export function PageSidebar({
         <SidebarContent className="z-100">
           {content ?? <PageSidebarItems name={name} items={items} />}
         </SidebarContent>
-        {footer ? <SidebarFooter>{footer}</SidebarFooter> : null}
+        {footer || showToggle ? (
+          <SidebarFooter>
+            {footer}
+            {showToggle ? (
+              <SidebarTrigger
+                name={name}
+                label={text.toggleSidebar}
+                className="hidden self-end md:inline-flex group-data-[collapsible=icon]:self-center"
+              />
+            ) : null}
+          </SidebarFooter>
+        ) : null}
         <SidebarRail name={name} label={text.toggleSidebar} />
       </Sidebar>
       {/* The app shell's content area is the page's one `main` landmark, so
