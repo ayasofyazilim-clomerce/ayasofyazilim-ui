@@ -229,6 +229,29 @@ describe("AppShell rail layout: the header", () => {
     expect(container_).not.toHaveClass("h-svh");
   });
 
+  it("leaves the chip out with currentEntryBadge={false}, and keeps the rest of the header", async () => {
+    renderShell({ currentEntryBadge: false, pageListFrom: "xl" });
+    const bar = header();
+    expect(bar.querySelector('[data-slot="app-shell-current-entry"]')).toBeNull();
+    expect(within(bar).getByText("Brand")).toBeInTheDocument();
+    expect(within(bar).getByText("Switcher")).toBeInTheDocument();
+    expect(
+      within(bar).getByRole("navigation", { name: "Breadcrumb" })
+    ).toBeInTheDocument();
+    // The page list sheet still names the entry the pages belong to.
+    await userEvent.click(screen.getByRole("button", { name: "Pages" }));
+    expect(
+      screen.getByRole("dialog", { name: "Pages" })
+    ).toHaveAccessibleDescription("Reports");
+  });
+
+  it("shows the chip by default", () => {
+    renderShell();
+    expect(
+      header().querySelector('[data-slot="app-shell-current-entry"]')
+    ).toHaveTextContent("Reports");
+  });
+
   it("shows no chip and no page list on a page outside the nav", () => {
     mockPathname = "/elsewhere";
     renderShell();
