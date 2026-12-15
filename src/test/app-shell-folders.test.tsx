@@ -597,57 +597,137 @@ describe("AppShell folders: ⌘K", () => {
 });
 
 describe("AppShell: the current page stays in view", () => {
-  const scrolled = () =>
-    (Element.prototype.scrollIntoView as jest.Mock).mock.contexts as Element[];
+  // jsdom has no layout. Here the sidebar's content scrolls: 100px tall over
+  // 500px of rows, wider than its box as while it expands. A row sits in view
+  // unless \`place\` puts it lower; scrolls are read from scrollTop's setter.
+  let place: (element: Element) => number | undefined;
+  let scrollTops: [Element, number][];
+  let scrollLefts: number;
+  let style: HTMLStyleElement;
+  const rect = (top: number) =>
+    ({ top, bottom: top + 32, left: 0, right: 300 }) as DOMRect;
+  const content = () =>
+    document.querySelector('[data-slot="sidebar-content"]') as Element;
   const topLevelRow = (element: Element) =>
     element.closest('[data-sidebar="menu-item"]') as Element;
 
-  it("scrolls an active top-level item into view", () => {
+  beforeEach(() => {
+    place = () => undefined;
+    scrollTops = [];
+    scrollLefts = 0;
+    style = document.createElement("style");
+    style.textContent = '[data-slot="sidebar-content"] { overflow-y: auto; }';
+    document.head.append(style);
+    jest.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(500);
+    jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(100);
+    jest.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(400);
+    jest.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(200);
+    jest
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: Element) {
+        if (this.matches('[data-slot="sidebar-content"]')) {
+          return { ...rect(0), bottom: 100 } as DOMRect;
+        }
+        return rect(place(this) ?? 10);
+      });
+    jest.spyOn(Element.prototype, "scrollTop", "get").mockReturnValue(0);
+    jest
+      .spyOn(Element.prototype, "scrollTop", "set")
+      .mockImplementation(function (this: Element, value: number) {
+        scrollTops.push([this, value]);
+      });
+    jest
+      .spyOn(Element.prototype, "scrollLeft", "set")
+      .mockImplementation(() => {
+        scrollLefts += 1;
+      });
+  });
+
+  afterEach(() => {
+    style.remove();
+    jest.restoreAllMocks();
+  });
+
+  it("scrolls an active top-level item into view, only up or down", () => {
+    mockPathname = "/dashboard";
+    place = (element) =>
+      element.getAttribute("href") === "/dashboard" ? 300 : undefined;
+    renderShell();
+    // Its bottom (332) meets the content's bottom (100).
+    expect(scrollTops).toEqual([[content(), 232]]);
+    expect(scrollLefts).toBe(0);
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("scrolls up to an item above the fold", () => {
+    mockPathname = "/dashboard";
+    place = (element) =>
+      element.getAttribute("href") === "/dashboard" ? -50 : undefined;
+    renderShell();
+    expect(scrollTops).toEqual([[content(), -50]]);
+  });
+
+  it("leaves an item already in view where it is", () => {
     mockPathname = "/dashboard";
     renderShell();
-    expect(scrolled()).toContain(link("Dashboard"));
-    const call = (Element.prototype.scrollIntoView as jest.Mock).mock.calls[
-      scrolled().indexOf(link("Dashboard"))
-    ];
-    expect(call).toEqual([{ block: "nearest" }]);
+    expect(link("Dashboard")).toBeInTheDocument();
+    expect(scrollTops).toEqual([]);
   });
 
   it("scrolls the top-level row of a nested active item in the icon rail", () => {
+    place = (element) => {
+      if (element.getAttribute("href") === "/operations/refunds/open") return 600;
+      if (
+        element.matches('[data-sidebar="menu-item"]') &&
+        element.querySelector('a[href="/operations/refunds/open"]') &&
+        !element.parentElement?.closest('[data-sidebar="menu-item"]')
+      ) {
+        return 300;
+      }
+      return undefined;
+    };
     renderShell({ defaultOpen: false });
     expect(sidebarState()).toBe("collapsed");
-    const row = topLevelRow(folder("Operations"));
-    expect(row).toContainElement(link("Open refunds"));
-    expect(scrolled()).toContain(row);
-    expect(scrolled()).not.toContain(link("Open refunds"));
+    expect(topLevelRow(folder("Operations"))).toContainElement(
+      link("Open refunds")
+    );
+    // The row (300), not the hidden link (600).
+    expect(scrollTops).toEqual([[content(), 232]]);
   });
 
   it("scrolls the nested item itself once the sidebar expands", async () => {
     renderShell({ defaultOpen: false });
-    (Element.prototype.scrollIntoView as jest.Mock).mockClear();
+    scrollTops = [];
+    place = (element) =>
+      element.getAttribute("href") === "/operations/refunds/open" ? 600 : undefined;
     await userEvent.click(
       document.querySelector('[data-slot="sidebar-trigger"]') as HTMLElement
     );
     expect(sidebarState()).toBe("expanded");
-    expect(scrolled()).toContain(link("Open refunds"));
+    expect(scrollTops).toEqual([[content(), 532]]);
+    expect(scrollLefts).toBe(0);
   });
 
   it("scrolls the new page's item after a navigation", () => {
     const { rerender } = renderShell();
-    (Element.prototype.scrollIntoView as jest.Mock).mockClear();
+    scrollTops = [];
+    place = (element) =>
+      element.getAttribute("href") === "/reports/monthly" ? 300 : undefined;
     mockPathname = "/reports/monthly";
     rerender(shell());
-    expect(scrolled()).toContain(link("Monthly"));
+    expect(scrollTops).toEqual([[content(), 232]]);
   });
 
   it("scrolls nothing when no item is active, the breadcrumb's page included", () => {
     mockPathname = "/elsewhere";
+    place = () => 300;
     renderShell({
       breadcrumbs: [{ label: "Home", href: "/" }, { label: "Elsewhere" }],
     });
     expect(
       within(sidebarNav()).queryByRole("link", { current: "page" })
     ).not.toBeInTheDocument();
-    expect(scrolled()).toEqual([]);
+    expect(scrollTops).toEqual([]);
   });
 });
 
