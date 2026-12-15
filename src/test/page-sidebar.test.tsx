@@ -402,10 +402,15 @@ describe("PageSidebar: the collapse button", () => {
     document.querySelector('[data-slot="sidebar-footer"]') as HTMLElement;
   const toggle = () =>
     within(footer()).getByRole("button", { name: "Toggle sections" });
+  // The button is on by default for an item menu in which every item has an icon.
+  const ICON_ITEMS: PageSidebarItem[] = ITEMS.map((item) => ({
+    ...item,
+    icon: item.icon ?? <svg data-testid={`icon-${item.id}`} />,
+  }));
 
   it("is in the sidebar's footer from md up, named like the rail", () => {
     render(
-      <PageSidebar name="order" items={ITEMS}>
+      <PageSidebar name="order" items={ICON_ITEMS}>
         <p>Order body</p>
       </PageSidebar>
     );
@@ -416,7 +421,7 @@ describe("PageSidebar: the collapse button", () => {
 
   it("collapses and expands the sidebar, and says which it is", async () => {
     render(
-      <PageSidebar name="order" items={ITEMS}>
+      <PageSidebar name="order" items={ICON_ITEMS}>
         <p>Order body</p>
       </PageSidebar>
     );
@@ -432,7 +437,7 @@ describe("PageSidebar: the collapse button", () => {
 
   it("stays in the icon rail, so a collapsed sidebar can be opened again", () => {
     render(
-      <PageSidebar name="order" items={ITEMS} defaultOpen={false}>
+      <PageSidebar name="order" items={ICON_ITEMS} defaultOpen={false}>
         <p>Order body</p>
       </PageSidebar>
     );
@@ -443,7 +448,7 @@ describe("PageSidebar: the collapse button", () => {
 
   it("keeps the app's footer above it", () => {
     render(
-      <PageSidebar name="order" items={ITEMS} footer={<p>Order footer</p>}>
+      <PageSidebar name="order" items={ICON_ITEMS} footer={<p>Order footer</p>}>
         <p>Order body</p>
       </PageSidebar>
     );
@@ -457,7 +462,7 @@ describe("PageSidebar: the collapse button", () => {
     render(
       <PageSidebar
         name="order"
-        items={ITEMS}
+        items={ICON_ITEMS}
         labels={{ toggleSidebar: "Bölümleri aç/kapat" }}
       >
         <p>Order body</p>
@@ -468,9 +473,46 @@ describe("PageSidebar: the collapse button", () => {
     ).toBeInTheDocument();
   });
 
+  it("is left out by default for content, for no items, and for an item without an icon", () => {
+    const { rerender } = render(
+      <PageSidebar name="order" content={<p>Settings panel</p>}>
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    expect(document.querySelector('[data-slot="sidebar-trigger"]')).toBeNull();
+    rerender(
+      <PageSidebar name="order">
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    expect(document.querySelector('[data-slot="sidebar-trigger"]')).toBeNull();
+    // ITEMS has an item without an icon: an empty button in the icon rail.
+    rerender(
+      <PageSidebar name="order" items={ITEMS}>
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    expect(document.querySelector('[data-slot="sidebar-trigger"]')).toBeNull();
+  });
+
+  it("is added by toggle, also for content and for items without an icon", () => {
+    const { rerender } = render(
+      <PageSidebar name="order" items={ITEMS} toggle>
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    expect(toggle()).toBeInTheDocument();
+    rerender(
+      <PageSidebar name="order" content={<p>Settings panel</p>} toggle>
+        <p>Order body</p>
+      </PageSidebar>
+    );
+    expect(toggle()).toBeInTheDocument();
+  });
+
   it("is left out with toggle={false}; the rail stays", () => {
     render(
-      <PageSidebar name="order" items={ITEMS} toggle={false}>
+      <PageSidebar name="order" items={ICON_ITEMS} toggle={false}>
         <p>Order body</p>
       </PageSidebar>
     );
@@ -485,7 +527,7 @@ describe("PageSidebar: the collapse button", () => {
     "is left out with collapsible=%s: off canvas it would slide away with the sidebar",
     (collapsible) => {
       render(
-        <PageSidebar name="order" items={ITEMS} collapsible={collapsible}>
+        <PageSidebar name="order" items={ICON_ITEMS} collapsible={collapsible}>
           <p>Order body</p>
         </PageSidebar>
       );
@@ -497,7 +539,7 @@ describe("PageSidebar: the collapse button", () => {
 
   it("shares the sidebar with a SidebarTrigger the page adds", async () => {
     render(
-      <PageSidebar name="order" items={ITEMS}>
+      <PageSidebar name="order" items={ICON_ITEMS}>
         <SidebarTrigger name="order" label="Page toggle" />
         <p>Order body</p>
       </PageSidebar>

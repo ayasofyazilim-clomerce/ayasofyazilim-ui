@@ -20,7 +20,7 @@ import {
   useSidebar,
 } from "@ayasofyazilim-clomerce/ui/components/sidebar";
 import { useGuardedNavigation } from "@ayasofyazilim-clomerce/ui/custom/navigation-guard";
-import { ItemIcon } from "./item-icon";
+import { hasContent, ItemIcon } from "./item-icon";
 import { matchActiveHref } from "./match-active-href";
 
 /** One entry of a page's section menu: a link (`href`) or a button (`onSelect`). Shaped like AppShellNavAction. */
@@ -61,7 +61,9 @@ export type PageSidebarProps = {
    * up. It stays in the icon rail, so a collapsed sidebar can be opened again
    * without hunting for the rail's edge. Only with `collapsible="icon"`: an
    * off-canvas sidebar slides away with it, so put a `SidebarTrigger` (with
-   * this `name`) in the page instead. Default `true`.
+   * this `name`) in the page instead. Left out, it shows when the sidebar is
+   * an item menu and every item has an `icon`: an icon rail of `content`, or
+   * of items without icons, would be empty. `true` or `false` decide it.
    */
   toggle?: boolean;
   defaultOpen?: boolean;
@@ -172,7 +174,7 @@ export function PageSidebar({
   footer,
   side = "left",
   collapsible = "icon",
-  toggle = true,
+  toggle,
   defaultOpen = true,
   labels,
   classNames,
@@ -180,7 +182,12 @@ export function PageSidebar({
   children,
 }: PageSidebarProps) {
   const text = { ...DEFAULT_LABELS, ...labels };
-  const showToggle = toggle && collapsible === "icon";
+  const showToggle =
+    collapsible === "icon" &&
+    (toggle ??
+      (content === undefined &&
+        items.length > 0 &&
+        items.every((item) => hasContent(item.icon))));
   // The provider re-registers the sidebar, back in its initial state, when
   // this list changes identity, so a collapsed sidebar would open again on
   // every re-render of the page (a section kept in the page's state).
