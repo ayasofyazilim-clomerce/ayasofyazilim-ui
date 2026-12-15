@@ -115,7 +115,7 @@ export function TagInput({
     <div className={cn("flex flex-col gap-1", className)}>
       <div
         className={cn(
-          "border-input dark:bg-input/30 focus-within:border-ring focus-within:ring-ring/50 flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border bg-transparent px-2 py-1 focus-within:ring-[3px]",
+          "border-input dark:bg-input/30 focus-within:border-ring focus-within:ring-ring/50 flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border bg-field px-2 py-1 focus-within:ring-[3px]",
           message && "border-destructive",
           disabled && "cursor-not-allowed opacity-50",
           classNames?.container

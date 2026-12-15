@@ -19,7 +19,7 @@ function Placeholder({ label }: { label?: string }) {
       {label ? (
         <span className="text-sm font-medium text-foreground">{label}</span>
       ) : null}
-      <div className="h-9 w-full rounded-md border bg-transparent dark:bg-input/30" />
+      <div className="h-9 w-full rounded-md border bg-field dark:bg-input/30" />
     </div>
   );
 }
