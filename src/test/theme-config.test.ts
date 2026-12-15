@@ -502,3 +502,86 @@ describe("card style", () => {
     }
   });
 });
+
+describe("sidebar options", () => {
+  it("keeps a collapse mode other than icon, a style other than sidebar and a right side, as a fixed point", () => {
+    for (const sidebarCollapse of ["offcanvas", "none"] as const) {
+      for (const sidebarVariant of ["floating", "inset"] as const) {
+        for (const sidebarSide of [undefined, "right"] as const) {
+          const parsed = parseThemeConfig({
+            ...DEFAULT_THEME_CONFIG,
+            sidebarCollapse,
+            sidebarVariant,
+            ...(sidebarSide ? { sidebarSide } : {}),
+          });
+          expect(parsed.sidebarCollapse).toBe(sidebarCollapse);
+          expect(parsed.sidebarVariant).toBe(sidebarVariant);
+          expect(parsed.sidebarSide).toBe(sidebarSide);
+          expect(parseThemeConfig(parsed)).toEqual(parsed);
+        }
+      }
+    }
+  });
+
+  it("leaves out the defaults (icon, sidebar, left) and unknown values", () => {
+    for (const raw of [
+      { sidebarCollapse: "icon", sidebarVariant: "sidebar", sidebarSide: "left" },
+      { sidebarCollapse: "hidden", sidebarVariant: "card", sidebarSide: "top" },
+      { sidebarCollapse: 1, sidebarVariant: null, sidebarSide: true },
+    ]) {
+      const parsed = parseThemeConfig({ ...DEFAULT_THEME_CONFIG, ...raw });
+      expect("sidebarCollapse" in parsed).toBe(false);
+      expect("sidebarVariant" in parsed).toBe(false);
+      expect("sidebarSide" in parsed).toBe(false);
+    }
+  });
+
+  it("never collapses a right sidebar to the icon rail", () => {
+    for (const sidebarCollapse of [undefined, "icon", "unknown"]) {
+      const parsed = parseThemeConfig({
+        ...DEFAULT_THEME_CONFIG,
+        sidebarSide: "right",
+        ...(sidebarCollapse ? { sidebarCollapse } : {}),
+      });
+      expect(parsed.sidebarSide).toBe("right");
+      expect(parsed.sidebarCollapse).toBe("offcanvas");
+      expect(parseThemeConfig(parsed)).toEqual(parsed);
+    }
+    expect(
+      parseThemeConfig({ ...DEFAULT_THEME_CONFIG, sidebarSide: "right", sidebarCollapse: "none" })
+        .sidebarCollapse,
+    ).toBe("none");
+    // A left sidebar keeps the icon rail (left out), whatever a right one would need.
+    expect("sidebarCollapse" in parseThemeConfig({ ...DEFAULT_THEME_CONFIG, sidebarSide: "left" })).toBe(false);
+  });
+
+  it("keeps the style with no collapse (AppShell ignores it there)", () => {
+    const parsed = parseThemeConfig({
+      ...DEFAULT_THEME_CONFIG,
+      sidebarCollapse: "none",
+      sidebarVariant: "inset",
+    });
+    expect(parsed.sidebarVariant).toBe("inset");
+  });
+
+  it("is not in the default config, and a shuffle never draws it", () => {
+    for (const key of ["sidebarCollapse", "sidebarVariant", "sidebarSide"]) {
+      expect(key in DEFAULT_THEME_CONFIG).toBe(false);
+      for (const draw of [0, 0.5, 0.999]) {
+        expect(key in randomThemeConfig(() => draw)).toBe(false);
+      }
+    }
+  });
+
+  it("writes no CSS: AppShell takes them as props", () => {
+    const css = themeConfigToCss(
+      parseThemeConfig({
+        ...DEFAULT_THEME_CONFIG,
+        sidebarCollapse: "none",
+        sidebarVariant: "inset",
+        sidebarSide: "right",
+      }),
+    );
+    expect(css).toBe(themeConfigToCss(DEFAULT_THEME_CONFIG));
+  });
+});

@@ -55,6 +55,12 @@ export type ChromeColor = "default" | "primary";
 export type CardShadow = "none" | "small" | "medium" | "large";
 /** A card's border; "on" is the stylesheet's own 1px line. */
 export type CardBorder = "on" | "off";
+/** How AppShell's sidebar collapses: to the icon rail (the default), off the screen, or not at all. */
+export type SidebarCollapse = "icon" | "offcanvas" | "none";
+/** The tree layout's sidebar style (the sidebar's `variant`); the rail layout ignores it. */
+export type SidebarVariant = "sidebar" | "floating" | "inset";
+/** The side of the screen AppShell's sidebar is on. */
+export type SidebarSide = "left" | "right";
 
 export type ThemeFontCategory = "sans" | "mono" | "serif";
 export type ThemeFontName =
@@ -113,6 +119,15 @@ export interface ThemeConfig {
   cardShadow?: CardShadow;
   /** The `Card` border; present only as "off". */
   cardBorder?: CardBorder;
+  /**
+   * How AppShell's sidebar collapses (its `sidebarCollapse`); present only when it is not "icon". Never "icon" with a
+   * right sidebar, whose icons could not stay put while it shrinks.
+   */
+  sidebarCollapse?: SidebarCollapse;
+  /** The tree layout's sidebar style (AppShell's `sidebarVariant`); present only when it is not "sidebar". */
+  sidebarVariant?: SidebarVariant;
+  /** AppShell's `sidebarSide`; present only as "right". */
+  sidebarSide?: SidebarSide;
   font: FontName;
 }
 
@@ -187,6 +202,10 @@ export const CARD_SHADOWS: readonly { name: CardShadow; value: string | null }[]
 ];
 
 export const CARD_BORDERS: readonly CardBorder[] = ["on", "off"];
+
+export const SIDEBAR_COLLAPSES: readonly SidebarCollapse[] = ["icon", "offcanvas", "none"];
+export const SIDEBAR_VARIANTS: readonly SidebarVariant[] = ["sidebar", "floating", "inset"];
+export const SIDEBAR_SIDES: readonly SidebarSide[] = ["left", "right"];
 
 /** shadcn's fonts in its order. The library ships no font files: the app loads each one it offers (see `themeFontVariable`). */
 export const THEME_FONTS: readonly {
@@ -279,6 +298,9 @@ function oneOf<T extends string>(
  * it, and only as a valid hex (normalised like `customColor`).
  * `cardShadow` is kept only as "none", "medium" or "large", and `cardBorder` only as "off": "small" and "on" are the
  * stylesheet's own and are left out.
+ * `sidebarCollapse` is kept only as "offcanvas" or "none", `sidebarVariant` only as "floating" or "inset", and
+ * `sidebarSide` only as "right". A right sidebar never uses the icon rail: without a collapse mode (or with "icon") it
+ * becomes "offcanvas".
  */
 export function parseThemeConfig(value: unknown): ThemeConfig {
   let source: unknown = value;
@@ -316,6 +338,11 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
     "small",
   );
   const chromeHighlight = normalizeHexColor(raw.chromeHighlight);
+  const sidebarSide: SidebarSide = raw.sidebarSide === "right" ? "right" : "left";
+  const collapse = oneOf<SidebarCollapse>(SIDEBAR_COLLAPSES, raw.sidebarCollapse, "icon");
+  // A right sidebar's icons cannot stay put while it shrinks, so it never collapses to the icon rail.
+  const sidebarCollapse = sidebarSide === "right" && collapse === "icon" ? "offcanvas" : collapse;
+  const sidebarVariant = oneOf<SidebarVariant>(SIDEBAR_VARIANTS, raw.sidebarVariant, "sidebar");
 
   // "default" is no colour name, so an unknown chart colour (and "default" itself) takes the fallback.
   const chartFallback: ChartColorName =
@@ -355,6 +382,9 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
       : {}),
     ...(cardShadow !== "small" ? { cardShadow } : {}),
     ...(raw.cardBorder === "off" ? { cardBorder: "off" as const } : {}),
+    ...(sidebarCollapse !== "icon" ? { sidebarCollapse } : {}),
+    ...(sidebarVariant !== "sidebar" ? { sidebarVariant } : {}),
+    ...(sidebarSide === "right" ? { sidebarSide } : {}),
     font: oneOf(FONT_NAMES, raw.font, defaults.font),
     ...(isCustom && customColor
       ? {

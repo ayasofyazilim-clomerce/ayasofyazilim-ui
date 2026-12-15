@@ -1,7 +1,7 @@
 # ThemeConfigurator
 
 `ThemeConfigurator` from `@ayasofyazilim-clomerce/ui/custom/theme-configurator` is the panel a tenant admin uses to
-pick the app's look: base colour (one of seven grays, or a custom colour), theme (the accent, or a custom colour), chart colour, radius, card shadow and border, three menu options, the app shell's header and rail and a body font, plus Shuffle, Reset
+pick the app's look: base colour (one of seven grays, or a custom colour), theme (the accent, or a custom colour), chart colour, radius, card shadow and border, three menu options, the app shell's header and rail, the sidebar's collapse mode, style and side, and a body font, plus Shuffle, Reset
 and Copy CSS. The helpers it works with live in `@ayasofyazilim-clomerce/ui/lib/theme`.
 
 ## When to use
@@ -91,7 +91,7 @@ Translated texts go in through `labels` and `colorLabels`:
 | `labels`       | `Partial<ThemeConfiguratorLabels>`        | `DEFAULT_THEME_CONFIGURATOR_LABELS` | Each key on its own; the defaults are below.                                                                                                                                                |
 | `colorLabels`  | `Partial<Record<ThemeColorName, string>>` | the palette titles                  | Colour names in the base colour, theme and chart colour selects ("Zinc", "Blue" …).                                                                                                         |
 | `fonts`        | `readonly ThemeFontName[]`                | none                                | The fonts the app loaded (see Fonts). The Font select shows only when this is given and not empty.                                                                                          |
-| `testIdPrefix` | `string`                                  | `"theme-configurator"`              | Every control gets `data-testid="<prefix>-<part>"`: `base-color`, `custom-base-color-area`, `custom-base-color-hue` and `custom-base-color-hex` (while Base colour is Custom), `theme`, `custom-color-area`, `custom-color-hue`, `custom-color-hex` and `exact-color` (while Theme is Custom), `chart-color`, `radius`, `card-shadow`, `card-border`, `menu-color`, `menu-appearance`, `menu-accent`, `chrome-color`, `chrome-highlight` (while Header and rail is Primary), `chrome-highlight-color-area`, `chrome-highlight-color-hue` and `chrome-highlight-color-hex` (while Highlight is Custom), `font`, `shuffle`, `reset`, `copy-css`. |
+| `testIdPrefix` | `string`                                  | `"theme-configurator"`              | Every control gets `data-testid="<prefix>-<part>"`: `base-color`, `custom-base-color-area`, `custom-base-color-hue` and `custom-base-color-hex` (while Base colour is Custom), `theme`, `custom-color-area`, `custom-color-hue`, `custom-color-hex` and `exact-color` (while Theme is Custom), `chart-color`, `radius`, `card-shadow`, `card-border`, `menu-color`, `menu-appearance`, `menu-accent`, `chrome-color`, `chrome-highlight` (while Header and rail is Primary), `chrome-highlight-color-area`, `chrome-highlight-color-hue` and `chrome-highlight-color-hex` (while Highlight is Custom), `sidebar-collapse`, `sidebar-variant`, `sidebar-side`, `font`, `shuffle`, `reset`, `copy-css`. |
 | `className`    | `string`                                  |                                     | Applied to the panel.                                                                                                                                                                       |
 
 ### Labels
@@ -122,9 +122,13 @@ Translated texts go in through `labels` and `colorLabels`:
 | `chromeHighlight`   | `Highlight`       | `cardBorder`      | `Card border` |
 | `cardShadow`        | `Card shadow`     | `cardBorderOn`    | `On`          |
 | `cardShadowNone`    | `None`            | `cardBorderOff`   | `Off`         |
-| `cardShadowSmall`   | `Small`           |                   |               |
-| `cardShadowMedium`  | `Medium`          |                   |               |
-| `cardShadowLarge`   | `Large`           |                   |               |
+| `cardShadowSmall`   | `Small`           | `sidebarVariant`  | `Sidebar style` |
+| `cardShadowMedium`  | `Medium`          | `sidebarVariantSidebar` | `Sidebar` |
+| `cardShadowLarge`   | `Large`           | `sidebarVariantFloating` | `Floating` |
+| `sidebarCollapse`   | `Sidebar collapse` | `sidebarVariantInset` | `Inset` |
+| `sidebarCollapseIcon` | `Icons`         | `sidebarSide`     | `Sidebar side` |
+| `sidebarCollapseOffcanvas` | `Off screen` | `sidebarSideLeft` | `Left`      |
+| `sidebarCollapseNone` | `None`          | `sidebarSideRight` | `Right`      |
 
 Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tooltip.
 
@@ -145,9 +149,12 @@ Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tool
   an info popover) keeps the stylesheet's look.
 - **Header and rail**: Default (the stylesheet's colours), or Primary, which fills `AppShell`'s header and rail with
   the primary colour and shows **Highlight** (Default, or Custom with a colour picker). See Header and rail colour.
+- **Sidebar collapse** (Icons, Off screen, None), **Sidebar style** (Sidebar, Floating, Inset) and **Sidebar side**
+  (Left or Right): how `AppShell`'s sidebar behaves. Icons, Sidebar and Left are today's. While Right is chosen, Icons
+  is disabled, and choosing Right switches Icons to Off screen. See Sidebar.
 - **Font**: Default (the app's own font), then the `fonts` the app passes, grouped Sans, Mono and Serif, each name
   drawn in its own font. Font names are proper names and are not translated. See Fonts.
-- **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font, the header and rail with their highlight, the card style, a custom base colour with its `customBaseColor`, and a custom theme with its `customColor` and `exactColor`), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
+- **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font, the header and rail with their highlight, the card style, the sidebar options, a custom base colour with its `customBaseColor`, and a custom theme with its `customColor` and `exactColor`), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
   copies `themeConfigToCss(value)` to paste into an app's own `globals.css` (disabled for the default config, which
   needs no CSS).
 
@@ -281,6 +288,40 @@ them; the token shadow goes through `--tw-shadow`, so a ring still composes with
 
 The saved shape: `cardShadow` exists only as `"none"`, `"medium"` or `"large"`, and `cardBorder` only as `"off"`
 (`parseThemeConfig` drops anything else). A config without them renders exactly as before.
+
+## Sidebar
+
+The three sidebar options are layout, not colour: `themeConfigToCss` writes nothing for them. The app reads them from
+the config and passes them to `AppShell`, as it does with `chromeColor`:
+
+```tsx
+<AppShell
+  sidebarCollapse={config.sidebarCollapse}
+  sidebarVariant={config.sidebarVariant}
+  sidebarSide={config.sidebarSide}
+  …
+/>
+```
+
+| Option | Config | AppShell |
+| --- | --- | --- |
+| Sidebar collapse: Icons | (absent) | collapses to the icon rail, as today |
+| Sidebar collapse: Off screen | `sidebarCollapse: "offcanvas"` | slides off the screen; the header button brings it back |
+| Sidebar collapse: None | `sidebarCollapse: "none"` | always open on a desktop; the phone sheet stays |
+| Sidebar style: Sidebar | (absent) | as today |
+| Sidebar style: Floating | `sidebarVariant: "floating"` | a rounded, outlined panel (tree layout only) |
+| Sidebar style: Inset | `sidebarVariant: "inset"` | the page sits in a rounded panel next to the sidebar (tree layout only) |
+| Sidebar side: Left | (absent) | as today |
+| Sidebar side: Right | `sidebarSide: "right"` | the sidebar on the right |
+
+- **A right sidebar never uses the icon rail.** Its right edge stays put while it shrinks, so its icons could not stay
+  still. `parseThemeConfig` turns a right sidebar without a collapse mode into `"offcanvas"`, and the configurator
+  disables Icons while Right is chosen.
+- **Style** applies to the tree layout only, and not with None. The rail layout and the None sidebar ignore it. The
+  configurator shows it anyway, so a config can move between layouts.
+
+The saved shape: `sidebarCollapse` exists only as `"offcanvas"` or `"none"`, `sidebarVariant` only as `"floating"` or
+`"inset"`, and `sidebarSide` only as `"right"`. A config without them renders exactly as before.
 
 ## Fonts
 
