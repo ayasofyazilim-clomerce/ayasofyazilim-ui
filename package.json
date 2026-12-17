@@ -553,6 +553,10 @@
         "types": "./dist/custom/card-brand-icon.d.ts",
         "default": "./dist/custom/card-brand-icon.js"
       },
+      "./custom/change-list": {
+        "types": "./dist/custom/change-list.d.ts",
+        "default": "./dist/custom/change-list.js"
+      },
       "./custom/charts": {
         "types": "./dist/custom/charts/index.d.ts",
         "default": "./dist/custom/charts/index.js"
@@ -1595,6 +1599,7 @@
     "./custom/camera-stream": "./src/custom/camera-stream/index.ts",
     "./custom/camera-stream/camera-surface": "./src/custom/camera-stream/camera-surface.tsx",
     "./custom/card-brand-icon": "./src/custom/card-brand-icon.tsx",
+    "./custom/change-list": "./src/custom/change-list.tsx",
     "./custom/charts": "./src/custom/charts/index.tsx",
     "./custom/charts/area-chart": "./src/custom/charts/area-chart.tsx",
     "./custom/charts/bar-chart": "./src/custom/charts/bar-chart.tsx",
