@@ -352,10 +352,10 @@ The rows of each value of `groupBy` get a header that folds and opens them. More
   // grouping: { enabled: true, groupBy: ["category"], expanded, onExpandedChange: setExpanded }
   ```
 
-- **A search opens the groups.** While the Search box has text, the groups that hold a match are open and the others are
-  gone. This also holds for a server search (`searchBox`), once its rows are in. A group folded meanwhile stays folded
-  until the text changes. Clearing the box brings back what was open before. `onExpandedChange` hears nothing of this.
-  A column filter opens no group.
+- **A search opens the groups.** While the Search box has text, the groups that hold a match are open, whatever
+  `expanded` says, and the others are gone. This also holds for a server search (`searchBox`), once its rows are in. A
+  group folded meanwhile stays folded until the text or `expanded` changes. Clearing the box brings back what was open
+  before. `onExpandedChange` hears nothing of this. A column filter opens no group.
 - **Counts count rows.** The total, "n of m selected" and the number in a header never count headers. With `rowCount`
   the total is yours. A page of a client-paged grid is still counted in lines, headers included, so opening a group can
   add a page.
