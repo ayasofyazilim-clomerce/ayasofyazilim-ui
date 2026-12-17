@@ -385,9 +385,6 @@ function MasterDataGridView<TData = Record<string, unknown>>({
       ? () => goToPage({ pageIndex: 0, pageSize: currentPagination.pageSize })
       : undefined,
   };
-  const settleWrites = addressWrites.pending && (
-    <SettleAddressWrites settle={addressWrites.settle} />
-  );
   const showPending = useDelayedFlag(
     isNavigating || Boolean(configWithDefaults.loading),
     150
@@ -420,6 +417,21 @@ function MasterDataGridView<TData = Record<string, unknown>>({
           ) ?? ""
         )
       : "";
+  // Drawn in every state of the grid, since the URL also changes while the
+  // skeleton or emptyComponent hides the rows.
+  const addressReaders = (
+    <>
+      {addressWrites.pending && (
+        <SettleAddressWrites settle={addressWrites.settle} />
+      )}
+      {childReadSearch && (
+        <ReadAddressSearch
+          filter={childReadSearch}
+          onChange={setAddressSearch}
+        />
+      )}
+    </>
+  );
   const [loadedSearch, setLoadedSearch] = useState("");
   if (!configWithDefaults.loading && loadedSearch !== serverSearch) {
     setLoadedSearch(serverSearch);
@@ -602,7 +614,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
           toggled,
           searchExpanded,
           newExpanded,
-          isOwnRow
+          tableState.grouping
         );
         setSearchToggles({ key: searchKey, toggled: change.toggled });
         if (change.own === ownExpanded) return;
@@ -681,18 +693,18 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   // While a search has text, the groups it leaves are open (see
   // expandedForSearch). What the person folds meanwhile lasts until the text, or
   // the groups open without it, change.
-  const { rowsById } = table.getCoreRowModel();
-  const isOwnRow = (id: string) => Boolean(rowsById[id]);
   const searchKey =
     searchText &&
-    JSON.stringify([searchText, openGroups(ownExpanded, isOwnRow)]);
+    JSON.stringify([searchText, openGroups(ownExpanded, tableState.grouping)]);
   const isSameSearch = searchToggles?.key === searchKey;
   if (searchToggles && !isSameSearch) setSearchToggles(undefined);
   const toggled = isSameSearch ? searchToggles.toggled : NO_TOGGLES;
 
   // The groups a search leaves are known only after it filtered the rows, so
   // what is open during one is set on the table before it is read below.
-  const searchedGroups = searchText ? table.getGroupedRowModel() : undefined;
+  // Not while there are no rows: reading an empty model resets the page.
+  const searchedGroups =
+    searchText && data.length > 0 ? table.getGroupedRowModel() : undefined;
   const hideNullGroups = Boolean(grouping?.hideNullGroups);
   const searchExpanded = useMemo(
     () =>
@@ -811,7 +823,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
           />
           {content}
         </div>
-        {settleWrites}
+        {addressReaders}
       </LocalServerFiltersContext.Provider>
     </AddressWritesContext.Provider>
   );
@@ -858,7 +870,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
         >
           {skeleton}
         </div>
-        {settleWrites}
+        {addressReaders}
       </>
     );
   }
@@ -885,7 +897,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
         >
           {configWithDefaults.emptyComponent}
         </div>
-        {settleWrites}
+        {addressReaders}
       </>
     );
   }
@@ -1074,13 +1086,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
             />
           )}
         </div>
-        {settleWrites}
-        {childReadSearch && (
-          <ReadAddressSearch
-            filter={childReadSearch}
-            onChange={setAddressSearch}
-          />
-        )}
+        {addressReaders}
       </LocalServerFiltersContext.Provider>
     </AddressWritesContext.Provider>
   );

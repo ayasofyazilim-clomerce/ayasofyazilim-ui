@@ -361,10 +361,10 @@ The rows of each value of `groupBy` get a header that folds and opens them. More
   Clearing the box brings back what was open before. `onExpandedChange` hears nothing of this. A column filter opens no
   group, and neither does the local search of a grid with `manualFiltering`.
 - **A server search (`searchBox`) opens them once its rows are in.** A grid that gets its rows with the URL needs nothing
-  for that. An app that fetches them itself sets `loading` from the moment the search changes until the rows are there;
-  without it the groups open at once, over the old rows.
-- **`hideNullGroups`** hides the header of the rows without a value to group by. Nothing can open them then, a search
-  included, so they show only with `expanded: true`.
+  for that. An app that fetches them itself sets `loading` from the moment the search changes until the rows are there,
+  but not while it refreshes rows that are already right. Without `loading` the groups open at once, over the old rows.
+- **`hideNullGroups`** hides the header of the rows without a value to group by. No click and no search opens them then:
+  they show only when `expanded` is `true` or names their group (`category:null`).
 - **Counts count rows.** The total, "n of m selected" and the number in a header never count headers. With `rowCount`
   the total is yours. A page of a client-paged grid is still counted in lines, headers included, so opening a group can
   add a page.

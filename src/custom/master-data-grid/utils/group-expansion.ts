@@ -8,7 +8,13 @@ import type {
 /** The groups a person opened or folded during one search, by row id. */
 export type SearchToggles = Record<string, boolean>;
 
-type IsOwnRow = (id: string) => boolean;
+/**
+ * Whether an id of the expanded state is a group's: TanStack names one
+ * `<column id>:<value>`, with its parent's id before it when nested. The rows
+ * cannot tell, since the state also keeps ids of rows on another page.
+ */
+const isGroupId = (id: string, grouping: string[]) =>
+  grouping.some((columnId) => id.startsWith(`${columnId}:`));
 
 /** Whether a group header stands for the rows that have no value to group by. */
 export function isNullGroup<TData extends RowData>(row: Row<TData>): boolean {
@@ -17,10 +23,10 @@ export function isNullGroup<TData extends RowData>(row: Row<TData>): boolean {
 }
 
 /** The ids of the open groups: an expanded state without the app's own rows. */
-export function openGroups(own: ExpandedState, isOwnRow: IsOwnRow) {
+export function openGroups(own: ExpandedState, grouping: string[]) {
   if (own === true) return own;
   return Object.keys(own)
-    .filter((id) => own[id] && !isOwnRow(id))
+    .filter((id) => own[id] && isGroupId(id, grouping))
     .sort();
 }
 
@@ -55,14 +61,14 @@ export function changeDuringSearch(
   toggled: SearchToggles,
   current: Record<string, boolean>,
   next: ExpandedState,
-  isOwnRow: IsOwnRow
+  grouping: string[]
 ): { own: ExpandedState; toggled: SearchToggles } {
   const result = { own, toggled: { ...toggled } };
   new Set([...Object.keys(current), ...Object.keys(next)]).forEach((id) => {
     const isOpen = next === true || Boolean(next[id]);
     if (isOpen === Boolean(current[id])) return;
     // `true` names no row, so nothing can be taken out of it.
-    if (result.own === true || !isOwnRow(id)) {
+    if (result.own === true || isGroupId(id, grouping)) {
       result.toggled[id] = isOpen;
       return;
     }

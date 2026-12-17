@@ -364,6 +364,39 @@ describe("the counts", () => {
   );
 });
 
+describe("a grid without grouping", () => {
+  it.each<[string, Options["urlState"]]>([
+    ["the default urlState", undefined],
+    ["a prefix", { prefix: "a" }],
+    ['urlState: "none"', "none"],
+  ])("keeps its page while its rows are gone, with %s", async (_, urlState) => {
+    const onPaginationChange = jest.fn();
+    const options: Options = {
+      grouping: null,
+      pageSize: 2,
+      emptyComponent: <p>No rows</p>,
+      onPaginationChange,
+      urlState,
+    };
+    if (typeof urlState === "object") setSearchParams("a.skipCount=2");
+    const { update } = setup(options);
+    if (typeof urlState !== "object") {
+      fireEvent.click(
+        screen.getByRole("button", { name: "pagination.nextPage" })
+      );
+    }
+    expect(names()).toEqual(["Charlie", "Delta"]);
+    onPaginationChange.mockClear();
+    update(options, []);
+    await act(async () => undefined);
+    expect(screen.getByText("No rows")).toBeVisible();
+    update(options, data);
+    await act(async () => undefined);
+    expect(names()).toEqual(["Charlie", "Delta"]);
+    expect(onPaginationChange).not.toHaveBeenCalled();
+  });
+});
+
 describe("a search", () => {
   it("opens the groups that hold a match, and folds them again when cleared", () => {
     setup();
@@ -556,6 +589,46 @@ describe("a search", () => {
       expect(names()).toEqual(["Echo"]);
       update(options, data);
       expect(names()).toEqual([]);
+    });
+
+    it("ends a fold on a search that finds nothing, with emptyComponent", () => {
+      const options: Options = {
+        rowCount: 6,
+        serverFilters: [nameFilter],
+        emptyComponent: <p>Nothing found</p>,
+      };
+      const { update } = setup(options);
+      const land = (text: string, rows: Item[]) => {
+        setSearchParams(`name=${text}`);
+        update(options, rows);
+      };
+      land("e", [data[2]!, data[4]!]);
+      toggle("B");
+      expect(names()).toEqual(["Charlie"]);
+      land("ex", []);
+      expect(screen.getByText("Nothing found")).toBeVisible();
+      land("e", [data[2]!, data[4]!]);
+      expect(names()).toEqual(["Charlie", "Echo"]);
+    });
+
+    it("keeps a fold on the next page, also beside a row's open details", () => {
+      const options: Options = {
+        rowCount: 4,
+        pageSize: 2,
+        serverFilters: [nameFilter],
+        expansion: {
+          enabled: true,
+          expanderColumns: ["name"],
+          renderContent: (row) => <p>Details of {row.name}</p>,
+        },
+      };
+      setSearchParams("name=e");
+      const { update } = setup(options, [data[2]!, data[3]!]);
+      fireEvent.click(screen.getByText("Charlie").closest(".expander")!);
+      toggle("B");
+      expect(names()).toEqual(["Charlie"]);
+      update(options, [data[4]!, data[5]!]);
+      expect(names()).toEqual(["Foxtrot"]);
     });
 
     it('waits for the rows while loading, with urlState: "none"', () => {
