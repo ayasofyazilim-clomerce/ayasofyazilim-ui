@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useGridAddressWrites } from "../context/address-writes";
 import { useLocalServerFilters } from "../context/local-server-filters";
 import type { GridUrlState } from "../types";
@@ -54,7 +54,8 @@ export function useServerFilterQuery(
   useEffect(() => settleOwn(urlQuery), [settleOwn, urlQuery]);
 
   const latest = useRef({ urlQuery, pathname, localFilters, navigate, grid });
-  useEffect(() => {
+  // In a layout effect, so that no write runs between a landing and this.
+  useLayoutEffect(() => {
     latest.current = { urlQuery, pathname, localFilters, navigate, grid };
   });
 
