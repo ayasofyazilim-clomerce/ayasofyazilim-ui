@@ -291,6 +291,56 @@ describe("RelationCanvas", () => {
     expect(cardButton("Person 19.")).toBeInTheDocument();
   });
 
+  it("keeps a frame the person closed closed when the same data comes again", async () => {
+    const user = userEvent.setup();
+    const people = Array.from({ length: 20 }, (_, index) =>
+      person(`p${index}`, `Person ${index}.`),
+    );
+    const long: RelationCanvasGraph = {
+      ...graph,
+      links: [],
+      frames: [{ ...graph.frames[0]!, cards: people }],
+    };
+    const { rerender } = render(
+      <Sized defaultView={{ selected: "p19" }} graph={long} />,
+    );
+    await press(user, screen.getByRole("button", { name: "Show fewer" }));
+    expect(findCard("Person 19.")).toBeUndefined();
+
+    rerender(
+      <Sized defaultView={{ selected: "p19" }} graph={structuredClone(long)} />,
+    );
+    expect(findCard("Person 19.")).toBeUndefined();
+  });
+
+  it("leaves the focus alone when the app takes up a walk after the person moved on", async () => {
+    const user = userEvent.setup();
+    const view: RelationCanvasView = {
+      selected: "ada",
+      attention: false,
+      hiddenGroups: [],
+    };
+    const { rerender } = render(<Sized onViewChange={() => {}} view={view} />);
+    await press(
+      user,
+      within(screen.getByRole("complementary")).getByRole("button", {
+        name: /First draft/,
+      }),
+    );
+    const zoomIn = screen.getByRole("button", { name: "Zoom in" });
+    zoomIn.focus();
+
+    rerender(
+      <Sized onViewChange={() => {}} view={{ ...view, selected: "draft" }} />,
+    );
+    expect(
+      within(screen.getByRole("complementary")).getByRole("heading", {
+        name: "First draft",
+      }),
+    ).toBeInTheDocument();
+    expect(zoomIn).toHaveFocus();
+  });
+
   it("opens the frame of a card the app selects later, from its address say", () => {
     const people = Array.from({ length: 20 }, (_, index) =>
       person(`p${index}`, `Person ${index}.`),
@@ -317,7 +367,8 @@ describe("RelationCanvas", () => {
     ).toBeInTheDocument();
   });
 
-  it("says why a frame has no cards", () => {
+  it("says why a frame has no cards, on the canvas and in the root's details", async () => {
+    const user = userEvent.setup();
     const [people, tasks] = graph.frames;
     render(
       <Sized
@@ -335,6 +386,21 @@ describe("RelationCanvas", () => {
       "text-destructive",
     );
     expect(screen.getByText("None")).toBeInTheDocument();
+    // In focus mode a screen reader hears it with the frame's title.
+    expect(
+      screen.getByRole("link", { name: /People on it/ }),
+    ).toHaveAccessibleDescription("The list didn't load.");
+
+    await press(user, cardButton("Project A"));
+    const frame = within(screen.getByRole("complementary")).getByRole(
+      "button",
+      { name: /People on it/ },
+    );
+    expect(frame).toHaveTextContent("The list didn't load.");
+    expect(frame.querySelector("[data-tone]")).toHaveAttribute(
+      "data-tone",
+      "destructive",
+    );
   });
 
   it("takes every text from the app, and keeps the default of one left undefined", () => {

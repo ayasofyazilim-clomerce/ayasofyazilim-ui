@@ -163,17 +163,19 @@ function Canvas({
   );
   // Frames opened to show the selected card, whoever selected it: a click, the
   // panel, the app (from its address, say) or a new graph. Worked out while
-  // rendering, so the first frame drawn already shows the card.
+  // rendering, so the first frame drawn already shows the card. Only a new
+  // card or frame counts: the same data again keeps a frame a person closed.
+  const focusFrame = hiddenIn(shown, focus);
   const [opened, setOpened] = React.useState(() => ({
     focus,
-    shown,
-    frames: withFrameOf(new Set<string>(), shown, focus),
+    frame: focusFrame,
+    frames: withFrame(new Set<string>(), focusFrame),
   }));
-  if (opened.focus !== focus || opened.shown !== shown) {
+  if (opened.focus !== focus || opened.frame !== focusFrame) {
     setOpened({
       focus,
-      shown,
-      frames: withFrameOf(opened.frames, shown, focus),
+      frame: focusFrame,
+      frames: withFrame(opened.frames, focusFrame),
     });
   }
   const open = React.useMemo(
@@ -582,13 +584,10 @@ function Divider() {
   return <span aria-hidden="true" className="bg-border mx-0.5 h-5 w-px" />;
 }
 
-/** The frames to open so that the card `id` is not behind "Show more". */
-function withFrameOf(
+function withFrame(
   frames: ReadonlySet<string>,
-  shown: RelationCanvasGraph,
-  id: string | null,
+  frame: string | null,
 ): ReadonlySet<string> {
-  const frame = hiddenIn(shown, id);
   return frame && !frames.has(frame) ? new Set([...frames, frame]) : frames;
 }
 

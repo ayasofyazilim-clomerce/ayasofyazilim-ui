@@ -177,6 +177,8 @@ function CardView({ data }: NodeProps<CardNode>) {
 function FrameView({ data }: NodeProps<FrameNode>) {
   const { emptyFrame } = useCanvasActions();
   const { frame, dimmed } = data;
+  const noteId = React.useId();
+  const note = frame.cards.length === 0;
   // One column is too narrow for the words next to the title.
   const short =
     Math.min(frame.columns, frame.cards.length) < 2 && frame.tone
@@ -205,6 +207,7 @@ function FrameView({ data }: NodeProps<FrameNode>) {
         >
           {frame.href ? (
             <Link
+              aria-describedby={note ? noteId : undefined}
               className="focus-visible:ring-ring pointer-events-auto flex min-w-0 items-center gap-1 rounded-sm outline-none hover:underline focus-visible:ring-2"
               href={frame.href}
             >
@@ -234,8 +237,9 @@ function FrameView({ data }: NodeProps<FrameNode>) {
             </span>
           ) : null}
         </header>
-        {frame.cards.length === 0 ? (
+        {note ? (
           <p
+            id={noteId}
             className={cn(
               "text-muted-foreground line-clamp-3 px-3.5 text-sm",
               frame.error && "text-destructive",

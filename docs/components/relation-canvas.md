@@ -132,7 +132,7 @@ Write it with `window.history.replaceState`: a navigation would read the page's 
 
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `graph` | `RelationCanvasGraph` | none | See above. |
+| `graph` | `RelationCanvasGraph` | none | See above. Keep it the same object until the data changes (from the server, or memoised): a new one each render redraws every node. |
 | `icons` | `Record<string, Component>` | none | A component for each icon name. Keep the object outside the render. A name that is not in it draws nothing. |
 | `labels` | `RelationCanvasLabels` | English | Every text. Pass only what you translate. |
 | `view` | `RelationCanvasView` | none | `selected`, `attention` and `hiddenGroups`. With it, the app keeps the view. |
@@ -162,8 +162,8 @@ no state, so a route's `loading.tsx` can render it on the server. `layout="frame
 What React Flow decides:
 
 - Its pane has `role="application"`, which no prop can change. Inside it, a screen reader switches to focus mode, so
-  text that takes no focus, such as a frame's error or "None", is read from the card or frame title next to it rather
-  than by browsing.
+  text that takes no focus is easy to miss. A frame's error or empty text is therefore the description of the frame's
+  title when it links somewhere (`href`), and the root's details list each frame with that text as its status.
 - Above 200 cards and frames, the ones outside the view are not drawn, to keep the canvas fast. The keyboard then
   reaches what is in view; pan or fit to reach the rest.
 - It shows a "React Flow" link in the bottom right corner, with an English label no prop can change. React Flow asks

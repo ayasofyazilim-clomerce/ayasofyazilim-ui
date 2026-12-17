@@ -79,13 +79,16 @@ export function connectionsOf(
 ): CanvasConnection[] {
   if (id === graph.root?.id) {
     return shown.frames
-      .filter((frame) => frame.depth === 1 || frame.cards.length > 0)
+      .filter(
+        (frame) =>
+          frame.depth === 1 || frame.cards.length > 0 || Boolean(frame.error),
+      )
       .map((frame) => ({
         id: frame.id,
         frame: true,
         title: frame.title,
-        status: frame.status ?? frame.empty ?? emptyFrame,
-        tone: frame.tone ?? "muted",
+        status: frame.error ?? frame.status ?? frame.empty ?? emptyFrame,
+        tone: frame.error ? "destructive" : (frame.tone ?? "muted"),
         icon: graph.groups.find((group) => group.id === frame.group)?.icon,
       }));
   }

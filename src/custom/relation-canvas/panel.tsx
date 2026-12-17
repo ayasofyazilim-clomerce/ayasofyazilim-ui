@@ -38,6 +38,7 @@ export function CanvasPanel({
   onShowFrame: (id: string) => void;
   onClose: () => void;
 }) {
+  const panel = React.useRef<HTMLElement>(null);
   const body = React.useRef<HTMLDivElement>(null);
   const heading = React.useRef<HTMLHeadingElement>(null);
   // The card a connection was pressed for. Its button goes with the old card,
@@ -46,7 +47,14 @@ export function CanvasPanel({
   React.useEffect(() => {
     // A new card starts at its top, not where the last one was scrolled to.
     if (body.current) body.current.scrollTop = 0;
-    if (walking.current === card.id) {
+    // Only while the focus is lost or still in the panel: when the app took
+    // its time, the person may have moved on.
+    const active = document.activeElement;
+    const free =
+      !active ||
+      active === document.body ||
+      Boolean(panel.current?.contains(active));
+    if (walking.current === card.id && free) {
       heading.current?.focus({ preventScroll: true });
     }
     walking.current = null;
@@ -57,6 +65,7 @@ export function CanvasPanel({
       aria-label={labels.details}
       className="bg-card text-card-foreground absolute inset-x-3 bottom-3 z-10 flex max-h-[60%] flex-col rounded-xl border shadow-lg md:inset-x-auto md:top-3 md:right-3 md:max-h-none md:w-88"
       data-slot="relation-canvas-panel"
+      ref={panel}
     >
       <header className="flex items-start gap-3 p-4 pb-3">
         {card.icon ? (
