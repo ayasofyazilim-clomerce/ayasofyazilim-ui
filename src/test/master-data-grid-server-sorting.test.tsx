@@ -2,6 +2,7 @@
 import { setupGridMocks, testResources } from "./helpers/grid-test-setup";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { Column } from "@tanstack/react-table";
 import { getGridUrlParams, MasterDataGrid } from "../custom/master-data-grid";
 import type {
   MasterDataGridConfig,
@@ -64,7 +65,12 @@ function setup(config: Config = {}, qs = "") {
     setSearchParams(query);
     view.rerender(element());
   };
-  return { ...view, land, follow: () => land(lastQuery()) };
+  const configure = (next: Config, rows = current) => {
+    config = next;
+    current = rows;
+    view.rerender(element());
+  };
+  return { ...view, land, configure, follow: () => land(lastQuery()) };
 }
 
 const lastQuery = () =>
@@ -363,6 +369,50 @@ describe("the default sort", () => {
     expect([arrow("Name"), arrow("City")]).toEqual([null, "desc"]);
   });
 
+  // The third step of TanStack's toggle removes the sort, which here brings the
+  // default one back: on the default column that step would change nothing.
+  it.each<[string, Config]>([
+    ["default", {}],
+    ["prefix", { urlState: { prefix: "a" } }],
+    ['"none"', { urlState: "none" }],
+  ])("a custom header can toggle it, in %s mode", (_, config) => {
+    const onSortingChange = jest.fn();
+    const column = (id: string) => ({
+      id,
+      header: (info: { column: Column<Row> }) => (
+        <button onClick={info.column.getToggleSortingHandler()}>
+          {id} {String(info.column.getIsSorted())}
+        </button>
+      ),
+      cell: ({ row }: { row: { original: Row } }) =>
+        row.original[id as keyof Row],
+    });
+    setup({
+      ...config,
+      serverSorting,
+      onSortingChange,
+      schemaColumns: false,
+      columns: [column("name"), column("city")] as Config["columns"],
+    });
+    const toggle = (id: string) => {
+      const button = screen.getByRole("button", { name: new RegExp(`^${id} `) });
+      fireEvent.click(button);
+      return ["name", "city"].map(
+        (name) =>
+          screen.getByRole("button", { name: new RegExp(`^${name} `) })
+            .textContent,
+      );
+    };
+    expect(toggle("city")).toEqual(["name false", "city asc"]);
+    expect(toggle("city")).toEqual(["name false", "city desc"]);
+    expect(toggle("city")).toEqual(["name false", "city asc"]);
+    expect(onSortingChange).toHaveBeenCalledTimes(3);
+    // Another column goes back to the default after its two directions.
+    expect(toggle("name")).toEqual(["name asc", "city false"]);
+    expect(toggle("name")).toEqual(["name desc", "city false"]);
+    expect(toggle("name")).toEqual(["name false", "city desc"]);
+  });
+
   it("is what the server page reads, for the same address", () => {
     const read = (qs: string, options = {}) =>
       getGridUrlParams(new URLSearchParams(qs), options).sorting;
@@ -435,6 +485,17 @@ describe("the toolbar's Reset", () => {
     expect(onSortingChange.mock.calls).toEqual([[[]]]);
   });
 
+  it("is offered for a sorted list whose rows come back from a skeleton", async () => {
+    const own = { serverSorting: undefined, manualSorting: true };
+    const grid = setup(own);
+    await sort("Name", "asc");
+    grid.configure({ ...own, loading: true }, []);
+    expect(resetButton()).toBeUndefined();
+    grid.configure(own, data);
+    expect(arrow("Name")).toBe("asc");
+    expect(resetButton()).toBeDefined();
+  });
+
   it("reports nothing for a grid that sorts its own rows", async () => {
     const onSortingChange = jest.fn();
     setup({ serverSorting: undefined, onSortingChange });
@@ -460,6 +521,23 @@ describe("without serverSorting", () => {
       expect(navigateMock).not.toHaveBeenCalled();
     },
   );
+
+  // A static page with such a grid has no <Suspense> around it: reading the
+  // address there fails `next build`.
+  it.each<[string, number, Config]>([
+    ["no flag", 0, { serverSorting: undefined }],
+    ["the flag without sorting", 0, { enableSorting: false }],
+    ['the flag with urlState "none"', 0, { urlState: "none" }],
+    ["the flag", 1, {}],
+  ])("a bare grid with %s reads the address %d times", (_, reads, config) => {
+    const spy = jest.spyOn(
+      jest.requireMock<typeof import("next/navigation")>("next/navigation"),
+      "useSearchParams",
+    );
+    setup({ enablePagination: false, ...config });
+    expect(spy).toHaveBeenCalledTimes(reads);
+    spy.mockRestore();
+  });
 
   it("does nothing when enableSorting is false", () => {
     setup({ enableSorting: false }, "sorting=name+asc");

@@ -225,7 +225,13 @@ const rows = await api.list({
   `onPaginationChange`.
 - **One column at a time.** `manualSorting` is implied, and `enableSorting: false` turns it all off. A column that the
   API cannot sort by needs `enableSorting: false` of its own (in `columns`).
+- **Selected rows.** Pass `getRowId`. Without it a selection is a position, so after a sort another record is selected.
 - **Static pages.** The grid reads the URL, so a statically rendered page needs a `<Suspense>` boundary around it.
+- **Set it once.** Turning `serverSorting` on or off at runtime remounts a grid without a `prefix`.
+
+With `manualSorting` instead, the sort stays in the grid and goes to `onSortingChange`; the toolbar's Reset calls it with
+`[]`. In default and prefix mode, do not navigate from that callback: on a later page Reset also writes page one to the
+URL, which replaces the callback's navigation, and the rows stay sorted. Use `serverSorting` for a sort in the URL.
 
 ## Two grids on one page
 

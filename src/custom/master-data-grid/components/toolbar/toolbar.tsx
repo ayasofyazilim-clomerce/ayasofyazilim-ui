@@ -9,7 +9,6 @@ import {
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import type {
   ColumnFilter,
-  ColumnSort,
   Table as TanStackTable,
 } from "@tanstack/react-table";
 import {
@@ -97,7 +96,6 @@ export function Toolbar<TData>({
   const initialStateRef = useRef<{
     globalFilter: string | undefined;
     columnFilters: ColumnFilter[];
-    sorting: ColumnSort[];
     columnVisibility: Record<string, boolean>;
     columnPinning: { left?: string[]; right?: string[] };
   } | null>(null);
@@ -108,7 +106,6 @@ export function Toolbar<TData>({
       initialStateRef.current = {
         globalFilter: state.globalFilter as string | undefined,
         columnFilters: [...state.columnFilters],
-        sorting: [...state.sorting],
         columnVisibility: { ...state.columnVisibility },
         columnPinning: {
           left: state.columnPinning?.left ? [...state.columnPinning.left] : [],
@@ -154,15 +151,11 @@ export function Toolbar<TData>({
 
   const hasTableChanges = () => {
     const state = table.getState();
-    // A link can open a grid already sorted by the server, so that sort is
-    // compared with the default one and not with the sort at mount.
-    const serverSorting = activeServerSorting(config);
-    if (
-      serverSorting &&
-      !isSameSort(state.sorting[0], serverSorting.defaultSort)
-    ) {
-      return true;
-    }
+    // Compared with the sort that Reset returns to and not with the one at
+    // mount: a link can open a grid sorted, and the toolbar mounts again after
+    // the skeleton.
+    const defaultSort = activeServerSorting(config)?.defaultSort;
+    if (!isSameSort(state.sorting[0], defaultSort)) return true;
 
     if (!initialStateRef.current) return false;
 
@@ -174,11 +167,6 @@ export function Toolbar<TData>({
       state.columnFilters.length !== initial.columnFilters.length ||
       JSON.stringify(state.columnFilters) !==
         JSON.stringify(initial.columnFilters);
-
-    const hasSortingChanged =
-      !serverSorting &&
-      (state.sorting.length !== initial.sorting.length ||
-        JSON.stringify(state.sorting) !== JSON.stringify(initial.sorting));
 
     const hasColumnVisibilityChanged =
       JSON.stringify(state.columnVisibility) !==
@@ -198,7 +186,6 @@ export function Toolbar<TData>({
     return (
       hasGlobalFilterChanged ||
       hasColumnFiltersChanged ||
-      hasSortingChanged ||
       hasColumnVisibilityChanged ||
       hasColumnPinningChanged
     );

@@ -528,7 +528,8 @@ export interface MasterDataGridBaseConfig<TData = unknown> {
    * grid), from page one, and the grid leaves the rows in the order they come.
    * The server page reads it with `getGridUrlParams`. With `urlState: "none"`
    * the sort stays in the grid and goes to `onSortingChange`. One column at a
-   * time. Off, or with `enableSorting: false`: the grid sorts the loaded rows.
+   * time. Off: the grid sorts the loaded rows. `enableSorting: false` turns
+   * this off too. Set it once: toggling it can remount the grid.
    */
   serverSorting?: boolean | ServerSortingConfig;
   enableFiltering?: boolean;

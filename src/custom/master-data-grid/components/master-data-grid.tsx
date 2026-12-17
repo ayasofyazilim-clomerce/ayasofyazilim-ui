@@ -575,6 +575,11 @@ function MasterDataGridView<TData = Record<string, unknown>>({
         !manualPagination && { paginateExpandedRows: false }),
     }),
     enableSorting,
+    // Removing a sort brings the default one back, so on the default itself a
+    // header's toggle turns it around instead.
+    enableSortingRemoval:
+      !serverSorting?.defaultSort ||
+      !isSameSort(sorting[0], serverSorting.defaultSort),
     enableColumnFilters: enableFiltering,
     enableGlobalFilter: enableSearch && !searchFilter,
     enableGrouping,
