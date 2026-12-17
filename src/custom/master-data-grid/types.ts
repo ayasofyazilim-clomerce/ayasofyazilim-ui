@@ -333,6 +333,14 @@ interface BaseServerFilterConfig {
 interface StringServerFilterConfig extends BaseServerFilterConfig {
   type: "string";
   validator?: z.ZodType<string | undefined>;
+  /**
+   * Opt-in: draw this filter as the grid's Search box instead of a chip, so
+   * the box searches on the server (every page) and not only the loaded rows.
+   * The box replaces the local search. Only a visible string filter can have
+   * it, and only one for each grid (the first wins). It needs `enableSearch`
+   * (default on); with `enableSearch: false` the filter stays a chip.
+   */
+  searchBox?: boolean;
 }
 
 interface NumberServerFilterConfig extends BaseServerFilterConfig {

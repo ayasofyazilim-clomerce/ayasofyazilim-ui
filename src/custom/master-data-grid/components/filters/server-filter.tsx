@@ -7,12 +7,20 @@ import {
   FieldSet,
 } from "@ayasofyazilim-clomerce/ui/components/field";
 import { Loader2, RotateCcw, Search } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { useLocalServerFilters } from "../../context/local-server-filters";
+import { useRouter } from "next/navigation";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { useServerFilterQuery } from "../../hooks/use-server-filter-query";
 import { ServerFilterConfig } from "../../types";
 import { clearFiltersFromParams } from "../../utils/server-filter-url";
 import {
+  searchBoxFilter,
   urlKeysOf,
   type ServerFilterValue,
 } from "../../utils/server-filter-utils";
@@ -87,27 +95,27 @@ export function ServerFilterContent<TData>({
 }: BaseMultiFilterDialogProps<TData>) {
   const { locale, urlState } = config;
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
-
-  const { serverFilters } = config;
+  // Its own transition, so the buttons wait for this panel's navigation only.
+  const navigate = (url: string) =>
+    startTransition(() => router.push(url, { scroll: false }));
   // Prefix mode reads and writes `<prefix>.<key>`. "none" mode reads and
-  // commits the grid's own store (useLocalServerFilters) and never pushes.
+  // commits the grid's own store and never pushes.
+  const { query: sourceQuery, getQuery, push, notifyReset } =
+    useServerFilterQuery(urlState);
+  // The Search box draws its own filter: the panel neither shows nor writes it.
+  const { serverFilters: allFilters, enableSearch } = config;
+  const serverFilters = useMemo(() => {
+    const box = searchBoxFilter(allFilters, enableSearch);
+    return box ? allFilters?.filter((filter) => filter !== box) : allFilters;
+  }, [allFilters, enableSearch]);
   const isLocal = urlState === "none";
-  const localFilters = useLocalServerFilters();
-  const localQuery = localFilters?.query ?? "";
   const prefix = urlPrefixOf(urlState);
 
   const [resetCount, setResetCount] = useState(0);
 
   const [localValues, setLocalValues] = useState<Record<string, FilterValue>>(
-    () =>
-      seedValues(
-        serverFilters,
-        isLocal ? new URLSearchParams(localQuery) : searchParams,
-        prefix
-      )
+    () => seedValues(serverFilters, new URLSearchParams(sourceQuery), prefix)
   );
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -116,7 +124,6 @@ export function ServerFilterContent<TData>({
   // filters change there (Back, a link, another instance of this panel such as
   // the toolbar's popover), the panel re-reads them. A default grid keeps
   // today's read-once behaviour.
-  const sourceQuery = isLocal ? localQuery : searchParams.toString();
   const snapshot =
     isLocal || isPrefixUrlState(urlState)
       ? filterSnapshot(serverFilters, new URLSearchParams(sourceQuery), prefix)
@@ -165,10 +172,7 @@ export function ServerFilterContent<TData>({
   if (!serverFilters) return null;
 
   const handleApply = () => {
-    // "none" mode builds on the grid's applied filters instead of the URL.
-    const params = new URLSearchParams(
-      isLocal ? localQuery : searchParams.toString()
-    );
+    const params = new URLSearchParams(getQuery());
     let hasValidationError = false;
 
     serverFilters.forEach((filter) => {
@@ -217,13 +221,7 @@ export function ServerFilterContent<TData>({
     });
     if (hasValidationError) return;
     params.delete(scopedKey("skipCount", prefix));
-    if (isLocal) {
-      localFilters?.commit(params);
-      return;
-    }
-    startTransition(() => {
-      router.push(`${pathname}?${params.toString()}`, { scroll: false });
-    });
+    push(params, { navigate });
   };
 
   const handleReset = () => {
@@ -240,25 +238,26 @@ export function ServerFilterContent<TData>({
     setLocalValues(initial);
     setErrors({});
     setResetCount((prev) => prev + 1);
-    if (isLocal) {
-      localFilters?.commit(
-        clearFiltersFromParams(new URLSearchParams(localQuery), serverFilters)
+    notifyReset();
+    if (isLocal || isPrefixUrlState(urlState)) {
+      // Clear only this grid's filters (the Search box's too) and page; other
+      // grids keep theirs.
+      push(
+        clearFiltersFromParams(
+          new URLSearchParams(getQuery()),
+          allFilters ?? [],
+          prefix
+        ),
+        { navigate }
       );
       return;
     }
-    if (isPrefixUrlState(urlState)) {
-      // Clear only this grid's filters and page; other grids keep theirs.
-      const next = clearFiltersFromParams(
-        new URLSearchParams(searchParams.toString()),
-        serverFilters,
-        prefix
-      ).toString();
-      startTransition(() =>
-        router.push(next ? `${pathname}?${next}` : pathname, { scroll: false })
-      );
-      return;
-    }
-    startTransition(() => router.push(pathname, { scroll: false }));
+    // Every key goes but the page size, which the grid would write back with a
+    // second navigation.
+    const next = new URLSearchParams();
+    const pageSize = new URLSearchParams(getQuery()).get("maxResultCount");
+    if (pageSize) next.set("maxResultCount", pageSize);
+    push(next, { navigate });
   };
 
   return (

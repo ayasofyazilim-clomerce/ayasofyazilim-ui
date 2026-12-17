@@ -1,10 +1,8 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
 import { Plus, X } from "lucide-react";
 import {
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -30,6 +28,7 @@ import {
   clearFiltersFromParams,
 } from "../../utils/server-filter-url";
 import {
+  chipFilters,
   datePickerTimeZone,
   formatFilterValue,
   readFilterValue,
@@ -38,8 +37,7 @@ import {
 } from "../../utils/server-filter-utils";
 import { getTranslations } from "../../utils/translation-utils";
 import { scopedKey, urlPrefixOf } from "../../utils/url-scope";
-import { useLocalServerFilters } from "../../context/local-server-filters";
-import { useGridNavigation } from "../../hooks/use-grid-navigation";
+import { useServerFilterQuery } from "../../hooks/use-server-filter-query";
 import { FilterValueEditor } from "./filter-value-editor";
 
 export interface ServerFilterBarProps<TData> {
@@ -75,19 +73,18 @@ function normalizedParams(
 
 export function ServerFilterBar<TData>({
   config,
-  navigate: navigateProp,
+  navigate,
 }: ServerFilterBarProps<TData>) {
   const { t, localization, urlState } = config;
   // Prefix mode reads and writes `<prefix>.<key>`; "none" mode reads and
-  // commits the grid's own store (useLocalServerFilters) and never navigates.
-  const isLocal = urlState === "none";
-  const localFilters = useLocalServerFilters();
+  // commits the grid's own store and never navigates.
+  const {
+    query,
+    push: pushParams,
+    notifyReset,
+  } = useServerFilterQuery(urlState, navigate);
   const prefix = urlPrefixOf(urlState);
   const skipKey = scopedKey("skipCount", prefix);
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const { navigate: ownNavigate } = useGridNavigation();
-  const navigate = navigateProp ?? ownNavigate;
   const dateTimeZone = useSyncExternalStore(
     subscribeToStorage,
     datePickerTimeZone,
@@ -127,34 +124,11 @@ export function ServerFilterBar<TData>({
     setDrafts(draftsRef.current);
   }, []);
 
+  // The Search box draws its own filter; every other one is a chip.
   const filters = useMemo(
-    () => visibleFilters(config.serverFilters),
-    [config.serverFilters]
+    () => chipFilters(config.serverFilters, config.enableSearch),
+    [config.serverFilters, config.enableSearch]
   );
-
-  // useSearchParams does not advance until the pushed navigation commits, which
-  // on a server-paged grid means a round-trip to the backend. Until then the
-  // bar's own last push is the truth: reading the URL instead would let a
-  // second commit drop the first, and would blank a just-committed chip while
-  // the palette re-offered it as unset. As soon as the URL moves off what it
-  // held when we pushed, whatever landed wins, so paging, Back or a link is
-  // never overruled by a stale optimistic value.
-  //
-  // In "none" mode the same query string comes from the grid's store instead,
-  // written by the same helpers, and there is never a push pending.
-  const urlQuery = isLocal
-    ? localFilters?.query ?? ""
-    : searchParams?.toString() ?? "";
-  const pendingPush = useRef<{ from: string; to: string } | null>(null);
-  const [, notePush] = useState(0);
-
-  const pending = pendingPush.current;
-  const query = pending && pending.from === urlQuery ? pending.to : urlQuery;
-
-  useEffect(() => {
-    const stale = pendingPush.current;
-    if (stale && stale.from !== urlQuery) pendingPush.current = null;
-  }, [urlQuery]);
 
   const params = useMemo(() => new URLSearchParams(query), [query]);
 
@@ -169,20 +143,6 @@ export function ServerFilterBar<TData>({
           (entry) => entry.value !== undefined || entry.filter.key in drafts
         ),
     [filters, params, drafts, prefix]
-  );
-
-  const pushParams = useCallback(
-    (next: URLSearchParams) => {
-      if (isLocal) {
-        localFilters?.commit(next);
-        return;
-      }
-      const nextQuery = next.toString();
-      pendingPush.current = { from: urlQuery, to: nextQuery };
-      notePush((seq) => seq + 1);
-      navigate(nextQuery ? `${pathname}?${nextQuery}` : pathname);
-    },
-    [pathname, navigate, urlQuery, isLocal, localFilters]
   );
 
   // skipCount (this grid's own) is excluded because applyFilterToParams always
@@ -381,7 +341,15 @@ export function ServerFilterBar<TData>({
             dropAllDrafts();
             setErrors({});
             setOpenKey(null);
-            pushParams(clearFiltersFromParams(params, filters, prefix));
+            notifyReset();
+            // The Search box's filter is cleared with the chips.
+            pushParams(
+              clearFiltersFromParams(
+                params,
+                visibleFilters(config.serverFilters),
+                prefix
+              )
+            );
           }}
         >
           {getTranslations("filter.resetFilters", t)}
