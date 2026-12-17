@@ -242,8 +242,9 @@ describe("ChangeList", () => {
 
   it("gives every entry a gap tighter than a step feed's", () => {
     render(<ChangeList days={days} />);
-    expect(at(screen.getAllByRole("listitem"), 0).getAttribute("class")).toContain(
-      "not-last:pb-4",
-    );
+    const cls = at(screen.getAllByRole("listitem"), 0).getAttribute("class") ?? "";
+    expect(cls).toContain("not-last:pb-4");
+    // Both would leave the gap to CSS order: the override must replace Timeline's.
+    expect(cls).not.toContain("not-last:pb-12");
   });
 });

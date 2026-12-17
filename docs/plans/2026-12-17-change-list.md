@@ -72,7 +72,7 @@ type ChangeListTexts = {
 };
 ```
 
-The component takes `days`, `texts?: Partial<ChangeListTexts>`, `headingLevel?`, `footer?`, and the usual `section`
+The component takes `days`, `texts?: Partial<ChangeListTexts>`, `headingLevel?`, `footer?`, and the usual `div`
 attributes, `aria-label` among them.
 
 ## OSS used
