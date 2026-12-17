@@ -208,9 +208,13 @@ Two default changes apply to every grid, with or without the new options:
 
 ## Default mode
 
-Default mode (no `urlState`) differs from prefix mode in one known way: a deep-linked `skipCount` is removed on mount, so
-the grid starts on page 1. From then on the page follows the URL too: Back, Forward and links move the grid to the page
-they name, or to page 1 when they name none.
+Default mode (no `urlState`) differs from prefix mode in two known ways:
+
+- A deep-linked `skipCount` is removed on mount, so the grid starts on page 1. From then on the page follows the URL too:
+  Back, Forward and links move the grid to the page they name, or to page 1 when they name none, and call
+  `onPaginationChange`. A page past the last one is kept, as in prefix mode.
+- The page size does not follow the URL. The grid keeps its own and writes it back over a link's `maxResultCount`, and
+  reads the link's `skipCount` in its own page size.
 
 A server filter change (a chip, removing one, Reset filters, the side panel, the Search box) returns the grid to page 1
 with one navigation, and calls `onPaginationChange` when that moves the page. Up to 0.12 it kept the current page.
@@ -471,7 +475,7 @@ function Permissions({ initialRows }: { initialRows: RoleRow[] }) {
 ## Common mistakes
 
 - No `getRowId` when rows need stable identity (selection, expansion, editing across pages). Index-based ids shift when data changes.
-- Two unprefixed paginated grids on one page: they share `skipCount` and `maxResultCount`, so paging or resetting one moves the other, and a right-side panel Clear in either wipes both grids' keys.
+- Two unprefixed paginated grids on one page: they share `skipCount` and `maxResultCount`, so paging or resetting one moves the other, and a right-side panel Clear in either removes both grids' filters and page (only `maxResultCount` stays).
 - Spreading `filters` from `getGridUrlParams` into an API call: a date range arrives as one `{ from, to }` object. Spread `query`.
 - Prefix grid whose server page omits `pageSize` from `getGridUrlParams`: the server falls back to 10 and disagrees with the grid.
 - Combining `urlState: "none"` with `emptyComponent` (see above).

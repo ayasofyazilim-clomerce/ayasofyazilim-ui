@@ -29,7 +29,9 @@ export function useAddressWrites(): AddressWrites {
         query,
         options?.replace,
       );
-      set(next);
+      // A write back to where the address is (a change undone before it landed)
+      // moves nothing, so no landing would ever end it.
+      set(settleWrites(next, urlQuery));
       return next.sent.at(-1)?.adds ? undefined : { replace: true };
     },
     [set],

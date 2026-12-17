@@ -2,6 +2,7 @@
 import { setupGridMocks, testResources } from "./helpers/grid-test-setup";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { z } from "zod";
 import { ServerFilterBar } from "../custom/master-data-grid/components/filters/server-filter-bar";
 import { MasterDataGrid } from "../custom/master-data-grid/components/master-data-grid";
@@ -306,6 +307,81 @@ describe("two writes before the first lands", () => {
     expect(screen.getByTestId("server-filter-chip-userName")).toHaveTextContent(
       "ann",
     );
+  });
+});
+
+describe("a change undone before it lands", () => {
+  const page = () => screen.getByText(/pagination\.page/).textContent;
+
+  it.each<[string, Config, string]>([
+    ["default", {}, ""],
+    ["prefix", { urlState: { prefix: "a" } }, "a."],
+  ])("leaves the chip to Back (%s mode)", (_, config, prefix) => {
+    const grid = setup(config, `${prefix}userName=ann`);
+    editUserName("john");
+    editUserName("ann");
+    expect(lastQuery()).toBe(`${prefix}userName=ann`);
+
+    // The address never moved, so nothing landed. Then Back, to an older entry.
+    grid.land(`${prefix}userName=john`);
+    expect(screen.getByTestId("server-filter-chip-userName")).toHaveTextContent(
+      "john",
+    );
+  });
+
+  it("leaves the page to a link", () => {
+    const grid = setup();
+    const pageOne = page();
+    nextPage();
+    const pageTwo = page();
+    fireEvent.click(screen.getByTitle("pagination.previousPage"));
+    expect(page()).toBe(pageOne);
+    navigateMock.mockClear();
+
+    grid.land("skipCount=10");
+    expect(page()).toBe(pageTwo);
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("the page and the address", () => {
+  const page = () => screen.getByText(/pagination\.page/).textContent;
+
+  it("removes a deep-linked skipCount on mount, also in StrictMode", () => {
+    setSearchParams("skipCount=20");
+    render(
+      <StrictMode>
+        <MasterDataGrid
+          data={rows(10)}
+          config={
+            {
+              localization: { locale: "en-US", timeZone: "UTC", lang: "en" },
+              schema: {
+                type: "object",
+                properties: { name: { type: "string" } },
+              },
+              t: testResources,
+              rowCount: 50,
+            } as MasterDataGridConfig<Row>
+          }
+        />
+      </StrictMode>,
+    );
+    expect(page()).toMatch(/page\s*1\s/);
+    expect(navigateMock.mock.calls).toEqual([[`${PATH}?`, REPLACE]]);
+  });
+
+  it("a prefix grid shows page one before its filter change lands", () => {
+    setup({ urlState: { prefix: "a" } }, "a.userName=ann&a.skipCount=20");
+    expect(page()).toMatch(/page\s*3\s/);
+    editUserName("john");
+    expect(page()).toMatch(/page\s*1\s/);
+  });
+
+  it("a link into the middle of a page opens that page", () => {
+    const grid = setup();
+    grid.land("skipCount=25");
+    expect(page()).toMatch(/page\s*3\s/);
   });
 });
 
