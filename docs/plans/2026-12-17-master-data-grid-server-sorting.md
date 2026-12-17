@@ -27,7 +27,7 @@ Checked against `914014b1`; the first and third were also run as a throwaway tes
 | On page 3, "Sort ascending" reorders the loaded rows. No navigation, no page move. | `master-data-grid.tsx` `onSortingChange` | The problem to fix. |
 | With `manualSorting`, TanStack skips its own sort. | `table-core` 8.21.3, `RowSorting.ts`, `getSortedRowModel` | No code of ours for "do not sort twice". |
 | The toolbar's Reset clears the arrow but never calls `onSortingChange`. | `use-table-state-reducer.ts` `resetToDefaults` | An app that sorts on the server keeps the old order with no arrow. A bug today for `manualSorting` grids (decision 3). |
-| Reset is offered only when the sort differs from the one at mount. | `toolbar.tsx` `hasTableChanges` | A link that opens sorted would offer no Reset. With the flag, compare with "no sort". |
+| Reset is offered only when the sort differs from the one at mount. | `toolbar.tsx` `hasTableChanges` | A link that opens sorted would offer no Reset. Compare with the default sort, or none, in every grid. |
 | In default mode the side panel's Clear removes every key but `maxResultCount`. | `server-filter.tsx` | It would drop the sort too, while the chip bar's "Reset filters" keeps it. With the flag, Clear keeps `sorting`. |
 | The column menu sorts one column. `enableMultiSort` is declared but never used. | `header-cell.tsx`, `types.ts` | One sort is all a user can make today. |
 | There is no default-sort option. | `use-table-state-reducer.ts` | See decision 2. |
