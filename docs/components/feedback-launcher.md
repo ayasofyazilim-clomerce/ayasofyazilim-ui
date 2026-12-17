@@ -1,7 +1,7 @@
 # FeedbackLauncher
 
-`FeedbackLauncher` from `@ayasofyazilim-clomerce/ui/custom/feedback-launcher` is a round button that opens a small panel for sending feedback: a title, a text, who may see it, and up to a few
-images. By default the button is fixed at the bottom right of the screen; the app can put it in another corner or in
+`FeedbackLauncher` from `@ayasofyazilim-clomerce/ui/custom/feedback-launcher` is a round button that opens a small panel for sending feedback: one text box, who may see it, and up to a few
+images, all in one quiet card (a composer, like a chat box). By default the button is fixed at the bottom right of the screen; the app can put it in another corner or in
 a header. The panel is a popover on a wide screen and a bottom sheet on a narrow one. It is a client component.
 
 It knows nothing about where the feedback goes. It never fetches, reads no environment and names no backend: the app
@@ -27,10 +27,14 @@ export function Feedback() {
     <FeedbackLauncher
       context={pathname}
       visibilityOptions={[
-        { value: "private", label: "Only me and admins" },
-        { value: "shared", label: "Everyone in my firm" },
+        { value: "private", label: "Only me", icon: <LockIcon /> },
+        { value: "shared", label: "Everyone", description: "Colleagues can read it", icon: <GlobeIcon /> },
       ]}
       defaultVisibility="private"
+      suggestions={[
+        { label: "Something is broken", text: "Something is broken: " },
+        { label: "I have an idea", text: "I have an idea: " },
+      ]}
       onSubmit={async (draft, images) => {
         // Save the item first, then upload each image to it. Throw if the item did not save.
         const item = await saveItem({ ...draft, page: pathname });
@@ -93,17 +97,20 @@ The app decides where the button sits; the panel follows it.
 | Part | Behaviour |
 | --- | --- |
 | Button | Round, bottom right, `aria-expanded`. `Esc` closes the panel and focus goes back to the button. |
-| Title, text | Both required (blank is not enough). `titleMaxLength` (default 200) and `textMaxLength` (default 4000). |
-| Visibility | A radio group from `visibilityOptions`. Shown only with two or more options. |
-| Page line | `context`, if you pass it: "Page: /en/crew (sent with your feedback)". The app builds the value; the launcher only shows it. |
-| Images | Up to `maxImages` (default 5), each up to `maxImageBytes` (default 10 MiB), of `acceptedImageTypes` (default `image/*`). Added with the button, by pasting, or by dropping on the panel; each thumbnail has a remove button. |
-| Toolbar | "Add image" and any `attachmentTools`; the ones that do not fit go in a "more" menu. |
-| Send | `onSubmit(draft, images)`, once. While it runs the form is disabled. |
+| Text | One text box, required (blank is not enough), up to `textMaxLength` (default 4000). It has focus when the panel opens. `Ctrl+Enter` (`Cmd+Enter`) sends; a plain `Enter` adds a line. |
+| Title | There is no title field. `draft.title` is the first line of the text, with its spaces collapsed, cut on a word with "…" at `titleMaxLength` (default 80). `draft.text` keeps everything, first line included. |
+| Suggestions | `suggestions`, if you pass any: buttons above the empty text box. A press puts its `text` in the box, with focus and the cursor after it. They go once there is text and come back when it is cleared. |
+| Visibility | A chip with the chosen option (its `icon` and `label`) that opens a menu of `visibilityOptions`, each with its `description`. Shown only with two or more options. |
+| Page chip | `context`, if you pass it, as a small chip with a pin. Its tooltip is `labels.pageAuto`; screen readers hear "Page: /en/crew Sent with your feedback". The app builds the value; the launcher only shows it. |
+| Images | Up to `maxImages` (default 5), each up to `maxImageBytes` (default 10 MiB), of `acceptedImageTypes` (default `image/*`). Added with the image button, by pasting, or by dropping on the panel; each thumbnail above the text has a remove button, with the count beside them. |
+| Toolbar | Icon buttons: "Add image" and any `attachmentTools` (a tool with no `icon` shows its label); the ones that do not fit go in a "more" menu. |
+| Send | A round button, `onSubmit(draft, images)`, once. While it runs the form is disabled. The hint "Ctrl+Enter to send" is not shown on a narrow screen. |
 | After sending | "Thank you, we got it", the title, and "Send another". |
 
 A click outside the panel does not close it, as in a chat window; pass `closeOnOutsideInteraction` to change that.
 Closing the panel (`Esc`, the ✕, the button) keeps what was typed, the images and the state, because the draft lives in
-the launcher and not in the panel. **Cancel** clears the draft and closes. A finished send starts clean the next time.
+the launcher and not in the panel. There is no Cancel button: to discard a draft, clear the text. A finished send starts
+clean the next time.
 
 ## `onSubmit`, `onRetry` and images that fail
 
@@ -166,16 +173,17 @@ const draw: FeedbackAttachmentAction = {
 
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `onSubmit` | `(draft, images) => Promise<{ ref?, failed? } \| void>` | required | See above. `draft` is `{ title, text, visibility }`, trimmed. |
+| `onSubmit` | `(draft, images) => Promise<{ ref?, failed? } \| void>` | required | See above. `draft` is `{ title, text, visibility }`, trimmed; the title comes from the first line of the text. |
 | `onRetry` | `(ref, images) => Promise<{ ref?, failed? } \| void>` | | Uploads the failed images to the saved item. |
 | `labels` | `Partial<FeedbackLauncherLabels>` | English | Every text; see below. |
-| `context` | `ReactNode` | | The page line, already written. |
-| `visibilityOptions` | `{ value, label, description? }[]` | | Two or more to show the choice. |
+| `context` | `ReactNode` | | The page chip's value, already written. |
+| `visibilityOptions` | `{ value, label, description?, icon? }[]` | | Two or more to show the chip. |
 | `defaultVisibility` | `string` | first option | Also the value after a reset. |
+| `suggestions` | `{ label, text }[]` | none | Buttons that start the text while it is empty. |
 | `maxImages` | `number` | `5` | |
 | `maxImageBytes` | `number` | `10485760` | |
 | `acceptedImageTypes` | `string[]` | `["image/*"]` | MIME types or families. Also the file input's `accept`. |
-| `titleMaxLength` / `textMaxLength` | `number` | `200` / `4000` | |
+| `titleMaxLength` / `textMaxLength` | `number` | `80` / `4000` | The longest title made from the first line / the longest text. |
 | `attachmentTools` | `FeedbackAttachmentTool[]` | | |
 | `attachmentActions` | `FeedbackAttachmentAction[]` | | |
 | `maxVisibleTools` | `number` | `3` | |
@@ -193,8 +201,9 @@ const draw: FeedbackAttachmentAction = {
 Every text is a prop, with an English default: pass only the ones you replace through `labels`. The defaults are
 exported as `DEFAULT_FEEDBACK_LAUNCHER_LABELS`. A text with `{0}` or `{1}` has those replaced by the values its type
 comment names (`imageCount`: images in the strip and the most allowed; `rejectedSize`: file name and the largest size).
-`sizeUnits` names the units used in that size. A text that ends a line before a value carries its own punctuation
-(`page` is `"Page:"`), and `actionOnFile` is the template of a thumbnail action's accessible name (`"{0}: {1}"`: the
+`sizeUnits` names the units used in that size. The text box has no visible label, so `textField` is its accessible name
+and `textPlaceholder` is what it shows while empty; an empty `sendHint` leaves the keyboard hint out. A text that ends a line before a value carries its own punctuation
+(`page` is `"Page:"`, read before the page chip), and `actionOnFile` is the template of a thumbnail action's accessible name (`"{0}: {1}"`: the
 action's label, then the file name).
 
 ```tsx
@@ -202,8 +211,10 @@ action's label, then the file name).
   labels={{
     open: "Geri bildirim gönder",
     title: "Geri bildirim",
-    titleField: "Başlık",
+    textField: "Ne oldu?",
+    textPlaceholder: "Ne oldu, ne bekliyordunuz?",
     send: "Gönder",
+    sendHint: "Göndermek için Ctrl+Enter",
     imageCount: "{0}/{1} görsel",
     sizeUnits: ["Bayt", "KB", "MB", "GB", "TB"],
   }}

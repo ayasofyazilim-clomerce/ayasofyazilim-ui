@@ -1,9 +1,12 @@
 "use client";
 
 import {
+  ArrowUpIcon,
   CheckCircle2Icon,
+  ChevronDownIcon,
   ImagePlusIcon,
   Loader2Icon,
+  MapPinIcon,
   MessageCircleIcon,
   MoreHorizontalIcon,
   XIcon,
@@ -15,19 +18,16 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/dropdown-menu";
-import { Input } from "@ayasofyazilim-clomerce/ui/components/input";
-import { Label } from "@ayasofyazilim-clomerce/ui/components/label";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/popover";
-import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@ayasofyazilim-clomerce/ui/components/radio-group";
 import {
   Sheet,
   SheetTitle,
@@ -48,9 +48,12 @@ import {
 
 /** What the person typed and chose. */
 export interface FeedbackDraft {
-  /** Trimmed, never empty. */
+  /**
+   * Made from the text: its first line, cut at `titleMaxLength` (on a word, with "…", when it is longer). The panel has
+   * no title field. Never empty.
+   */
   title: string;
-  /** Trimmed, never empty. */
+  /** Everything typed, trimmed, first line included. Never empty. */
   text: string;
   /** The `value` of the chosen visibility option; `""` when no options were passed. */
   visibility: string;
@@ -70,8 +73,18 @@ export interface FeedbackSubmitResult {
 export interface FeedbackVisibilityOption {
   value: string;
   label: string;
-  /** A second, muted line under the label. */
+  /** A second, muted line under the label, in the menu. */
   description?: string;
+  /** Shown before the label on the chip and in the menu, such as a lock. */
+  icon?: React.ReactNode;
+}
+
+/** A button above the empty text box that starts the text for the person. */
+export interface FeedbackSuggestion {
+  /** The button's text. */
+  label: string;
+  /** Put in the text box when the button is pressed, which then has focus with the cursor after it. */
+  text: string;
 }
 
 /** What a tool or an action is handed when it runs. */
@@ -122,9 +135,13 @@ export interface FeedbackLauncherLabels {
   /** The panel's heading. */
   title: string;
   close: string;
-  titleField: string;
+  /** The text box's name, for screen readers: it has no visible label. */
   textField: string;
-  /** The built-in tool that picks images. */
+  /** Shown in the empty text box. */
+  textPlaceholder: string;
+  /** The name of the group of suggestion buttons. */
+  suggestions: string;
+  /** The built-in tool that picks images (an icon button, so this is its name and tooltip). */
   addImage: string;
   /** The toolbar's "more" menu, when tools do not fit. */
   moreTools: string;
@@ -136,15 +153,17 @@ export interface FeedbackLauncherLabels {
   removeImage: string;
   /** A thumbnail's action button; `{0}` is the action's label, `{1}` the file name. */
   actionOnFile: string;
-  /** The visibility choice's name. */
+  /** The visibility chip's name and the menu's heading. Read before the chosen option. */
   visibility: string;
-  /** The name of the line that tells where the person is, with its punctuation: "Page:". */
+  /** Read before the page chip, for screen readers, with its punctuation: "Page:". */
   page: string;
-  /** Said after the page, to show it goes along without being asked. */
+  /** The page chip's tooltip, and read after it: said to show the page goes along without being asked. */
   pageAuto: string;
   /** Shown while files are dragged over the panel. */
   dropHint: string;
-  cancel: string;
+  /** The line under the text box that tells how to send from the keyboard. Left out when empty. */
+  sendHint: string;
+  /** The round send button's name. */
   send: string;
   sending: string;
   sentTitle: string;
@@ -176,8 +195,9 @@ export const DEFAULT_FEEDBACK_LAUNCHER_LABELS: FeedbackLauncherLabels = {
   open: "Send feedback",
   title: "Send feedback",
   close: "Close",
-  titleField: "Title",
   textField: "What happened?",
+  textPlaceholder: "What happened, and what did you expect?",
+  suggestions: "Ways to start",
   addImage: "Add image",
   moreTools: "More attachment tools",
   attachments: "Attachments",
@@ -186,9 +206,9 @@ export const DEFAULT_FEEDBACK_LAUNCHER_LABELS: FeedbackLauncherLabels = {
   actionOnFile: "{0}: {1}",
   visibility: "Who can see this?",
   page: "Page:",
-  pageAuto: "(sent with your feedback)",
+  pageAuto: "Sent with your feedback",
   dropHint: "Drop images to attach them",
-  cancel: "Cancel",
+  sendHint: "Ctrl+Enter to send",
   send: "Send",
   sending: "Sending…",
   sentTitle: "Thank you, we got it",
@@ -238,19 +258,21 @@ export interface FeedbackLauncherProps {
   ) => Promise<FeedbackSubmitResult | void>;
   /** Replaces any of the English texts. */
   labels?: Partial<FeedbackLauncherLabels>;
-  /** The line that tells where the person is, already written (a path, a page name). Left out when absent. */
+  /** Where the person is, already written (a path, a page name), shown as a small chip. Left out when absent. */
   context?: React.ReactNode;
-  /** Who can see the feedback. Fewer than two options and the choice is not shown. */
+  /** Who can see the feedback, chosen from a menu on a chip. Fewer than two options and the chip is not shown. */
   visibilityOptions?: FeedbackVisibilityOption[];
   /** The `value` chosen at first and after a reset. Default: the first option. */
   defaultVisibility?: string;
+  /** Buttons that start the text, shown only while the text box is empty. None by default. */
+  suggestions?: FeedbackSuggestion[];
   /** Default `5`. */
   maxImages?: number;
   /** Default 10 MiB. */
   maxImageBytes?: number;
   /** MIME types or families an image may have. Default `["image/*"]`. */
   acceptedImageTypes?: string[];
-  /** Default `200`. */
+  /** The longest title made from the first line of the text. Default `80`. */
   titleMaxLength?: number;
   /** Default `4000`. */
   textMaxLength?: number;
@@ -329,6 +351,24 @@ function errorMessage(error: unknown): string | undefined {
   return error instanceof Error && error.message ? error.message : undefined;
 }
 
+/**
+ * The first line of the text with its spaces collapsed. When it is longer than `max` it is cut on a word (or, when the
+ * first word alone is that long, at the limit) and ends with "…", so the result is never longer than `max`.
+ */
+function titleFromText(text: string, max: number): string {
+  const line =
+    text
+      .split(/\r?\n/)
+      .map((part) => part.trim())
+      .find(Boolean) ?? "";
+  const chars = Array.from(line.replace(/\s+/g, " "));
+  if (chars.length <= max) return chars.join("");
+  const cut = chars.slice(0, Math.max(1, max - 1)).join("");
+  const space = cut.lastIndexOf(" ");
+  const base = space > cut.length / 2 ? cut.slice(0, space) : cut;
+  return `${base.trimEnd()}…`;
+}
+
 let fileKeySeed = 0;
 const fileKeys = new WeakMap<File, number>();
 /** A key that stays with a file while it moves around the strip. */
@@ -359,10 +399,11 @@ export function FeedbackLauncher({
   context,
   visibilityOptions,
   defaultVisibility,
+  suggestions,
   maxImages = 5,
   maxImageBytes = DEFAULT_MAX_BYTES,
   acceptedImageTypes = DEFAULT_ACCEPT,
-  titleMaxLength = 200,
+  titleMaxLength = 80,
   textMaxLength = 4000,
   attachmentTools,
   attachmentActions,
@@ -394,7 +435,6 @@ export function FeedbackLauncher({
     onChange: onOpenChange,
   });
   const [panelHidden, setPanelHidden] = React.useState(false);
-  const [title, setTitle] = React.useState("");
   const [text, setText] = React.useState("");
   const [visibility, setVisibility] = React.useState(initialVisibility);
   const [files, setFilesState] = React.useState<File[]>([]);
@@ -513,7 +553,6 @@ export function FeedbackLauncher({
   }
 
   function resetDraft() {
-    setTitle("");
     setText("");
     setVisibility(initialVisibility);
     setFiles([]);
@@ -529,12 +568,13 @@ export function FeedbackLauncher({
 
   async function submit() {
     if (sendingRef.current || busyRef.current) return;
+    const trimmed = text.trim();
+    if (!trimmed) return;
     const draft: FeedbackDraft = {
-      title: title.trim(),
-      text: text.trim(),
+      title: titleFromText(trimmed, titleMaxLength),
+      text: trimmed,
       visibility,
     };
-    if (!draft.title || !draft.text) return;
     sendingRef.current = true;
     setStatus({ kind: "sending" });
     try {
@@ -636,13 +676,11 @@ export function FeedbackLauncher({
       labels={labels}
       context={context}
       visibilityOptions={visibilityOptions}
-      title={title}
+      suggestions={suggestions ?? []}
       text={text}
       visibility={visibility}
-      onTitleChange={setTitle}
       onTextChange={setText}
       onVisibilityChange={setVisibility}
-      titleMaxLength={titleMaxLength}
       textMaxLength={textMaxLength}
       files={files}
       maxImages={maxImages}
@@ -660,10 +698,6 @@ export function FeedbackLauncher({
       onRunAction={runAction}
       onSubmit={submit}
       onRetry={retry}
-      onCancel={() => {
-        resetDraft();
-        setOpen(false);
-      }}
       onDone={resetDraft}
       onClose={() => changeOpen(false)}
     />
@@ -682,7 +716,7 @@ export function FeedbackLauncher({
           closeLabel={labels.close}
           aria-describedby={undefined}
           className="gap-0"
-          onOpenAutoFocus={focusTitleField}
+          onOpenAutoFocus={focusTextField}
         >
           {panel}
         </ResponsiveSheetContent>
@@ -699,7 +733,7 @@ export function FeedbackLauncher({
         sideOffset={12}
         aria-labelledby={headingId}
         className="z-40 max-h-[min(42rem,calc(100dvh-6rem))] w-96 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto p-0"
-        onOpenAutoFocus={focusTitleField}
+        onOpenAutoFocus={focusTextField}
         {...outsideProps}
       >
         {panel}
@@ -708,12 +742,12 @@ export function FeedbackLauncher({
   );
 }
 
-const TITLE_FIELD_SELECTOR = "[data-slot='feedback-launcher-title-field']";
+const TEXT_FIELD_SELECTOR = "[data-slot='feedback-launcher-text-field']";
 
-/** Opens on the title field when the form is showing; the container itself takes focus otherwise. */
-function focusTitleField(event: Event) {
+/** Opens on the text box when the form is showing; the container itself takes focus otherwise. */
+function focusTextField(event: Event) {
   const content = event.currentTarget as HTMLElement | null;
-  const field = content?.querySelector<HTMLElement>(TITLE_FIELD_SELECTOR);
+  const field = content?.querySelector<HTMLElement>(TEXT_FIELD_SELECTOR);
   if (field) {
     event.preventDefault();
     field.focus();
@@ -726,13 +760,11 @@ interface FeedbackPanelProps {
   labels: FeedbackLauncherLabels;
   context?: React.ReactNode;
   visibilityOptions?: FeedbackVisibilityOption[];
-  title: string;
+  suggestions: FeedbackSuggestion[];
   text: string;
   visibility: string;
-  onTitleChange: (value: string) => void;
   onTextChange: (value: string) => void;
   onVisibilityChange: (value: string) => void;
-  titleMaxLength: number;
   textMaxLength: number;
   files: File[];
   maxImages: number;
@@ -750,7 +782,6 @@ interface FeedbackPanelProps {
   onRunAction: (action: FeedbackAttachmentAction, file: File) => void;
   onSubmit: () => void;
   onRetry: () => void;
-  onCancel: () => void;
   onDone: () => void;
   onClose: () => void;
 }
@@ -924,7 +955,7 @@ function Thumbnail({
   const url = useObjectUrl(file);
   return (
     <div
-      className="bg-muted relative size-16 rounded-md border"
+      className="bg-muted relative size-14 rounded-md border"
       data-slot="feedback-launcher-thumbnail"
     >
       {url ? (
@@ -967,16 +998,15 @@ function Thumbnail({
 }
 
 function FormView({
+  narrow,
   labels,
   context,
   visibilityOptions,
-  title,
+  suggestions,
   text,
   visibility,
-  onTitleChange,
   onTextChange,
   onVisibilityChange,
-  titleMaxLength,
   textMaxLength,
   files,
   maxImages,
@@ -992,14 +1022,11 @@ function FormView({
   onRunTool,
   onRunAction,
   onSubmit,
-  onCancel,
 }: FeedbackPanelProps) {
-  const ids = React.useId();
-  const titleId = `${ids}-title`;
-  const textId = `${ids}-text`;
+  const textRef = React.useRef<HTMLTextAreaElement>(null);
   const sending = status.kind === "sending";
   const busy = sending || busyId !== null;
-  const canSend = !busy && title.trim() !== "" && text.trim() !== "";
+  const canSend = !busy && text.trim() !== "";
   const full = files.length >= maxImages;
 
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
@@ -1022,6 +1049,20 @@ function FormView({
     onAddFiles(pasted);
   }
 
+  function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey)) return;
+    // The Enter that confirms an input-method composition is not a send.
+    if (event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    if (canSend) onSubmit();
+  }
+
+  /** Focus moves to the text box before the buttons go, so it is never lost; the cursor lands after the text. */
+  function startWith(suggestion: FeedbackSuggestion) {
+    textRef.current?.focus();
+    onTextChange(suggestion.text);
+  }
+
   const toolbar: { id: string; node: (compact: boolean) => React.ReactNode }[] =
     [
       {
@@ -1029,13 +1070,14 @@ function FormView({
         node: () => (
           <Button
             type="button"
-            variant="outline"
-            size="sm"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={labels.addImage}
+            title={labels.addImage}
             disabled={busy || full}
             onClick={open}
           >
             <ImagePlusIcon aria-hidden />
-            {labels.addImage}
           </Button>
         ),
       },
@@ -1051,15 +1093,26 @@ function FormView({
               {tool.icon}
               {tool.label}
             </DropdownMenuItem>
-          ) : (
+          ) : tool.icon ? (
             <Button
               type="button"
-              variant="outline"
-              size="sm"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={tool.label}
+              title={tool.label}
               disabled={busy || full}
               onClick={() => onRunTool(tool)}
             >
               {tool.icon}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy || full}
+              onClick={() => onRunTool(tool)}
+            >
               {tool.label}
             </Button>
           ),
@@ -1067,6 +1120,10 @@ function FormView({
     ];
   const visible = toolbar.slice(0, maxVisibleTools);
   const overflow = toolbar.slice(maxVisibleTools);
+
+  const options =
+    visibilityOptions && visibilityOptions.length > 1 ? visibilityOptions : null;
+  const chosen = options?.find((o) => o.value === visibility) ?? options?.[0];
 
   return (
     <div
@@ -1077,107 +1134,89 @@ function FormView({
       )}
       data-slot="feedback-launcher-dropzone"
     >
-    <form
-      className="flex flex-col gap-3 px-4 pt-1 pb-4"
-      data-slot="feedback-launcher-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSubmit();
-      }}
-    >
-      <input
-        {...getInputProps({ accept: accept.join(",") })}
-        data-slot="feedback-launcher-file-input"
-      />
-      {isDragActive ? (
-        <div
-          aria-hidden
-          className="bg-background/90 text-muted-foreground pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg text-sm font-medium"
-        >
-          {labels.dropHint}
-        </div>
-      ) : null}
-
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={titleId}>{labels.titleField}</Label>
-        <Input
-          id={titleId}
-          data-slot="feedback-launcher-title-field"
-          value={title}
-          maxLength={titleMaxLength}
-          required
-          disabled={sending}
-          onChange={(event) => onTitleChange(event.target.value)}
+      <form
+        className="flex flex-col gap-3 px-4 pt-1 pb-4"
+        data-slot="feedback-launcher-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit();
+        }}
+      >
+        <input
+          {...getInputProps({ accept: accept.join(",") })}
+          data-slot="feedback-launcher-file-input"
         />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={textId}>{labels.textField}</Label>
+        {isDragActive ? (
+          <div
+            aria-hidden
+            className="bg-background/90 text-muted-foreground pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg text-sm font-medium"
+          >
+            {labels.dropHint}
+          </div>
+        ) : null}
+
+        {suggestions.length > 0 && text === "" ? (
+          <div
+            role="group"
+            aria-label={labels.suggestions}
+            className="flex flex-wrap gap-1.5"
+          >
+            {suggestions.map((suggestion, index) => (
+              <Button
+                key={`${index}-${suggestion.label}`}
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={sending}
+                className="h-7 rounded-full px-3 text-xs font-normal"
+                onClick={() => startWith(suggestion)}
+              >
+                {suggestion.label}
+              </Button>
+            ))}
+          </div>
+        ) : null}
+
+        {files.length > 0 ? (
+          <div className="flex items-center gap-3 pt-1.5">
+            <ul
+              className="flex flex-wrap gap-3"
+              aria-label={labels.attachments}
+            >
+              {files.map((file) => (
+                <li key={fileKey(file)}>
+                  <Thumbnail
+                    file={file}
+                    labels={labels}
+                    actions={actions}
+                    disabled={busy}
+                    onRemove={() => onRemoveFile(file)}
+                    onRunAction={(action) => onRunAction(action, file)}
+                  />
+                </li>
+              ))}
+            </ul>
+            <span className="text-muted-foreground text-xs">
+              {fill(labels.imageCount, files.length, maxImages)}
+            </span>
+          </div>
+        ) : null}
+
         <Textarea
-          id={textId}
+          ref={textRef}
+          data-slot="feedback-launcher-text-field"
+          aria-label={labels.textField}
+          placeholder={labels.textPlaceholder}
           value={text}
           maxLength={textMaxLength}
           required
           rows={4}
           disabled={sending}
-          className="max-h-48 resize-none"
+          className="max-h-48 min-h-24 resize-none"
           onChange={(event) => onTextChange(event.target.value)}
+          onKeyDown={handleKeyDown}
         />
-      </div>
 
-      <div className="flex flex-col gap-2">
-        <div
-          role="toolbar"
-          aria-label={labels.attachments}
-          className="flex flex-wrap items-center gap-2"
-        >
-          {visible.map((entry) => (
-            <React.Fragment key={entry.id}>{entry.node(false)}</React.Fragment>
-          ))}
-          {overflow.length > 0 ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label={labels.moreTools}
-                  disabled={busy}
-                >
-                  <MoreHorizontalIcon aria-hidden />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                {overflow.map((entry) => (
-                  <React.Fragment key={entry.id}>
-                    {entry.node(true)}
-                  </React.Fragment>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-          <span className="text-muted-foreground ml-auto text-xs">
-            {fill(labels.imageCount, files.length, maxImages)}
-          </span>
-        </div>
-        {files.length > 0 ? (
-          <ul
-            className="flex flex-wrap gap-3 pt-1.5"
-            aria-label={labels.attachments}
-          >
-            {files.map((file) => (
-              <li key={fileKey(file)}>
-                <Thumbnail
-                  file={file}
-                  labels={labels}
-                  actions={actions}
-                  disabled={busy}
-                  onRemove={() => onRemoveFile(file)}
-                  onRunAction={(action) => onRunAction(action, file)}
-                />
-              </li>
-            ))}
-          </ul>
-        ) : null}
         <div role="status" aria-live="polite" className="empty:hidden">
           {notices.map((notice, index) => (
             <p key={`${index}-${notice}`} className="text-destructive text-sm">
@@ -1185,78 +1224,134 @@ function FormView({
             </p>
           ))}
         </div>
-      </div>
 
-      {visibilityOptions && visibilityOptions.length > 1 ? (
-        <fieldset className="flex flex-col gap-2" disabled={sending}>
-          <legend className="mb-2 text-sm leading-none font-medium">
-            {labels.visibility}
-          </legend>
-          <RadioGroup value={visibility} onValueChange={onVisibilityChange}>
-            {visibilityOptions.map((option) => {
-              const optionId = `${ids}-visibility-${option.value}`;
-              return (
-                <div key={option.value} className="flex items-start gap-2">
-                  <RadioGroupItem
-                    id={optionId}
-                    value={option.value}
-                    className="mt-0.5"
-                  />
-                  <Label
-                    htmlFor={optionId}
-                    className="flex-col items-start gap-0.5 font-normal"
+        {status.kind === "editing" && status.error ? (
+          <p role="alert" className="text-destructive text-sm">
+            {status.error}
+          </p>
+        ) : null}
+
+        <div className="flex items-center gap-2">
+          <div
+            role="toolbar"
+            aria-label={labels.attachments}
+            className="flex items-center gap-0.5"
+          >
+            {visible.map((entry) => (
+              <React.Fragment key={entry.id}>
+                {entry.node(false)}
+              </React.Fragment>
+            ))}
+            {overflow.length > 0 ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={labels.moreTools}
+                    disabled={busy}
                   >
-                    {option.label}
-                    {option.description ? (
-                      <span className="text-muted-foreground text-xs">
-                        {option.description}
-                      </span>
-                    ) : null}
-                  </Label>
-                </div>
-              );
-            })}
-          </RadioGroup>
-        </fieldset>
-      ) : null}
+                    <MoreHorizontalIcon aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  {overflow.map((entry) => (
+                    <React.Fragment key={entry.id}>
+                      {entry.node(true)}
+                    </React.Fragment>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
 
-      {context ? (
-        <p className="text-muted-foreground text-xs break-words">
-          <span className="font-medium">{labels.page}</span> {context}{" "}
-          <span>{labels.pageAuto}</span>
-        </p>
-      ) : null}
+          <div className="ml-auto flex items-center gap-2">
+            {options && chosen ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={sending}
+                    aria-label={`${labels.visibility} ${chosen.label}`}
+                    data-slot="feedback-launcher-visibility"
+                    className="h-7 gap-1 rounded-full px-2.5 text-xs font-normal [&>svg]:size-3.5"
+                  >
+                    {chosen.icon}
+                    {chosen.label}
+                    <ChevronDownIcon aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>{labels.visibility}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup
+                    value={chosen.value}
+                    onValueChange={onVisibilityChange}
+                  >
+                    {options.map((option) => (
+                      <DropdownMenuRadioItem
+                        key={option.value}
+                        value={option.value}
+                        className="items-start [&>svg]:mt-0.5"
+                      >
+                        {option.icon}
+                        <span className="flex min-w-0 flex-col gap-0.5">
+                          <span>{option.label}</span>
+                          {option.description ? (
+                            <span className="text-muted-foreground text-xs">
+                              {option.description}
+                            </span>
+                          ) : null}
+                        </span>
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+            <Button
+              type="submit"
+              size="icon-sm"
+              className="rounded-full"
+              disabled={!canSend}
+              aria-label={sending ? labels.sending : labels.send}
+            >
+              {sending ? (
+                <Loader2Icon
+                  className="animate-spin motion-reduce:animate-none"
+                  aria-hidden
+                />
+              ) : (
+                <ArrowUpIcon aria-hidden />
+              )}
+            </Button>
+          </div>
+        </div>
 
-      {status.kind === "editing" && status.error ? (
-        <p role="alert" className="text-destructive text-sm">
-          {status.error}
-        </p>
-      ) : null}
-
-      <div className="flex justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={sending}
-          onClick={onCancel}
-        >
-          {labels.cancel}
-        </Button>
-        <Button type="submit" disabled={!canSend}>
-          {sending ? (
-            <>
-              <Loader2Icon
-                className="animate-spin motion-reduce:animate-none"
-                aria-hidden
-              />
-              {labels.sending}
-            </>
-          ) : (
-            labels.send
-          )}
-        </Button>
-      </div>
-    </form>
+        {context || (!narrow && labels.sendHint) ? (
+          <div className="text-muted-foreground flex items-center justify-between gap-3 text-xs">
+            {context ? (
+              <span
+                className="bg-muted inline-flex min-w-0 items-center gap-1 rounded-full px-2 py-0.5"
+                title={labels.pageAuto}
+                data-slot="feedback-launcher-context"
+              >
+                <MapPinIcon className="size-3 shrink-0" aria-hidden />
+                <span className="sr-only">{labels.page} </span>
+                <span className="truncate">{context}</span>
+                <span className="sr-only"> {labels.pageAuto}</span>
+              </span>
+            ) : (
+              <span />
+            )}
+            {!narrow && labels.sendHint ? (
+              <span className="shrink-0">{labels.sendHint}</span>
+            ) : null}
+          </div>
+        ) : null}
+      </form>
     </div>
   );
 }
