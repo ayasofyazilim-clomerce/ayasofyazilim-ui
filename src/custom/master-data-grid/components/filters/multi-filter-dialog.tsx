@@ -15,7 +15,7 @@ import {
   PopoverTrigger,
 } from "../../../../components/popover";
 import type { MasterDataGridConfig } from "../../types";
-import { visibleFilters } from "../../utils/server-filter-utils";
+import { chipFilters } from "../../utils/server-filter-utils";
 import { getTranslations } from "../../utils/translation-utils";
 import { ClientFilterContent } from "./client-filter";
 import { ServerFilterContent } from "./server-filter";
@@ -39,7 +39,7 @@ export function MultiFilterDialog<TData>({
   const [open, setOpen] = useState(false);
 
   const showsServerFilterContent =
-    visibleFilters(config.serverFilters).length > 0 &&
+    chipFilters(config.serverFilters, config.enableSearch).length > 0 &&
     config.serverFilterLocation !== "toolbar";
 
   const filterContent = showsServerFilterContent ? (
