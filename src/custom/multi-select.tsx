@@ -241,16 +241,30 @@ export const MultiSelect = React.forwardRef<
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
     const [isAnimating, setIsAnimating] = React.useState(false);
 
+    // A disabled option can't be ticked or unticked, and Select all, Clear and Backspace leave its value as it is. Only
+    // a value whose option is there and disabled is locked: a value with no option still has a chip with a remove button.
+    const lockedValues = new Set(
+      options.filter((option) => option.disabled).map((option) => option.value)
+    );
+    const enabledValues = options
+      .filter((option) => !option.disabled)
+      .map((option) => option.value);
+    // Every enabled option is selected. A count would be thrown off by a selected disabled option.
+    const allSelected =
+      enabledValues.length > 0 &&
+      enabledValues.every((value) => selectedValues.includes(value));
+
     const handleInputKeyDown = (
       event: React.KeyboardEvent<HTMLInputElement>
     ) => {
       if (event.key === "Enter") {
         setIsPopoverOpen(true);
       } else if (event.key === "Backspace" && !event.currentTarget.value) {
-        const newSelectedValues = [...selectedValues];
-        newSelectedValues.pop();
-        setSelectedValues(newSelectedValues);
-        if (onValueChange) onValueChange(newSelectedValues);
+        const removable = selectedValues.filter(
+          (value) => !lockedValues.has(value)
+        );
+        const last = removable[removable.length - 1];
+        if (last !== undefined) toggleOption(last);
       }
     };
 
@@ -263,12 +277,11 @@ export const MultiSelect = React.forwardRef<
     };
 
     const handleClear = () => {
-      setSelectedValues(
-        selectedValues.filter(
-          (value) => !options.map((o) => !o.disabled && o.value).includes(value)
-        )
+      const newSelectedValues = selectedValues.filter((value) =>
+        lockedValues.has(value)
       );
-      if (onValueChange) onValueChange([]);
+      setSelectedValues(newSelectedValues);
+      if (onValueChange) onValueChange(newSelectedValues);
     };
 
     const handleTogglePopover = () => {
@@ -282,10 +295,14 @@ export const MultiSelect = React.forwardRef<
     };
 
     const toggleAll = () => {
-      if (selectedValues.length === options.length) {
+      if (allSelected) {
         handleClear();
       } else {
-        const allValues = options.map((option) => option.value);
+        // What is selected stays, in its order, the disabled options' values with it; the enabled ones follow.
+        const allValues = [
+          ...selectedValues,
+          ...enabledValues.filter((value) => !selectedValues.includes(value)),
+        ];
         setSelectedValues(allValues);
         if (onValueChange) onValueChange(allValues);
       }
@@ -459,7 +476,7 @@ export const MultiSelect = React.forwardRef<
                   <div
                     className={cn(
                       CHECK_BOX,
-                      selectedValues.length === options.length
+                      allSelected
                         ? CHECK_BOX_CHECKED
                         : "opacity-50 [&_svg]:invisible"
                     )}
