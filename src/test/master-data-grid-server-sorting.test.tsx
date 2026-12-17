@@ -391,7 +391,6 @@ describe("the default sort", () => {
       ...config,
       serverSorting,
       onSortingChange,
-      schemaColumns: false,
       columns: [column("name"), column("city")] as Config["columns"],
     });
     const toggle = (id: string) => {
