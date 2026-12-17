@@ -364,6 +364,18 @@ describe("a change undone before it lands", () => {
     );
   });
 
+  it("adds no history entry to the next search", () => {
+    setup({}, "userName=ann");
+    editUserName("john");
+    editUserName("ann");
+    type("abc");
+    wait(300);
+    expect(navigateMock.mock.calls.at(-1)).toEqual([
+      `${PATH}?userName=ann&filter=abc`,
+      REPLACE,
+    ]);
+  });
+
   it("leaves the page to a link", () => {
     const grid = setup();
     const pageOne = page();
