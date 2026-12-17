@@ -231,8 +231,8 @@ const rows = await api.list({
 
 Prefix every grid on a shared page: `urlState: { prefix: "a" }`, `{ prefix: "b" }`. Never mix in a default (unprefixed) grid: its `skipCount` and filter keys are un-prefixed, and its right-side panel's Clear wipes every key in the URL but its own `maxResultCount` (and `sorting`, with `serverSorting`), the other grids' included. (Its filter bar's reset is narrower: it drops only that grid's filter keys and `skipCount`.)
 
-Each grid remembers only its own writes to the URL. A filter change in one grid while another grid's is still loading
-replaces that one.
+Each grid remembers only its own writes to the URL. A change in one grid (a filter, the page or a server sort) while
+another grid's is still loading replaces that one.
 
 ## Prefix mode is server-driven
 
