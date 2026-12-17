@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0 (2026-12-17)
+
+A minor release: a new module, `ChangeList`, for a record's change history. Nothing existing changes. No new dependencies.
+
+### Added
+
+- `ChangeList` (`@ayasofyazilim-clomerce/ui/custom/change-list`): a change history list on the `Timeline` parts. One entry per save sits under a heading per day, with the old value of each field struck through next to the new one. It takes entries that are already written for the reader (`who`, `action`, `time`, `fields`, an optional `detail` line, and a `summary` with `firstValues` that fold behind a toggle) and its texts as props, with English defaults. `footer` renders under the list, and under the empty text, for a count and a pager. It knows nothing about where the entries come from and renders from a server page. (#1270)
+
 ## 0.12.1 (2026-12-15)
 
 A patch release: a breadcrumb no longer loses a record's step on a full page load. No new dependencies.
