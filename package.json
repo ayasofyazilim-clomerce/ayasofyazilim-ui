@@ -777,6 +777,10 @@
         "types": "./dist/custom/email-input/types.d.ts",
         "default": "./dist/custom/email-input/types.js"
       },
+      "./custom/feedback-launcher": {
+        "types": "./dist/custom/feedback-launcher.d.ts",
+        "default": "./dist/custom/feedback-launcher.js"
+      },
       "./custom/file-uploader": {
         "types": "./dist/custom/file-uploader.d.ts",
         "default": "./dist/custom/file-uploader.js"
@@ -1525,6 +1529,10 @@
         "types": "./dist/lib/utils.d.ts",
         "default": "./dist/lib/utils.js"
       },
+      "./lib/validate-attachments": {
+        "types": "./dist/lib/validate-attachments.d.ts",
+        "default": "./dist/lib/validate-attachments.js"
+      },
       "./lib/zod": {
         "types": "./dist/lib/zod.d.ts",
         "default": "./dist/lib/zod.js"
@@ -1679,6 +1687,7 @@
     "./custom/email-input": "./src/custom/email-input/index.tsx",
     "./custom/email-input/email": "./src/custom/email-input/email.tsx",
     "./custom/email-input/types": "./src/custom/email-input/types.ts",
+    "./custom/feedback-launcher": "./src/custom/feedback-launcher.tsx",
     "./custom/file-uploader": "./src/custom/file-uploader.tsx",
     "./custom/filter-component": "./src/custom/filter-component/index.tsx",
     "./custom/filter-component/fields/async-select": "./src/custom/filter-component/fields/async-select.tsx",
@@ -1866,6 +1875,7 @@
     "./lib/theme-custom-color": "./src/lib/theme-custom-color.ts",
     "./lib/theme-palettes": "./src/lib/theme-palettes.ts",
     "./lib/utils": "./src/lib/utils.ts",
+    "./lib/validate-attachments": "./src/lib/validate-attachments.ts",
     "./lib/zod": "./src/lib/zod.ts"
   }
 }

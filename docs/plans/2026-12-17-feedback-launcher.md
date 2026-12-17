@@ -1,0 +1,51 @@
+# FeedbackLauncher: a send-feedback button and panel
+
+## Goal
+
+A round button, fixed at the bottom right of an app, that opens a small panel for sending feedback, in the way of a
+live-chat widget:
+
+- title, text and who may see it, up to a few images;
+- a popover on a wide screen, a bottom sheet on a narrow one;
+- the app chooses where the button sits: a fixed corner, or inline in a header or toolbar, or its own button;
+- sending, sent and "saved, but some images did not upload" states, with a retry that cannot save the item twice;
+- an attachment toolbar that can grow: more ways to make a file (a screen capture) and edits of a file in the strip
+  (drawing on it) join later without changing the form, the send flow or the upload.
+
+Acceptance:
+
+- Props only. No fetching, no environment, no backend names. The app passes `onSubmit`, `onRetry`, the choices and the
+  texts.
+- Light and dark through the theme tokens; readable at 375px; keyboard reachable; `Esc` closes and focus returns to the
+  button.
+- Every text is an optional prop with an English default.
+- Every image, from the picker, a paste, a drop, a tool or an edit, goes through the same count, size and type checks.
+
+## Context
+
+- Nothing in the library is a launcher. `FileUploader` has a list and toasts that do not fit an inline strip of
+  thumbnails and need a mounted toaster; `ResponsiveSheet` and `Popover` give the two containers; `DrawPad` is a
+  signature pad, `ImageCanvas` only views.
+- The later tools (a snipping tool, a drawing tool) are separate library pieces. This piece gives them a place to plug in.
+
+## Approach
+
+1. `lib/validate-attachments`: a pure `validateAttachments(current, incoming, rules, { replacing? })` returning
+   `{ accepted, rejected }`, each rejection with its reason (type, then size, then count). A replacement leaves the count
+   but keeps the type and size checks. Everything that adds a file calls it.
+2. `custom/feedback-launcher`:
+   - the whole draft (title, text, visibility, files, status, the saved item's `ref`) lives in the launcher, above the
+     popover or sheet, which unmount their content when closed; closing loses nothing;
+   - the picker, drop and paste use `react-dropzone`'s hook directly; errors are shown inline in a polite live region,
+     not as toasts;
+   - object URLs for thumbnails are made and revoked per thumbnail, so a removed or replaced file frees its URL;
+   - `onSubmit` runs once; the item's `ref` and the failed files are kept, and Retry calls `onRetry(ref, failed)`
+     only;
+   - a tool or an action gets `{ files, hidePanel(), showPanel() }`; the launcher always brings the panel back when
+     `run` settles.
+3. Tests: the validator; the launcher with passed and default labels, narrow and wide, each source of files, tools and
+   actions, retry that never calls `onSubmit` twice.
+
+## Out of scope
+
+The snipping and drawing tools themselves, and anything that reads or writes a backend.
