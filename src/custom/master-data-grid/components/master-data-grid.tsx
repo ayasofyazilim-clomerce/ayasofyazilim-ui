@@ -38,8 +38,9 @@ import {
 } from "../utils/export-utils";
 import { paginationFromUrl } from "../utils/grid-url-params";
 import {
+  changeDuringSearch,
   expandedForSearch,
-  withToggles,
+  openGroups,
   type SearchToggles,
 } from "../utils/group-expansion";
 import { effectiveQuery } from "../utils/pending-writes";
@@ -71,6 +72,7 @@ import {
 import { ServerFilterBar } from "./filters/server-filter-bar";
 import { ServerFilterContent } from "./filters/server-filter";
 import { Pagination } from "./pagination";
+import { ReadAddressSearch } from "./read-address-search";
 import { SettleAddressWrites } from "./settle-address-writes";
 import {
   GridFooter,
@@ -93,11 +95,10 @@ const logWarning = (message: string, data?: unknown) => {
 };
 
 const NO_TOGGLES: SearchToggles = {};
-const NONE_OPEN: Record<string, boolean> = {};
 
 type GridPagination = { pageIndex: number; pageSize: number };
 
-/** The URL a grid reads its page (with a prefix), server sort or search from. */
+/** The URL a grid reads its page (with a prefix) or its server sort from. */
 interface GridAddress {
   searchParams: URLSearchParams;
   pathname: string;
@@ -144,22 +145,16 @@ export function MasterDataGrid<TData = Record<string, unknown>>(
   if (isPrefixUrlState(urlState)) {
     return <AddressedMasterDataGrid {...props} prefix={urlState.prefix} />;
   }
-  const { serverFilters, enableSearch = true } = props.config;
-  if (
-    urlState !== "none" &&
-    (activeServerSorting(props.config) ||
-      searchBoxFilter(serverFilters, enableSearch))
-  ) {
+  if (urlState !== "none" && activeServerSorting(props.config)) {
     return <AddressedMasterDataGrid {...props} />;
   }
   return <MasterDataGridView {...props} />;
 }
 
 // A prefix-mode grid takes its page from the URL on every render, and a server
-// sort and a server search are taken from it in both URL modes (the search opens
-// the groups of a grouped grid). The URL is read here rather than in the grid
-// itself, so other default-mode grids call no extra useSearchParams (a grid
-// without pagination or server filters calls none).
+// sort is taken from it in both URL modes. The URL is read here rather than in
+// the grid itself, so other default-mode grids call no extra useSearchParams (a
+// grid without pagination or server filters calls none).
 function AddressedMasterDataGrid<TData>(
   props: MasterDataGridProps<TData> & { prefix?: string }
 ) {
@@ -400,33 +395,50 @@ function MasterDataGridView<TData = Record<string, unknown>>({
 
   const [globalFilter, setGlobalFilter] = useState("");
 
-  // While a search has text, the groups it leaves are open (see
-  // expandedForSearch). What the person folds meanwhile lasts until the text, or
-  // what is open without it, changes. A server search counts once its rows are
-  // in: the URL, not the write in flight.
   const { grouping } = config;
-  const ownExpanded =
+  const controlledExpanded =
     enableGrouping && grouping?.onExpandedChange
-      ? (grouping.expanded ?? NONE_OPEN)
-      : tableState.expanded;
-  const searchText = !enableGrouping
-    ? ""
-    : searchFilter
+      ? grouping.expanded
+      : undefined;
+  const ownExpanded = controlledExpanded ?? tableState.expanded;
+
+  // The text whose matches the rows are, for opening their groups. A server
+  // search's comes from the URL, or from this grid's own filters in "none" mode,
+  // and counts once its rows are in: while `loading`, the last one stays.
+  const groupedServerSearch = enableGrouping ? searchFilter : undefined;
+  // A default grid reads the URL in a child (see ReadAddressSearch).
+  const childReadSearch = address || isLocal ? undefined : groupedServerSearch;
+  const [addressSearch, setAddressSearch] = useState("");
+  const serverSearch = childReadSearch
+    ? addressSearch
+    : groupedServerSearch
       ? String(
           readFilterValue(
-            searchFilter,
+            groupedServerSearch,
             new URLSearchParams(isLocal ? localFilterQuery : urlQuery),
             prefix
           ) ?? ""
         )
-      : globalFilter;
-  const searchKey = searchText && JSON.stringify([searchText, ownExpanded]);
+      : "";
+  const [loadedSearch, setLoadedSearch] = useState("");
+  if (!configWithDefaults.loading && loadedSearch !== serverSearch) {
+    setLoadedSearch(serverSearch);
+  }
+  // A local search of a grid that filters nothing itself finds nothing either.
+  const localSearch =
+    enableGrouping && !searchFilter && !configWithDefaults.manualFiltering;
+  const searchText = localSearch
+    ? globalFilter
+    : !groupedServerSearch
+      ? ""
+      : configWithDefaults.loading
+        ? loadedSearch
+        : serverSearch;
+
   const [searchToggles, setSearchToggles] = useState<{
     key: string;
     toggled: SearchToggles;
   }>();
-  const toggled =
-    searchToggles?.key === searchKey ? searchToggles.toggled : NO_TOGGLES;
 
   const configRef = useRef(configWithDefaults);
   configRef.current = configWithDefaults;
@@ -580,18 +592,24 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     },
     onExpandedChange: (updater) => {
       const current = searchExpanded ?? ownExpanded;
-      const newExpanded =
+      let newExpanded =
         typeof updater === "function" ? updater(current) : updater;
       if (searchExpanded) {
-        setSearchToggles({
-          key: searchKey,
-          toggled: withToggles(toggled, searchExpanded, newExpanded),
-        });
-      } else if (enableGrouping && grouping?.onExpandedChange) {
-        grouping.onExpandedChange(newExpanded);
-      } else {
-        setExpanded(newExpanded);
+        // A group folded during a search is this search's own; a row's details
+        // are not, so they stay as they are when the text changes.
+        const change = changeDuringSearch(
+          ownExpanded,
+          toggled,
+          searchExpanded,
+          newExpanded,
+          isOwnRow
+        );
+        setSearchToggles({ key: searchKey, toggled: change.toggled });
+        if (change.own === ownExpanded) return;
+        newExpanded = change.own;
       }
+      if (controlledExpanded === undefined) setExpanded(newExpanded);
+      if (enableGrouping) grouping?.onExpandedChange?.(newExpanded);
     },
     onPaginationChange: (updater) => {
       const newPagination =
@@ -660,13 +678,27 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     autoResetExpanded: false,
   });
 
+  // While a search has text, the groups it leaves are open (see
+  // expandedForSearch). What the person folds meanwhile lasts until the text, or
+  // the groups open without it, change.
+  const { rowsById } = table.getCoreRowModel();
+  const isOwnRow = (id: string) => Boolean(rowsById[id]);
+  const searchKey =
+    searchText &&
+    JSON.stringify([searchText, openGroups(ownExpanded, isOwnRow)]);
+  const isSameSearch = searchToggles?.key === searchKey;
+  if (searchToggles && !isSameSearch) setSearchToggles(undefined);
+  const toggled = isSameSearch ? searchToggles.toggled : NO_TOGGLES;
+
   // The groups a search leaves are known only after it filtered the rows, so
   // what is open during one is set on the table before it is read below.
   const searchedGroups = searchText ? table.getGroupedRowModel() : undefined;
+  const hideNullGroups = Boolean(grouping?.hideNullGroups);
   const searchExpanded = useMemo(
     () =>
-      searchedGroups && expandedForSearch(searchedGroups, ownExpanded, toggled),
-    [searchedGroups, ownExpanded, toggled]
+      searchedGroups &&
+      expandedForSearch(searchedGroups, ownExpanded, toggled, hideNullGroups),
+    [searchedGroups, ownExpanded, toggled, hideNullGroups]
   );
   if (searchExpanded) {
     table.setOptions((previous) => ({
@@ -1043,6 +1075,12 @@ function MasterDataGridView<TData = Record<string, unknown>>({
           )}
         </div>
         {settleWrites}
+        {childReadSearch && (
+          <ReadAddressSearch
+            filter={childReadSearch}
+            onChange={setAddressSearch}
+          />
+        )}
       </LocalServerFiltersContext.Provider>
     </AddressWritesContext.Provider>
   );

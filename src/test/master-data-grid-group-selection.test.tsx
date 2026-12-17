@@ -277,7 +277,9 @@ describe("select all", () => {
       grouping: null,
       selection: { selectAll: false },
     });
-    expect(screen.queryByRole("checkbox", { name: "column.selectAll" })).toBeNull();
+    expect(
+      screen.queryByRole("checkbox", { name: "column.selectAll" })
+    ).toBeNull();
     expect(box("Alpha")).toBeInTheDocument();
     update({ grouping: null });
     expect(selectAll()).toBeInTheDocument();
@@ -343,6 +345,11 @@ describe("the counts", () => {
     expect(footerCount()).toMatch(/^1 .* 2 /);
   });
 
+  it("shows no footer count on an empty list", () => {
+    setup({ selection: { selectedIds: ["1"] } }, []);
+    expect(footerCount()).toBeUndefined();
+  });
+
   it("shows no footer count without a selection", () => {
     setup();
     expect(footerCount()).toBeUndefined();
@@ -381,6 +388,34 @@ describe("a search", () => {
     expect(names()).toEqual(["Delta"]);
   });
 
+  it("opens a group again when the same text is searched again", () => {
+    setup();
+    search("a");
+    toggle("A");
+    expect(names()).not.toContain("Alpha");
+    search("");
+    search("a");
+    expect(names()).toContain("Alpha");
+    toggle("A");
+    search("al");
+    search("a");
+    expect(names()).toContain("Alpha");
+  });
+
+  it("leaves rows without a group hidden with hideNullGroups", () => {
+    const loose = { ...item("7", "Echo loose", "A"), kind: null as never };
+    setup({ grouping: { ...folded, hideNullGroups: true } }, [...data, loose]);
+    search("echo");
+    expect(names()).toEqual(["Echo"]);
+    expect(screen.queryByText("Echo loose")).toBeNull();
+  });
+
+  it("opens nothing when the local search filters nothing (manualFiltering)", () => {
+    setup({ manualFiltering: true });
+    search("echo");
+    expect(names()).toEqual([]);
+  });
+
   it("does not fold the other groups of a list that started open", () => {
     setup({ grouping: { ...folded, expanded: true } });
     search("echo");
@@ -406,6 +441,31 @@ describe("a search", () => {
     search("echo");
     expect(names()).toEqual(["Echo"]);
     expect(screen.queryByText("Details of Echo")).toBeNull();
+  });
+
+  it("keeps a row's details open, and a fold beside them, when the text goes", () => {
+    const onExpandedChange = jest.fn();
+    setup({
+      grouping: { ...folded, onExpandedChange },
+      expansion: {
+        enabled: true,
+        expanderColumns: ["name"],
+        renderContent: (row) => <p>Details of {row.name}</p>,
+      },
+    });
+    const openDetails = (name: string) =>
+      fireEvent.click(screen.getByText(name).closest(".expander")!);
+    search("a");
+    toggle("B");
+    openDetails("Alpha");
+    expect(screen.getByText("Details of Alpha")).toBeVisible();
+    expect(names()).not.toContain("Delta");
+    expect(onExpandedChange.mock.calls).toEqual([[{ "1": true }]]);
+    search("al");
+    expect(screen.getByText("Details of Alpha")).toBeVisible();
+    search("");
+    toggle("A");
+    expect(screen.getByText("Details of Alpha")).toBeVisible();
   });
 
   describe("on the server", () => {
@@ -446,6 +506,92 @@ describe("a search", () => {
       const table = screen.getByRole("table");
       update(options);
       expect(screen.getByRole("table")).toBe(table);
+    });
+
+    it.each<[string, Options, Options]>([
+      [
+        "comes late",
+        { serverFilters: undefined },
+        { serverFilters: [nameFilter] },
+      ],
+      [
+        "goes away",
+        { serverFilters: [nameFilter] },
+        { serverFilters: [{ ...nameFilter, when: false }] },
+      ],
+      [
+        "is switched off",
+        { serverFilters: [nameFilter] },
+        { serverFilters: [nameFilter], enableSearch: false },
+      ],
+    ])("keeps ticks and open groups when the box %s", (_, before, after) => {
+      const { update } = setup({ rowCount: 6, ...before });
+      const table = screen.getByRole("table");
+      toggle("A");
+      tick("Alpha");
+      update({ rowCount: 6, ...after });
+      expect(screen.getByRole("table")).toBe(table);
+      expect(box("Alpha")).toBeChecked();
+      expect(names()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    });
+
+    it.each<[string, Options["urlState"]]>([
+      ["the default urlState", undefined],
+      ["a prefix", { prefix: "a" }],
+    ])("waits for the rows while loading, with %s", (_, urlState) => {
+      const options: Options = {
+        rowCount: 6,
+        serverFilters: [nameFilter],
+        urlState,
+      };
+      const key = typeof urlState === "object" ? "a.name" : "name";
+      const { update } = setup(options);
+      setSearchParams(`${key}=echo`);
+      update({ ...options, loading: true });
+      expect(names()).toEqual([]);
+      update(options, found);
+      expect(names()).toEqual(["Echo"]);
+      setSearchParams("");
+      update({ ...options, loading: true }, found);
+      expect(names()).toEqual(["Echo"]);
+      update(options, data);
+      expect(names()).toEqual([]);
+    });
+
+    it('waits for the rows while loading, with urlState: "none"', () => {
+      function App() {
+        const [rows, setRows] = useState(data);
+        const [loading, setLoading] = useState(false);
+        const arrive = () => {
+          setRows(rows === data ? found : data);
+          setLoading(false);
+        };
+        return (
+          <>
+            <button onClick={arrive}>Rows arrive</button>
+            <MasterDataGrid
+              data={rows}
+              config={configOf({
+                rowCount: 6,
+                serverFilters: [nameFilter],
+                urlState: "none",
+                loading,
+                onServerFiltersChange: () => setLoading(true),
+              })}
+            />
+          </>
+        );
+      }
+      render(<App />);
+      const arrive = () => fireEvent.click(screen.getByText("Rows arrive"));
+      search("echo", "Type a name");
+      expect(names()).toEqual([]);
+      arrive();
+      expect(names()).toEqual(["Echo"]);
+      search("", "Type a name");
+      expect(names()).toEqual(["Echo"]);
+      arrive();
+      expect(names()).toEqual([]);
     });
 
     it('opens the groups with urlState: "none"', () => {
@@ -517,6 +663,14 @@ describe("groups opened by the app (grouping.onExpandedChange)", () => {
     expect(onChange).not.toHaveBeenCalled();
     press("Open all");
     expect(names()).toEqual(["Alpha", "Bravo", "Charlie", "Delta"]);
+  });
+
+  it("only listens without grouping.expanded", () => {
+    const onExpandedChange = jest.fn();
+    setup({ grouping: { ...folded, onExpandedChange } });
+    toggle("A");
+    expect(names()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    expect(onExpandedChange.mock.calls).toEqual([[{ "kind:A": true }]]);
   });
 
   it("reads grouping.expanded once without the callback", () => {
@@ -601,11 +755,14 @@ describe("the group checkbox (selection.groupCheckbox)", () => {
   });
 
   it("is named by the app's text, and by the group's label", () => {
-    setup({
-      t: { ...testResources, "column.selectGroup": "Pick all of {group}" },
-      grouping: { ...folded, groupLabelField: "name", groupBy: ["shelf"] },
-      selection: { groupCheckbox },
-    }, [item("x", "Top $& shelf", "A", ""), item("1", "Alpha", "A", "x")]);
+    setup(
+      {
+        t: { ...testResources, "column.selectGroup": "Pick all of {group}" },
+        grouping: { ...folded, groupLabelField: "name", groupBy: ["shelf"] },
+        selection: { groupCheckbox },
+      },
+      [item("x", "Top $& shelf", "A", ""), item("1", "Alpha", "A", "x")]
+    );
     expect(
       screen.getByRole("checkbox", { name: "Pick all of Top $& shelf" })
     ).toBeInTheDocument();

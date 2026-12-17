@@ -9,6 +9,7 @@ import { cn } from "../../../../lib/utils";
 import { GridRow, MemoGridRow, type GridRowProps } from "./grid-row";
 import { SelectRowsCheckbox } from "./select-rows-checkbox";
 import type { MasterDataGridResources, RowEventsConfig } from "../../types";
+import { isNullGroup } from "../../utils/group-expansion";
 import { rowRenderState } from "../../utils/row-memo";
 import { selectableRows } from "../../utils/row-selection";
 import { getTranslations } from "../../utils/translation-utils";
@@ -81,12 +82,7 @@ export function TableBodyRenderer<TData>({
     if (!hideGroupParentRows) return null;
     const set = new Set<string>();
     rows.forEach((row) => {
-      if (
-        row.getIsGrouped() &&
-        row.groupingValue != null &&
-        row.groupingValue !== "null" &&
-        row.groupingValue !== ""
-      ) {
+      if (row.getIsGrouped() && !isNullGroup(row)) {
         set.add(String(row.groupingValue));
       }
     });
@@ -129,10 +125,7 @@ export function TableBodyRenderer<TData>({
           return (
             <React.Fragment key={row.id}>
               {row.getIsGrouped() ? (
-                hideNullGroups &&
-                (row.groupingValue == null ||
-                  row.groupingValue === "null" ||
-                  row.groupingValue === "") ? null : (
+                hideNullGroups && isNullGroup(row) ? null : (
                   (() => {
                     const parentRow = hideGroupParentRows
                       ? parentRowLookup?.get(String(row.groupingValue))
@@ -201,10 +194,9 @@ export function TableBodyRenderer<TData>({
                       );
                     }
                     const value = row.groupingValue;
-                    const groupLabel =
-                      value == null || value === "null" || value === ""
-                        ? undefined
-                        : String(groupRowLookup?.get(String(value)) ?? value);
+                    const groupLabel = isNullGroup(row)
+                      ? undefined
+                      : String(groupRowLookup?.get(String(value)) ?? value);
                     // Not the sub-groups of a nested group: their rows.
                     const groupRows = row
                       .getLeafRows()

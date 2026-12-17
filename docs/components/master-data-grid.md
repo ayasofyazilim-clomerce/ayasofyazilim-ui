@@ -94,7 +94,7 @@ New:
 | `selection.onSelectionChange(rows, ids)` | Called with the whole selection on every change. See "Row selection (`selection`)" below. |
 | `selection.selectAll` | `false` hides the header's select-all checkbox. |
 | `selection.groupCheckbox` | Opt-in: a checkbox in every group header. See "Grouping (`grouping`)" below. |
-| `grouping.onExpandedChange(expanded)` | Opt-in: makes `grouping.expanded` live, so a button outside the grid can open every group. See "Grouping (`grouping`)" below. |
+| `grouping.onExpandedChange(expanded)` | Opt-in: called when a group is opened or folded. With `grouping.expanded` it makes that live, so a button outside the grid can open every group. See "Grouping (`grouping`)" below. |
 | `enableRowCount` | `false` hides the total, in the footer and, without pagination, in the toolbar. |
 
 Export options (`config.export`):
@@ -142,8 +142,8 @@ Besides the `MasterDataGridResources` keys, the table holds keys the grid builds
 `toolbar.export.<csv|excel|json>` and `filter.invalidValue` (a server filter's validator error with no message). It also
 holds optional accessible names: `filter.removeFilter` (each client filter row's remove button, "Remove filter"),
 `filter.removeAppliedFilter` (a server filter chip's remove button, "Remove filter: {filter}"), `filter.removeValue` (a
-tag's remove button, "Remove {value}") and `toolbar.searchLabel` (the search box, "Search"); the filter clear buttons
-read `filter.clearFilter`. Inline edit fields are named after their column, like the header. Two
+tag's remove button, "Remove {value}"), `column.selectGroup` (a group's checkbox, "Select group {group}") and
+`toolbar.searchLabel` (the search box, "Search"); the filter clear buttons read `filter.clearFilter`. Inline edit fields are named after their column, like the header. Two
 lookups use only your resources: `column.<columnId>` labels, so a column whose id is `edit` keeps its own header, and the
 row count's `pagination.totalItems` label, which stays off until you define it.
 
@@ -342,8 +342,9 @@ The rows of each value of `groupBy` get a header that folds and opens them. More
 
 - **What is open.** `expanded` is read once: `true` for every group, or a record of ids (`<column id>:<value>`, and
   `category:A>shelf:x` for a nested group). The default is all folded.
-- **Open groups from outside.** With `onExpandedChange`, `expanded` is live: the grid always shows it, and calls the
-  callback when a header is clicked. The record it gives may also hold row ids; pass it back as it is.
+- **Open groups from outside.** With `expanded` and `onExpandedChange` together the app owns what is open: the grid always
+  shows `expanded`, and calls the callback when a header is clicked. The record it gives may also hold row ids; pass it
+  back as it is. `onExpandedChange` alone only listens.
 
   ```tsx
   const [expanded, setExpanded] = useState<Record<string, boolean> | true>({});
@@ -352,16 +353,25 @@ The rows of each value of `groupBy` get a header that folds and opens them. More
   // grouping: { enabled: true, groupBy: ["category"], expanded, onExpandedChange: setExpanded }
   ```
 
+  `true` opens every group there is now. Folding one turns it into a record of the groups in the list at that moment, so
+  groups that come back later, after a filter of your own or on another page, are folded. To keep them open, set the
+  record yourself, with the ids of all your groups.
 - **A search opens the groups.** While the Search box has text, the groups that hold a match are open, whatever
-  `expanded` says, and the others are gone. This also holds for a server search (`searchBox`), once its rows are in. A
-  group folded meanwhile stays folded until the text or `expanded` changes. Clearing the box brings back what was open
-  before. `onExpandedChange` hears nothing of this. A column filter opens no group.
+  `expanded` says, and the others are gone. A group folded meanwhile stays folded until the text or `expanded` changes.
+  Clearing the box brings back what was open before. `onExpandedChange` hears nothing of this. A column filter opens no
+  group, and neither does the local search of a grid with `manualFiltering`.
+- **A server search (`searchBox`) opens them once its rows are in.** A grid that gets its rows with the URL needs nothing
+  for that. An app that fetches them itself sets `loading` from the moment the search changes until the rows are there;
+  without it the groups open at once, over the old rows.
+- **`hideNullGroups`** hides the header of the rows without a value to group by. Nothing can open them then, a search
+  included, so they show only with `expanded: true`.
 - **Counts count rows.** The total, "n of m selected" and the number in a header never count headers. With `rowCount`
   the total is yours. A page of a client-paged grid is still counted in lines, headers included, so opening a group can
   add a page.
 - **Tick a whole group.** `selection.groupCheckbox: true` puts a checkbox in every header. It sets the group's rows that
   are in the list at that moment, so during a search only those that match. Its name is the `column.selectGroup`
-  resource, `Select group {group}`. It is left out with `mode: "single"`, and on a group that `hideGroupParentRows` draws
+  resource, `Select group {group}`, with the group's value or its `groupLabelField` label, also beside a header of your
+  own. It is left out with `mode: "single"`, and on a group that `hideGroupParentRows` draws
   as its parent row, which has a checkbox of its own.
 - **Your own header.** `groupFallbackRenderer` gets `subRows`, the group's rows that are in the list at that moment: during
   a search only those that match. Count "5 of 7" from your own data.

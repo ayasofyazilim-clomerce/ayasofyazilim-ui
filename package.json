@@ -933,6 +933,10 @@
         "types": "./dist/custom/master-data-grid/components/pagination/pagination.d.ts",
         "default": "./dist/custom/master-data-grid/components/pagination/pagination.js"
       },
+      "./custom/master-data-grid/components/read-address-search": {
+        "types": "./dist/custom/master-data-grid/components/read-address-search.d.ts",
+        "default": "./dist/custom/master-data-grid/components/read-address-search.js"
+      },
       "./custom/master-data-grid/components/row-count-summary": {
         "types": "./dist/custom/master-data-grid/components/row-count-summary.d.ts",
         "default": "./dist/custom/master-data-grid/components/row-count-summary.js"
@@ -1742,6 +1746,7 @@
     "./custom/master-data-grid/components/master-data-grid": "./src/custom/master-data-grid/components/master-data-grid.tsx",
     "./custom/master-data-grid/components/pagination": "./src/custom/master-data-grid/components/pagination/index.ts",
     "./custom/master-data-grid/components/pagination/pagination": "./src/custom/master-data-grid/components/pagination/pagination.tsx",
+    "./custom/master-data-grid/components/read-address-search": "./src/custom/master-data-grid/components/read-address-search.tsx",
     "./custom/master-data-grid/components/row-count-summary": "./src/custom/master-data-grid/components/row-count-summary.tsx",
     "./custom/master-data-grid/components/settle-address-writes": "./src/custom/master-data-grid/components/settle-address-writes.tsx",
     "./custom/master-data-grid/components/table": "./src/custom/master-data-grid/components/table/index.ts",

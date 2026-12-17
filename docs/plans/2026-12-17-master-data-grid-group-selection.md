@@ -146,7 +146,7 @@ Rollback: the PR is one merge commit, and no option is removed.
 
 A screen that filters and opens groups with its own buttons needs three things the grid cannot do yet:
 
-- `grouping.onExpandedChange`: with it, `grouping.expanded` is live instead of read once, for an "Open all" button.
+- `grouping.onExpandedChange`: together with it, `grouping.expanded` is live instead of read once, for an "Open all" button. Alone it only listens, like `onSelectionChange`.
 - `selection.selectAll: false` hides the "Select all" box.
 - `enableRowCount: false` hides the total.
 

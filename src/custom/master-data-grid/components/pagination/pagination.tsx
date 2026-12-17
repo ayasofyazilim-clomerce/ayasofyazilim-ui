@@ -137,7 +137,8 @@ export function Pagination<TData>({
 
   return (
     <div className="flex items-center flex-wrap gap-4">
-      {Object.values(table.getState().rowSelection).some(Boolean) && (
+      {table.getFilteredRowModel().rows.length > 0 &&
+        Object.values(table.getState().rowSelection).some(Boolean) && (
         <div className="text-sm text-muted-foreground text-nowrap">
           {table.getFilteredSelectedRowModel().rows.length}{" "}
           {getTranslations("pagination.of", t)}{" "}

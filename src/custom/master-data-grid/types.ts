@@ -252,14 +252,15 @@ export interface GroupingConfig {
   groupBy?: string[];
   /**
    * The groups that start open: `true` for all, or ids such as `{ "kind:A": true }`
-   * (`<column id>:<value>`; a nested group is `kind:A>shelf:x`). Read once, unless
-   * `onExpandedChange` is set.
+   * (`<column id>:<value>`; a nested group is `kind:A>shelf:x`). Read once, but live
+   * together with `onExpandedChange`.
    */
   expanded?: Record<string, boolean> | true;
   /**
-   * Makes `expanded` live: the grid always shows it and calls this when a group is opened
-   * or folded, so a button outside the grid can open every group. The record may also hold
-   * row ids. What a search opens, and what is folded during one, is not reported.
+   * Called when a group is opened or folded. With `expanded` the app owns what is open: the
+   * grid always shows `expanded`, so a button outside the grid can open every group. The
+   * record may also hold row ids. What a search opens, and the groups folded during one, are
+   * not reported.
    */
   onExpandedChange?: (expanded: Record<string, boolean> | true) => void;
   hideNullGroups?: boolean;
