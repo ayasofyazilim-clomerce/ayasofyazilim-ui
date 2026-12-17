@@ -71,10 +71,8 @@ async function openPanel(user: ReturnType<typeof userEvent.setup>) {
 
 async function fillIn(
   user: ReturnType<typeof userEvent.setup>,
-  title = "Grid freezes",
-  text = "It froze when I sorted."
+  text = "Grid freezes when I sort."
 ) {
-  await user.type(screen.getByLabelText("Title"), title);
   await user.type(screen.getByLabelText("What happened?"), text);
 }
 
@@ -129,10 +127,10 @@ describe("FeedbackLauncher: the button and the panel", () => {
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("puts focus on the title field when it opens", async () => {
+  it("puts focus on the text box when it opens", async () => {
     const { user } = setup();
     await openPanel(user);
-    expect(screen.getByLabelText("Title")).toHaveFocus();
+    expect(screen.getByLabelText("What happened?")).toHaveFocus();
   });
 
   it("is a bottom sheet on a narrow screen", async () => {
@@ -142,7 +140,7 @@ describe("FeedbackLauncher: the button and the panel", () => {
     expect(dialog).toHaveAttribute("data-side", "bottom");
     expect(dialog).toHaveAttribute("data-slot", "sheet-content");
     expect(dialog).toHaveAccessibleName("Send feedback");
-    expect(screen.getByLabelText("Title")).toBeInTheDocument();
+    expect(screen.getByLabelText("What happened?")).toBeInTheDocument();
   });
 
   it("stays open on a click outside, like a chat window, unless asked to close", async () => {
@@ -171,30 +169,39 @@ describe("FeedbackLauncher: the button and the panel", () => {
     );
 
     await openPanel(user);
-    expect(screen.getByLabelText("Title")).toHaveValue("Grid freezes");
     expect(screen.getByLabelText("What happened?")).toHaveValue(
-      "It froze when I sorted."
+      "Grid freezes when I sort."
     );
     expect(thumbnails()).toHaveLength(1);
   });
 
-  it("clears the draft on Cancel and closes", async () => {
+  it("has no Cancel button: the close button closes and keeps the draft", async () => {
     const { user } = setup();
     await openPanel(user);
+    expect(
+      screen.queryByRole("button", { name: "Cancel" })
+    ).not.toBeInTheDocument();
     await fillIn(user);
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     );
     await openPanel(user);
-    expect(screen.getByLabelText("Title")).toHaveValue("");
+    expect(screen.getByLabelText("What happened?")).toHaveValue(
+      "Grid freezes when I sort."
+    );
   });
 
-  it("shows the page line only when a context is passed", async () => {
+  it("shows the page as a chip only when a context is passed, named for screen readers and with a tooltip", async () => {
     const first = setup({ context: "/en/crew" });
     await openPanel(first.user);
     expect(screen.getByText("/en/crew", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Page:")).toBeInTheDocument();
+    const chip = document.querySelector(
+      "[data-slot='feedback-launcher-context']"
+    );
+    expect(chip).toHaveAttribute("title", "Sent with your feedback");
+    expect(chip).toHaveTextContent("Page: /en/crew Sent with your feedback");
     first.unmount();
 
     const second = setup();
@@ -306,12 +313,10 @@ describe("FeedbackLauncher: where the button sits", () => {
 });
 
 describe("FeedbackLauncher: sending", () => {
-  it("cannot send until the title and the text are filled in", async () => {
+  it("cannot send until there is text, and spaces alone are not text", async () => {
     const { user } = setup();
     await openPanel(user);
     const send = screen.getByRole("button", { name: "Send" });
-    expect(send).toBeDisabled();
-    await user.type(screen.getByLabelText("Title"), "Grid freezes");
     expect(send).toBeDisabled();
     await user.type(screen.getByLabelText("What happened?"), "   ");
     expect(send).toBeDisabled();
@@ -328,7 +333,7 @@ describe("FeedbackLauncher: sending", () => {
       defaultVisibility: "Private",
     });
     await openPanel(user);
-    await fillIn(user, "  Grid freezes ", " It froze. ");
+    await fillIn(user, "  Grid freezes{Enter}It froze. ");
     const shot = image("shot.png");
     await addByPicker(user, shot);
     await user.click(screen.getByRole("button", { name: "Send" }));
@@ -337,7 +342,11 @@ describe("FeedbackLauncher: sending", () => {
     expect(screen.getByText("Sent: Grid freezes")).toBeInTheDocument();
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit).toHaveBeenCalledWith(
-      { title: "Grid freezes", text: "It froze.", visibility: "Private" },
+      {
+        title: "Grid freezes",
+        text: "Grid freezes\nIt froze.",
+        visibility: "Private",
+      },
       [shot]
     );
   });
@@ -351,8 +360,22 @@ describe("FeedbackLauncher: sending", () => {
       defaultVisibility: "Private",
     });
     await openPanel(user);
-    expect(screen.getByRole("radio", { name: "Only me and admins" })).toBeChecked();
-    await user.click(screen.getByRole("radio", { name: /Everyone in my firm/ }));
+    await user.click(
+      screen.getByRole("button", {
+        name: "Who can see this? Only me and admins",
+      })
+    );
+    expect(
+      await screen.findByRole("menuitemradio", { name: "Only me and admins" })
+    ).toBeChecked();
+    await user.click(
+      screen.getByRole("menuitemradio", { name: /Everyone in my firm/ })
+    );
+    expect(
+      screen.getByRole("button", {
+        name: "Who can see this? Everyone in my firm",
+      })
+    ).toBeInTheDocument();
     await fillIn(user);
     await user.click(screen.getByRole("button", { name: "Send" }));
     await screen.findByText("Thank you, we got it");
@@ -364,7 +387,9 @@ describe("FeedbackLauncher: sending", () => {
       visibilityOptions: [{ value: "Private", label: "Only me" }],
     });
     await openPanel(user);
-    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Who can see this/ })
+    ).not.toBeInTheDocument();
   });
 
   it("starts a fresh draft on Send another", async () => {
@@ -374,7 +399,7 @@ describe("FeedbackLauncher: sending", () => {
     await addByPicker(user, image("shot.png"));
     await user.click(screen.getByRole("button", { name: "Send" }));
     await user.click(await screen.findByRole("button", { name: "Send another" }));
-    expect(screen.getByLabelText("Title")).toHaveValue("");
+    expect(screen.getByLabelText("What happened?")).toHaveValue("");
     expect(thumbnails()).toHaveLength(0);
   });
 
@@ -388,7 +413,7 @@ describe("FeedbackLauncher: sending", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     );
     await openPanel(user);
-    expect(screen.getByLabelText("Title")).toHaveValue("");
+    expect(screen.getByLabelText("What happened?")).toHaveValue("");
   });
 
   it("disables the form while sending and ignores a second press", async () => {
@@ -402,8 +427,8 @@ describe("FeedbackLauncher: sending", () => {
     await user.click(screen.getByRole("button", { name: "Send" }));
     const sending = await screen.findByRole("button", { name: "Sending…" });
     expect(sending).toBeDisabled();
-    expect(screen.getByLabelText("Title")).toBeDisabled();
-    fireEvent.submit(screen.getByLabelText("Title").closest("form")!);
+    expect(screen.getByLabelText("What happened?")).toBeDisabled();
+    fireEvent.submit(screen.getByLabelText("What happened?").closest("form")!);
     expect(onSubmit).toHaveBeenCalledTimes(1);
     await act(async () => finish());
     expect(await screen.findByText("Thank you, we got it")).toBeVisible();
@@ -423,7 +448,7 @@ describe("FeedbackLauncher: sending", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The server said no."
     );
-    expect(screen.getByLabelText("Title")).toHaveValue("Grid freezes");
+    expect(screen.getByLabelText("What happened?")).toHaveValue("Grid freezes when I sort.");
     expect(thumbnails()).toHaveLength(1);
 
     await user.click(screen.getByRole("button", { name: "Send" }));
@@ -525,7 +550,7 @@ describe("FeedbackLauncher: images that fail to upload", () => {
       screen.queryByRole("button", { name: "Retry" })
     ).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Done" }));
-    expect(screen.getByLabelText("Title")).toHaveValue("");
+    expect(screen.getByLabelText("What happened?")).toHaveValue("");
   });
 
   it("keeps the failed images through a close and an open", async () => {
@@ -544,7 +569,7 @@ describe("FeedbackLauncher: adding images", () => {
   it("adds images from the picker and counts them", async () => {
     const { user } = setup();
     await openPanel(user);
-    expect(screen.getByText("0/5 images")).toBeInTheDocument();
+    expect(screen.queryByText("0/5 images")).not.toBeInTheDocument();
     await addByPicker(user, image("a.png"), image("b.jpg", 100, "image/jpeg"));
     expect(thumbnails().map((img) => img.getAttribute("alt"))).toEqual([
       "a.png",
@@ -728,7 +753,7 @@ describe("FeedbackLauncher: attachment tools", () => {
       screen.getByRole("button", { name: "Send feedback" })
     ).toBeInTheDocument();
     // The draft came through, and the new image joined the old one.
-    expect(within(dialog).getByLabelText("Title")).toHaveValue("Grid freezes");
+    expect(within(dialog).getByLabelText("What happened?")).toHaveValue("Grid freezes when I sort.");
     expect(thumbnails().map((img) => img.getAttribute("alt"))).toEqual([
       "existing.png",
       "capture.png",
@@ -745,7 +770,7 @@ describe("FeedbackLauncher: attachment tools", () => {
     await fillIn(user);
     await user.click(screen.getByRole("button", { name: "Tool snip" }));
     expect(await screen.findByText("Tool snip did not work. Try again.")).toBeVisible();
-    expect(screen.getByLabelText("Title")).toHaveValue("Grid freezes");
+    expect(screen.getByLabelText("What happened?")).toHaveValue("Grid freezes when I sort.");
   });
 
   it("disables sending while a tool works", async () => {
@@ -908,28 +933,39 @@ describe("FeedbackLauncher: texts", () => {
   it("speaks English by default", async () => {
     const { user } = setup({ context: "/en/crew" });
     await openPanel(user);
-    for (const name of ["Title", "What happened?"]) {
-      expect(screen.getByLabelText(name)).toBeInTheDocument();
-    }
-    for (const name of ["Add image", "Cancel", "Send", "Close"]) {
+    expect(screen.getByLabelText("What happened?")).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText("What happened, and what did you expect?")
+    ).toBeInTheDocument();
+    for (const name of ["Add image", "Send", "Close"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
-    expect(screen.getByText("0/5 images")).toBeInTheDocument();
+    expect(screen.getByText("Ctrl+Enter to send")).toBeInTheDocument();
+    await addByPicker(user, image("a.png"));
+    expect(screen.getByText("1/5 images")).toBeInTheDocument();
   });
 
   it("uses the labels that are passed, and no English where one was replaced", async () => {
     const { user } = setup({
       context: "/tr/ekip",
+      suggestions: [{ label: "Fikrim var", text: "Fikrim: " }],
+      visibilityOptions: [
+        { value: "Private", label: "Sadece ben" },
+        { value: "Public", label: "Herkes" },
+      ],
       labels: {
         open: "Geri bildirim gönder",
         title: "Geri bildirim",
-        titleField: "Başlık",
         textField: "Ne oldu?",
+        textPlaceholder: "Ne oldu, ne bekliyordunuz?",
+        suggestions: "Başlangıçlar",
         addImage: "Görsel ekle",
         imageCount: "{0}/{1} görsel",
-        cancel: "Vazgeç",
+        visibility: "Kim görebilir?",
         send: "Gönder",
+        sendHint: "Göndermek için Ctrl+Enter",
         page: "Sayfa:",
+        pageAuto: "Geri bildirimle gider",
         close: "Kapat",
         attachments: "Ekler",
       },
@@ -939,17 +975,38 @@ describe("FeedbackLauncher: texts", () => {
     );
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveAccessibleName("Geri bildirim");
-    expect(screen.getByLabelText("Başlık")).toBeInTheDocument();
     expect(screen.getByLabelText("Ne oldu?")).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText("Ne oldu, ne bekliyordunuz?")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", { name: "Başlangıçlar" })
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Görsel ekle" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Vazgeç" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Gönder" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Kapat" })).toBeInTheDocument();
-    expect(screen.getByText("0/5 görsel")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Kim görebilir? Sadece ben" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Göndermek için Ctrl+Enter")).toBeInTheDocument();
     expect(screen.getByText("Sayfa:")).toBeInTheDocument();
-    for (const english of ["Title", "Cancel", "Add image", "Send"]) {
-      expect(screen.queryByText(english)).not.toBeInTheDocument();
+    expect(
+      document.querySelector("[data-slot='feedback-launcher-context']")
+    ).toHaveAttribute("title", "Geri bildirimle gider");
+    for (const english of ["Add image", "Send", "Close"]) {
+      expect(
+        screen.queryByRole("button", { name: english })
+      ).not.toBeInTheDocument();
     }
+    expect(screen.queryByText("Ctrl+Enter to send")).not.toBeInTheDocument();
+    await addByPicker(user, image("a.png"));
+    expect(screen.getByText("1/5 görsel")).toBeInTheDocument();
+  });
+
+  it("leaves the keyboard hint out when its text is empty", async () => {
+    const { user } = setup({ labels: { sendHint: "" } });
+    await openPanel(user);
+    expect(screen.queryByText(/Enter to send/)).not.toBeInTheDocument();
   });
 
   it("names a thumbnail's action with the passed template", async () => {
@@ -988,6 +1045,226 @@ describe("FeedbackLauncher: texts", () => {
     expect(
       screen.getByText("$&-1.pdf is not an image type that can be sent.")
     ).toBeInTheDocument();
+  });
+});
+
+describe("FeedbackLauncher: the title", () => {
+  /** Types `typed`, sends, and gives back the draft `onSubmit` was called with. */
+  async function draftFor(
+    typed: string,
+    props: Partial<FeedbackLauncherProps> = {}
+  ) {
+    const { user, onSubmit } = setup(props);
+    await openPanel(user);
+    await user.type(screen.getByLabelText("What happened?"), typed);
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Thank you, we got it");
+    return onSubmit.mock.calls[0][0] as { title: string; text: string };
+  }
+
+  it("has no title field, only the one text box", async () => {
+    const { user } = setup();
+    await openPanel(user);
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+  });
+
+  it("makes the title from the first line of the text, and the text keeps all of it", async () => {
+    const draft = await draftFor(
+      "Grid freezes{Enter}It froze when I sorted."
+    );
+    expect(draft.title).toBe("Grid freezes");
+    expect(draft.text).toBe("Grid freezes\nIt froze when I sorted.");
+  });
+
+  it("skips blank lines and collapses the spaces in it", async () => {
+    const draft = await draftFor("{Enter}{Enter}  Grid    freezes  {Enter}more");
+    expect(draft.title).toBe("Grid freezes");
+  });
+
+  it("cuts a long first line on a word, with an ellipsis, within the limit", async () => {
+    const draft = await draftFor("word ".repeat(30));
+    expect(draft.title.length).toBeLessThanOrEqual(80);
+    expect(draft.title.endsWith("word…")).toBe(true);
+    expect(draft.text).toBe("word ".repeat(30).trim());
+  });
+
+  it("cuts a first word that is longer than the limit at the limit", async () => {
+    const draft = await draftFor("x".repeat(100));
+    expect(draft.title).toBe(`${"x".repeat(79)}…`);
+  });
+
+  it("takes the limit from titleMaxLength", async () => {
+    const draft = await draftFor("Grid freezes after sorting", {
+      titleMaxLength: 20,
+    });
+    expect(draft.title).toBe("Grid freezes after…");
+  });
+
+  it("does not cut a first line that fits", async () => {
+    const draft = await draftFor("x".repeat(80));
+    expect(draft.title).toBe("x".repeat(80));
+  });
+});
+
+describe("FeedbackLauncher: sending from the keyboard", () => {
+  it("sends with Ctrl+Enter and with Cmd+Enter, and a plain Enter only adds a line", async () => {
+    const { user, onSubmit } = setup();
+    await openPanel(user);
+    const box = screen.getByLabelText("What happened?");
+    await user.type(box, "Grid freezes");
+    await user.keyboard("{Enter}");
+    expect(box).toHaveValue("Grid freezes\n");
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    await screen.findByText("Thank you, we got it");
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: "Send another" }));
+    await user.type(screen.getByLabelText("What happened?"), "Again");
+    await user.keyboard("{Meta>}{Enter}{/Meta}");
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+  });
+
+  it("does nothing on Ctrl+Enter while there is no text", async () => {
+    const { user, onSubmit } = setup();
+    await openPanel(user);
+    await user.type(screen.getByLabelText("What happened?"), "   ");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.queryByText("Thank you, we got it")).not.toBeInTheDocument();
+  });
+
+  it("ignores the Enter that confirms an input-method composition", async () => {
+    const { user, onSubmit } = setup();
+    await openPanel(user);
+    const box = screen.getByLabelText("What happened?");
+    await user.type(box, "Grid freezes");
+    fireEvent.keyDown(box, { key: "Enter", ctrlKey: true, isComposing: true });
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("does not show the keyboard hint on a narrow screen", async () => {
+    viewportWidth = 500;
+    const { user } = setup();
+    await openPanel(user);
+    expect(screen.queryByText("Ctrl+Enter to send")).not.toBeInTheDocument();
+  });
+});
+
+describe("FeedbackLauncher: suggestions", () => {
+  const suggestions = [
+    { label: "Something is broken", text: "Something is broken: " },
+    { label: "I have an idea", text: "I have an idea: " },
+  ];
+  const group = () => screen.queryByRole("group", { name: "Ways to start" });
+
+  it("shows none unless some are passed", async () => {
+    const { user } = setup();
+    await openPanel(user);
+    expect(group()).not.toBeInTheDocument();
+  });
+
+  it("shows them while the text box is empty, and a press starts the text with focus after it", async () => {
+    const { user } = setup({ suggestions });
+    await openPanel(user);
+    expect(
+      within(group()!).getAllByRole("button").map((b) => b.textContent)
+    ).toEqual(["Something is broken", "I have an idea"]);
+
+    await user.click(screen.getByRole("button", { name: "I have an idea" }));
+    const box = screen.getByLabelText("What happened?");
+    expect(box).toHaveValue("I have an idea: ");
+    expect(box).toHaveFocus();
+    expect(box).toHaveProperty("selectionStart", "I have an idea: ".length);
+    expect(group()).not.toBeInTheDocument();
+  });
+
+  it("goes once there is text, and comes back when the text is cleared", async () => {
+    const { user } = setup({ suggestions });
+    await openPanel(user);
+    await user.type(screen.getByLabelText("What happened?"), "Grid");
+    expect(group()).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText("What happened?"));
+    expect(group()).toBeInTheDocument();
+  });
+
+  it("sends what a suggestion started, with the title from it", async () => {
+    const { user, onSubmit } = setup({ suggestions });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "I have an idea" }));
+    await user.type(screen.getByLabelText("What happened?"), "dark mode");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Thank you, we got it");
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      title: "I have an idea: dark mode",
+      text: "I have an idea: dark mode",
+    });
+  });
+});
+
+describe("FeedbackLauncher: the visibility chip", () => {
+  const options = [
+    {
+      value: "Private",
+      label: "Only me",
+      description: "Only you and admins can read it",
+      icon: <svg data-testid="icon-private" />,
+    },
+    {
+      value: "Public",
+      label: "Everyone",
+      description: "Colleagues can read it",
+      icon: <svg data-testid="icon-public" />,
+    },
+  ];
+
+  it("shows the chosen option's icon and label, and names itself for screen readers", async () => {
+    const { user } = setup({
+      visibilityOptions: options,
+      defaultVisibility: "Private",
+    });
+    await openPanel(user);
+    const chip = screen.getByRole("button", {
+      name: "Who can see this? Only me",
+    });
+    expect(within(chip).getByTestId("icon-private")).toBeInTheDocument();
+    expect(chip).toHaveTextContent("Only me");
+  });
+
+  it("lists every option with its description in a menu, and follows the choice", async () => {
+    const { user } = setup({ visibilityOptions: options });
+    await openPanel(user);
+    await user.click(
+      screen.getByRole("button", { name: "Who can see this? Only me" })
+    );
+    expect(
+      screen.getByText("Only you and admins can read it")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Colleagues can read it")).toBeInTheDocument();
+    await user.click(screen.getByRole("menuitemradio", { name: /Everyone/ }));
+
+    const chip = await screen.findByRole("button", {
+      name: "Who can see this? Everyone",
+    });
+    expect(within(chip).getByTestId("icon-public")).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("is disabled while sending", async () => {
+    let finish: () => void = () => {};
+    const onSubmit = jest.fn(
+      () => new Promise<void>((resolve) => (finish = resolve))
+    );
+    const { user } = setup({ onSubmit, visibilityOptions: options });
+    await openPanel(user);
+    await fillIn(user);
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(
+      await screen.findByRole("button", { name: "Who can see this? Only me" })
+    ).toBeDisabled();
+    await act(async () => finish());
   });
 });
 

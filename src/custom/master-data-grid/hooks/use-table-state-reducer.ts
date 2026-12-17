@@ -7,6 +7,7 @@ import type {
 } from "@tanstack/react-table";
 import { useCallback, useReducer } from "react";
 import type { MasterDataGridConfig, TableState } from "../types";
+import { activeServerSorting } from "../utils/server-sorting";
 import { activeSubRows } from "../utils/tree-rows";
 
 type TableStateAction =
@@ -115,8 +116,9 @@ function createInitialState<TData>(
     : config.expansion?.defaultExpanded === true
       ? true
       : config.grouping?.expanded || {};
+  const defaultSort = activeServerSorting(config)?.defaultSort;
   return {
-    sorting: [],
+    sorting: defaultSort ? [defaultSort] : [],
     columnFilters: [],
     columnVisibility: { ...groupByVisibility, ...baseVisibility },
     rowSelection: Object.fromEntries(

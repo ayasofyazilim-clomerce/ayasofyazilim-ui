@@ -72,7 +72,7 @@ Existing options, one line each (see `types.ts` for details):
 | `selection`, `grouping`, `pinning`, `editing`, `expansion`, `virtualization` | Feature configs |
 | `rowActions`, `rowActionsDisplay`, `tableActions` | Per-row and toolbar actions |
 | `enablePagination`, `pageSize`, `pageSizeOptions`, `manualPagination`, `rowCount`, `unfilteredRowCount` | Paging |
-| `manualSorting`, `manualFiltering`, `enableMultiSort`, `enableMultiFilter` | Server-side sorting/filtering |
+| `manualSorting`, `manualFiltering`, `enableMultiSort`, `enableMultiFilter` | Server-side sorting/filtering that the app wires up itself; for a sort in the URL use `serverSorting` below |
 | `onSortingChange`, `onFilteringChange`, `onPaginationChange`, `onRefresh` | Callbacks |
 | `loading`, `loadingComponent`, `emptyComponent` | States |
 | `getRowId` | Stable row identity |
@@ -84,12 +84,18 @@ New:
 | `urlState?: { prefix: string } \| "none"` | Where paging and server filters live. Absent: un-prefixed URL keys (today's behaviour). `{ prefix }`: keys become `<prefix>.<key>`; an empty or whitespace prefix counts as absent (default mode, with a development warning). `"none"`: component state only, the grid never navigates. |
 | `onServerFiltersChange(values)` | With `"none"`: called with every applied server filter, keyed by `key`. |
 | `serverFilters[].searchBox` | Opt-in, on one `string` filter: the Search box sets this server filter, so it searches every page and not only the loaded rows. See "Search on the server (`searchBox`)" below. |
+| `serverSorting` | Opt-in, `true` or `{ defaultSort }`: a sort picked in a column's menu goes to the server through the URL, so it sorts every page and not only the loaded rows. See "Sort on the server (`serverSorting`)" below. |
 | `export.formats` | `Array<"csv" \| "excel" \| "json">`. Unset: the toolbar shows today's single Export button, which exports CSV. Set: the Export button opens a menu of those formats. Excel loads `write-excel-file` lazily. `customExport` still wins when set. |
 | column `footer` | `ColumnConfig.footer: ({ column }) => ReactNode`, rendered in a table footer row. |
 | `subRows` | Opt-in tree rows: child rows drawn under their parent, indented, with a toggle. See "Tree rows (`subRows`)" below. |
 | `memoizeRows` | Opt-in: a body row re-renders only when something it draws changes. See "Memoized rows (`memoizeRows`)" below. |
 | `windowedRows` | Opt-in: only the body rows on screen are in the DOM, in the normal markup, for a table scrolled by an ancestor. `{ estimateSize?, overscan?, scrollElement?, keepMountedIds? }`; the presence of the object turns it on. See "Windowed rows (`windowedRows`)" below. |
 | `selection.rowLabel(row)` | Opt-in: each row checkbox's accessible name, such as `` (row) => `Select ${row.name}` ``, so a screen reader can tell the rows apart. Without it, every row's checkbox reads the `column.selectRow` resource (English default: "Select row"). Keep it stable (memoize it on its inputs): a new function rebuilds the columns, which remounts every cell and drops keyboard focus. |
+| `selection.onSelectionChange(rows, ids)` | Called with the whole selection on every change. See "Row selection (`selection`)" below. |
+| `selection.selectAll` | `false` hides the header's select-all checkbox. |
+| `selection.groupCheckbox` | Opt-in: a checkbox in every group header. See "Grouping (`grouping`)" below. |
+| `grouping.onExpandedChange(expanded)` | Opt-in: called when a group is opened or folded. With `grouping.expanded` it makes that live, so a button outside the grid can open every group. See "Grouping (`grouping`)" below. |
+| `enableRowCount` | `false` hides the total, in the footer and, without pagination, in the toolbar. |
 
 Export options (`config.export`):
 
@@ -102,7 +108,7 @@ Export options (`config.export`):
 
 Export headers: Excel and JSON use the `column.<id>` resource, else a string `header`, else the schema property's `title`, else the column id, so a schema column's header matches the screen. CSV keeps its legacy headers (a string `header`, else the column id).
 
-`getGridUrlParams(searchParams, { prefix?, filters?, pageSize? })` returns `{ skipCount, maxResultCount, filters, query }` for the server page. It accepts `URLSearchParams` or a Next.js `searchParams` record.
+`getGridUrlParams(searchParams, { prefix?, filters?, pageSize?, defaultSort? })` returns `{ skipCount, maxResultCount, filters, query, sorting }` for the server page. It accepts `URLSearchParams` or a Next.js `searchParams` record.
 
 - `query` is what to send to the API. It holds the given filters' URL params, un-prefixed and raw, as a default grid's URL would have them: a date range as its `keyFrom` / `keyTo` strings, an `array` or `string-array` filter as `string[]`, anything else as a string. It holds nothing else (no `skipCount`, no other grid's keys), so spread it: `api.list({ ...query, skipCount, maxResultCount })`.
 - `filters` holds the parsed values, keyed by each filter's `key`: a date range as `{ from, to }` (under `key`, not `keyFrom` / `keyTo`), an array as `string[]`, a `number` filter as a number, a `boolean` filter as a boolean, anything else as a string. Use it to read or show values; spreading it into an API call sends the date range as one object.
@@ -136,8 +142,8 @@ Besides the `MasterDataGridResources` keys, the table holds keys the grid builds
 `toolbar.export.<csv|excel|json>` and `filter.invalidValue` (a server filter's validator error with no message). It also
 holds optional accessible names: `filter.removeFilter` (each client filter row's remove button, "Remove filter"),
 `filter.removeAppliedFilter` (a server filter chip's remove button, "Remove filter: {filter}"), `filter.removeValue` (a
-tag's remove button, "Remove {value}") and `toolbar.searchLabel` (the search box, "Search"); the filter clear buttons
-read `filter.clearFilter`. Inline edit fields are named after their column, like the header. Two
+tag's remove button, "Remove {value}"), `column.selectGroup` (a group's checkbox, "Select group {group}") and
+`toolbar.searchLabel` (the search box, "Search"); the filter clear buttons read `filter.clearFilter`. Inline edit fields are named after their column, like the header. Two
 lookups use only your resources: `column.<columnId>` labels, so a column whose id is `edit` keeps its own header, and the
 row count's `pagination.totalItems` label, which stays off until you define it.
 
@@ -183,12 +189,62 @@ The server page reads it like any other filter, with `getGridUrlParams`. It work
 - **Static pages.** The box reads the address, also while the grid loads, so a statically rendered page needs a
   `<Suspense>` boundary around the grid, as Next.js asks for every `useSearchParams`.
 
+## Sort on the server (`serverSorting`)
+
+By default a sort in a column's menu orders only the rows the grid has. On a server-paged list that is one page of them.
+With `serverSorting` the grid writes the sort to the URL instead and shows the rows in the order the server sends:
+
+```tsx
+// Shared by the grid and its server page.
+export const defaultSort = { id: "createdAt", desc: true };
+
+// The grid
+serverSorting: { defaultSort }, // or just `true`
+
+// The server page
+const { query, skipCount, maxResultCount, sorting } = getGridUrlParams(
+  await searchParams,
+  { filters: serverFilters, defaultSort },
+);
+// Column id to your API's field. Anyone can type a URL, so allow only these.
+const SORT_FIELDS: Record<string, string> = { name: "Name", createdAt: "CreationTime" };
+const field = sorting && Object.hasOwn(SORT_FIELDS, sorting.id) ? SORT_FIELDS[sorting.id] : undefined;
+const rows = await api.list({
+  ...query,
+  skipCount,
+  maxResultCount,
+  sorting: field && `${field} ${sorting?.desc ? "desc" : "asc"}`,
+});
+```
+
+- **The URL.** `sorting=<column id> asc` or `<column id> desc`, with a `prefix` `<prefix>.sorting`. So `sorting` is this
+  grid's key: do not use it for something else on the page.
+- **One navigation, on page one.** It is a push, so Back returns to the sort and the page before it. The arrow follows
+  Back, Forward and links. `onSortingChange` still reports a sort the user picks, but not those.
+- **`defaultSort`** is the order the rows come in when the URL names none. Its arrow shows on first load, and picking it
+  removes the key. Give the grid and `getGridUrlParams` the same one, or the arrow is wrong. With `true`, no key means
+  the API's own order and no arrow.
+- **Filters and the sort are separate.** A filter change, "Reset filters" and the side panel's Clear keep the sort. The
+  toolbar's Reset returns to the default sort and to page one, and reports it through `onSortingChange`.
+- **`urlState: "none"`.** Nothing is written to the URL: the sort goes to `onSortingChange`, then page one to
+  `onPaginationChange`.
+- **One column at a time.** `manualSorting` is implied, and `enableSorting: false` turns it all off. A column that the
+  API cannot sort by needs `enableSorting: false` of its own (in `columns`).
+- **Selected rows.** Pass `getRowId`. Without it a selection is a position, so after a sort another record is selected.
+- **Static pages.** The grid reads the URL, so a statically rendered page needs a `<Suspense>` boundary around it.
+- **Set it once.** Turning `serverSorting` on or off at runtime remounts a default-mode grid.
+
+With `manualSorting` instead, the sort stays in the grid and goes to `onSortingChange`; the toolbar's Reset calls it with
+`[]`. In default and prefix mode, do not navigate from that callback: on a later page, or with a changed page size, Reset
+also writes the page to the URL, which replaces the callback's navigation, and the rows stay sorted. Use `serverSorting`
+for a sort in the URL.
+
 ## Two grids on one page
 
-Prefix every grid on a shared page: `urlState: { prefix: "a" }`, `{ prefix: "b" }`. Never mix in a default (unprefixed) grid: its `skipCount` and filter keys are un-prefixed, and its right-side panel's Clear wipes every key in the URL but its own `maxResultCount`, the other grids' included. (Its filter bar's reset is narrower: it drops only that grid's filter keys and `skipCount`.)
+Prefix every grid on a shared page: `urlState: { prefix: "a" }`, `{ prefix: "b" }`. Never mix in a default (unprefixed) grid: its `skipCount` and filter keys are un-prefixed, and its right-side panel's Clear wipes every key in the URL but its own `maxResultCount` (and `sorting`, with `serverSorting`), the other grids' included. (Its filter bar's reset is narrower: it drops only that grid's filter keys and `skipCount`.)
 
-Each grid remembers only its own writes to the URL. A filter change in one grid while another grid's is still loading
-replaces that one.
+Each grid remembers only its own writes to the URL. A change in one grid (a filter, the page or a server sort) while
+another grid's is still loading replaces that one.
 
 ## Prefix mode is server-driven
 
@@ -243,6 +299,84 @@ To keep the toolbar and filters on an empty result, leave `emptyComponent` out a
 
 `Skeleton` and `Spinner` stop animating under `prefers-reduced-motion: reduce`.
 
+## Row selection (`selection`)
+
+```tsx
+const [ids, setIds] = useState<string[]>(saved);
+
+<MasterDataGrid
+  data={rows}
+  config={{
+    schema,
+    getRowId: (row) => row.id,
+    selection: {
+      enabled: true,
+      selectedIds: ids,
+      onSelectionChange: (_rows, selectedIds) => setIds(selectedIds),
+    },
+  }}
+/>
+```
+
+The selection is a set of row ids. Folding a group, turning a page or searching never changes it.
+
+- **`onSelectionChange(rows, ids)`** gets the whole selection on every change, not only what is on screen.
+  - `ids` are all selected ids, in no set order. They include ids whose row is not in `data`: another page of a
+    server-paged list, or a row that was deleted since. Save these.
+  - `rows` are the selected rows in `data`, in that order.
+- **Pass `getRowId`.** Without it an id is a position, so on a server-paged list a tick on one page also ticks the same
+  line of the next.
+- **`selectedIds`** makes the app own the selection: the grid shows exactly these, so update them in the callback.
+  `defaultSelectedIds` only sets the start.
+- **Select-all** sets or clears the selectable rows of the page, those in folded groups included, and leaves every other
+  row as it is. During a search that is the rows that match. A row that `rowSelectable` locks keeps its tick.
+- **"n of m selected"** in the footer counts the selected rows among those the grid holds and the search leaves.
+
+## Grouping (`grouping`)
+
+```tsx
+grouping: { enabled: true, groupBy: ["category"] },
+```
+
+The rows of each value of `groupBy` get a header that folds and opens them. More than one column nests the groups.
+
+- **What is open.** `expanded` is read once: `true` for every group, or a record of ids (`<column id>:<value>`, and
+  `category:A>shelf:x` for a nested group). The default is all folded.
+- **Open groups from outside.** With `expanded` and `onExpandedChange` together the app owns what is open: the grid always
+  shows `expanded`, and calls the callback when a header is clicked. The record it gives may also hold row ids; pass it
+  back as it is. `onExpandedChange` alone only listens.
+
+  ```tsx
+  const [expanded, setExpanded] = useState<Record<string, boolean> | true>({});
+
+  <Button onClick={() => setExpanded(true)}>Open all</Button>
+  // grouping: { enabled: true, groupBy: ["category"], expanded, onExpandedChange: setExpanded }
+  ```
+
+  `true` opens every group there is now. Folding one turns it into a record of the groups in the list at that moment, so
+  groups that come back later, after a filter of your own or on another page, are folded. To keep them open, set the
+  record yourself, with the ids of all your groups.
+- **A search opens the groups.** While the Search box has text, the groups that hold a match are open, whatever
+  `expanded` says, and the others are gone. A group folded meanwhile stays folded until the text or `expanded` changes.
+  Clearing the box brings back what was open before. `onExpandedChange` hears nothing of this. A column filter opens no
+  group, and neither does the local search of a grid with `manualFiltering`.
+- **A server search (`searchBox`) opens them once its rows are in.** A grid that gets its rows with the URL needs nothing
+  for that. An app that fetches them itself sets `loading` from the moment the search changes until the rows are there,
+  but not while it refreshes rows that are already right. Without `loading` the groups open at once, over the old rows.
+- **`hideNullGroups`** hides the header of the rows without a value to group by. No click and no search opens them then:
+  they show only when `expanded` is `true` or names their group (`category:null`).
+- **Counts count rows.** The total, "n of m selected" and the number in a header never count headers. With `rowCount`
+  the total is yours. A page of a client-paged grid is still counted in lines, headers included, so opening a group can
+  add a page.
+- **Tick a whole group.** `selection.groupCheckbox: true` puts a checkbox in every header. It sets the group's rows that
+  are in the list at that moment, so during a search only those that match. Its name is the `column.selectGroup`
+  resource, `Select group {group}`, with the group's value or its `groupLabelField` label, also beside a header of your
+  own. It is left out with `mode: "single"`, and on a group that `hideGroupParentRows` draws
+  as its parent row, which has a checkbox of its own.
+- **Your own header.** `groupFallbackRenderer` gets `subRows`, the group's rows that are in the list at that moment: during
+  a search only those that match. Count "5 of 7" from your own data.
+- **Not with `enableVirtualization`**, which draws no group headers.
+
 ## Tree rows (`subRows`)
 
 With `subRows`, a row may carry child rows of the same shape. They are drawn under it, indented, with a toggle in one column. A grid without `subRows` renders the same rows as before (apart from the checkbox change listed under "Changed defaults"): `src/test/master-data-grid-unchanged-markup.test.tsx` pins its markup.
@@ -275,7 +409,7 @@ How tree rows behave:
 - **Row ids.** Without `getRowId`, ids follow the path: `0`, `0.1`, `0.1.0`. A `getRowId` you pass is used as it is, so it must be unique at every depth (its `index` counts within the parent). `defaultExpanded`, `selection.selectedIds` and `defaultSelectedIds`, and row editing are all keyed by these ids.
 - **Toggle.** A row with children gets a button with `aria-expanded`. A leaf gets a spacer of the same width, so the column's values line up at every depth.
 - **Selection.** Each row selects on its own: selecting a parent does not select its children. When `rowSelectable` returns false, the row gets no checkbox at all (a flat grid shows a disabled one). `onSelectionChange` and the table actions get every selected row at any depth, including the children of a collapsed parent.
-- **Sorting** orders siblings within their parent.
+- **Sorting** orders siblings within their parent. With `serverSorting` the server sends them in order.
 - **Paging.** A page holds `pageSize` top-level rows together with their children.
 - **Virtual mode** draws the children too.
 - **These stay top-level, as today:**

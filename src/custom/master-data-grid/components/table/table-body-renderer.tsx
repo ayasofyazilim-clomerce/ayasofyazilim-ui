@@ -7,8 +7,12 @@ import { Button } from "../../../../components/button";
 import { TableBody, TableCell, TableRow } from "../../../../components/table";
 import { cn } from "../../../../lib/utils";
 import { GridRow, MemoGridRow, type GridRowProps } from "./grid-row";
-import type { RowEventsConfig } from "../../types";
+import { SelectRowsCheckbox } from "./select-rows-checkbox";
+import type { MasterDataGridResources, RowEventsConfig } from "../../types";
+import { isNullGroup } from "../../utils/group-expansion";
 import { rowRenderState } from "../../utils/row-memo";
+import { selectableRows } from "../../utils/row-selection";
+import { getTranslations } from "../../utils/translation-utils";
 import type { TreeRowsRender } from "../../utils/tree-rows";
 import {
   getPinningCellClassNames,
@@ -39,6 +43,9 @@ interface TableBodyRendererProps<TData> {
     isExpanded: boolean;
     toggle: () => void;
   }) => React.ReactNode;
+  /** `selection.groupCheckbox`: a checkbox in every group header. */
+  groupCheckbox?: boolean;
+  t?: MasterDataGridResources;
   /** Set only when the grid has tree rows (`subRows`). */
   tree?: TreeRowsRender;
   /** Set only when the grid has row callbacks (`rowEvents`). */
@@ -65,6 +72,8 @@ export function TableBodyRenderer<TData>({
   groupRowLookup,
   hideGroupParentRows,
   groupFallbackRenderer,
+  groupCheckbox,
+  t,
   tree,
   rowEvents,
   memoizeRows,
@@ -73,12 +82,7 @@ export function TableBodyRenderer<TData>({
     if (!hideGroupParentRows) return null;
     const set = new Set<string>();
     rows.forEach((row) => {
-      if (
-        row.getIsGrouped() &&
-        row.groupingValue != null &&
-        row.groupingValue !== "null" &&
-        row.groupingValue !== ""
-      ) {
+      if (row.getIsGrouped() && !isNullGroup(row)) {
         set.add(String(row.groupingValue));
       }
     });
@@ -121,10 +125,7 @@ export function TableBodyRenderer<TData>({
           return (
             <React.Fragment key={row.id}>
               {row.getIsGrouped() ? (
-                hideNullGroups &&
-                (row.groupingValue == null ||
-                  row.groupingValue === "null" ||
-                  row.groupingValue === "") ? null : (
+                hideNullGroups && isNullGroup(row) ? null : (
                   (() => {
                     const parentRow = hideGroupParentRows
                       ? parentRowLookup?.get(String(row.groupingValue))
@@ -192,6 +193,41 @@ export function TableBodyRenderer<TData>({
                         </TableRow>
                       );
                     }
+                    const value = row.groupingValue;
+                    const groupLabel = isNullGroup(row)
+                      ? undefined
+                      : String(groupRowLookup?.get(String(value)) ?? value);
+                    // Not the sub-groups of a nested group: their rows.
+                    const groupRows = row
+                      .getLeafRows()
+                      .filter((leaf) => !leaf.getIsGrouped());
+                    const content = groupFallbackRenderer ? (
+                      groupFallbackRenderer({
+                        groupValue: String(value ?? ""),
+                        subRows: groupRows.map(
+                          (r) => r.original as Record<string, unknown>
+                        ),
+                        subRowCount: groupRows.length,
+                        isExpanded: row.getIsExpanded(),
+                        toggle: row.getToggleExpandedHandler(),
+                      })
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        {row.getIsExpanded() ? (
+                          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        )}
+                        <span>
+                          {groupLabel ?? (
+                            <MinusCircle className="size-4 text-muted-foreground" />
+                          )}
+                        </span>
+                        <span className="text-muted-foreground text-xs">
+                          ({groupRows.length})
+                        </span>
+                      </div>
+                    );
                     return (
                       <TableRow
                         className="bg-muted/30 hover:bg-muted/50 cursor-pointer font-medium"
@@ -204,44 +240,27 @@ export function TableBodyRenderer<TData>({
                             paddingLeft: `${row.depth * 1.5 + 0.75}rem`,
                           }}
                         >
-                          {groupFallbackRenderer ? (
-                            groupFallbackRenderer({
-                              groupValue: String(row.groupingValue ?? ""),
-                              subRows: row.subRows.map(
-                                (r) => r.original as Record<string, unknown>
-                              ),
-                              subRowCount: row.subRows.length,
-                              isExpanded: row.getIsExpanded(),
-                              toggle: row.getToggleExpandedHandler(),
-                            })
-                          ) : (
+                          {groupCheckbox ? (
                             <div className="flex items-center gap-2">
-                              {row.getIsExpanded() ? (
-                                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-                              ) : (
-                                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                              )}
-                              <span>
-                                {(() => {
-                                  const val = row.groupingValue;
-                                  if (
-                                    val == null ||
-                                    val === "null" ||
-                                    val === ""
-                                  )
-                                    return (
-                                      <MinusCircle className="size-4 text-muted-foreground" />
-                                    );
-                                  const key = String(val);
-                                  return groupRowLookup?.has(key)
-                                    ? String(groupRowLookup.get(key) ?? key)
-                                    : key;
-                                })()}
+                              {/* The header folds and opens on a click; the box does not. */}
+                              <span
+                                className="flex shrink-0"
+                                onClick={(event) => event.stopPropagation()}
+                              >
+                                <SelectRowsCheckbox
+                                  table={table}
+                                  rows={selectableRows([row])}
+                                  aria-label={getTranslations(
+                                    "column.selectGroup",
+                                    t,
+                                    { group: groupLabel ?? "" }
+                                  ).trim()}
+                                />
                               </span>
-                              <span className="text-muted-foreground text-xs">
-                                ({row.subRows.length})
-                              </span>
+                              <div className="min-w-0 flex-1">{content}</div>
                             </div>
+                          ) : (
+                            content
                           )}
                         </TableCell>
                       </TableRow>

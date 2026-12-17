@@ -26,8 +26,14 @@ export function RowCountSummary<TData>({
   pending,
 }: RowCountSummaryProps<TData>) {
   // Resolves to config.rowCount for server-paged grids and to the filtered row
-  // count for client-paged ones, which is the total we want in both cases.
-  const total = table.getRowCount();
+  // count for client-paged ones, which is the total we want in both cases. With
+  // groups TanStack counts the lines drawn, headers included, so count the rows.
+  const isGrouped =
+    table.options.getGroupedRowModel && table.getState().grouping.length > 0;
+  const total =
+    isGrouped && table.options.rowCount == null
+      ? table.getFilteredRowModel().rows.length
+      : table.getRowCount();
 
   // A server-paged grid only holds one page, so counting loaded rows says
   // nothing about the unfiltered total - only the API can supply it there.
