@@ -1089,6 +1089,10 @@
         "types": "./dist/custom/master-data-grid/utils/server-filter-utils.d.ts",
         "default": "./dist/custom/master-data-grid/utils/server-filter-utils.js"
       },
+      "./custom/master-data-grid/utils/server-sorting": {
+        "types": "./dist/custom/master-data-grid/utils/server-sorting.d.ts",
+        "default": "./dist/custom/master-data-grid/utils/server-sorting.js"
+      },
       "./custom/master-data-grid/utils/translation-utils": {
         "types": "./dist/custom/master-data-grid/utils/translation-utils.d.ts",
         "default": "./dist/custom/master-data-grid/utils/translation-utils.js"
@@ -1753,6 +1757,7 @@
     "./custom/master-data-grid/utils/row-memo": "./src/custom/master-data-grid/utils/row-memo.ts",
     "./custom/master-data-grid/utils/server-filter-url": "./src/custom/master-data-grid/utils/server-filter-url.ts",
     "./custom/master-data-grid/utils/server-filter-utils": "./src/custom/master-data-grid/utils/server-filter-utils.ts",
+    "./custom/master-data-grid/utils/server-sorting": "./src/custom/master-data-grid/utils/server-sorting.ts",
     "./custom/master-data-grid/utils/translation-utils": "./src/custom/master-data-grid/utils/translation-utils.ts",
     "./custom/master-data-grid/utils/tree-rows": "./src/custom/master-data-grid/utils/tree-rows.ts",
     "./custom/master-data-grid/utils/url-scope": "./src/custom/master-data-grid/utils/url-scope.ts",

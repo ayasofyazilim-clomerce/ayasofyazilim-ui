@@ -1,7 +1,8 @@
 # Plan: sorting on the server through the address (`serverSorting`)
 
 Date: 2026-12-17. Branch: `feat/master-data-grid-url-sorting`, on top of `feat/master-data-grid-search-box` (PR 1269).
-Status: waiting for approval. Nothing is built.
+Status: approved 2026-12-17. Decisions: 1A (`sorting=name asc`), 2B (a `defaultSort` option), 3A (fix Reset for
+`manualSorting` too).
 
 ## Goal
 
@@ -73,25 +74,31 @@ page.
 
 ### 3. Reset
 
-With the flag, the toolbar's Reset removes the sort from the address and goes to page one in the same query, and reports
-`[]` through `onSortingChange`. It is offered whenever a sort is applied, also on a link that opened sorted. If the user
-had changed the page size too, the default mode's pager adds its own write; the router keeps only the last, so it is
-still one landing and one history entry.
+With the flag, the toolbar's Reset removes the sort from the address and restores the first page and the page size in the
+same query, so it is one navigation. It reports the default sort, or `[]`, through `onSortingChange`. It is offered
+whenever the sort is not the default, also on a link that opened sorted.
 
-### 4. The server page
+### 4. The default sort
 
-`getGridUrlParams` also returns `sorting?: { id: string; desc: boolean }`. The docs show the app's side, with a list of
+`serverSorting: { defaultSort: { id: "createdAt", desc: true } }` is what a list shows when its address names no sort.
+It works like the grid's own `pageSize`: it stays out of the address, picking it removes the key, and the server page
+passes the same value to `getGridUrlParams(searchParams, { defaultSort })`. With `serverSorting: true` no key means the
+API's own order and no arrow.
+
+### 5. The server page
+
+`getGridUrlParams` also returns `sorting?: { id: string; desc: boolean }` (TanStack's `ColumnSort`). The docs show the app's side, with a list of
 allowed columns because anyone can type an address:
 
 ```ts
-const { query, skipCount, maxResultCount, sorting } = getGridUrlParams(await searchParams, { filters });
+const { query, skipCount, maxResultCount, sorting } = getGridUrlParams(await searchParams, { filters, defaultSort });
 const SORT_FIELDS: Record<string, string> = { name: "Name", createdAt: "CreationTime" };
 const field = sorting && SORT_FIELDS[sorting.id];
 const rows = await api.list({
   ...query,
   skipCount,
   maxResultCount,
-  sorting: field ? `${field} ${sorting.desc ? "desc" : "asc"}` : "CreationTime desc",
+  sorting: field && `${field} ${sorting.desc ? "desc" : "asc"}`,
 });
 ```
 
@@ -124,7 +131,7 @@ const rows = await api.list({
 
 | Option | Address | For and against |
 |---|---|---|
-| **A. `sorting`, `name asc` (recommended)** | `?sorting=name+asc` | Matches the grid's `skipCount` and `maxResultCount`, and a link a page already wrote as `sorting=name asc` keeps working. |
+| **A. `sorting`, `name asc` (recommended, chosen)** | `?sorting=name+asc` | Matches the grid's `skipCount` and `maxResultCount`, and a link a page already wrote as `sorting=name asc` keeps working. |
 | B. `sort`, `name.asc` | `?sort=name.asc` | Shorter. A third naming style, and column ids can hold dots. |
 | C. `sort`, `-name` | `?sort=-name` | Shortest. Hard to read for people. |
 
@@ -132,14 +139,14 @@ const rows = await api.list({
 
 | Option | What the user sees | Cost |
 |---|---|---|
-| **A. No option (recommended)** | No sort in the address means the API's own order, and no arrow. Reset goes back to it. | 0 lines. The app's fallback is the last line of the example above. Can be added later without a break. |
-| B. `serverSorting: { defaultSort }` | The arrow also shows on first load. | About 20 lines, and the same default has to be given to the grid and to the server page. |
+| A. No option (recommended) | No sort in the address means the API's own order, and no arrow. Reset goes back to it. | 0 lines. Can be added later without a break. |
+| **B. `serverSorting: { defaultSort }` (chosen)** | The arrow also shows on first load. | About 20 lines, and the same default has to be given to the grid and to the server page. |
 
 ### 3. Reset on grids that already use `manualSorting`
 
 | Option | Effect |
 |---|---|
-| **A. Fix it here (recommended)** | Reset reports `[]` through `onSortingChange` for `manualSorting` grids too. About 1 line and a test. It changes grids without the new flag: they get a call they were missing. |
+| **A. Fix it here (recommended, chosen)** | Reset reports `[]` through `onSortingChange` for `manualSorting` grids too. About 1 line and a test. It changes grids without the new flag: they get a call they were missing. |
 | B. Leave it | Only `serverSorting` grids report it. The bug stays and gets its own issue. |
 
 ### Settled, unless you object
@@ -155,6 +162,7 @@ const rows = await api.list({
 |---|---|---|
 | A page already uses `sorting` for something else | low | Opt-in only, and the docs list the key as the grid's. A prefix avoids it. |
 | Someone edits the address to sort by a hidden field | certain on a public page | The library passes on the id only. The docs' example maps it through an allow-list. |
+| The grid and its server page are given different default sorts | medium | The arrow would lie. The docs say to share one constant, as for `pageSize`. |
 | A static page with the flag and no `<Suspense>` fails `next build` | low | The docs say so. A grid with filters or a pager has the same rule today. |
 | PR 1269 changes in review | medium | This branch is stacked on it and is rebased after it merges. |
 | Rollback | | Remove the flag from the list. Nothing is stored. |
@@ -163,7 +171,7 @@ const rows = await api.list({
 
 - **Tests, like those for the search:** one navigation; page one from page 3; Back and Forward move the arrow; a link
   opens sorted and offers Reset; Reset in each mode; the side panel's Clear keeps the sort; a sort undone before it
-  lands; a sort and then a chip, a search or a page before the first lands;
+  lands; a sort and then a chip, a search or a page before the first lands; the default sort;
   each `urlState` mode, with two prefix grids side by side; rows keep the server's order; an unknown column id is
   harmless; `getGridUrlParams`; a grid without the flag stays as it is (`master-data-grid-unchanged-markup` not edited).
   Each must fail without the change.

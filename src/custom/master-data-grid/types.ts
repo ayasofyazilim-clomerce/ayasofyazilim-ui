@@ -7,6 +7,7 @@ import type {
   ColumnDef,
   ColumnFiltersState,
   ColumnPinningState,
+  ColumnSort,
   Row,
   RowSelectionState,
   SortingState,
@@ -470,6 +471,15 @@ interface TreeRowsConfig<TData> {
 export type MasterDataGridConfig<TData = unknown> =
   MasterDataGridBaseConfig<TData> & (FlatRowsConfig | TreeRowsConfig<TData>);
 
+export interface ServerSortingConfig {
+  /**
+   * The order the rows come in when the URL names none: its arrow shows, it
+   * stays out of the URL, and Reset returns to it. Give `getGridUrlParams` the
+   * same one.
+   */
+  defaultSort?: ColumnSort;
+}
+
 /** Every MasterDataGridConfig option except the tree-row switch. */
 export interface MasterDataGridBaseConfig<TData = unknown> {
   /** Opt-in row hover and click callbacks. */
@@ -512,6 +522,15 @@ export interface MasterDataGridBaseConfig<TData = unknown> {
    *  applied server filter keyed by its `key`. */
   onServerFiltersChange?: (values: Record<string, ServerFilterValue>) => void;
   enableSorting?: boolean;
+  /**
+   * Opt-in: the server sorts. A sort picked in a column's menu is written to
+   * the URL as `sorting=<column id> asc|desc` (`<prefix>.sorting` for a prefix
+   * grid), from page one, and the grid leaves the rows in the order they come.
+   * The server page reads it with `getGridUrlParams`. With `urlState: "none"`
+   * the sort stays in the grid and goes to `onSortingChange`. One column at a
+   * time. Off, or with `enableSorting: false`: the grid sorts the loaded rows.
+   */
+  serverSorting?: boolean | ServerSortingConfig;
   enableFiltering?: boolean;
   enablePinning?: boolean;
   enableResizing?: boolean;

@@ -51,6 +51,7 @@ import {
 } from "../../../../components/sheet";
 import type { MasterDataGridConfig, ServerFilterConfig } from "../../types";
 import type { SearchBoxFilter } from "../../utils/server-filter-utils";
+import { activeServerSorting, isSameSort } from "../../utils/server-sorting";
 import { getColumnName, getTranslations } from "../../utils/translation-utils";
 import { MultiFilterDialog } from "../filters";
 import { RowCountSummary } from "../row-count-summary";
@@ -152,9 +153,19 @@ export function Toolbar<TData>({
   };
 
   const hasTableChanges = () => {
+    const state = table.getState();
+    // A link can open a grid already sorted by the server, so that sort is
+    // compared with the default one and not with the sort at mount.
+    const serverSorting = activeServerSorting(config);
+    if (
+      serverSorting &&
+      !isSameSort(state.sorting[0], serverSorting.defaultSort)
+    ) {
+      return true;
+    }
+
     if (!initialStateRef.current) return false;
 
-    const state = table.getState();
     const initial = initialStateRef.current;
 
     const hasGlobalFilterChanged = state.globalFilter !== initial.globalFilter;
@@ -165,8 +176,9 @@ export function Toolbar<TData>({
         JSON.stringify(initial.columnFilters);
 
     const hasSortingChanged =
-      state.sorting.length !== initial.sorting.length ||
-      JSON.stringify(state.sorting) !== JSON.stringify(initial.sorting);
+      !serverSorting &&
+      (state.sorting.length !== initial.sorting.length ||
+        JSON.stringify(state.sorting) !== JSON.stringify(initial.sorting));
 
     const hasColumnVisibilityChanged =
       JSON.stringify(state.columnVisibility) !==
