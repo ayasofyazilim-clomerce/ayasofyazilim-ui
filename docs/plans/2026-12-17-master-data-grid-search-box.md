@@ -35,9 +35,10 @@ The grid holds which queries it wrote, for its filters and its page, and has not
 - **URL modes:** `push` records the query, navigates, and in default mode moves the table to page one. Prefix mode needs
   no page move: its filter writes already drop `<prefix>.skipCount`.
 - **`"none"` mode:** `push` is the grid's local commit (`onServerFiltersChange`, page one) and never navigates.
-- **What counts as pending:** `{ from, sent[] }`. It ends when the address reaches the last query, or moves to one that
-  was never sent (Back, a link: what landed wins, as before). An earlier push landing first no longer ends it, so a chip
-  followed by a search keeps both.
+- **What counts as pending:** the last query written, while the address has not moved since. It ends when the address
+  moves, to that query or to another (Back, a link: what landed wins, as before), and at once for a write back to where
+  the address already is. Earlier writes need no memory: Next's router discards a navigation that a newer one overtakes
+  (`app-router-instance.js`, `dispatchAction`), and the last query was built on theirs.
 - **History:** the router drops a navigation that a newer one overtakes. A `replace` that overtakes a push in flight is
   sent as a push, so Back still returns to where the user was.
 - `ServerFilterBar` is a public export that is also rendered alone; outside a grid the hook keeps its own memory.

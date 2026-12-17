@@ -208,13 +208,15 @@ Two default changes apply to every grid, with or without the new options:
 
 ## Default mode
 
-Default mode (no `urlState`) differs from prefix mode in two known ways:
+Default mode (no `urlState`) differs from prefix mode in three known ways:
 
 - A deep-linked `skipCount` is removed on mount, so the grid starts on page 1. From then on the page follows the URL too:
   Back, Forward and links move the grid to the page they name, or to page 1 when they name none, and call
   `onPaginationChange`. A page past the last one is kept, as in prefix mode.
 - The page size does not follow the URL. The grid keeps its own and writes it back over a link's `maxResultCount`, and
   reads the link's `skipCount` in its own page size.
+- The side panel (`serverFilterLocation` other than `"toolbar"`) keeps the values in its fields after Back, Forward and
+  links. The rows, the chips and the Search box do follow.
 
 A server filter change (a chip, removing one, Reset filters, the side panel, the Search box) returns the grid to page 1
 with one navigation, and calls `onPaginationChange` when that moves the page. Up to 0.12 it kept the current page.

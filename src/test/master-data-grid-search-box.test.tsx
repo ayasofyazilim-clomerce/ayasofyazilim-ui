@@ -245,19 +245,18 @@ describe("default mode: Back after a filter change", () => {
 });
 
 describe("two writes before the first lands", () => {
-  it("keeps a chip and then a search, also as they land one by one", () => {
+  it("keeps a chip and then a search", () => {
     const { land } = setup({}, "userName=ann");
     editUserName("john");
     type("abc");
     wait(300);
     expect(lastQuery()).toBe("userName=john&filter=abc");
 
-    land("userName=john");
-    expect(box()).toHaveValue("abc");
+    // The router drops the navigation that the search overtook.
+    land("userName=john&filter=abc");
     expect(screen.getByTestId("server-filter-chip-userName")).toHaveTextContent(
       "john",
     );
-    land("userName=john&filter=abc");
     expect(box()).toHaveValue("abc");
     expect(navigateMock).toHaveBeenCalledTimes(2);
   });
@@ -307,6 +306,42 @@ describe("two writes before the first lands", () => {
     expect(screen.getByTestId("server-filter-chip-userName")).toHaveTextContent(
       "ann",
     );
+  });
+});
+
+describe("leaving for an address while a write is in flight", () => {
+  const page = () => screen.getByText(/pagination\.page/).textContent;
+
+  it.each<[string, Config, string]>([
+    ["default", {}, ""],
+    ["prefix", { urlState: { prefix: "a" } }, "a."],
+  ])(
+    "shows where Back went, also when a write named it (%s mode)",
+    (_, config, prefix) => {
+      const grid = setup(config, `${prefix}userName=ann`);
+      editUserName("john");
+      editUserName("bob");
+
+      // Back, before bob lands, to an entry that holds john.
+      grid.land(`${prefix}userName=john`);
+      expect(
+        screen.getByTestId("server-filter-chip-userName"),
+      ).toHaveTextContent("john");
+      nextPage();
+      expect(lastQuery()).toBe(`${prefix}userName=john&${prefix}skipCount=10`);
+    },
+  );
+
+  it("shows the page of a link, also when paging named it", () => {
+    const grid = setup();
+    nextPage();
+    const pageTwo = page();
+    nextPage();
+    navigateMock.mockClear();
+
+    grid.land("skipCount=10");
+    expect(page()).toBe(pageTwo);
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 });
 
