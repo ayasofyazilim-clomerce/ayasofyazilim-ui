@@ -83,6 +83,7 @@ New:
 | --- | --- |
 | `urlState?: { prefix: string } \| "none"` | Where paging and server filters live. Absent: un-prefixed URL keys (today's behaviour). `{ prefix }`: keys become `<prefix>.<key>`; an empty or whitespace prefix counts as absent (default mode, with a development warning). `"none"`: component state only, the grid never navigates. |
 | `onServerFiltersChange(values)` | With `"none"`: called with every applied server filter, keyed by `key`. |
+| `serverFilters[].searchBox` | Opt-in, on one `string` filter: the Search box sets this server filter, so it searches every page and not only the loaded rows. See "Search on the server (`searchBox`)" below. |
 | `export.formats` | `Array<"csv" \| "excel" \| "json">`. Unset: the toolbar shows today's single Export button, which exports CSV. Set: the Export button opens a menu of those formats. Excel loads `write-excel-file` lazily. `customExport` still wins when set. |
 | column `footer` | `ColumnConfig.footer: ({ column }) => ReactNode`, rendered in a table footer row. |
 | `subRows` | Opt-in tree rows: child rows drawn under their parent, indented, with a toggle. See "Tree rows (`subRows`)" below. |
@@ -146,6 +147,42 @@ row count's `pagination.totalItems` label, which stays off until you define it.
 - **Pinning still applies.** By default `actions` is pinned right (`pinning: { right: ["actions"] }`), so it renders after `edit-actions`.
 - **`width`, `minWidth` and `maxWidth` in `columns`** set the column's TanStack `size`, `minSize` and `maxSize`. This works both for a column that also comes from the schema and for a custom-only column. A column without them keeps the default size.
 
+## Search on the server (`searchBox`)
+
+By default the Search box filters only the rows the grid has. On a server-paged list that says "No results" for a row on
+another page. Put `searchBox: true` on one `string` server filter and the box sets that filter instead:
+
+```tsx
+serverFilters: [
+  {
+    key: "filter",
+    type: "string",
+    searchBox: true,
+    label: "Search", // the box's accessible name
+    placeholder: "Name or number…",
+    validator: z.string().max(128, "Use 128 characters or fewer"),
+  },
+  // …the other filters stay chips
+]
+```
+
+The server page reads it like any other filter, with `getGridUrlParams`. It works in all three `urlState` modes.
+
+- **One box.** The filter is drawn only as the Search box: not as a chip, not under "Add filter", not in the side panel.
+  It replaces the local search, so the server's rows are not filtered a second time. Only a visible filter counts, and
+  only the first with the flag: a second one stays a chip, with a development warning. With `enableSearch: false` there
+  is no box, and the filter is a chip.
+- **Typing.** The text is sent 300 ms after the last key, or at once on Enter, trimmed, and starts on page one. It uses
+  `replace`, so Back leaves the search instead of stepping through its letters. An empty box removes the key.
+- **Validator.** Text that fails it is not sent, and its message shows under the box.
+- **The address wins.** The box shows the filter on first load and follows Back, Forward and links, but never replaces
+  text that is still being typed.
+- **No rows.** The box stays, with its text and focus, over the `loading` skeleton and over `emptyComponent`.
+- **Reset.** The filter bar's "Reset filters" clears the chips and the search; with only a search set it does not show.
+  The toolbar's Reset (sorting, columns) leaves both alone.
+- **Static pages.** The box reads the address, also while the grid loads, so a statically rendered page needs a
+  `<Suspense>` boundary around the grid, as Next.js asks for every `useSearchParams`.
+
 ## Two grids on one page
 
 Prefix every grid on a shared page: `urlState: { prefix: "a" }`, `{ prefix: "b" }`. Never mix in a default (unprefixed) grid: its `skipCount` and filter keys are un-prefixed, and its right-side panel's Clear (`router.push(pathname)`) wipes every grid's keys. (Its filter bar's reset is narrower: it drops only that grid's filter keys and `skipCount`.)
@@ -166,18 +203,19 @@ Two default changes apply to every grid, with or without the new options:
 
 `src/test/master-data-grid-unchanged-markup.test.tsx` pins the resulting markup.
 
-## Default mode is unchanged
+## Default mode
 
-Default mode (no `urlState`) is kept exactly as before, including two known behaviours:
+Default mode (no `urlState`) differs from prefix mode in one known way: a deep-linked `skipCount` is removed on mount, so
+the grid starts on page 1.
 
-- A deep-linked `skipCount` is removed on mount, so the grid starts on page 1.
-- A filter commit keeps the current page.
+A server filter change (a chip, removing one, Reset filters, the side panel, the Search box) returns the grid to page 1
+with one navigation, and calls `onPaginationChange` when that moves the page. Up to 0.12 it kept the current page.
 
 For default grids, call `getGridUrlParams` without `pageSize`: they leave `maxResultCount` out of the URL only when it is 10. New screens should prefer `urlState: { prefix }`.
 
 ## `emptyComponent` hides the filters
 
-In every mode, after a filter that returns zero rows, `emptyComponent` replaces the whole grid, including the filter bar and panel, so the user has no in-grid way to clear the filter. In default and prefix mode the filter is in the URL, so the user can still recover with Back or by editing the URL. In `"none"` mode they cannot: do not combine `"none"` with `emptyComponent`, or render your own reset next to it.
+In every mode, after a filter that returns zero rows, `emptyComponent` replaces the whole grid, including the filter bar and panel (only a server Search box stays, see "Search on the server"), so the user has no in-grid way to clear the filter. In default and prefix mode the filter is in the URL, so the user can still recover with Back or by editing the URL. In `"none"` mode they cannot: do not combine `"none"` with `emptyComponent`, or render your own reset next to it.
 
 To keep the toolbar and filters on an empty result, leave `emptyComponent` out and pass the empty text as `t["table.noResults"]`. The grid shows it inside the table body.
 
@@ -189,7 +227,7 @@ To keep the toolbar and filters on an empty result, leave `emptyComponent` out a
   column's width and pinning, so nothing moves when the rows arrive. The frame carries `aria-busy="true"` and the
   placeholder rows are `aria-hidden`; the grid announces no text, so a page that wants "Loading…" read out keeps its
   own `role="status"` line. A string `cellClassName` applies to the placeholder cells too (a function needs a row,
-  so it does not). The toolbar and pager wait for the rows, as before.
+  so it does not). The toolbar and pager wait for the rows, as before; only a server Search box (`searchBox`) stays.
 - **Rows on screen:** they stay, dimmed and not clickable, with `aria-busy` on the frame, after 150 ms (a quick read
   shows no flash). `loadingComponent` replaces this treatment with an overlay of your own.
 

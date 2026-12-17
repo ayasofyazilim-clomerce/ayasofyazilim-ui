@@ -22,6 +22,39 @@ export function visibleFilters(
   return (filters ?? []).filter((filter) => filter.when !== false);
 }
 
+export type SearchBoxFilter = Extract<ServerFilterConfig, { type: "string" }>;
+
+/**
+ * The filter drawn as the Search box: the first visible string filter with
+ * `searchBox`, when search is on. Others with the flag stay chips.
+ */
+export function searchBoxFilter(
+  filters: ServerFilterConfig[] | undefined,
+  enableSearch = true
+): SearchBoxFilter | undefined {
+  if (!enableSearch) return undefined;
+  return visibleFilters(filters).find(
+    (filter): filter is SearchBoxFilter =>
+      filter.type === "string" && filter.searchBox === true
+  );
+}
+
+/** How many visible string filters carry `searchBox` (more than one is a mistake). */
+export function searchBoxCount(filters: ServerFilterConfig[] | undefined) {
+  return visibleFilters(filters).filter(
+    (filter) => filter.type === "string" && filter.searchBox === true
+  ).length;
+}
+
+/** The visible filters drawn as chips or panel fields: all but the Search box. */
+export function chipFilters(
+  filters: ServerFilterConfig[] | undefined,
+  enableSearch = true
+): ServerFilterConfig[] {
+  const box = searchBoxFilter(filters, enableSearch);
+  return visibleFilters(filters).filter((filter) => filter !== box);
+}
+
 /** A filter's value from its URL keys (under `prefix` when one is given). */
 export function readFilterValue(
   filter: ServerFilterConfig,

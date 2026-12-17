@@ -50,9 +50,15 @@ import {
   SheetTrigger,
 } from "../../../../components/sheet";
 import type { MasterDataGridConfig, ServerFilterConfig } from "../../types";
+import type { SearchBoxFilter } from "../../utils/server-filter-utils";
 import { getColumnName, getTranslations } from "../../utils/translation-utils";
 import { MultiFilterDialog } from "../filters";
 import { RowCountSummary } from "../row-count-summary";
+import { ServerSearchBox } from "./server-search-box";
+
+// The buttons stay level with the box when a message shows under it.
+const SEARCH_ROW_CLASS =
+  "flex items-center has-[[aria-invalid=true]]:items-start gap-2 w-full";
 
 interface ToolbarProps<TData> {
   table: TanStackTable<TData>;
@@ -63,6 +69,10 @@ interface ToolbarProps<TData> {
   onRefresh?: () => void;
   onReset?: () => void;
   isServerFiltered?: boolean;
+  /** Draws this server filter as the Search box, in place of the local search. */
+  searchFilter?: SearchBoxFilter;
+  /** Only the Search box: the grid is loading its first rows or is empty. */
+  searchOnly?: boolean;
 }
 
 export function Toolbar<TData>({
@@ -73,6 +83,8 @@ export function Toolbar<TData>({
   onRefresh,
   onReset,
   isServerFiltered = false,
+  searchFilter,
+  searchOnly = false,
 }: ToolbarProps<TData>) {
   const { t, tableActions, enableExport } = config;
   const exportFormats = config.export?.formats ?? [];
@@ -129,6 +141,15 @@ export function Toolbar<TData>({
       }
     };
   }, []);
+
+  // Reset clears the local search, so its text (and a search still waiting to
+  // run) goes too. A server search is a filter: Reset filters clears that one.
+  const clearLocalSearch = () => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    setSearchValue("");
+  };
 
   const hasTableChanges = () => {
     if (!initialStateRef.current) return false;
@@ -299,6 +320,7 @@ export function Toolbar<TData>({
           variant="outline"
           size={"sm"}
           onClick={() => {
+            clearLocalSearch();
             onReset();
             if (isMobile) setMobileMenuOpen(false);
           }}
@@ -496,9 +518,22 @@ export function Toolbar<TData>({
   if (!hasAnyEnabledFeature) {
     return null;
   }
+  const searchBox = searchFilter && (
+    <ServerSearchBox filter={searchFilter} urlState={config.urlState} t={t} />
+  );
+  // The same place in the tree as below, so the box keeps its text and focus
+  // when the grid moves between its rows, its skeleton and its empty state.
+  if (searchOnly) {
+    return <div className={SEARCH_ROW_CLASS}>{searchBox}</div>;
+  }
   return (
-    <div className="flex items-center gap-2 w-full">
-      {config.enableSearch && (
+    <div
+      className={
+        searchFilter ? SEARCH_ROW_CLASS : "flex items-center gap-2 w-full"
+      }
+    >
+      {searchBox}
+      {config.enableSearch && !searchFilter && (
         <Input
           aria-label={getTranslations("toolbar.searchLabel", t)}
           placeholder={getTranslations("toolbar.search", t)}

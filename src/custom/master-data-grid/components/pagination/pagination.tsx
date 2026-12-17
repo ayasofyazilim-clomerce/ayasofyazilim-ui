@@ -20,6 +20,8 @@ import {
 } from "../../../../components/select";
 import { Localization, MasterDataGridResources } from "../../types";
 import { useGridNavigation } from "../../hooks/use-grid-navigation";
+import { useGridFilterPushes } from "../../context/filter-pushes";
+import { effectiveQuery } from "../../utils/pending-pushes";
 import { getTranslations } from "../../utils/translation-utils";
 import { RowCountSummary } from "../row-count-summary";
 
@@ -50,6 +52,12 @@ export function Pagination<TData>({
   const navigate = navigateProp ?? ownNavigate;
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  // With the filter pushes in flight: the address alone would put back a page
+  // that a filter change has just left, or drop the filter itself.
+  const query = effectiveQuery(
+    useGridFilterPushes()?.pending ?? null,
+    searchParams?.toString() ?? ""
+  );
   const pagination = table.getState().pagination;
   const rowsPerPageLabelId = useId();
 
@@ -59,13 +67,13 @@ export function Pagination<TData>({
 
   useEffect(() => {
     if (!syncsUrl) return;
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(query);
     const skipCount = pagination.pageIndex * pagination.pageSize;
     const maxResultCount = pagination.pageSize;
 
-    const currentSkipCount = Number(searchParams?.get("skipCount")) || 0;
+    const currentSkipCount = Number(params.get("skipCount")) || 0;
     const currentMaxResultCount =
-      Number(searchParams?.get("maxResultCount")) || 10;
+      Number(params.get("maxResultCount")) || 10;
 
     const needsUpdate =
       currentSkipCount !== skipCount ||
@@ -92,7 +100,7 @@ export function Pagination<TData>({
     pagination.pageIndex,
     pagination.pageSize,
     pathname,
-    searchParams,
+    query,
     navigate,
     syncsUrl,
   ]);

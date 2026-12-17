@@ -16,6 +16,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Table } from "../../../components/table";
 import { cn } from "../../../lib/utils";
 import {
+  FilterPushesContext,
+  type GridFilterPushes,
+} from "../context/filter-pushes";
+import {
   LocalServerFiltersContext,
   type LocalServerFilters,
 } from "../context/local-server-filters";
@@ -23,6 +27,7 @@ import { useMasterDataGridResources } from "../context/resources";
 import { useColumns } from "../hooks/use-columns";
 import { useDelayedFlag } from "../hooks/use-delayed-flag";
 import { useEditing } from "../hooks/use-editing";
+import { useFilterPushes } from "../hooks/use-filter-pushes";
 import { useGridNavigation } from "../hooks/use-grid-navigation";
 import { useTableStateReducer } from "../hooks/use-table-state-reducer";
 import type { MasterDataGridConfig, MasterDataGridProps } from "../types";
@@ -32,8 +37,14 @@ import {
   exportToJSON,
 } from "../utils/export-utils";
 import { paginationFromUrl } from "../utils/grid-url-params";
+import { effectiveQuery } from "../utils/pending-pushes";
 import { getTranslations } from "../utils/translation-utils";
-import { readFilterValues, visibleFilters } from "../utils/server-filter-utils";
+import {
+  readFilterValues,
+  searchBoxCount,
+  searchBoxFilter,
+  visibleFilters,
+} from "../utils/server-filter-utils";
 import {
   activeSubRows,
   subRowsConflict,
@@ -47,6 +58,7 @@ import {
 } from "../utils/url-scope";
 import { ServerFilterBar } from "./filters/server-filter-bar";
 import { ServerFilterContent } from "./filters/server-filter";
+import { SettleFilterPushes } from "./filters/settle-filter-pushes";
 import { Pagination } from "./pagination";
 import {
   GridFooter,
@@ -107,6 +119,14 @@ export function MasterDataGrid<TData = Record<string, unknown>>(
       `subRows is ignored because ${conflict} is set: tree rows cannot be combined with it, so this grid renders without tree rows. Remove one of the two.`
     );
   }, [conflict]);
+  const extraSearchBoxes = searchBoxCount(props.config.serverFilters) > 1;
+  useEffect(() => {
+    if (extraSearchBoxes && process.env.NODE_ENV !== "production") {
+      logWarning(
+        "More than one server filter has searchBox. A grid draws one Search box: the first of them is it, and the others stay chips."
+      );
+    }
+  }, [extraSearchBoxes]);
   if (isPrefixUrlState(urlState)) {
     return <PrefixedMasterDataGrid {...props} prefix={urlState.prefix} />;
   }
@@ -195,6 +215,10 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     serverFilterLocation === "toolbar" &&
     visibleFilters(serverFilters).length > 0;
 
+  // This server filter is the Search box, so there is no local search: a second
+  // filter over the server's rows would hide a match that is not in their data.
+  const searchFilter = searchBoxFilter(serverFilters, enableSearch);
+
   const {
     tableState,
     setSorting,
@@ -210,6 +234,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   } = useTableStateReducer(configWithDefaults, pageSize);
 
   const { navigate, isNavigating } = useGridNavigation();
+  const filterPushes = useFilterPushes();
 
   // Who owns the page:
   // - default: table state, mirrored to `skipCount` by Pagination (today's).
@@ -241,7 +266,9 @@ function MasterDataGridView<TData = Record<string, unknown>>({
 
   const writeUrlPage = (next: GridPagination) => {
     if (!urlScope) return;
-    const params = new URLSearchParams(urlScope.searchParams.toString());
+    const params = new URLSearchParams(
+      effectiveQuery(filterPushes.getPending(), urlQuery)
+    );
     const skipKey = scopedKey("skipCount", urlScope.prefix);
     const maxKey = scopedKey("maxResultCount", urlScope.prefix);
     const skipCount = next.pageIndex * next.pageSize;
@@ -254,8 +281,9 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     navigate(`${urlScope.pathname}?${params.toString()}`, { replace: true });
   };
 
-  // Moves a prefix or "none" grid to `next` and reports it (filter commits and
-  // the toolbar Reset); a default grid never calls this.
+  // Moves the grid to `next` and reports it: filter commits (a prefix grid's
+  // drop the page from the URL instead) and, but for a default grid, the
+  // toolbar Reset.
   const goToPage = (next: GridPagination) => {
     if (samePage(next, currentPagination)) return;
     if (urlScope) writeUrlPage(next);
@@ -278,6 +306,16 @@ function MasterDataGridView<TData = Record<string, unknown>>({
         },
       }
     : null;
+  const gridFilterPushes: GridFilterPushes = {
+    ...filterPushes,
+    navigate,
+    goToFirstPage: isDefaultUrl
+      ? () => goToPage({ pageIndex: 0, pageSize: currentPagination.pageSize })
+      : undefined,
+  };
+  const settlePushes = filterPushes.pending && (
+    <SettleFilterPushes settle={filterPushes.settle} />
+  );
   const showPending = useDelayedFlag(
     isNavigating || Boolean(configWithDefaults.loading),
     150
@@ -471,7 +509,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     }),
     enableSorting,
     enableColumnFilters: enableFiltering,
-    enableGlobalFilter: enableSearch,
+    enableGlobalFilter: enableSearch && !searchFilter,
     enableGrouping,
     enableColumnPinning: enablePinning,
     enableColumnResizing: enableResizing,
@@ -554,43 +592,77 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     });
     return map;
   }, [data, configWithDefaults.grouping?.groupLabelField, enableGrouping]);
+
+  // With a server Search box, the box stays while the grid has no rows to show:
+  // a search that finds nothing must not take the box from under the cursor.
+  // Same tree as the full grid below, so React keeps the box and its focus.
+  const withSearchBox = (content: React.ReactNode) => (
+    <FilterPushesContext.Provider value={gridFilterPushes}>
+      <LocalServerFiltersContext.Provider value={localServerFilters}>
+        <div
+          className={cn(
+            "flex flex-col gap-2",
+            configWithDefaults.containerClassName
+          )}
+        >
+          <Toolbar
+            table={table}
+            config={configWithDefaults}
+            selectedRows={selectedRows}
+            searchFilter={searchFilter}
+            searchOnly
+          />
+          {content}
+        </div>
+        {settlePushes}
+      </LocalServerFiltersContext.Provider>
+    </FilterPushesContext.Provider>
+  );
+
   // Loading with no rows yet: the real frame and header over placeholder rows,
   // so nothing moves when the rows arrive. The toolbar waits for them, as before.
   if (configWithDefaults.loading && data.length === 0) {
-    return (
+    const skeleton = (
       <div
+        aria-busy="true"
         className={cn(
-          "flex flex-col gap-2",
-          configWithDefaults.containerClassName
+          "relative w-full border rounded-md overflow-hidden flex",
+          configWithDefaults.className
         )}
       >
+        <Table
+          className={cn("border-spacing-0", configWithDefaults.tableClassName)}
+          wrapperClassName="overflow-auto size-full"
+        >
+          <GridHeader
+            table={table}
+            mode="normal"
+            headerClassName={configWithDefaults.headerClassName}
+          />
+          <SkeletonBody
+            table={table}
+            cellClassName={
+              typeof configWithDefaults.cellClassName === "string"
+                ? configWithDefaults.cellClassName
+                : undefined
+            }
+          />
+        </Table>
+      </div>
+    );
+    if (searchFilter) return withSearchBox(skeleton);
+    return (
+      <>
         <div
-          aria-busy="true"
           className={cn(
-            "relative w-full border rounded-md overflow-hidden flex",
-            configWithDefaults.className
+            "flex flex-col gap-2",
+            configWithDefaults.containerClassName
           )}
         >
-          <Table
-            className={cn("border-spacing-0", configWithDefaults.tableClassName)}
-            wrapperClassName="overflow-auto size-full"
-          >
-            <GridHeader
-              table={table}
-              mode="normal"
-              headerClassName={configWithDefaults.headerClassName}
-            />
-            <SkeletonBody
-              table={table}
-              cellClassName={
-                typeof configWithDefaults.cellClassName === "string"
-                  ? configWithDefaults.cellClassName
-                  : undefined
-              }
-            />
-          </Table>
+          {skeleton}
         </div>
-      </div>
+        {settlePushes}
+      </>
     );
   }
 
@@ -599,15 +671,25 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     !configWithDefaults.loading &&
     configWithDefaults.emptyComponent
   ) {
+    if (searchFilter) {
+      return withSearchBox(
+        <div className="flex items-center justify-center h-96">
+          {configWithDefaults.emptyComponent}
+        </div>
+      );
+    }
     return (
-      <div
-        className={cn(
-          "flex items-center justify-center h-96",
-          configWithDefaults.containerClassName
-        )}
-      >
-        {configWithDefaults.emptyComponent}
-      </div>
+      <>
+        <div
+          className={cn(
+            "flex items-center justify-center h-96",
+            configWithDefaults.containerClassName
+          )}
+        >
+          {configWithDefaults.emptyComponent}
+        </div>
+        {settlePushes}
+      </>
     );
   }
 
@@ -621,171 +703,175 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   const headerRowCount = windowedRows ? table.getHeaderGroups().length : 0;
 
   return (
-    <LocalServerFiltersContext.Provider value={localServerFilters}>
-      <div
-        className={cn(
-          "flex flex-col gap-2",
-          configWithDefaults.containerClassName
-        )}
-      >
-        <Toolbar
-          table={table}
-          serverFilters={
-            serverFilterLocation === "toolbar" ? serverFilters : undefined
-          }
-          config={configWithDefaults}
-          selectedRows={selectedRows}
-          onExport={enableExport ? handleExport : undefined}
-          onRefresh={configWithDefaults.onRefresh}
-          onReset={onReset}
-          isServerFiltered={isServerFiltered}
-        />
-
-        {isServerFiltered && (
-          <ServerFilterBar config={configWithDefaults} navigate={navigate} />
-        )}
-
+    <FilterPushesContext.Provider value={gridFilterPushes}>
+      <LocalServerFiltersContext.Provider value={localServerFilters}>
         <div
-          aria-busy={showPending || undefined}
           className={cn(
-            "relative w-full border rounded-md overflow-hidden flex",
-            showPending &&
-              !configWithDefaults.loadingComponent &&
-              "**:data-[slot=table-body]:opacity-45 **:data-[slot=table-body]:pointer-events-none **:data-[slot=table-body]:transition-opacity",
-            configWithDefaults.className
+            "flex flex-col gap-2",
+            configWithDefaults.containerClassName
           )}
-          style={{ height: enableVirtualization ? "600px" : "auto" }}
         >
-          {enableVirtualization ? (
-            <Table
-              className={cn(
-                "border-separate border-spacing-0",
-                configWithDefaults.tableClassName
-              )}
-            >
-              <GridHeader
-                table={table}
-                mode="virtual"
-                headerClassName={configWithDefaults.headerClassName}
-              />
-              <VirtualBody
-                rows={rows}
-                estimateSize={configWithDefaults.virtualization?.estimateSize}
-                overscan={configWithDefaults.virtualization?.overscan}
-                rowClassName={configWithDefaults.rowClassName}
-                cellClassName={configWithDefaults.cellClassName}
-                editingRows={tableState.editingRows}
-                getRowId={getRowId}
-                editingEnabled={configWithDefaults.editing?.enabled}
-                markEditedRows={cellEditing}
-                editingRules={configWithDefaults.editing}
-                expansionEnabled={configWithDefaults.expansion?.enabled}
-                expansionRenderContent={
-                  configWithDefaults.expansion?.renderContent
+          <Toolbar
+            table={table}
+            serverFilters={
+              serverFilterLocation === "toolbar" ? serverFilters : undefined
+            }
+            config={configWithDefaults}
+            selectedRows={selectedRows}
+            onExport={enableExport ? handleExport : undefined}
+            onRefresh={configWithDefaults.onRefresh}
+            onReset={onReset}
+            isServerFiltered={isServerFiltered}
+            searchFilter={searchFilter}
+          />
+
+          {isServerFiltered && (
+            <ServerFilterBar config={configWithDefaults} navigate={navigate} />
+          )}
+
+          <div
+            aria-busy={showPending || undefined}
+            className={cn(
+              "relative w-full border rounded-md overflow-hidden flex",
+              showPending &&
+                !configWithDefaults.loadingComponent &&
+                "**:data-[slot=table-body]:opacity-45 **:data-[slot=table-body]:pointer-events-none **:data-[slot=table-body]:transition-opacity",
+              configWithDefaults.className
+            )}
+            style={{ height: enableVirtualization ? "600px" : "auto" }}
+          >
+            {enableVirtualization ? (
+              <Table
+                className={cn(
+                  "border-separate border-spacing-0",
+                  configWithDefaults.tableClassName
+                )}
+              >
+                <GridHeader
+                  table={table}
+                  mode="virtual"
+                  headerClassName={configWithDefaults.headerClassName}
+                />
+                <VirtualBody
+                  rows={rows}
+                  estimateSize={configWithDefaults.virtualization?.estimateSize}
+                  overscan={configWithDefaults.virtualization?.overscan}
+                  rowClassName={configWithDefaults.rowClassName}
+                  cellClassName={configWithDefaults.cellClassName}
+                  editingRows={tableState.editingRows}
+                  getRowId={getRowId}
+                  editingEnabled={configWithDefaults.editing?.enabled}
+                  markEditedRows={cellEditing}
+                  editingRules={configWithDefaults.editing}
+                  expansionEnabled={configWithDefaults.expansion?.enabled}
+                  expansionRenderContent={
+                    configWithDefaults.expansion?.renderContent
+                  }
+                  tree={tree}
+                  rowEvents={configWithDefaults.rowEvents}
+                  memoizeRows={configWithDefaults.memoizeRows}
+                />
+                <GridFooter table={table} />
+              </Table>
+            ) : (
+              <Table
+                className={cn(
+                  "border-spacing-0",
+                  configWithDefaults.tableClassName
+                )}
+                wrapperClassName="overflow-auto size-full"
+                aria-rowcount={
+                  windowedRows ? headerRowCount + rows.length : undefined
                 }
-                tree={tree}
-                rowEvents={configWithDefaults.rowEvents}
-                memoizeRows={configWithDefaults.memoizeRows}
-              />
-              <GridFooter table={table} />
-            </Table>
-          ) : (
-            <Table
-              className={cn(
-                "border-spacing-0",
-                configWithDefaults.tableClassName
-              )}
-              wrapperClassName="overflow-auto size-full"
-              aria-rowcount={
-                windowedRows ? headerRowCount + rows.length : undefined
-              }
-            >
-              <GridHeader
-                table={table}
-                mode="normal"
-                headerClassName={configWithDefaults.headerClassName}
-                rowIndexes={windowedRows ? true : undefined}
-              />
-              {windowedRows ? (
-                <WindowedBody
+              >
+                <GridHeader
                   table={table}
-                  rows={rows}
-                  windowedRows={windowedRows}
-                  headerRowCount={headerRowCount}
-                  rowClassName={configWithDefaults.rowClassName}
-                  cellClassName={configWithDefaults.cellClassName}
-                  editingRows={tableState.editingRows}
-                  getRowId={getRowId}
-                  editingEnabled={configWithDefaults.editing?.enabled}
-                  markEditedRows={cellEditing}
-                  editingRules={configWithDefaults.editing}
-                  emptyMessage={getTranslations("table.noResults", t)}
-                  expansionEnabled={configWithDefaults.expansion?.enabled}
-                  expansionRenderContent={
-                    configWithDefaults.expansion?.renderContent
-                  }
-                  bodyClassName={configWithDefaults.bodyClassName}
-                  tree={tree}
-                  rowEvents={configWithDefaults.rowEvents}
-                  memoizeRows={configWithDefaults.memoizeRows}
+                  mode="normal"
+                  headerClassName={configWithDefaults.headerClassName}
+                  rowIndexes={windowedRows ? true : undefined}
                 />
-              ) : (
-                <TableBodyRenderer
-                  table={table}
-                  rows={rows}
-                  rowClassName={configWithDefaults.rowClassName}
-                  cellClassName={configWithDefaults.cellClassName}
-                  editingRows={tableState.editingRows}
-                  getRowId={getRowId}
-                  editingEnabled={configWithDefaults.editing?.enabled}
-                  markEditedRows={cellEditing}
-                  editingRules={configWithDefaults.editing}
-                  emptyMessage={getTranslations("table.noResults", t)}
-                  expansionEnabled={configWithDefaults.expansion?.enabled}
-                  expansionRenderContent={
-                    configWithDefaults.expansion?.renderContent
-                  }
-                  bodyClassName={configWithDefaults.bodyClassName}
-                  hideNullGroups={configWithDefaults.grouping?.hideNullGroups}
-                  groupRowLookup={groupRowLookup}
-                  groupFallbackRenderer={
-                    configWithDefaults.grouping?.groupFallbackRenderer
-                  }
-                  hideGroupParentRows={
-                    configWithDefaults.grouping?.hideGroupParentRows
-                  }
-                  tree={tree}
-                  rowEvents={configWithDefaults.rowEvents}
-                  memoizeRows={configWithDefaults.memoizeRows}
-                />
-              )}
-              <GridFooter table={table} />
-            </Table>
-          )}
-          {serverFilterLocation !== "toolbar" && (
-            <div className="border-l hidden lg:block w-full max-w-xs">
-              <ServerFilterContent table={table} config={configWithDefaults} />
-            </div>
-          )}
-          {showPending && configWithDefaults.loadingComponent && (
-            <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/80">
-              {configWithDefaults.loadingComponent}
-            </div>
+                {windowedRows ? (
+                  <WindowedBody
+                    table={table}
+                    rows={rows}
+                    windowedRows={windowedRows}
+                    headerRowCount={headerRowCount}
+                    rowClassName={configWithDefaults.rowClassName}
+                    cellClassName={configWithDefaults.cellClassName}
+                    editingRows={tableState.editingRows}
+                    getRowId={getRowId}
+                    editingEnabled={configWithDefaults.editing?.enabled}
+                    markEditedRows={cellEditing}
+                    editingRules={configWithDefaults.editing}
+                    emptyMessage={getTranslations("table.noResults", t)}
+                    expansionEnabled={configWithDefaults.expansion?.enabled}
+                    expansionRenderContent={
+                      configWithDefaults.expansion?.renderContent
+                    }
+                    bodyClassName={configWithDefaults.bodyClassName}
+                    tree={tree}
+                    rowEvents={configWithDefaults.rowEvents}
+                    memoizeRows={configWithDefaults.memoizeRows}
+                  />
+                ) : (
+                  <TableBodyRenderer
+                    table={table}
+                    rows={rows}
+                    rowClassName={configWithDefaults.rowClassName}
+                    cellClassName={configWithDefaults.cellClassName}
+                    editingRows={tableState.editingRows}
+                    getRowId={getRowId}
+                    editingEnabled={configWithDefaults.editing?.enabled}
+                    markEditedRows={cellEditing}
+                    editingRules={configWithDefaults.editing}
+                    emptyMessage={getTranslations("table.noResults", t)}
+                    expansionEnabled={configWithDefaults.expansion?.enabled}
+                    expansionRenderContent={
+                      configWithDefaults.expansion?.renderContent
+                    }
+                    bodyClassName={configWithDefaults.bodyClassName}
+                    hideNullGroups={configWithDefaults.grouping?.hideNullGroups}
+                    groupRowLookup={groupRowLookup}
+                    groupFallbackRenderer={
+                      configWithDefaults.grouping?.groupFallbackRenderer
+                    }
+                    hideGroupParentRows={
+                      configWithDefaults.grouping?.hideGroupParentRows
+                    }
+                    tree={tree}
+                    rowEvents={configWithDefaults.rowEvents}
+                    memoizeRows={configWithDefaults.memoizeRows}
+                  />
+                )}
+                <GridFooter table={table} />
+              </Table>
+            )}
+            {serverFilterLocation !== "toolbar" && (
+              <div className="border-l hidden lg:block w-full max-w-xs">
+                <ServerFilterContent table={table} config={configWithDefaults} />
+              </div>
+            )}
+            {showPending && configWithDefaults.loadingComponent && (
+              <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/80">
+                {configWithDefaults.loadingComponent}
+              </div>
+            )}
+          </div>
+          {enablePagination && (
+            <Pagination
+              table={table}
+              navigate={navigate}
+              pending={showPending && !configWithDefaults.loadingComponent}
+              pageSizeOptions={pageSizeOptions}
+              t={t}
+              localization={configWithDefaults.localization}
+              unfilteredRowCount={configWithDefaults.unfilteredRowCount}
+              syncsUrl={isDefaultUrl}
+            />
           )}
         </div>
-        {enablePagination && (
-          <Pagination
-            table={table}
-            navigate={navigate}
-            pending={showPending && !configWithDefaults.loadingComponent}
-            pageSizeOptions={pageSizeOptions}
-            t={t}
-            localization={configWithDefaults.localization}
-            unfilteredRowCount={configWithDefaults.unfilteredRowCount}
-            syncsUrl={isDefaultUrl}
-          />
-        )}
-      </div>
-    </LocalServerFiltersContext.Provider>
+        {settlePushes}
+      </LocalServerFiltersContext.Provider>
+    </FilterPushesContext.Provider>
   );
 }
