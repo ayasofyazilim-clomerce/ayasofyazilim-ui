@@ -1,7 +1,8 @@
 # Plan: a Search box that searches on the server (`searchBox`)
 
 Date: 2026-12-17. Branch: `feat/master-data-grid-search-box`. Base: `main` at `986f92bc` (0.12.1).
-Source: the handover of the UI/UX Build Manager (decisions in it are closed and are not reopened here).
+Status: approved 2026-12-17 and built. Sections 1, 2 and 4 describe what was built; the note under section 1 says what
+changed from the first version.
 
 ## Goal
 
@@ -18,45 +19,38 @@ stays green, not updated).
 | 3. Box disappears | `master-data-grid.tsx` | The `loading && no rows` branch and the `emptyComponent` branch return before the toolbar. |
 | 4. Reset keeps text | `toolbar.tsx` | `searchValue` is local state; `onReset` never clears it. |
 
-A fifth thing the handover does not list: the pager's effect also reads the *old* address, so even with page one set in
+A fifth thing: the pager's effect also reads the *old* address, so even with page one set in
 table state it would navigate from stale params and could overwrite a just-pushed filter. It has to read the same
-pending-aware query the bar uses. That is why one shared store is the core of this change, not a detail.
+pending-aware query the bar uses. That is why one shared memory of the pushes is the core of this change, not a detail.
 
 ## Approach
 
-### 1. One shared store of the grid's server-filter query (new)
+### 1. One shared memory of the pushes in flight (new)
 
-`hooks/use-server-filter-store.ts` + `context/server-filter-store.tsx`, created once in `MasterDataGridView` and
-provided to everything inside it.
+The grid holds which filter queries it pushed and has not seen in the address yet (`hooks/use-filter-pushes.ts`, given
+to its parts through `context/filter-pushes.tsx`; the rules are pure functions in `utils/pending-pushes.ts`). Each part
+(bar, box, panel) reads and writes through one hook, `useServerFilterQuery(urlState)`: `query`, `getQuery()` and
+`push(next, { replace?, navigate? })`.
 
-```ts
-interface ServerFilterStore {
-  query: string;                       // the query as it will be once pending pushes land
-  getQuery(): string;                  // same, read from refs (for timers and handlers)
-  push(next: URLSearchParams, options?: { replace?: boolean }): void;
-  isNavigating: boolean;
-  resetSeq: number; notifyReset(): void; // tells the box to drop typed text and its timer
-  prefix?: string; mode: "default" | "prefix" | "none";
-}
-```
+- **URL modes:** `push` records the query, navigates, and in default mode moves the table to page one. Prefix mode needs
+  no page move: its filter writes already drop `<prefix>.skipCount`.
+- **`"none"` mode:** `push` is the grid's local commit (`onServerFiltersChange`, page one) and never navigates.
+- **What counts as pending:** `{ from, sent[] }`. It ends when the address reaches the last query, or moves to one that
+  was never sent (Back, a link: what landed wins, as before). An earlier push landing first no longer ends it, so a chip
+  followed by a search keeps both.
+- `ServerFilterBar` is a public export that is also rendered alone; outside a grid the hook keeps its own memory.
 
-- **URL modes:** `push` records the push, navigates through the grid's `navigate`, and (default mode only) moves the
-  table to page one. Prefix mode needs no page move: its filter writes already drop `<prefix>.skipCount`.
-- **`"none"` mode:** `push` is today's `commit` (local query, `onServerFiltersChange`, page one) and never navigates.
-- **Pending memory** (moved out of the bar, and made a little stronger): it keeps `{ from, sent[] }`. It applies while
-  the address is `from` or any query in `sent` that is not the last one; it ends when the address equals the last
-  query, or moves to something that was not sent (Back, a link: what landed wins, as today). This fixes the case
-  "chip, then search, before the first navigation lands": the first landing no longer drops the second push.
-- `ServerFilterBar` is a public export that tests render alone, so it uses the context store when there is one and
-  otherwise builds its own with the same hook (hooks stay unconditional).
+Changed from the first version: the grid itself does not call `useSearchParams`. A grid without filters and pager calls
+none today, and Next.js fails the build of a static page that calls it without a `<Suspense>` boundary. So the grid keeps
+only the memory, and the parts read the address as they did. `SettleFilterPushes` is rendered while a push is in flight
+and ends it as it lands, also when the skeleton or `emptyComponent` hides the filters.
 
 ### 2. Page one in the default mode (trap 1)
 
-`store.push` sets the table to page one in the same batch as the navigation, and `Pagination` reads
-`store.query` instead of `useSearchParams()` for its base params. Result: the pager sees skip 0 in table state and in
-the pending query, so it has nothing to write: **one navigation** for a search, a chip, removing a chip and Reset
-filters. The side panel's Apply and Clear go through `store.push` as well (they are also server-filter changes);
-its spinner uses `store.isNavigating` instead of its own transition.
+`push` sets the table to page one in the same batch as the navigation, and `Pagination` builds on the query with the
+pushes in flight. The two agree, so the pager has nothing to write: **one navigation** for a search, a chip, removing a
+chip, Reset filters, and the side panel's Apply and Clear. `onPaginationChange` reports the move. A prefix grid's pager
+builds on the same query, so paging right after a search keeps the search.
 
 ### 3. The box (`toolbar.tsx`, new small component beside it)
 
@@ -65,12 +59,12 @@ its spinner uses `store.isNavigating` instead of its own transition.
   `enableGlobalFilter` is off for the table.
 - Typing: 300 ms debounce, Enter sends at once, text is trimmed, empty removes the key. Sends use `replace`.
   A send that changes nothing (same value as the address) does not navigate.
-- Writes go through `applyFilterToParams(store.getQuery(), filter, value, prefix)`, so `getGridUrlParams`, prefixes and
+- Writes go through `applyFilterToParams(getQuery(), filter, value, prefix)`, so `getGridUrlParams`, prefixes and
   `"none"` mode work with no new code, and `skipCount` is dropped.
 - Validator: text that fails is not sent; the message shows under the box, `aria-invalid` and `aria-describedby` are set.
   Empty text is never validated.
 - The box follows the address (first load, Back, Forward, links). It does not overwrite text while a debounce is
-  pending, nor when the address equals the trimmed text. `store.notifyReset()` (Reset filters) clears the text and
+  pending, nor when the address equals the trimmed text. `notifyReset()` (Reset filters) clears the text and
   cancels a pending debounce.
 - Label and placeholder come from the filter's own `label` and `placeholder` (both already required props).
 
@@ -94,26 +88,28 @@ so the client Filters button does not appear when the box is the only server fil
 - Toolbar Reset: leaves server filters and the search text alone. For the local search it now clears `searchValue`
   and its timer (same PR, as decided).
 
-## Decisions I am adding (not in the handover — say if you disagree)
+## Added decisions (approved with the plan)
 
 1. **`enableSearch: false` with the flag:** the flag is ignored and the filter stays a chip. The other reading (no box
    *and* no chip) would leave an applied filter, from a link, that the user cannot see or clear.
 2. **Enter also uses `replace`.** Back then returns to the page before the search, never to a half-typed word.
 3. **`serverFilterLocation` other than `"toolbar"`:** the box still shows in the toolbar and the panel leaves the
-   flagged filter out. No search *inside* the panel (out of scope in the handover).
+   flagged filter out. No search *inside* the panel (out of scope).
 
 ## Files
 
 | File (under `src/custom/master-data-grid/`) | Change |
 |---|---|
 | `types.ts` | `searchBox?: boolean` on `StringServerFilterConfig` |
-| `hooks/use-server-filter-store.ts`, `context/server-filter-store.tsx` | new: the shared store |
+| `utils/pending-pushes.ts`, `hooks/use-filter-pushes.ts`, `context/filter-pushes.tsx`, `components/filters/settle-filter-pushes.tsx` | new: the shared memory of pushes |
+| `hooks/use-server-filter-query.ts` | new: reads and writes the filter query for every mode |
+| `components/toolbar/server-search-box.tsx` | new: the box |
 | `utils/server-filter-utils.ts` | `searchBoxFilter`, `chipFilters` |
-| `components/master-data-grid.tsx` | create and provide the store; flag turns off local search; skeleton and empty branches keep the toolbar; dev warning |
-| `components/toolbar/toolbar.tsx` | the box, `searchOnly`, local-search clear on Reset |
-| `components/filters/server-filter-bar.tsx` | use the store; leave the flagged filter out; Reset clears the search key |
-| `components/filters/server-filter.tsx` | leave the flagged filter out; push through the store |
-| `components/pagination/pagination.tsx` | read the store's query |
+| `components/master-data-grid.tsx` | hold and provide the pushes; flag turns off local search; skeleton and empty branches keep the toolbar; dev warning |
+| `components/toolbar/toolbar.tsx` | draws the box, `searchOnly`, local-search clear on Reset |
+| `components/filters/server-filter-bar.tsx` | use the shared query; leave the flagged filter out; Reset clears the search key |
+| `components/filters/server-filter.tsx` | leave the flagged filter out; push through the shared query |
+| `components/pagination/pagination.tsx` | build on the query with the pushes in flight |
 | `docs/components/master-data-grid.md` | the option; "Default mode is unchanged" now says a filter commit goes to page one |
 | `CHANGELOG.md` | not in this PR (the release PR writes it) — the **Changed** line goes in the PR text |
 | `package.json` | only if `pnpm exports` changes it for the new modules |
@@ -131,25 +127,17 @@ Components that read TanStack table props keep `"use no memo"`; `master-data-gri
 - Invalid text: not sent, message shown, `aria-invalid`.
 - Local search after toolbar Reset: box empty. Flag with `enableSearch: false`: chip returns.
 - No flag: `master-data-grid-unchanged-markup` untouched and green.
-- The existing characterization test that pins the wrong page (`?userName=john&skipCount=20`) is changed on purpose and
-  said so in the PR.
 
 ## Risks
 
 - The change in default mode moves every default grid's filter commits to page one (a documented behaviour changes):
   minor version, **Changed** entry. Prefix and `"none"` are untouched.
-- `useSearchParams` is now called by every grid through the store, also one with no pager or filters. Cost: such a grid
-  re-renders when the address changes. Almost all grids already do (the pager calls it).
 - Tree position of the toolbar in the skeleton/empty branches must match the main branch; a test pins focus survival.
+
+- Text typed before a server-rendered page is interactive is not sent, as for the local search today.
 
 ## Verification
 
-`pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`, `gitleaks`, light/dark and default English labels in a
-consuming app or test; the numbers from the handover's trap 1 reproduced before and after.
-No product, customer or screen names anywhere: "a server-paged list".
-
-## Process note
-
-The handover asks for `advisor()` before the plan and before the PR. No `advisor` tool exists in this session, so that
-review has not happened. I propose the `core:architect` agent for the plan and `core:verifier` before the PR, unless you
-can make the advisor available.
+`pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`, `gitleaks`, and the real flow in a Next.js app with a slow
+server-paged list: page 3 then a search, overlapping writes, typing while a navigation lands, an empty result, Back,
+Reset filters, invalid text, prefix mode, light and dark.
