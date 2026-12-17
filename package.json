@@ -905,10 +905,6 @@
         "types": "./dist/custom/master-data-grid/components/filters/server-filter-bar.d.ts",
         "default": "./dist/custom/master-data-grid/components/filters/server-filter-bar.js"
       },
-      "./custom/master-data-grid/components/filters/settle-filter-pushes": {
-        "types": "./dist/custom/master-data-grid/components/filters/settle-filter-pushes.d.ts",
-        "default": "./dist/custom/master-data-grid/components/filters/settle-filter-pushes.js"
-      },
       "./custom/master-data-grid/components/helpers/empty-cell": {
         "types": "./dist/custom/master-data-grid/components/helpers/empty-cell.d.ts",
         "default": "./dist/custom/master-data-grid/components/helpers/empty-cell.js"
@@ -932,6 +928,10 @@
       "./custom/master-data-grid/components/row-count-summary": {
         "types": "./dist/custom/master-data-grid/components/row-count-summary.d.ts",
         "default": "./dist/custom/master-data-grid/components/row-count-summary.js"
+      },
+      "./custom/master-data-grid/components/settle-address-writes": {
+        "types": "./dist/custom/master-data-grid/components/settle-address-writes.d.ts",
+        "default": "./dist/custom/master-data-grid/components/settle-address-writes.js"
       },
       "./custom/master-data-grid/components/table": {
         "types": "./dist/custom/master-data-grid/components/table/index.d.ts",
@@ -989,9 +989,9 @@
         "types": "./dist/custom/master-data-grid/components/toolbar/toolbar.d.ts",
         "default": "./dist/custom/master-data-grid/components/toolbar/toolbar.js"
       },
-      "./custom/master-data-grid/context/filter-pushes": {
-        "types": "./dist/custom/master-data-grid/context/filter-pushes.d.ts",
-        "default": "./dist/custom/master-data-grid/context/filter-pushes.js"
+      "./custom/master-data-grid/context/address-writes": {
+        "types": "./dist/custom/master-data-grid/context/address-writes.d.ts",
+        "default": "./dist/custom/master-data-grid/context/address-writes.js"
       },
       "./custom/master-data-grid/context/local-server-filters": {
         "types": "./dist/custom/master-data-grid/context/local-server-filters.d.ts",
@@ -1009,6 +1009,10 @@
         "types": "./dist/custom/master-data-grid/hooks/index.d.ts",
         "default": "./dist/custom/master-data-grid/hooks/index.js"
       },
+      "./custom/master-data-grid/hooks/use-address-writes": {
+        "types": "./dist/custom/master-data-grid/hooks/use-address-writes.d.ts",
+        "default": "./dist/custom/master-data-grid/hooks/use-address-writes.js"
+      },
       "./custom/master-data-grid/hooks/use-columns": {
         "types": "./dist/custom/master-data-grid/hooks/use-columns.d.ts",
         "default": "./dist/custom/master-data-grid/hooks/use-columns.js"
@@ -1020,10 +1024,6 @@
       "./custom/master-data-grid/hooks/use-editing": {
         "types": "./dist/custom/master-data-grid/hooks/use-editing.d.ts",
         "default": "./dist/custom/master-data-grid/hooks/use-editing.js"
-      },
-      "./custom/master-data-grid/hooks/use-filter-pushes": {
-        "types": "./dist/custom/master-data-grid/hooks/use-filter-pushes.d.ts",
-        "default": "./dist/custom/master-data-grid/hooks/use-filter-pushes.js"
       },
       "./custom/master-data-grid/hooks/use-grid-navigation": {
         "types": "./dist/custom/master-data-grid/hooks/use-grid-navigation.d.ts",
@@ -1069,9 +1069,9 @@
         "types": "./dist/custom/master-data-grid/utils/grid-url-params.d.ts",
         "default": "./dist/custom/master-data-grid/utils/grid-url-params.js"
       },
-      "./custom/master-data-grid/utils/pending-pushes": {
-        "types": "./dist/custom/master-data-grid/utils/pending-pushes.d.ts",
-        "default": "./dist/custom/master-data-grid/utils/pending-pushes.js"
+      "./custom/master-data-grid/utils/pending-writes": {
+        "types": "./dist/custom/master-data-grid/utils/pending-writes.d.ts",
+        "default": "./dist/custom/master-data-grid/utils/pending-writes.js"
       },
       "./custom/master-data-grid/utils/pinning-utils": {
         "types": "./dist/custom/master-data-grid/utils/pinning-utils.d.ts",
@@ -1707,13 +1707,13 @@
     "./custom/master-data-grid/components/filters/multi-filter-dialog": "./src/custom/master-data-grid/components/filters/multi-filter-dialog.tsx",
     "./custom/master-data-grid/components/filters/server-filter": "./src/custom/master-data-grid/components/filters/server-filter.tsx",
     "./custom/master-data-grid/components/filters/server-filter-bar": "./src/custom/master-data-grid/components/filters/server-filter-bar.tsx",
-    "./custom/master-data-grid/components/filters/settle-filter-pushes": "./src/custom/master-data-grid/components/filters/settle-filter-pushes.tsx",
     "./custom/master-data-grid/components/helpers/empty-cell": "./src/custom/master-data-grid/components/helpers/empty-cell.tsx",
     "./custom/master-data-grid/components/helpers/row-link": "./src/custom/master-data-grid/components/helpers/row-link.tsx",
     "./custom/master-data-grid/components/master-data-grid": "./src/custom/master-data-grid/components/master-data-grid.tsx",
     "./custom/master-data-grid/components/pagination": "./src/custom/master-data-grid/components/pagination/index.ts",
     "./custom/master-data-grid/components/pagination/pagination": "./src/custom/master-data-grid/components/pagination/pagination.tsx",
     "./custom/master-data-grid/components/row-count-summary": "./src/custom/master-data-grid/components/row-count-summary.tsx",
+    "./custom/master-data-grid/components/settle-address-writes": "./src/custom/master-data-grid/components/settle-address-writes.tsx",
     "./custom/master-data-grid/components/table": "./src/custom/master-data-grid/components/table/index.ts",
     "./custom/master-data-grid/components/table/cell-renderer": "./src/custom/master-data-grid/components/table/cell-renderer.tsx",
     "./custom/master-data-grid/components/table/grid-footer": "./src/custom/master-data-grid/components/table/grid-footer.tsx",
@@ -1728,15 +1728,15 @@
     "./custom/master-data-grid/components/toolbar": "./src/custom/master-data-grid/components/toolbar/index.ts",
     "./custom/master-data-grid/components/toolbar/server-search-box": "./src/custom/master-data-grid/components/toolbar/server-search-box.tsx",
     "./custom/master-data-grid/components/toolbar/toolbar": "./src/custom/master-data-grid/components/toolbar/toolbar.tsx",
-    "./custom/master-data-grid/context/filter-pushes": "./src/custom/master-data-grid/context/filter-pushes.tsx",
+    "./custom/master-data-grid/context/address-writes": "./src/custom/master-data-grid/context/address-writes.tsx",
     "./custom/master-data-grid/context/local-server-filters": "./src/custom/master-data-grid/context/local-server-filters.tsx",
     "./custom/master-data-grid/context/resources": "./src/custom/master-data-grid/context/resources.tsx",
     "./custom/master-data-grid/default-resources": "./src/custom/master-data-grid/default-resources.ts",
     "./custom/master-data-grid/hooks": "./src/custom/master-data-grid/hooks/index.ts",
+    "./custom/master-data-grid/hooks/use-address-writes": "./src/custom/master-data-grid/hooks/use-address-writes.ts",
     "./custom/master-data-grid/hooks/use-columns": "./src/custom/master-data-grid/hooks/use-columns.tsx",
     "./custom/master-data-grid/hooks/use-delayed-flag": "./src/custom/master-data-grid/hooks/use-delayed-flag.ts",
     "./custom/master-data-grid/hooks/use-editing": "./src/custom/master-data-grid/hooks/use-editing.ts",
-    "./custom/master-data-grid/hooks/use-filter-pushes": "./src/custom/master-data-grid/hooks/use-filter-pushes.ts",
     "./custom/master-data-grid/hooks/use-grid-navigation": "./src/custom/master-data-grid/hooks/use-grid-navigation.ts",
     "./custom/master-data-grid/hooks/use-server-filter-query": "./src/custom/master-data-grid/hooks/use-server-filter-query.ts",
     "./custom/master-data-grid/hooks/use-table-state": "./src/custom/master-data-grid/hooks/use-table-state.ts",
@@ -1748,7 +1748,7 @@
     "./custom/master-data-grid/utils/export-utils": "./src/custom/master-data-grid/utils/export-utils.ts",
     "./custom/master-data-grid/utils/filter-fns": "./src/custom/master-data-grid/utils/filter-fns.ts",
     "./custom/master-data-grid/utils/grid-url-params": "./src/custom/master-data-grid/utils/grid-url-params.ts",
-    "./custom/master-data-grid/utils/pending-pushes": "./src/custom/master-data-grid/utils/pending-pushes.ts",
+    "./custom/master-data-grid/utils/pending-writes": "./src/custom/master-data-grid/utils/pending-writes.ts",
     "./custom/master-data-grid/utils/pinning-utils": "./src/custom/master-data-grid/utils/pinning-utils.ts",
     "./custom/master-data-grid/utils/row-memo": "./src/custom/master-data-grid/utils/row-memo.ts",
     "./custom/master-data-grid/utils/server-filter-url": "./src/custom/master-data-grid/utils/server-filter-url.ts",

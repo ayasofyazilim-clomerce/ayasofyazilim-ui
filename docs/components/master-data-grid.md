@@ -185,7 +185,10 @@ The server page reads it like any other filter, with `getGridUrlParams`. It work
 
 ## Two grids on one page
 
-Prefix every grid on a shared page: `urlState: { prefix: "a" }`, `{ prefix: "b" }`. Never mix in a default (unprefixed) grid: its `skipCount` and filter keys are un-prefixed, and its right-side panel's Clear (`router.push(pathname)`) wipes every grid's keys. (Its filter bar's reset is narrower: it drops only that grid's filter keys and `skipCount`.)
+Prefix every grid on a shared page: `urlState: { prefix: "a" }`, `{ prefix: "b" }`. Never mix in a default (unprefixed) grid: its `skipCount` and filter keys are un-prefixed, and its right-side panel's Clear wipes every key in the URL but its own `maxResultCount`, the other grids' included. (Its filter bar's reset is narrower: it drops only that grid's filter keys and `skipCount`.)
+
+Each grid remembers only its own writes to the URL. A filter change in one grid while another grid's is still loading
+replaces that one.
 
 ## Prefix mode is server-driven
 
@@ -206,7 +209,8 @@ Two default changes apply to every grid, with or without the new options:
 ## Default mode
 
 Default mode (no `urlState`) differs from prefix mode in one known way: a deep-linked `skipCount` is removed on mount, so
-the grid starts on page 1.
+the grid starts on page 1. From then on the page follows the URL too: Back, Forward and links move the grid to the page
+they name, or to page 1 when they name none.
 
 A server filter change (a chip, removing one, Reset filters, the side panel, the Search box) returns the grid to page 1
 with one navigation, and calls `onPaginationChange` when that moves the page. Up to 0.12 it kept the current page.

@@ -252,7 +252,12 @@ export function ServerFilterContent<TData>({
       );
       return;
     }
-    push(new URLSearchParams(), { navigate });
+    // Every key goes but the page size, which the grid would write back with a
+    // second navigation.
+    const next = new URLSearchParams();
+    const pageSize = new URLSearchParams(getQuery()).get("maxResultCount");
+    if (pageSize) next.set("maxResultCount", pageSize);
+    push(next, { navigate });
   };
 
   return (

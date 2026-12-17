@@ -26,11 +26,12 @@ export type SearchBoxFilter = Extract<ServerFilterConfig, { type: "string" }>;
 
 /**
  * The filter drawn as the Search box: the first visible string filter with
- * `searchBox`, when search is on. Others with the flag stay chips.
+ * `searchBox`, when search is on (a grid sets `enableSearch`; a filter bar
+ * rendered without one has no box). Others with the flag stay chips.
  */
 export function searchBoxFilter(
   filters: ServerFilterConfig[] | undefined,
-  enableSearch = true
+  enableSearch: boolean | undefined
 ): SearchBoxFilter | undefined {
   if (!enableSearch) return undefined;
   return visibleFilters(filters).find(
@@ -49,7 +50,7 @@ export function searchBoxCount(filters: ServerFilterConfig[] | undefined) {
 /** The visible filters drawn as chips or panel fields: all but the Search box. */
 export function chipFilters(
   filters: ServerFilterConfig[] | undefined,
-  enableSearch = true
+  enableSearch: boolean | undefined
 ): ServerFilterConfig[] {
   const box = searchBoxFilter(filters, enableSearch);
   return visibleFilters(filters).filter((filter) => filter !== box);

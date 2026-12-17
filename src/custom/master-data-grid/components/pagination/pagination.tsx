@@ -20,8 +20,9 @@ import {
 } from "../../../../components/select";
 import { Localization, MasterDataGridResources } from "../../types";
 import { useGridNavigation } from "../../hooks/use-grid-navigation";
-import { useGridFilterPushes } from "../../context/filter-pushes";
-import { effectiveQuery } from "../../utils/pending-pushes";
+import { useGridAddressWrites } from "../../context/address-writes";
+import { useAddressWrites } from "../../hooks/use-address-writes";
+import { effectiveQuery } from "../../utils/pending-writes";
 import { getTranslations } from "../../utils/translation-utils";
 import { RowCountSummary } from "../row-count-summary";
 
@@ -52,12 +53,14 @@ export function Pagination<TData>({
   const navigate = navigateProp ?? ownNavigate;
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  // With the filter pushes in flight: the address alone would put back a page
-  // that a filter change has just left, or drop the filter itself.
-  const query = effectiveQuery(
-    useGridFilterPushes()?.pending ?? null,
-    searchParams?.toString() ?? ""
-  );
+  const urlQuery = searchParams?.toString() ?? "";
+  const grid = useGridAddressWrites();
+  const own = useAddressWrites();
+  const { pending: pendingWrites, getPending, record, syncedPage } = grid ?? own;
+  // A grid settles its own writes (SettleAddressWrites).
+  const { settle: settleOwn } = own;
+  useEffect(() => settleOwn(urlQuery), [settleOwn, urlQuery]);
+  const query = effectiveQuery(pendingWrites, urlQuery);
   const pagination = table.getState().pagination;
   const rowsPerPageLabelId = useId();
 
@@ -65,21 +68,39 @@ export function Pagination<TData>({
     ? pageSizeOptions
     : [...pageSizeOptions, pagination.pageSize].sort((a, b) => a - b);
 
+  // The table owns the page: it is written to the address on mount and whenever
+  // it moves. When only the address moved (Back, Forward, a link), the table
+  // follows it instead. Both compare with the writes in flight, so a filter
+  // change that has just left a page does not get it back.
   useEffect(() => {
     if (!syncsUrl) return;
-    const params = new URLSearchParams(query);
+    const params = new URLSearchParams(effectiveQuery(getPending(), urlQuery));
     const skipCount = pagination.pageIndex * pagination.pageSize;
     const maxResultCount = pagination.pageSize;
 
     const currentSkipCount = Number(params.get("skipCount")) || 0;
-    const currentMaxResultCount =
-      Number(params.get("maxResultCount")) || 10;
+    const currentMaxResultCount = Number(params.get("maxResultCount")) || 10;
+
+    const tablePage = `${pagination.pageIndex}/${pagination.pageSize}`;
+    const tableMoved = syncedPage.current !== tablePage;
+    syncedPage.current = tablePage;
 
     const needsUpdate =
       currentSkipCount !== skipCount ||
       currentMaxResultCount !== maxResultCount;
 
     if (!needsUpdate) return;
+
+    if (!tableMoved) {
+      const pageIndex = Math.max(
+        0,
+        Math.floor(currentSkipCount / pagination.pageSize)
+      );
+      if (pageIndex !== pagination.pageIndex) {
+        table.setPageIndex(pageIndex);
+        return;
+      }
+    }
 
     if (currentMaxResultCount !== maxResultCount) {
       params.set("maxResultCount", maxResultCount.toString());
@@ -95,12 +116,18 @@ export function Pagination<TData>({
       params.delete("skipCount");
     }
 
-    navigate(`${pathname}?${params.toString()}`, { replace: true });
+    const next = params.toString();
+    navigate(`${pathname}?${next}`, record(urlQuery, next, { replace: true }));
   }, [
+    table,
     pagination.pageIndex,
     pagination.pageSize,
     pathname,
-    query,
+    urlQuery,
+    query, // a write of another part, or one that landed
+    getPending,
+    record,
+    syncedPage,
     navigate,
     syncsUrl,
   ]);

@@ -25,11 +25,11 @@ pending-aware query the bar uses. That is why one shared memory of the pushes is
 
 ## Approach
 
-### 1. One shared memory of the pushes in flight (new)
+### 1. One shared memory of the writes in flight (new)
 
-The grid holds which filter queries it pushed and has not seen in the address yet (`hooks/use-filter-pushes.ts`, given
-to its parts through `context/filter-pushes.tsx`; the rules are pure functions in `utils/pending-pushes.ts`). Each part
-(bar, box, panel) reads and writes through one hook, `useServerFilterQuery(urlState)`: `query`, `getQuery()` and
+The grid holds which queries it wrote, for its filters and its page, and has not seen in the address yet
+(`hooks/use-address-writes.ts`, given to its parts through `context/address-writes.tsx`; the rules are pure functions in
+`utils/pending-writes.ts`). Each filter part (bar, box, panel) reads and writes through one hook, `useServerFilterQuery(urlState)`: `query`, `getQuery()` and
 `push(next, { replace?, navigate? })`.
 
 - **URL modes:** `push` records the query, navigates, and in default mode moves the table to page one. Prefix mode needs
@@ -38,19 +38,25 @@ to its parts through `context/filter-pushes.tsx`; the rules are pure functions i
 - **What counts as pending:** `{ from, sent[] }`. It ends when the address reaches the last query, or moves to one that
   was never sent (Back, a link: what landed wins, as before). An earlier push landing first no longer ends it, so a chip
   followed by a search keeps both.
+- **History:** the router drops a navigation that a newer one overtakes. A `replace` that overtakes a push in flight is
+  sent as a push, so Back still returns to where the user was.
 - `ServerFilterBar` is a public export that is also rendered alone; outside a grid the hook keeps its own memory.
 
 Changed from the first version: the grid itself does not call `useSearchParams`. A grid without filters and pager calls
 none today, and Next.js fails the build of a static page that calls it without a `<Suspense>` boundary. So the grid keeps
-only the memory, and the parts read the address as they did. `SettleFilterPushes` is rendered while a push is in flight
+only the memory, and the parts read the address as they did. `SettleAddressWrites` is rendered while a write is in flight
 and ends it as it lands, also when the skeleton or `emptyComponent` hides the filters.
 
 ### 2. Page one in the default mode (trap 1)
 
 `push` sets the table to page one in the same batch as the navigation, and `Pagination` builds on the query with the
-pushes in flight. The two agree, so the pager has nothing to write: **one navigation** for a search, a chip, removing a
+writes in flight. The two agree, so the pager has nothing to write: **one navigation** for a search, a chip, removing a
 chip, Reset filters, and the side panel's Apply and Clear. `onPaginationChange` reports the move. A prefix grid's pager
 builds on the same query, so paging right after a search keeps the search.
+
+Page one alone would break Back: it returns to an address with `skipCount=20` while the table is on page one, and the
+pager would remove it. So after mount, when only the address moved, the table follows it. When the table moved, the
+address follows, as before. A deep-linked `skipCount` is still removed on mount.
 
 ### 3. The box (`toolbar.tsx`, new small component beside it)
 
@@ -79,7 +85,7 @@ flag both branches are byte-for-byte what they are now.
 
 A helper `searchBoxFilter(filters, enableSearch)` and `chipFilters(...)` in `server-filter-utils.ts`. The bar and the
 side panel draw only `chipFilters`; the panel's Apply leaves the flagged key alone. Reset filters clears the chips and
-the search key; it shows only when a chip is applied (board PrfB). `isServerFiltered` still counts the flagged filter,
+the search key; it shows only when a chip is applied. `isServerFiltered` still counts the flagged filter,
 so the client Filters button does not appear when the box is the only server filter.
 
 ### 6. Reset (trap 4)
@@ -101,15 +107,15 @@ so the client Filters button does not appear when the box is the only server fil
 | File (under `src/custom/master-data-grid/`) | Change |
 |---|---|
 | `types.ts` | `searchBox?: boolean` on `StringServerFilterConfig` |
-| `utils/pending-pushes.ts`, `hooks/use-filter-pushes.ts`, `context/filter-pushes.tsx`, `components/filters/settle-filter-pushes.tsx` | new: the shared memory of pushes |
+| `utils/pending-writes.ts`, `hooks/use-address-writes.ts`, `context/address-writes.tsx`, `components/settle-address-writes.tsx` | new: the shared memory of address writes |
 | `hooks/use-server-filter-query.ts` | new: reads and writes the filter query for every mode |
 | `components/toolbar/server-search-box.tsx` | new: the box |
 | `utils/server-filter-utils.ts` | `searchBoxFilter`, `chipFilters` |
-| `components/master-data-grid.tsx` | hold and provide the pushes; flag turns off local search; skeleton and empty branches keep the toolbar; dev warning |
+| `components/master-data-grid.tsx` | hold and provide the writes; flag turns off local search; skeleton and empty branches keep the toolbar; dev warning |
 | `components/toolbar/toolbar.tsx` | draws the box, `searchOnly`, local-search clear on Reset |
 | `components/filters/server-filter-bar.tsx` | use the shared query; leave the flagged filter out; Reset clears the search key |
 | `components/filters/server-filter.tsx` | leave the flagged filter out; push through the shared query |
-| `components/pagination/pagination.tsx` | build on the query with the pushes in flight |
+| `components/pagination/pagination.tsx` | build on the query with the writes in flight; follow the address after mount |
 | `docs/components/master-data-grid.md` | the option; "Default mode is unchanged" now says a filter commit goes to page one |
 | `CHANGELOG.md` | not in this PR (the release PR writes it) — the **Changed** line goes in the PR text |
 | `package.json` | only if `pnpm exports` changes it for the new modules |

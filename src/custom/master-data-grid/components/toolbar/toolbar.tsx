@@ -340,6 +340,15 @@ export function Toolbar<TData>({
     Record<string, boolean>
   >({});
 
+  // The box keeps this toolbar mounted without rows. A dialog or menu that went
+  // with the buttons must not reopen when they come back.
+  useEffect(() => {
+    if (!searchOnly) return;
+    setMobileMenuOpen(false);
+    setDialogOpenStates({});
+    setPreventCloseStates({});
+  }, [searchOnly]);
+
   const renderTableActions = (isMobile = false) =>
     tableActions?.map((action) => {
       const disabled =

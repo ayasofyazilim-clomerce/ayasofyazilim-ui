@@ -2,17 +2,17 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
-import { useGridFilterPushes } from "../context/filter-pushes";
+import { useGridAddressWrites } from "../context/address-writes";
 import { useLocalServerFilters } from "../context/local-server-filters";
 import type { GridUrlState } from "../types";
-import { effectiveQuery } from "../utils/pending-pushes";
-import { useFilterPushes } from "./use-filter-pushes";
+import { effectiveQuery } from "../utils/pending-writes";
+import { useAddressWrites } from "./use-address-writes";
 import { useGridNavigation } from "./use-grid-navigation";
 
 type Navigate = (url: string, options?: { replace?: boolean }) => void;
 
 export interface ServerFilterQuery {
-  /** The grid's query as it will be once its pushes have landed. */
+  /** The grid's query as it will be once its writes have landed. */
   query: string;
   /** The same at call time, for timers and handlers. */
   getQuery: () => string;
@@ -30,7 +30,7 @@ export interface ServerFilterQuery {
 
 /**
  * Reads and writes the query that holds a grid's server filters, for any
- * `urlState`. Outside a grid it keeps its own memory of what it pushed.
+ * `urlState`. Outside a grid it keeps its own memory of what it wrote.
  */
 export function useServerFilterQuery(
   urlState: GridUrlState | undefined,
@@ -41,15 +41,15 @@ export function useServerFilterQuery(
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { navigate: ownNavigate } = useGridNavigation();
-  const grid = useGridFilterPushes();
-  const own = useFilterPushes();
+  const grid = useGridAddressWrites();
+  const own = useAddressWrites();
   const { pending, getPending, record, resetCount, notifyReset } = grid ?? own;
   const navigate = navigateProp ?? grid?.navigate ?? ownNavigate;
 
   const urlQuery = isLocal
     ? (localFilters?.query ?? "")
     : (searchParams?.toString() ?? "");
-  // A grid settles its own pushes (SettleFilterPushes).
+  // A grid settles its own writes (SettleAddressWrites).
   const { settle: settleOwn } = own;
   useEffect(() => settleOwn(urlQuery), [settleOwn, urlQuery]);
 
@@ -71,11 +71,11 @@ export function useServerFilterQuery(
         return;
       }
       const query = next.toString();
-      record(now.urlQuery, query);
+      const writeOptions = record(now.urlQuery, query, options);
       now.grid?.goToFirstPage?.();
       (options?.navigate ?? now.navigate)(
         query ? `${now.pathname}?${query}` : now.pathname,
-        options?.replace ? { replace: true } : undefined,
+        writeOptions,
       );
     },
     [isLocal, record],

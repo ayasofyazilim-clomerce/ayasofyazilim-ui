@@ -16,18 +16,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Table } from "../../../components/table";
 import { cn } from "../../../lib/utils";
 import {
-  FilterPushesContext,
-  type GridFilterPushes,
-} from "../context/filter-pushes";
+  AddressWritesContext,
+  type GridAddressWrites,
+} from "../context/address-writes";
 import {
   LocalServerFiltersContext,
   type LocalServerFilters,
 } from "../context/local-server-filters";
 import { useMasterDataGridResources } from "../context/resources";
+import { useAddressWrites } from "../hooks/use-address-writes";
 import { useColumns } from "../hooks/use-columns";
 import { useDelayedFlag } from "../hooks/use-delayed-flag";
 import { useEditing } from "../hooks/use-editing";
-import { useFilterPushes } from "../hooks/use-filter-pushes";
 import { useGridNavigation } from "../hooks/use-grid-navigation";
 import { useTableStateReducer } from "../hooks/use-table-state-reducer";
 import type { MasterDataGridConfig, MasterDataGridProps } from "../types";
@@ -37,7 +37,7 @@ import {
   exportToJSON,
 } from "../utils/export-utils";
 import { paginationFromUrl } from "../utils/grid-url-params";
-import { effectiveQuery } from "../utils/pending-pushes";
+import { effectiveQuery } from "../utils/pending-writes";
 import { getTranslations } from "../utils/translation-utils";
 import {
   readFilterValues,
@@ -58,8 +58,8 @@ import {
 } from "../utils/url-scope";
 import { ServerFilterBar } from "./filters/server-filter-bar";
 import { ServerFilterContent } from "./filters/server-filter";
-import { SettleFilterPushes } from "./filters/settle-filter-pushes";
 import { Pagination } from "./pagination";
+import { SettleAddressWrites } from "./settle-address-writes";
 import {
   GridFooter,
   GridHeader,
@@ -218,6 +218,8 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   // This server filter is the Search box, so there is no local search: a second
   // filter over the server's rows would hide a match that is not in their data.
   const searchFilter = searchBoxFilter(serverFilters, enableSearch);
+  const onlySearchFilter =
+    searchFilter !== undefined && visibleFilters(serverFilters).length === 1;
 
   const {
     tableState,
@@ -234,40 +236,32 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   } = useTableStateReducer(configWithDefaults, pageSize);
 
   const { navigate, isNavigating } = useGridNavigation();
-  const filterPushes = useFilterPushes();
+  const addressWrites = useAddressWrites();
 
   // Who owns the page:
-  // - default: table state, mirrored to `skipCount` by Pagination (today's).
+  // - default: table state, mirrored to `skipCount` by Pagination, which also
+  //   follows the URL when Back or a link moves it.
   // - prefix: the URL. Paging writes the URL, and the page is read back from
   //   it on every render, so Back/Forward and links move the grid, and a filter
   //   push that drops `<prefix>.skipCount` lands on page one with nothing to
-  //   undo it. Until a paging navigation lands, the page it asked for is shown,
-  //   by the filter bar's pendingPush rule: once the URL moves at all, the URL
-  //   wins, so a different navigation landing first is never overruled.
+  //   undo it. Until a navigation of this grid lands, the page it asked for is
+  //   shown; a different one landing first is never overruled (settleWrites).
   // - "none": table state; changes go to onPaginationChange.
   const isLocal = configWithDefaults.urlState === "none";
   const isDefaultUrl = !urlScope && !isLocal;
-  const urlPagination = urlScope
-    ? paginationFromUrl(urlScope.searchParams, urlScope.prefix, pageSize)
-    : undefined;
   const urlQuery = urlScope ? urlScope.searchParams.toString() : "";
-  const [pendingPage, setPendingPage] = useState<{
-    from: string;
-    to: GridPagination;
-  } | null>(null);
-  useEffect(() => {
-    if (pendingPage && pendingPage.from !== urlQuery) setPendingPage(null);
-  }, [pendingPage, urlQuery]);
-  const currentPagination: GridPagination = urlPagination
-    ? pendingPage && pendingPage.from === urlQuery
-      ? pendingPage.to
-      : urlPagination
+  const currentPagination: GridPagination = urlScope
+    ? paginationFromUrl(
+        new URLSearchParams(effectiveQuery(addressWrites.pending, urlQuery)),
+        urlScope.prefix,
+        pageSize
+      )
     : tableState.pagination;
 
   const writeUrlPage = (next: GridPagination) => {
     if (!urlScope) return;
     const params = new URLSearchParams(
-      effectiveQuery(filterPushes.getPending(), urlQuery)
+      effectiveQuery(addressWrites.getPending(), urlQuery)
     );
     const skipKey = scopedKey("skipCount", urlScope.prefix);
     const maxKey = scopedKey("maxResultCount", urlScope.prefix);
@@ -277,8 +271,11 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     else params.set(maxKey, next.pageSize.toString());
     if (skipCount === 0) params.delete(skipKey);
     else params.set(skipKey, skipCount.toString());
-    setPendingPage({ from: urlQuery, to: next });
-    navigate(`${urlScope.pathname}?${params.toString()}`, { replace: true });
+    const query = params.toString();
+    navigate(
+      `${urlScope.pathname}?${query}`,
+      addressWrites.record(urlQuery, query, { replace: true })
+    );
   };
 
   // Moves the grid to `next` and reports it: filter commits (a prefix grid's
@@ -306,15 +303,15 @@ function MasterDataGridView<TData = Record<string, unknown>>({
         },
       }
     : null;
-  const gridFilterPushes: GridFilterPushes = {
-    ...filterPushes,
+  const gridAddressWrites: GridAddressWrites = {
+    ...addressWrites,
     navigate,
     goToFirstPage: isDefaultUrl
       ? () => goToPage({ pageIndex: 0, pageSize: currentPagination.pageSize })
       : undefined,
   };
-  const settlePushes = filterPushes.pending && (
-    <SettleFilterPushes settle={filterPushes.settle} />
+  const settleWrites = addressWrites.pending && (
+    <SettleAddressWrites settle={addressWrites.settle} />
   );
   const showPending = useDelayedFlag(
     isNavigating || Boolean(configWithDefaults.loading),
@@ -597,7 +594,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   // a search that finds nothing must not take the box from under the cursor.
   // Same tree as the full grid below, so React keeps the box and its focus.
   const withSearchBox = (content: React.ReactNode) => (
-    <FilterPushesContext.Provider value={gridFilterPushes}>
+    <AddressWritesContext.Provider value={gridAddressWrites}>
       <LocalServerFiltersContext.Provider value={localServerFilters}>
         <div
           className={cn(
@@ -614,9 +611,9 @@ function MasterDataGridView<TData = Record<string, unknown>>({
           />
           {content}
         </div>
-        {settlePushes}
+        {settleWrites}
       </LocalServerFiltersContext.Provider>
-    </FilterPushesContext.Provider>
+    </AddressWritesContext.Provider>
   );
 
   // Loading with no rows yet: the real frame and header over placeholder rows,
@@ -661,7 +658,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
         >
           {skeleton}
         </div>
-        {settlePushes}
+        {settleWrites}
       </>
     );
   }
@@ -688,7 +685,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
         >
           {configWithDefaults.emptyComponent}
         </div>
-        {settlePushes}
+        {settleWrites}
       </>
     );
   }
@@ -703,7 +700,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   const headerRowCount = windowedRows ? table.getHeaderGroups().length : 0;
 
   return (
-    <FilterPushesContext.Provider value={gridFilterPushes}>
+    <AddressWritesContext.Provider value={gridAddressWrites}>
       <LocalServerFiltersContext.Provider value={localServerFilters}>
         <div
           className={cn(
@@ -721,7 +718,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
             onExport={enableExport ? handleExport : undefined}
             onRefresh={configWithDefaults.onRefresh}
             onReset={onReset}
-            isServerFiltered={isServerFiltered}
+            isServerFiltered={isServerFiltered || onlySearchFilter}
             searchFilter={searchFilter}
           />
 
@@ -846,7 +843,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
                 <GridFooter table={table} />
               </Table>
             )}
-            {serverFilterLocation !== "toolbar" && (
+            {serverFilterLocation !== "toolbar" && !onlySearchFilter && (
               <div className="border-l hidden lg:block w-full max-w-xs">
                 <ServerFilterContent table={table} config={configWithDefaults} />
               </div>
@@ -870,8 +867,8 @@ function MasterDataGridView<TData = Record<string, unknown>>({
             />
           )}
         </div>
-        {settlePushes}
+        {settleWrites}
       </LocalServerFiltersContext.Provider>
-    </FilterPushesContext.Provider>
+    </AddressWritesContext.Provider>
   );
 }

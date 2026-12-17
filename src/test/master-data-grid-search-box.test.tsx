@@ -3,6 +3,7 @@ import { setupGridMocks, testResources } from "./helpers/grid-test-setup";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { z } from "zod";
+import { ServerFilterBar } from "../custom/master-data-grid/components/filters/server-filter-bar";
 import { MasterDataGrid } from "../custom/master-data-grid/components/master-data-grid";
 import type {
   MasterDataGridConfig,
@@ -91,6 +92,12 @@ function editUserName(value: string) {
   fireEvent.keyDown(input, { key: "Enter" });
 }
 
+beforeAll(() => {
+  // Radix Select needs these, and jsdom lacks them.
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.releasePointerCapture = () => undefined;
+  Element.prototype.scrollIntoView = () => undefined;
+});
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => {
   jest.useRealTimers();
@@ -166,6 +173,76 @@ describe("default mode: a server filter change lands on page one", () => {
   });
 });
 
+describe("default mode: Back after a filter change", () => {
+  const page = () => screen.getByText(/pagination\.page/).textContent;
+
+  it.each<[string, Config]>([
+    ["with rows", {}],
+    ["from the empty state", { emptyComponent: <p>Nothing</p> }],
+  ])("returns to the page it left (%s)", (_, config) => {
+    const grid = setup(
+      { serverFilters: [userName], ...config },
+      "userName=ann",
+    );
+    nextPage();
+    grid.land(lastQuery());
+    nextPage();
+    grid.land(lastQuery());
+    const pageThree = page();
+    fireEvent.click(screen.getByTestId("server-filter-remove-userName"));
+    if (config.emptyComponent) grid.update({ data: [] });
+    grid.land("");
+    navigateMock.mockClear();
+
+    setSearchParams("userName=ann&skipCount=20");
+    grid.update({ data: rows(10) });
+    expect(page()).toBe(pageThree);
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it("returns to the list from a panel's Clear, which keeps the page size", () => {
+    const grid = setup(
+      { serverFilterLocation: "right", pageSize: 20 },
+      "filter=abc&userName=ann&maxResultCount=20",
+    );
+    navigateMock.mockClear();
+    type("not sent");
+    fireEvent.click(screen.getByRole("button", { name: "filter.clear" }));
+    wait(1000);
+    grid.land("maxResultCount=20");
+    expect(routerPushMock.mock.calls).toEqual([
+      [`${PATH}?maxResultCount=20`, { scroll: false }],
+    ]);
+    expect(navigateMock).not.toHaveBeenCalled();
+    expect(box()).toHaveValue("");
+  });
+
+  it("keeps the entry of a chip whose push a search overtakes", () => {
+    const { land } = setup({}, "userName=ann");
+    editUserName("john");
+    type("abc");
+    wait(300);
+    // The router drops the chip's push, so this one has to add the entry.
+    expect(navigateMock.mock.calls.map(([, options]) => options)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    land("userName=john&filter=abc");
+    type("abcd");
+    wait(300);
+    expect(navigateMock.mock.calls.at(-1)?.[1]).toEqual(REPLACE);
+  });
+
+  it("keeps the entry of a chip changed while the grid writes its page size", () => {
+    setup({ pageSize: 20 }, "userName=ann");
+    expect(lastQuery()).toBe("userName=ann&maxResultCount=20");
+    editUserName("john");
+    expect(navigateMock.mock.calls.slice(1)).toEqual([
+      [`${PATH}?maxResultCount=20&userName=john`, undefined],
+    ]);
+  });
+});
+
 describe("two writes before the first lands", () => {
   it("keeps a chip and then a search, also as they land one by one", () => {
     const { land } = setup({}, "userName=ann");
@@ -198,6 +275,20 @@ describe("two writes before the first lands", () => {
     wait(300);
     nextPage();
     expect(lastQuery()).toBe("a.filter=abc&a.skipCount=10");
+  });
+
+  it("keeps a prefix grid's page size, still in flight, with a search", () => {
+    setup(
+      { urlState: { prefix: "a" }, pageSize: 10, pageSizeOptions: [10, 50] },
+      "a.skipCount=10",
+    );
+    act(() => screen.getByRole("combobox").focus());
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    fireEvent.click(screen.getByRole("option", { name: "50" }));
+    expect(lastQuery()).toBe("a.maxResultCount=50");
+    type("abc");
+    wait(300);
+    expect(lastQuery()).toBe("a.maxResultCount=50&a.filter=abc");
   });
 
   it("forgets a push that lands while the filters are hidden", () => {
@@ -284,14 +375,20 @@ describe("the box shows the address", () => {
   });
 
   it("but not over text that is still typed", () => {
-    const { land } = setup();
-    type("ab");
-    wait(300);
+    const { land } = setup({}, "filter=ab");
     type("abc");
-    land("filter=ab");
+    land("filter=old"); // Back
     expect(box()).toHaveValue("abc");
     wait(300);
     expect(lastQuery()).toBe("filter=abc");
+  });
+
+  it("sends nothing after the grid is gone", () => {
+    const { unmount } = setup();
+    type("abc");
+    unmount();
+    wait(1000);
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it("drops text that was not sent yet on Reset filters", () => {
@@ -327,6 +424,26 @@ describe("the box stays while there are no rows", () => {
   });
 });
 
+it("does not reopen a dialog that the skeleton closed", () => {
+  const config: Config = {
+    tableActions: [
+      {
+        id: "add",
+        type: "dialog",
+        label: "Add",
+        title: "Add a row",
+        children: () => <p>Form</p>,
+      },
+    ],
+  };
+  const { update } = setup(config);
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  expect(screen.getByText("Form")).toBeInTheDocument();
+  update({ data: [], config: { ...config, loading: true } });
+  update({ data: rows(1), config });
+  expect(screen.queryByText("Form")).toBeNull();
+});
+
 describe("one box", () => {
   it("is no chip and not offered as one; search alone shows no Reset filters", () => {
     setup({}, "filter=abc");
@@ -350,6 +467,23 @@ describe("one box", () => {
       `${PATH}?filter=abc&userName=john`,
       { scroll: false },
     );
+  });
+
+  it("leaves no empty side panel when it is the only server filter", () => {
+    setup({ serverFilterLocation: "right", serverFilters: [search] });
+    expect(screen.queryByRole("button", { name: "filter.apply" })).toBeNull();
+    // Nor the client filters, which see the loaded rows only.
+    expect(
+      screen.queryByRole("button", { name: "toolbar.filters" }),
+    ).toBeNull();
+  });
+
+  it("is a chip on a filter bar rendered without a grid", () => {
+    setSearchParams("filter=abc");
+    render(
+      <ServerFilterBar config={{ t: testResources, serverFilters } as never} />,
+    );
+    expect(screen.getByTestId("server-filter-chip-filter")).toBeInTheDocument();
   });
 
   it("does not filter the server's rows a second time", () => {
@@ -411,6 +545,18 @@ describe("the other urlState modes", () => {
     expect(
       getGridUrlParams(params, { prefix: "a", filters: serverFilters }).query,
     ).toEqual({ filter: "abc" });
+  });
+
+  it("prefix: the side panel's Clear clears the search too", () => {
+    setup(
+      { urlState: { prefix: "a" }, serverFilterLocation: "right" },
+      "a.filter=abc&a.userName=ann&b.filter=bob",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "filter.clear" }));
+    expect(routerPushMock.mock.calls).toEqual([
+      [`${PATH}?b.filter=bob`, { scroll: false }],
+    ]);
+    expect(box()).toHaveValue("");
   });
 
   it('"none": reports it, goes to page one and never navigates', () => {

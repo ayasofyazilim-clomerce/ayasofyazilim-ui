@@ -2,17 +2,17 @@
 
 import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import type { FilterPushes } from "../../context/filter-pushes";
+import type { AddressWrites } from "../context/address-writes";
 
 /**
- * Ends the grid's filter pushes as they land. Rendered only while one is in
- * flight, also when the skeleton or `emptyComponent` hides the filters: a push
+ * Ends the grid's address writes as they land. Rendered only while one is in
+ * flight, also when the skeleton or `emptyComponent` hides the filters: a write
  * that landed unseen would otherwise come back to life on Back.
  */
-export function SettleFilterPushes({
+export function SettleAddressWrites({
   settle,
 }: {
-  settle: FilterPushes["settle"];
+  settle: AddressWrites["settle"];
 }) {
   const urlQuery = useSearchParams()?.toString() ?? "";
   useEffect(() => settle(urlQuery), [settle, urlQuery]);
