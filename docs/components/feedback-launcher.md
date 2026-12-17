@@ -193,7 +193,9 @@ const draw: FeedbackAttachmentAction = {
 Every text is a prop, with an English default: pass only the ones you replace through `labels`. The defaults are
 exported as `DEFAULT_FEEDBACK_LAUNCHER_LABELS`. A text with `{0}` or `{1}` has those replaced by the values its type
 comment names (`imageCount`: images in the strip and the most allowed; `rejectedSize`: file name and the largest size).
-`sizeUnits` names the units used in that size.
+`sizeUnits` names the units used in that size. A text that ends a line before a value carries its own punctuation
+(`page` is `"Page:"`), and `actionOnFile` is the template of a thumbnail action's accessible name (`"{0}: {1}"`: the
+action's label, then the file name).
 
 ```tsx
 <FeedbackLauncher

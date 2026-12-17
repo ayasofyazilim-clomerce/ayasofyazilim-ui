@@ -929,7 +929,7 @@ describe("FeedbackLauncher: texts", () => {
         imageCount: "{0}/{1} görsel",
         cancel: "Vazgeç",
         send: "Gönder",
-        page: "Sayfa",
+        page: "Sayfa:",
         close: "Kapat",
         attachments: "Ekler",
       },
@@ -950,6 +950,22 @@ describe("FeedbackLauncher: texts", () => {
     for (const english of ["Title", "Cancel", "Add image", "Send"]) {
       expect(screen.queryByText(english)).not.toBeInTheDocument();
     }
+  });
+
+  it("names a thumbnail's action with the passed template", async () => {
+    const run = jest.fn().mockResolvedValue(null);
+    const { user } = setup({
+      attachmentActions: [{ id: "draw", label: "Çiz", run }],
+      labels: { actionOnFile: "{1} dosyasında {0}" },
+    });
+    await openPanel(user);
+    await addByPicker(user, image("shot.png"));
+    expect(
+      screen.getByRole("button", { name: "shot.png dosyasında Çiz" })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Çiz: shot.png" })
+    ).not.toBeInTheDocument();
   });
 
   it("words a rejection with the passed texts and size units", async () => {

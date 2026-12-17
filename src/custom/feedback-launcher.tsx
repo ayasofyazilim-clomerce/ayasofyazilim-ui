@@ -134,9 +134,11 @@ export interface FeedbackLauncherLabels {
   imageCount: string;
   /** A thumbnail's remove button; `{0}` is the file name. */
   removeImage: string;
+  /** A thumbnail's action button; `{0}` is the action's label, `{1}` the file name. */
+  actionOnFile: string;
   /** The visibility choice's name. */
   visibility: string;
-  /** The name of the line that tells where the person is. */
+  /** The name of the line that tells where the person is, with its punctuation: "Page:". */
   page: string;
   /** Said after the page, to show it goes along without being asked. */
   pageAuto: string;
@@ -181,8 +183,9 @@ export const DEFAULT_FEEDBACK_LAUNCHER_LABELS: FeedbackLauncherLabels = {
   attachments: "Attachments",
   imageCount: "{0}/{1} images",
   removeImage: "Remove {0}",
+  actionOnFile: "{0}: {1}",
   visibility: "Who can see this?",
-  page: "Page",
+  page: "Page:",
   pageAuto: "(sent with your feedback)",
   dropHint: "Drop images to attach them",
   cancel: "Cancel",
@@ -949,7 +952,7 @@ function Thumbnail({
               key={action.id}
               type="button"
               title={action.label}
-              aria-label={`${action.label}: ${file.name}`}
+              aria-label={fill(labels.actionOnFile, action.label, file.name)}
               disabled={disabled}
               onClick={() => onRunAction(action)}
               className="bg-background/90 text-foreground focus-visible:ring-ring flex size-5 items-center justify-center rounded-sm border text-[10px] outline-none focus-visible:ring-2 disabled:opacity-50 [&>svg]:size-3"
@@ -1219,7 +1222,7 @@ function FormView({
 
       {context ? (
         <p className="text-muted-foreground text-xs break-words">
-          <span className="font-medium">{labels.page}:</span> {context}{" "}
+          <span className="font-medium">{labels.page}</span> {context}{" "}
           <span>{labels.pageAuto}</span>
         </p>
       ) : null}
