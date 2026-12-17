@@ -23,6 +23,9 @@ import {
  * a tool, an edit), goes through the same count, size and type checks.
  */
 
+// Typing, uploading and menus take many steps; a slow machine running the whole suite needs more than the default 5s.
+jest.setTimeout(30000);
+
 let viewportWidth = 1024;
 let urlSeed = 0;
 
@@ -56,7 +59,7 @@ function image(name: string, size = 100, type = "image/png"): File {
 function setup(props: Partial<FeedbackLauncherProps> = {}) {
   const onSubmit = jest.fn().mockResolvedValue(undefined);
   // applyAccept off: the input's `accept` would drop a wrong type before the launcher can say why.
-  const user = userEvent.setup({ applyAccept: false });
+  const user = userEvent.setup({ applyAccept: false, delay: null });
   const view = render(<FeedbackLauncher onSubmit={onSubmit} {...props} />);
   return { onSubmit, user, ...view };
 }
@@ -465,9 +468,12 @@ describe("FeedbackLauncher: images that fail to upload", () => {
   it("says the item saved, shows only the failed images and offers Retry", async () => {
     const onRetry = jest.fn();
     await sendWithTwoImages({ onRetry });
-    expect(thumbnails().map((img) => img.getAttribute("alt"))).toEqual([
-      "b.png",
-    ]);
+    // A thumbnail's preview URL is made in an effect, so the image shows a moment after the list.
+    await waitFor(() =>
+      expect(thumbnails().map((img) => img.getAttribute("alt"))).toEqual([
+        "b.png",
+      ])
+    );
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
   });
