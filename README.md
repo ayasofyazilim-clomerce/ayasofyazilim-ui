@@ -150,6 +150,7 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [MonthCalendar](docs/components/month-calendar.md)
 - [Timeline](docs/components/timeline.md)
 - [ChangeList](docs/components/change-list.md)
+- [FeedbackLauncher](docs/components/feedback-launcher.md)
 - [StatusBoard](docs/components/status-board.md)
 - [HtmlContent](docs/components/html-content.md)
 - [RichTextEditor](docs/components/rich-text-editor.md)
