@@ -355,6 +355,23 @@ describe('"none" mode', () => {
 
 describe("the default sort", () => {
   const serverSorting = { defaultSort: newestFirst };
+  // Headers of the app's own, which toggle the sort without the column menu.
+  const columns = ["name", "city"].map((id) => ({
+    id,
+    header: (info: { column: Column<Row> }) => (
+      <button onClick={info.column.getToggleSortingHandler()}>
+        {id} {String(info.column.getIsSorted())}
+      </button>
+    ),
+    cell: ({ row }: { row: { original: Row } }) =>
+      row.original[id as keyof Row],
+  })) as Config["columns"];
+  const ownHeader = (id: string) =>
+    screen.getByRole("button", { name: new RegExp(`^${id} `) });
+  const toggle = (id: string, init?: MouseEventInit) => {
+    fireEvent.click(ownHeader(id), init);
+    return ["name", "city"].map((name) => ownHeader(name).textContent);
+  };
 
   it("shows without a key, and picking it removes the key", async () => {
     const grid = setup({ serverSorting });
@@ -377,31 +394,7 @@ describe("the default sort", () => {
     ['"none"', { urlState: "none" }],
   ])("a custom header can toggle it, in %s mode", (_, config) => {
     const onSortingChange = jest.fn();
-    const column = (id: string) => ({
-      id,
-      header: (info: { column: Column<Row> }) => (
-        <button onClick={info.column.getToggleSortingHandler()}>
-          {id} {String(info.column.getIsSorted())}
-        </button>
-      ),
-      cell: ({ row }: { row: { original: Row } }) =>
-        row.original[id as keyof Row],
-    });
-    setup({
-      ...config,
-      serverSorting,
-      onSortingChange,
-      columns: [column("name"), column("city")] as Config["columns"],
-    });
-    const toggle = (id: string) => {
-      const button = screen.getByRole("button", { name: new RegExp(`^${id} `) });
-      fireEvent.click(button);
-      return ["name", "city"].map(
-        (name) =>
-          screen.getByRole("button", { name: new RegExp(`^${name} `) })
-            .textContent,
-      );
-    };
+    setup({ ...config, serverSorting, onSortingChange, columns });
     expect(toggle("city")).toEqual(["name false", "city asc"]);
     expect(toggle("city")).toEqual(["name false", "city desc"]);
     expect(toggle("city")).toEqual(["name false", "city asc"]);
@@ -410,6 +403,19 @@ describe("the default sort", () => {
     expect(toggle("name")).toEqual(["name asc", "city false"]);
     expect(toggle("name")).toEqual(["name desc", "city false"]);
     expect(toggle("name")).toEqual(["name false", "city desc"]);
+  });
+
+  it("gives way to a column picked with Shift, as one column sorts at a time", () => {
+    const onSortingChange = jest.fn();
+    setup({ serverSorting, onSortingChange, columns });
+    expect(toggle("name", { shiftKey: true })).toEqual([
+      "name asc",
+      "city false",
+    ]);
+    expect(lastQuery()).toBe("sorting=name+asc");
+    expect(onSortingChange.mock.calls).toEqual([
+      [[{ id: "name", desc: false }]],
+    ]);
   });
 
   it("is what the server page reads, for the same address", () => {
