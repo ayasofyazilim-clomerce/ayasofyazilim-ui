@@ -37,9 +37,15 @@ import {
   exportToJSON,
 } from "../utils/export-utils";
 import { paginationFromUrl } from "../utils/grid-url-params";
+import {
+  expandedForSearch,
+  withToggles,
+  type SearchToggles,
+} from "../utils/group-expansion";
 import { effectiveQuery } from "../utils/pending-writes";
 import { getTranslations } from "../utils/translation-utils";
 import {
+  readFilterValue,
   readFilterValues,
   searchBoxCount,
   searchBoxFilter,
@@ -86,9 +92,12 @@ const logWarning = (message: string, data?: unknown) => {
   console.warn(`[${COMPONENT_NAME}] ${message}`, data || "");
 };
 
+const NO_TOGGLES: SearchToggles = {};
+const NONE_OPEN: Record<string, boolean> = {};
+
 type GridPagination = { pageIndex: number; pageSize: number };
 
-/** The URL a grid reads its page (with a prefix) or its server sort from. */
+/** The URL a grid reads its page (with a prefix), server sort or search from. */
 interface GridAddress {
   searchParams: URLSearchParams;
   pathname: string;
@@ -135,16 +144,22 @@ export function MasterDataGrid<TData = Record<string, unknown>>(
   if (isPrefixUrlState(urlState)) {
     return <AddressedMasterDataGrid {...props} prefix={urlState.prefix} />;
   }
-  if (urlState !== "none" && activeServerSorting(props.config)) {
+  const { serverFilters, enableSearch = true } = props.config;
+  if (
+    urlState !== "none" &&
+    (activeServerSorting(props.config) ||
+      searchBoxFilter(serverFilters, enableSearch))
+  ) {
     return <AddressedMasterDataGrid {...props} />;
   }
   return <MasterDataGridView {...props} />;
 }
 
 // A prefix-mode grid takes its page from the URL on every render, and a server
-// sort is taken from it in both URL modes. The URL is read here rather than in
-// the grid itself, so other default-mode grids call no extra useSearchParams (a
-// grid without pagination or server filters calls none).
+// sort and a server search are taken from it in both URL modes (the search opens
+// the groups of a grouped grid). The URL is read here rather than in the grid
+// itself, so other default-mode grids call no extra useSearchParams (a grid
+// without pagination or server filters calls none).
 function AddressedMasterDataGrid<TData>(
   props: MasterDataGridProps<TData> & { prefix?: string }
 ) {
@@ -385,6 +400,34 @@ function MasterDataGridView<TData = Record<string, unknown>>({
 
   const [globalFilter, setGlobalFilter] = useState("");
 
+  // While a search has text, the groups it leaves are open (see
+  // expandedForSearch). What the person folds meanwhile lasts until the text, or
+  // what is open without it, changes. A server search counts once its rows are
+  // in: the URL, not the write in flight.
+  const { grouping } = config;
+  const ownExpanded =
+    enableGrouping && grouping?.onExpandedChange
+      ? (grouping.expanded ?? NONE_OPEN)
+      : tableState.expanded;
+  const searchText = !enableGrouping
+    ? ""
+    : searchFilter
+      ? String(
+          readFilterValue(
+            searchFilter,
+            new URLSearchParams(isLocal ? localFilterQuery : urlQuery),
+            prefix
+          ) ?? ""
+        )
+      : globalFilter;
+  const searchKey = searchText && JSON.stringify([searchText, ownExpanded]);
+  const [searchToggles, setSearchToggles] = useState<{
+    key: string;
+    toggled: SearchToggles;
+  }>();
+  const toggled =
+    searchToggles?.key === searchKey ? searchToggles.toggled : NO_TOGGLES;
+
   const configRef = useRef(configWithDefaults);
   configRef.current = configWithDefaults;
 
@@ -435,6 +478,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   );
 
   const enableRowSelection = Boolean(config.selection?.enabled);
+  const rowSelectable = config.selection?.rowSelectable;
 
   const columns = useColumns({
     config: configWithDefaults,
@@ -469,7 +513,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
       rowSelection: rowSelectionState,
       columnPinning: tableState.columnPinning,
       grouping: tableState.grouping,
-      expanded: tableState.expanded,
+      expanded: ownExpanded,
       pagination: currentPagination,
       globalFilter,
     },
@@ -509,15 +553,17 @@ function MasterDataGridView<TData = Record<string, unknown>>({
       }
 
       if (configWithDefaults.selection?.onSelectionChange) {
-        // Tree rows select one by one, and a selected child stays selected
-        // while its parent is collapsed, so report every selected row at any
-        // depth: getSelectedRowModel().flatRows, for the selection being set.
-        const selectedRows = (
-          subRows ? table.getCoreRowModel().flatRows : table.getRowModel().rows
-        )
-          .filter((row) => newSelection[row.id])
+        // A row that is folded, filtered out or on another page stays selected,
+        // so report from every row the grid holds, at any depth, not only from
+        // those it shows. The ids also name rows it does not hold.
+        const selectedRows = table
+          .getCoreRowModel()
+          .flatRows.filter((row) => newSelection[row.id])
           .map((row) => row.original);
-        configWithDefaults.selection.onSelectionChange(selectedRows);
+        configWithDefaults.selection.onSelectionChange(
+          selectedRows,
+          Object.keys(newSelection).filter((id) => newSelection[id])
+        );
       }
     },
     onColumnPinningChange: (updater) => {
@@ -533,9 +579,19 @@ function MasterDataGridView<TData = Record<string, unknown>>({
       setGrouping(newGrouping);
     },
     onExpandedChange: (updater) => {
+      const current = searchExpanded ?? ownExpanded;
       const newExpanded =
-        typeof updater === "function" ? updater(tableState.expanded) : updater;
-      setExpanded(newExpanded);
+        typeof updater === "function" ? updater(current) : updater;
+      if (searchExpanded) {
+        setSearchToggles({
+          key: searchKey,
+          toggled: withToggles(toggled, searchExpanded, newExpanded),
+        });
+      } else if (enableGrouping && grouping?.onExpandedChange) {
+        grouping.onExpandedChange(newExpanded);
+      } else {
+        setExpanded(newExpanded);
+      }
     },
     onPaginationChange: (updater) => {
       const newPagination =
@@ -587,9 +643,13 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     enableColumnResizing: enableResizing,
     columnResizeMode: "onChange",
     enableHiding: enableColumnVisibility,
-    enableRowSelection: configWithDefaults.selection?.rowSelectable
-      ? (row) => configWithDefaults.selection!.rowSelectable!(row.original)
-      : enableRowSelection,
+    // A group header is no row of the app's: its `original` is its first row's.
+    enableRowSelection:
+      enableGrouping || rowSelectable
+        ? (row) =>
+            !row.getIsGrouped() &&
+            (rowSelectable ? rowSelectable(row.original) : enableRowSelection)
+        : enableRowSelection,
     enableMultiRowSelection: configWithDefaults.selection?.mode !== "single",
     getRowId: getRowId ?? (subRows ? treeRowId : (_, index) => String(index)),
     // A tree row can expand when it has children (TanStack's default).
@@ -599,6 +659,21 @@ function MasterDataGridView<TData = Record<string, unknown>>({
         : undefined,
     autoResetExpanded: false,
   });
+
+  // The groups a search leaves are known only after it filtered the rows, so
+  // what is open during one is set on the table before it is read below.
+  const searchedGroups = searchText ? table.getGroupedRowModel() : undefined;
+  const searchExpanded = useMemo(
+    () =>
+      searchedGroups && expandedForSearch(searchedGroups, ownExpanded, toggled),
+    [searchedGroups, ownExpanded, toggled]
+  );
+  if (searchExpanded) {
+    table.setOptions((previous) => ({
+      ...previous,
+      state: { ...previous.state, expanded: searchExpanded },
+    }));
+  }
 
   const selectedRows = useMemo(
     () =>
@@ -784,6 +859,10 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   }
 
   const rows = table.getRowModel().rows;
+  const groupCheckbox =
+    enableRowSelection &&
+    config.selection?.groupCheckbox &&
+    config.selection.mode !== "single";
   // Windowed rows draw only the rows on screen in the normal markup. The
   // virtual mode wins, and grouping keeps the normal body (its group rows).
   const windowedRows =
@@ -928,6 +1007,8 @@ function MasterDataGridView<TData = Record<string, unknown>>({
                     hideGroupParentRows={
                       configWithDefaults.grouping?.hideGroupParentRows
                     }
+                    groupCheckbox={groupCheckbox}
+                    t={t}
                     tree={tree}
                     rowEvents={configWithDefaults.rowEvents}
                     memoizeRows={configWithDefaults.memoizeRows}
@@ -956,6 +1037,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
               t={t}
               localization={configWithDefaults.localization}
               unfilteredRowCount={configWithDefaults.unfilteredRowCount}
+              showRowCount={configWithDefaults.enableRowCount !== false}
               syncsUrl={isDefaultUrl}
             />
           )}

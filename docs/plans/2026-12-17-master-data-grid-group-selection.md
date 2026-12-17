@@ -1,7 +1,8 @@
 # Plan: grouping with row selection and search
 
 Date: 2026-12-17. Branch: `feat/master-data-grid-group-selection`, from `main` at `9e4a7682`.
-Status: **waiting for approval.** Release: the same one as the search box (1269) and server sorting (1271).
+Status: approved 2026-12-17. Decisions: 1A (`rows` and `ids`), 2A (the three options), 3B (a group checkbox, off by
+default). Release: the same one as the search box (1269) and server sorting (1271).
 
 ## Goal
 
@@ -58,7 +59,7 @@ flowchart LR
 4. **Open groups during a search.** While the search has text, every group left has a match, so each is drawn open. The
    person can fold one, and that lasts until the text changes. The folding from before the search is never written to,
    so it returns when the text is cleared. This holds for the local search and for a server one (`searchBox: true`).
-5. **Count rows.** The total uses the filtered rows when the grid groups them, and `rowCount` still wins. The footer's
+5. **Count rows.** A nested group's header counts its rows, not its sub-groups. The total uses the filtered rows when the grid groups them, and `rowCount` still wins. The footer's
    "n of m selected" shows whenever a row is selected.
 6. **The options a checklist screen needs** (decision 2).
 7. **A checkbox in the group header** (decision 3).
@@ -94,17 +95,19 @@ Sizes are estimates.
 |---|---|---|
 | `ids`, and rows from the core model | 10 lines | The callback is ours |
 | Keep a locked tick | 8 lines | TanStack deletes without asking `getCanSelect` |
-| `utils/search-expanded.ts`: open groups during a search, remember folds until the text changes | 40 lines | It has no link between a filter and the open groups |
+| `utils/group-expansion.ts`: open groups during a search, remember folds until the text changes | 40 lines | It has no link between a filter and the open groups |
 | The counts | 8 lines | `getRowCount` counts lines, which is right for paging |
-| Decision 2, if approved | 25 lines | Options of our grid |
-| Decision 3, if approved | 45 lines | We draw the header; TanStack gives its state and its toggle |
+| The three options (decision 2) | 25 lines | Options of our grid |
+| The group checkbox (decision 3) | 45 lines | We draw the header; TanStack gives its state and its toggle |
 
 ## Files
 
-- Change: `components/master-data-grid.tsx`, `components/row-count-summary.tsx`, `components/pagination/pagination.tsx`,
+- Change: `utils/tree-rows.ts` (its two selection helpers move), `utils/translation-utils.ts`,
+  `components/master-data-grid.tsx`, `components/row-count-summary.tsx`, `components/pagination/pagination.tsx`,
   `components/toolbar/toolbar.tsx`, `hooks/use-columns.tsx`, `types.ts`, `docs/components/master-data-grid.md`.
-- Add: `utils/search-expanded.ts`, `src/test/master-data-grid-group-selection.test.tsx`.
-- Decision 3 also: `components/table/table-body-renderer.tsx`, `default-resources.ts`.
+- Add: `utils/group-expansion.ts`, `utils/row-selection.ts`, `components/table/select-rows-checkbox.tsx`,
+  `src/test/master-data-grid-group-selection.test.tsx`.
+- For the group checkbox: `components/table/table-body-renderer.tsx`, `default-resources.ts`.
 
 ## Risks
 
@@ -122,7 +125,8 @@ Rollback: the PR is one merge commit, and no option is removed.
 
 - A test for each line of the table above, each failing on `main`, plus nested groups, the controlled selection, a server
   search, and groups next to detail rows.
-- The existing grid tests unchanged, `master-data-grid-unchanged-markup.test.tsx` above all.
+- The existing grid tests. Two kinds of line change: an assertion on `onSelectionChange` gets the ids too, and the pinned
+  markup's total goes from `7 of 4` to `4`.
 - lint, type-check, test, build, gitleaks.
 - A real Next.js page in Chromium, light and dark, with the default texts and with texts passed in.
 - An independent verifier on the final head.
@@ -134,7 +138,7 @@ Rollback: the PR is one merge commit, and no option is removed.
 
 | | Option | Cost |
 |---|---|---|
-| **A (recommended)** | `onSelectionChange(rows, ids)`: `ids` is a second argument | 10 lines. Existing callbacks keep working. |
+| **A (recommended, chosen)** | `onSelectionChange(rows, ids)`: `ids` is a second argument | 10 lines. Existing callbacks keep working. |
 | B | A separate `onSelectedIdsChange(ids)` | 15 lines, and two callbacks for one event |
 | C | Only complete `rows`, no ids | 3 lines. A server-paged list still loses the rows of other pages. |
 
@@ -148,7 +152,7 @@ A screen that filters and opens groups with its own buttons needs three things t
 
 | | Option | Cost |
 |---|---|---|
-| **A (recommended)** | Include them | 25 lines, all off by default |
+| **A (recommended, chosen)** | Include them | 25 lines, all off by default |
 | B | Only the three faults | The checklist screen needs another release, or is built without the grid |
 
 ### 3. Add a checkbox to the group header?
@@ -157,5 +161,5 @@ There is none today, so nothing in the grid ticks a whole group except "Select a
 
 | | Option | Cost |
 |---|---|---|
-| **A (recommended)** | Leave it out | Nothing. No screen asks for it yet, and it can be added later without breaking anything. |
-| B | Add it, off by default (`selection.groupCheckbox`) | 45 lines, a new text to translate. It ticks only the rows of its group that are in the list at that moment. |
+| A (recommended) | Leave it out | Nothing. No screen asks for it yet, and it can be added later without breaking anything. |
+| **B (chosen)** | Add it, off by default (`selection.groupCheckbox`) | 45 lines, a new text to translate. It ticks only the rows of its group that are in the list at that moment. |

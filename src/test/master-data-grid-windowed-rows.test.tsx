@@ -535,7 +535,10 @@ describe("windowed rows: what a normal body does", () => {
     fireEvent.click(
       within(document.querySelector("thead")!).getByRole("checkbox")
     );
-    expect(onSelectionChange).toHaveBeenLastCalledWith(data);
+    expect(onSelectionChange).toHaveBeenLastCalledWith(
+      data,
+      data.map((row) => row.id)
+    );
     dataRows().forEach((tr) =>
       expect(tr).toHaveAttribute("data-state", "selected")
     );

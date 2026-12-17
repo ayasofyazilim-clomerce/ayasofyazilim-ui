@@ -32,6 +32,8 @@ interface PaginationProps<TData> {
   t?: MasterDataGridResources;
   localization?: Localization;
   unfilteredRowCount?: number;
+  /** `false` hides the total. */
+  showRowCount?: boolean;
   navigate?: (url: string, options?: { replace?: boolean }) => void;
   pending?: boolean;
   /** Write the page to the un-prefixed URL keys (a default-mode grid). A grid
@@ -45,6 +47,7 @@ export function Pagination<TData>({
   t,
   localization,
   unfilteredRowCount,
+  showRowCount = true,
   navigate: navigateProp,
   pending,
   syncsUrl = true,
@@ -134,7 +137,7 @@ export function Pagination<TData>({
 
   return (
     <div className="flex items-center flex-wrap gap-4">
-      {(table.getIsAllPageRowsSelected() || table.getIsSomeRowsSelected()) && (
+      {Object.values(table.getState().rowSelection).some(Boolean) && (
         <div className="text-sm text-muted-foreground text-nowrap">
           {table.getFilteredSelectedRowModel().rows.length}{" "}
           {getTranslations("pagination.of", t)}{" "}
@@ -175,13 +178,15 @@ export function Pagination<TData>({
           {getTranslations("pagination.page", t)}{" "}
           {table.getPageCount() === 0 ? 0 : pagination.pageIndex + 1}{" "}
         {getTranslations("pagination.of", t)} {table.getPageCount()}
-        <RowCountSummary
-        table={table}
-        t={t}
-        localization={localization}
-        unfilteredRowCount={unfilteredRowCount}
-        pending={pending}
-      />
+        {showRowCount && (
+          <RowCountSummary
+            table={table}
+            t={t}
+            localization={localization}
+            unfilteredRowCount={unfilteredRowCount}
+            pending={pending}
+          />
+        )}
         </div>
         
         <ButtonGroup>
