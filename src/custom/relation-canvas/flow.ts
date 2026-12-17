@@ -81,7 +81,8 @@ export function connectionsOf(
     return shown.frames
       .filter((frame) => frame.depth === 1 || frame.cards.length > 0)
       .map((frame) => ({
-        id: `${FRAME_NODE}${frame.id}`,
+        id: frame.id,
+        frame: true,
         title: frame.title,
         status: frame.status ?? frame.empty ?? emptyFrame,
         tone: frame.tone ?? "muted",

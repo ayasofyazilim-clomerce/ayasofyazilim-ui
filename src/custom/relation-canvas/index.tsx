@@ -93,6 +93,16 @@ const MOVE_MS = 300;
 /** Above this many nodes, the ones outside the view are not drawn. */
 const CULL_ABOVE = 200;
 
+/**
+ * React Flow's English texts for moving nodes with the keyboard. Nothing on
+ * this canvas moves, and nothing points to them, so they are left empty.
+ */
+const ARIA_LABELS = {
+  "node.a11yDescription.default": "",
+  "node.a11yDescription.keyboardDisabled": "",
+  "edge.a11yDescription.default": "",
+};
+
 /** Stands in for `icons`: a new object each render would render every node. */
 const NO_ICONS: RelationCanvasIcons = {};
 
@@ -134,27 +144,44 @@ function Canvas({
   const area = React.useRef<HTMLDivElement>(null);
   const [ready, setReady] = React.useState(false);
 
-  // The app may pass a new array each render: the ids decide, not the array.
-  const hiddenKey = JSON.stringify(view.hiddenGroups);
+  // The app may pass a new array each render: the ids decide, not the array
+  // or their order.
+  const hiddenKey = JSON.stringify([...view.hiddenGroups].sort());
   const hiddenGroups = React.useMemo(
     () => new Set<string>(JSON.parse(hiddenKey) as string[]),
     [hiddenKey],
   );
 
-  // A frame whose card is selected from the start opens far enough to show it.
-  const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(() => {
-    const frame = hiddenIn(graph, focus);
-    return new Set(frame ? [frame] : []);
-  });
-
   const shown = React.useMemo(
     () => filterGraph(graph, { hiddenGroups, attention }),
     [graph, hiddenGroups, attention],
   );
-  const layout = React.useMemo(
-    () => layoutGraph(shown, expanded),
-    [shown, expanded],
+
+  // Frames a person opened with "Show more".
+  const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(
+    () => new Set(),
   );
+  // Frames opened to show the selected card, whoever selected it: a click, the
+  // panel, the app (from its address, say) or a new graph. Worked out while
+  // rendering, so the first frame drawn already shows the card.
+  const [opened, setOpened] = React.useState(() => ({
+    focus,
+    shown,
+    frames: withFrameOf(new Set<string>(), shown, focus),
+  }));
+  if (opened.focus !== focus || opened.shown !== shown) {
+    setOpened({
+      focus,
+      shown,
+      frames: withFrameOf(opened.frames, shown, focus),
+    });
+  }
+  const open = React.useMemo(
+    () => new Set([...expanded, ...opened.frames]),
+    [expanded, opened.frames],
+  );
+
+  const layout = React.useMemo(() => layoutGraph(shown, open), [shown, open]);
   const cards = React.useMemo(
     () => new Map(allCards(shown).map((card) => [card.id, card])),
     [shown],
@@ -215,22 +242,16 @@ function Canvas({
   }
 
   function select(id: string) {
-    if (id.startsWith(FRAME_NODE)) {
-      void flow.fitView({
-        nodes: [{ id }],
-        duration: duration(),
-        maxZoom: 1,
-        padding: fitPadding(panelSpace(true)),
-      });
-      return;
-    }
-    if (id === focus) {
-      changeView({ selected: null });
-      return;
-    }
-    const frame = hiddenIn(shown, id);
-    if (frame) setExpanded((current) => new Set([...current, frame]));
-    changeView({ selected: id });
+    changeView({ selected: id === focus ? null : id });
+  }
+
+  function showFrame(id: string) {
+    void flow.fitView({
+      nodes: [{ id: `${FRAME_NODE}${id}` }],
+      duration: duration(),
+      maxZoom: 1,
+      padding: fitPadding(panelSpace(true)),
+    });
   }
 
   function close() {
@@ -243,11 +264,15 @@ function Canvas({
   }
 
   function toggleFrame(id: string) {
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+    if (open.has(id)) {
+      setExpanded((current) => without(current, id));
+      setOpened((current) => ({
+        ...current,
+        frames: without(current.frames, id),
+      }));
+    } else {
+      setExpanded((current) => new Set([...current, id]));
+    }
   }
 
   // A card picked from the panel, or by the app, may be out of view.
@@ -262,8 +287,11 @@ function Canvas({
     if (ready && selectedId) onSelected.current(selectedId, true);
   }, [ready, selectedId]);
 
-  // Other cards on the canvas, or a frame that grew: show all of it again.
-  const shape = `${hiddenKey}|${attention}|${[...expanded].sort().join()}`;
+  // Other frames or cards on the canvas, or a frame a person opened or closed:
+  // show all of it again. A frame opened for the selected card does not count:
+  // the canvas moves to that card instead.
+  const frameIds = shown.frames.map((frame) => frame.id).join();
+  const shape = `${hiddenKey}|${frameIds}|${attention}|${[...expanded].sort().join()}`;
   const lastShape = React.useRef(shape);
   React.useEffect(() => {
     if (lastShape.current === shape) return;
@@ -308,6 +336,7 @@ function Canvas({
             "transition-opacity [--xy-background-color:transparent]",
             !ready && "opacity-0",
           )}
+          ariaLabelConfig={ARIA_LABELS}
           deleteKeyCode={null}
           edges={edges}
           edgesFocusable={false}
@@ -433,6 +462,7 @@ function Canvas({
           labels={labels}
           onClose={close}
           onSelect={select}
+          onShowFrame={showFrame}
         />
       ) : null}
     </div>
@@ -481,10 +511,10 @@ function Toolbar({
         <Minus aria-hidden="true" className="size-4" />
       </Button>
       <span
-        aria-label={labels.zoom}
         className="text-muted-foreground w-11 text-center text-xs tabular-nums"
-        role="status"
+        title={labels.zoom}
       >
+        <span className="sr-only">{labels.zoom} </span>
         {Math.round(zoom * 100)}%
       </span>
       <Button
@@ -550,6 +580,23 @@ function Toolbar({
 
 function Divider() {
   return <span aria-hidden="true" className="bg-border mx-0.5 h-5 w-px" />;
+}
+
+/** The frames to open so that the card `id` is not behind "Show more". */
+function withFrameOf(
+  frames: ReadonlySet<string>,
+  shown: RelationCanvasGraph,
+  id: string | null,
+): ReadonlySet<string> {
+  const frame = hiddenIn(shown, id);
+  return frame && !frames.has(frame) ? new Set([...frames, frame]) : frames;
+}
+
+function without(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  if (!set.has(id)) return set;
+  const next = new Set(set);
+  next.delete(id);
+  return next;
 }
 
 /** Room for the chips above, the toolbar below and the panel on the right. */

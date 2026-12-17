@@ -1,7 +1,7 @@
 # RelationCanvas
 
-Status: asked for on 2026-12-17, after a prototype in a consuming app. The prototype's look is agreed: the move into the
-library changes nothing a person can see.
+Status: asked for on 2026-12-17 by the owner of the consuming app ("add it to the library and use it there"), after a
+prototype there. The prototype's look is agreed: the move into the library changes nothing a person can see.
 
 ## Goal
 
@@ -42,8 +42,8 @@ so.
 
 - `graph`: plain data a server page can build: `root?`, `groups`, `frames` (with their `cards`) and `links` (`from`,
   `to`). Icons are names; `icons` maps a name to a component, because a component can't cross from server to client.
-- Tones are the ones `StatusBoard` uses: `destructive`, `warning`, `info`, `success`, `muted`. `destructive` and
-  `warning` are "needs attention".
+- Tones follow `StatusBoard`'s names: `destructive`, `warning`, `info`, `success`, `muted` (StatusBoard also has
+  `default`). `destructive` and `warning` are "needs attention".
 - `view` (`selected`, `attention`, `hiddenGroups`) and `onViewChange`: the app keeps the view where it wants, usually
   the address. Without them the canvas keeps it itself, starting at `defaultView`.
 - `onRefresh`, `refreshing`, `toolbarEnd` (extra toolbar content).

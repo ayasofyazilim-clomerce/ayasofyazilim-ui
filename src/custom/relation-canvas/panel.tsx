@@ -13,7 +13,10 @@ import { CanvasIcon, ToneDot } from "./parts";
 export type CanvasConnection = Pick<
   RelationCanvasCard,
   "id" | "title" | "status" | "tone" | "icon"
->;
+> & {
+  /** The id is a frame's: the canvas moves to it, nothing is selected. */
+  frame?: true;
+};
 
 /**
  * The selected card's details, beside the canvas and not over it: the canvas
@@ -25,18 +28,28 @@ export function CanvasPanel({
   connections,
   labels,
   onSelect,
+  onShowFrame,
   onClose,
 }: {
   card: RelationCanvasCard;
   connections: CanvasConnection[];
   labels: ResolvedLabels;
   onSelect: (id: string) => void;
+  onShowFrame: (id: string) => void;
   onClose: () => void;
 }) {
-  // A new card starts at its top, not where the last one was scrolled to.
   const body = React.useRef<HTMLDivElement>(null);
+  const heading = React.useRef<HTMLHeadingElement>(null);
+  // The card a connection was pressed for. Its button goes with the old card,
+  // so the focus moves to the new card's title, and Escape still closes.
+  const walking = React.useRef<string | null>(null);
   React.useEffect(() => {
+    // A new card starts at its top, not where the last one was scrolled to.
     if (body.current) body.current.scrollTop = 0;
+    if (walking.current === card.id) {
+      heading.current?.focus({ preventScroll: true });
+    }
+    walking.current = null;
   }, [card.id]);
 
   return (
@@ -52,7 +65,11 @@ export function CanvasPanel({
           </span>
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="text-base leading-tight font-semibold break-words">
+          <h2
+            className="focus-visible:ring-ring rounded-sm text-base leading-tight font-semibold break-words outline-none focus-visible:ring-2"
+            ref={heading}
+            tabIndex={-1}
+          >
             {card.title}
           </h2>
           <p className="flex flex-wrap items-center gap-1.5 text-sm">
@@ -119,7 +136,14 @@ export function CanvasPanel({
                 <li key={item.id}>
                   <button
                     className="hover:bg-muted focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left outline-none focus-visible:ring-2"
-                    onClick={() => onSelect(item.id)}
+                    onClick={() => {
+                      if (item.frame) {
+                        onShowFrame(item.id);
+                        return;
+                      }
+                      walking.current = item.id;
+                      onSelect(item.id);
+                    }}
                     type="button"
                   >
                     <CanvasIcon

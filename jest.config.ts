@@ -48,7 +48,7 @@ const config: Config = {
   // first segment and let the package name decide at the inner one.
   // @x0k/json-schema-merge arrives with @rjsf/utils 6.11, d3-* with @xyflow/react.
   transformIgnorePatterns: [
-    "node_modules/(?!(\\.pnpm|react-phone-number-input|lucide-react|culori|@x0k/json-schema-merge|@xyflow|d3-[a-z]+)/)",
+    "node_modules/(?!(\\.pnpm|react-phone-number-input|lucide-react|culori|@x0k/json-schema-merge|@xyflow|d3-[a-z-]+)/)",
   ],
 };
 

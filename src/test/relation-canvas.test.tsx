@@ -150,6 +150,8 @@ describe("RelationCanvas", () => {
     for (const edge of container.querySelectorAll(".react-flow__edge")) {
       expect(edge).toHaveAttribute("aria-hidden", "true");
     }
+    // Its English help for moving nodes with the keyboard is left empty.
+    expect(container).not.toHaveTextContent(/arrow keys|press enter/i);
   });
 
   it("uses the app's pictures, and draws none for a name it doesn't know", () => {
@@ -174,22 +176,49 @@ describe("RelationCanvas", () => {
     expect(isDimmed("Bob")).toBe(true);
     expect(isDimmed("First draft")).toBe(false);
 
+    // From inside the panel, so the focus has to come back to the card.
+    within(details).getByRole("button", { name: "Close" }).focus();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
     expect(cardButton("Ada")).toHaveFocus();
     expect(isDimmed("Bob")).toBe(false);
   });
 
-  it("walks from a card to the one it is connected to", async () => {
+  it("walks from a card to the one it is connected to, keeping the focus", async () => {
     const user = userEvent.setup();
     render(<Sized defaultView={{ selected: "ada" }} />);
     const details = screen.getByRole("complementary", { name: "Details" });
-    await user.click(
+    await press(
+      user,
       within(details).getByRole("button", { name: /First draft/ }),
     );
+    const heading = within(screen.getByRole("complementary")).getByRole(
+      "heading",
+      { name: "First draft" },
+    );
+    // The pressed button went with Ada's details: the focus is on the new title.
+    expect(heading).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+    expect(cardButton("First draft")).toHaveFocus();
+  });
+
+  it("moves to a frame from the root's details without selecting it", async () => {
+    const user = userEvent.setup();
+    const onViewChange = jest.fn();
+    render(
+      <Sized defaultView={{ selected: "project" }} onViewChange={onViewChange} />,
+    );
+    const details = screen.getByRole("complementary", { name: "Details" });
+    await press(
+      user,
+      within(details).getByRole("button", { name: /People on it/ }),
+    );
+    expect(onViewChange).not.toHaveBeenCalled();
     expect(
       within(screen.getByRole("complementary")).getByRole("heading", {
-        name: "First draft",
+        name: "Project A",
       }),
     ).toBeInTheDocument();
   });
@@ -260,6 +289,32 @@ describe("RelationCanvas", () => {
 
     render(<Sized defaultView={{ selected: "p19" }} graph={long} />);
     expect(cardButton("Person 19.")).toBeInTheDocument();
+  });
+
+  it("opens the frame of a card the app selects later, from its address say", () => {
+    const people = Array.from({ length: 20 }, (_, index) =>
+      person(`p${index}`, `Person ${index}.`),
+    );
+    const long: RelationCanvasGraph = {
+      ...graph,
+      links: [],
+      frames: [{ ...graph.frames[0]!, cards: people }],
+    };
+    const view: RelationCanvasView = {
+      selected: null,
+      attention: false,
+      hiddenGroups: [],
+    };
+    const { rerender } = render(<Sized graph={long} view={view} />);
+    expect(findCard("Person 19.")).toBeUndefined();
+
+    rerender(<Sized graph={long} view={{ ...view, selected: "p19" }} />);
+    expect(cardButton("Person 19.")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("complementary")).getByRole("heading", {
+        name: "Person 19.",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("says why a frame has no cards", () => {

@@ -108,7 +108,8 @@ The canvas fills its parent, so the parent needs a height.
 A card's `tone` is `destructive`, `warning`, `info`, `success` or `muted`, and `status` says the same in words.
 `destructive` and `warning` are what "Needs attention" shows, with the cards they hang off.
 
-A frame shows 12 cards and then "Show more". Ids must be unique on the canvas.
+A frame shows 12 cards and then "Show more". A selected card behind it opens its frame, whether a person or the app
+selected it. Ids must be unique on the canvas.
 
 ## The view in the address
 
@@ -152,9 +153,21 @@ no state, so a route's `loading.tsx` can render it on the server. `layout="frame
 
 - Cards, frame titles and buttons are in the tab order as they are read. A card that gets the keyboard's focus moves into
   view. Escape closes the details and puts the focus back on the card.
+- Choosing a connection in the details moves the focus to the next card's title, so Escape still closes them.
 - A colour always has its words next to it.
-- The lines are hidden from screen readers; the details panel lists a card's connections.
+- The lines are hidden from screen readers; the details panel lists a card's connections. React Flow's own texts for
+  moving nodes are left empty: nothing on this canvas moves.
 - Movement follows `prefers-reduced-motion`.
+
+What React Flow decides:
+
+- Its pane has `role="application"`, which no prop can change. Inside it, a screen reader switches to focus mode, so
+  text that takes no focus, such as a frame's error or "None", is read from the card or frame title next to it rather
+  than by browsing.
+- Above 200 cards and frames, the ones outside the view are not drawn, to keep the canvas fast. The keyboard then
+  reaches what is in view; pan or fit to reach the rest.
+- It shows a "React Flow" link in the bottom right corner, with an English label no prop can change. React Flow asks
+  that it be hidden only with a React Flow Pro subscription, so the canvas leaves it.
 
 ## Styles
 
