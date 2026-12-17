@@ -58,6 +58,8 @@ describe("MultiSelect with a disabled option", () => {
     const { user, onValueChange } = await openList();
 
     await user.click(screen.getByTestId("ms_select_all"));
+    // The first click must not take the disabled option, or the second click would clear it from a selection of five.
+    expect(onValueChange).toHaveBeenNthCalledWith(1, ["1", "2", "3", "4"]);
     await user.click(screen.getByTestId("ms_select_all"));
 
     expect(onValueChange).toHaveBeenCalledTimes(2);
