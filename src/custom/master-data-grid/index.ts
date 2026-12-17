@@ -28,6 +28,7 @@ export type {
   ExportConfig,
   ServerFilterConfig,
   ServerFilterValue,
+  ServerSortingConfig,
   GridUrlState,
   MasterDataGridResources,
 } from "./types";

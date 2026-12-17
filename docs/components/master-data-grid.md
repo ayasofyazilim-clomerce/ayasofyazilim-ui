@@ -72,7 +72,7 @@ Existing options, one line each (see `types.ts` for details):
 | `selection`, `grouping`, `pinning`, `editing`, `expansion`, `virtualization` | Feature configs |
 | `rowActions`, `rowActionsDisplay`, `tableActions` | Per-row and toolbar actions |
 | `enablePagination`, `pageSize`, `pageSizeOptions`, `manualPagination`, `rowCount`, `unfilteredRowCount` | Paging |
-| `manualSorting`, `manualFiltering`, `enableMultiSort`, `enableMultiFilter` | Server-side sorting/filtering |
+| `manualSorting`, `manualFiltering`, `enableMultiSort`, `enableMultiFilter` | Server-side sorting/filtering that the app wires up itself; for a sort in the URL use `serverSorting` below |
 | `onSortingChange`, `onFilteringChange`, `onPaginationChange`, `onRefresh` | Callbacks |
 | `loading`, `loadingComponent`, `emptyComponent` | States |
 | `getRowId` | Stable row identity |
@@ -84,6 +84,7 @@ New:
 | `urlState?: { prefix: string } \| "none"` | Where paging and server filters live. Absent: un-prefixed URL keys (today's behaviour). `{ prefix }`: keys become `<prefix>.<key>`; an empty or whitespace prefix counts as absent (default mode, with a development warning). `"none"`: component state only, the grid never navigates. |
 | `onServerFiltersChange(values)` | With `"none"`: called with every applied server filter, keyed by `key`. |
 | `serverFilters[].searchBox` | Opt-in, on one `string` filter: the Search box sets this server filter, so it searches every page and not only the loaded rows. See "Search on the server (`searchBox`)" below. |
+| `serverSorting` | Opt-in, `true` or `{ defaultSort }`: a sort picked in a column's menu goes to the server through the URL, so it sorts every page and not only the loaded rows. See "Sort on the server (`serverSorting`)" below. |
 | `export.formats` | `Array<"csv" \| "excel" \| "json">`. Unset: the toolbar shows today's single Export button, which exports CSV. Set: the Export button opens a menu of those formats. Excel loads `write-excel-file` lazily. `customExport` still wins when set. |
 | column `footer` | `ColumnConfig.footer: ({ column }) => ReactNode`, rendered in a table footer row. |
 | `subRows` | Opt-in tree rows: child rows drawn under their parent, indented, with a toggle. See "Tree rows (`subRows`)" below. |
@@ -102,7 +103,7 @@ Export options (`config.export`):
 
 Export headers: Excel and JSON use the `column.<id>` resource, else a string `header`, else the schema property's `title`, else the column id, so a schema column's header matches the screen. CSV keeps its legacy headers (a string `header`, else the column id).
 
-`getGridUrlParams(searchParams, { prefix?, filters?, pageSize? })` returns `{ skipCount, maxResultCount, filters, query }` for the server page. It accepts `URLSearchParams` or a Next.js `searchParams` record.
+`getGridUrlParams(searchParams, { prefix?, filters?, pageSize?, defaultSort? })` returns `{ skipCount, maxResultCount, filters, query, sorting }` for the server page. It accepts `URLSearchParams` or a Next.js `searchParams` record.
 
 - `query` is what to send to the API. It holds the given filters' URL params, un-prefixed and raw, as a default grid's URL would have them: a date range as its `keyFrom` / `keyTo` strings, an `array` or `string-array` filter as `string[]`, anything else as a string. It holds nothing else (no `skipCount`, no other grid's keys), so spread it: `api.list({ ...query, skipCount, maxResultCount })`.
 - `filters` holds the parsed values, keyed by each filter's `key`: a date range as `{ from, to }` (under `key`, not `keyFrom` / `keyTo`), an array as `string[]`, a `number` filter as a number, a `boolean` filter as a boolean, anything else as a string. Use it to read or show values; spreading it into an API call sends the date range as one object.
@@ -183,12 +184,62 @@ The server page reads it like any other filter, with `getGridUrlParams`. It work
 - **Static pages.** The box reads the address, also while the grid loads, so a statically rendered page needs a
   `<Suspense>` boundary around the grid, as Next.js asks for every `useSearchParams`.
 
+## Sort on the server (`serverSorting`)
+
+By default a sort in a column's menu orders only the rows the grid has. On a server-paged list that is one page of them.
+With `serverSorting` the grid writes the sort to the URL instead and shows the rows in the order the server sends:
+
+```tsx
+// Shared by the grid and its server page.
+export const defaultSort = { id: "createdAt", desc: true };
+
+// The grid
+serverSorting: { defaultSort }, // or just `true`
+
+// The server page
+const { query, skipCount, maxResultCount, sorting } = getGridUrlParams(
+  await searchParams,
+  { filters: serverFilters, defaultSort },
+);
+// Column id to your API's field. Anyone can type a URL, so allow only these.
+const SORT_FIELDS: Record<string, string> = { name: "Name", createdAt: "CreationTime" };
+const field = sorting && Object.hasOwn(SORT_FIELDS, sorting.id) ? SORT_FIELDS[sorting.id] : undefined;
+const rows = await api.list({
+  ...query,
+  skipCount,
+  maxResultCount,
+  sorting: field && `${field} ${sorting?.desc ? "desc" : "asc"}`,
+});
+```
+
+- **The URL.** `sorting=<column id> asc` or `<column id> desc`, with a `prefix` `<prefix>.sorting`. So `sorting` is this
+  grid's key: do not use it for something else on the page.
+- **One navigation, on page one.** It is a push, so Back returns to the sort and the page before it. The arrow follows
+  Back, Forward and links. `onSortingChange` still reports a sort the user picks, but not those.
+- **`defaultSort`** is the order the rows come in when the URL names none. Its arrow shows on first load, and picking it
+  removes the key. Give the grid and `getGridUrlParams` the same one, or the arrow is wrong. With `true`, no key means
+  the API's own order and no arrow.
+- **Filters and the sort are separate.** A filter change, "Reset filters" and the side panel's Clear keep the sort. The
+  toolbar's Reset returns to the default sort and to page one, and reports it through `onSortingChange`.
+- **`urlState: "none"`.** Nothing is written to the URL: the sort goes to `onSortingChange`, then page one to
+  `onPaginationChange`.
+- **One column at a time.** `manualSorting` is implied, and `enableSorting: false` turns it all off. A column that the
+  API cannot sort by needs `enableSorting: false` of its own (in `columns`).
+- **Selected rows.** Pass `getRowId`. Without it a selection is a position, so after a sort another record is selected.
+- **Static pages.** The grid reads the URL, so a statically rendered page needs a `<Suspense>` boundary around it.
+- **Set it once.** Turning `serverSorting` on or off at runtime remounts a default-mode grid.
+
+With `manualSorting` instead, the sort stays in the grid and goes to `onSortingChange`; the toolbar's Reset calls it with
+`[]`. In default and prefix mode, do not navigate from that callback: on a later page, or with a changed page size, Reset
+also writes the page to the URL, which replaces the callback's navigation, and the rows stay sorted. Use `serverSorting`
+for a sort in the URL.
+
 ## Two grids on one page
 
-Prefix every grid on a shared page: `urlState: { prefix: "a" }`, `{ prefix: "b" }`. Never mix in a default (unprefixed) grid: its `skipCount` and filter keys are un-prefixed, and its right-side panel's Clear wipes every key in the URL but its own `maxResultCount`, the other grids' included. (Its filter bar's reset is narrower: it drops only that grid's filter keys and `skipCount`.)
+Prefix every grid on a shared page: `urlState: { prefix: "a" }`, `{ prefix: "b" }`. Never mix in a default (unprefixed) grid: its `skipCount` and filter keys are un-prefixed, and its right-side panel's Clear wipes every key in the URL but its own `maxResultCount` (and `sorting`, with `serverSorting`), the other grids' included. (Its filter bar's reset is narrower: it drops only that grid's filter keys and `skipCount`.)
 
-Each grid remembers only its own writes to the URL. A filter change in one grid while another grid's is still loading
-replaces that one.
+Each grid remembers only its own writes to the URL. A change in one grid (a filter, the page or a server sort) while
+another grid's is still loading replaces that one.
 
 ## Prefix mode is server-driven
 
@@ -275,7 +326,7 @@ How tree rows behave:
 - **Row ids.** Without `getRowId`, ids follow the path: `0`, `0.1`, `0.1.0`. A `getRowId` you pass is used as it is, so it must be unique at every depth (its `index` counts within the parent). `defaultExpanded`, `selection.selectedIds` and `defaultSelectedIds`, and row editing are all keyed by these ids.
 - **Toggle.** A row with children gets a button with `aria-expanded`. A leaf gets a spacer of the same width, so the column's values line up at every depth.
 - **Selection.** Each row selects on its own: selecting a parent does not select its children. When `rowSelectable` returns false, the row gets no checkbox at all (a flat grid shows a disabled one). `onSelectionChange` and the table actions get every selected row at any depth, including the children of a collapsed parent.
-- **Sorting** orders siblings within their parent.
+- **Sorting** orders siblings within their parent. With `serverSorting` the server sends them in order.
 - **Paging.** A page holds `pageSize` top-level rows together with their children.
 - **Virtual mode** draws the children too.
 - **These stay top-level, as today:**

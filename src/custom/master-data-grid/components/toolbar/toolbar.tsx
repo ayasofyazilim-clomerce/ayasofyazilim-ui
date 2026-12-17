@@ -9,7 +9,6 @@ import {
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import type {
   ColumnFilter,
-  ColumnSort,
   Table as TanStackTable,
 } from "@tanstack/react-table";
 import {
@@ -51,6 +50,7 @@ import {
 } from "../../../../components/sheet";
 import type { MasterDataGridConfig, ServerFilterConfig } from "../../types";
 import type { SearchBoxFilter } from "../../utils/server-filter-utils";
+import { activeServerSorting, isSameSort } from "../../utils/server-sorting";
 import { getColumnName, getTranslations } from "../../utils/translation-utils";
 import { MultiFilterDialog } from "../filters";
 import { RowCountSummary } from "../row-count-summary";
@@ -96,7 +96,6 @@ export function Toolbar<TData>({
   const initialStateRef = useRef<{
     globalFilter: string | undefined;
     columnFilters: ColumnFilter[];
-    sorting: ColumnSort[];
     columnVisibility: Record<string, boolean>;
     columnPinning: { left?: string[]; right?: string[] };
   } | null>(null);
@@ -107,7 +106,6 @@ export function Toolbar<TData>({
       initialStateRef.current = {
         globalFilter: state.globalFilter as string | undefined,
         columnFilters: [...state.columnFilters],
-        sorting: [...state.sorting],
         columnVisibility: { ...state.columnVisibility },
         columnPinning: {
           left: state.columnPinning?.left ? [...state.columnPinning.left] : [],
@@ -152,9 +150,15 @@ export function Toolbar<TData>({
   };
 
   const hasTableChanges = () => {
+    const state = table.getState();
+    // Compared with the sort that Reset returns to and not with the one at
+    // mount: a link can open a grid sorted, and the toolbar mounts again after
+    // the skeleton.
+    const defaultSort = activeServerSorting(config)?.defaultSort;
+    if (!isSameSort(state.sorting[0], defaultSort)) return true;
+
     if (!initialStateRef.current) return false;
 
-    const state = table.getState();
     const initial = initialStateRef.current;
 
     const hasGlobalFilterChanged = state.globalFilter !== initial.globalFilter;
@@ -163,10 +167,6 @@ export function Toolbar<TData>({
       state.columnFilters.length !== initial.columnFilters.length ||
       JSON.stringify(state.columnFilters) !==
         JSON.stringify(initial.columnFilters);
-
-    const hasSortingChanged =
-      state.sorting.length !== initial.sorting.length ||
-      JSON.stringify(state.sorting) !== JSON.stringify(initial.sorting);
 
     const hasColumnVisibilityChanged =
       JSON.stringify(state.columnVisibility) !==
@@ -186,7 +186,6 @@ export function Toolbar<TData>({
     return (
       hasGlobalFilterChanged ||
       hasColumnFiltersChanged ||
-      hasSortingChanged ||
       hasColumnVisibilityChanged ||
       hasColumnPinningChanged
     );

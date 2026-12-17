@@ -19,6 +19,7 @@ import {
 import { useServerFilterQuery } from "../../hooks/use-server-filter-query";
 import { ServerFilterConfig } from "../../types";
 import { clearFiltersFromParams } from "../../utils/server-filter-url";
+import { activeServerSorting, sortingKey } from "../../utils/server-sorting";
 import {
   searchBoxFilter,
   urlKeysOf,
@@ -253,10 +254,15 @@ export function ServerFilterContent<TData>({
       return;
     }
     // Every key goes but the page size, which the grid would write back with a
-    // second navigation.
+    // second navigation, and its server sort, which is no filter.
     const next = new URLSearchParams();
-    const pageSize = new URLSearchParams(getQuery()).get("maxResultCount");
-    if (pageSize) next.set("maxResultCount", pageSize);
+    const current = new URLSearchParams(getQuery());
+    const kept = ["maxResultCount"];
+    if (activeServerSorting(config)) kept.push(sortingKey());
+    kept.forEach((key) => {
+      const value = current.get(key);
+      if (value) next.set(key, value);
+    });
     push(next, { navigate });
   };
 

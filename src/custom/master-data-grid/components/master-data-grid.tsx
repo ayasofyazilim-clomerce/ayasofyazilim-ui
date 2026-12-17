@@ -1,6 +1,6 @@
 "use client";
 
-import type { FilterFn } from "@tanstack/react-table";
+import type { ColumnSort, FilterFn } from "@tanstack/react-table";
 import {
   getCoreRowModel,
   getExpandedRowModel,
@@ -46,6 +46,12 @@ import {
   visibleFilters,
 } from "../utils/server-filter-utils";
 import {
+  activeServerSorting,
+  applySortToParams,
+  isSameSort,
+  readSort,
+} from "../utils/server-sorting";
+import {
   activeSubRows,
   subRowsConflict,
   treeRowId,
@@ -82,9 +88,8 @@ const logWarning = (message: string, data?: unknown) => {
 
 type GridPagination = { pageIndex: number; pageSize: number };
 
-/** The URL a prefix-mode grid reads its page from and writes it to. */
-interface UrlScope {
-  prefix: string;
+/** The URL a grid reads its page (with a prefix) or its server sort from. */
+interface GridAddress {
   searchParams: URLSearchParams;
   pathname: string;
 }
@@ -128,25 +133,25 @@ export function MasterDataGrid<TData = Record<string, unknown>>(
     }
   }, [extraSearchBoxes]);
   if (isPrefixUrlState(urlState)) {
-    return <PrefixedMasterDataGrid {...props} prefix={urlState.prefix} />;
+    return <AddressedMasterDataGrid {...props} prefix={urlState.prefix} />;
+  }
+  if (urlState !== "none" && activeServerSorting(props.config)) {
+    return <AddressedMasterDataGrid {...props} />;
   }
   return <MasterDataGridView {...props} />;
 }
 
-// A prefix-mode grid takes its page from the URL on every render. The URL is
-// read here rather than in the grid itself, so default-mode grids call no extra
-// useSearchParams (a grid without pagination or server filters calls none).
-function PrefixedMasterDataGrid<TData>({
-  prefix,
-  ...props
-}: MasterDataGridProps<TData> & { prefix: string }) {
+// A prefix-mode grid takes its page from the URL on every render, and a server
+// sort is taken from it in both URL modes. The URL is read here rather than in
+// the grid itself, so other default-mode grids call no extra useSearchParams (a
+// grid without pagination or server filters calls none).
+function AddressedMasterDataGrid<TData>(
+  props: MasterDataGridProps<TData> & { prefix?: string }
+) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   return (
-    <MasterDataGridView
-      {...props}
-      urlScope={{ prefix, searchParams, pathname }}
-    />
+    <MasterDataGridView {...props} address={{ searchParams, pathname }} />
   );
 }
 
@@ -154,8 +159,9 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   data,
   config,
   onDataChange,
-  urlScope,
-}: MasterDataGridProps<TData> & { urlScope?: UrlScope }) {
+  address,
+  prefix,
+}: MasterDataGridProps<TData> & { address?: GridAddress; prefix?: string }) {
   const {
     schema,
     columns: customColumns,
@@ -248,8 +254,9 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   //   shown; a different one landing first is never overruled (settleWrites).
   // - "none": table state; changes go to onPaginationChange.
   const isLocal = configWithDefaults.urlState === "none";
+  const urlScope = address && prefix ? { ...address, prefix } : undefined;
   const isDefaultUrl = !urlScope && !isLocal;
-  const urlQuery = urlScope ? urlScope.searchParams.toString() : "";
+  const urlQuery = address ? address.searchParams.toString() : "";
   const currentPagination: GridPagination = urlScope
     ? paginationFromUrl(
         new URLSearchParams(effectiveQuery(addressWrites.pending, urlQuery)),
@@ -258,19 +265,26 @@ function MasterDataGridView<TData = Record<string, unknown>>({
       )
     : tableState.pagination;
 
-  const writeUrlPage = (next: GridPagination) => {
-    if (!urlScope) return;
-    const params = new URLSearchParams(
-      effectiveQuery(addressWrites.getPending(), urlQuery)
-    );
-    const skipKey = scopedKey("skipCount", urlScope.prefix);
-    const maxKey = scopedKey("maxResultCount", urlScope.prefix);
+  /** The address's params, with this grid's write in flight. */
+  const currentParams = () =>
+    new URLSearchParams(effectiveQuery(addressWrites.getPending(), urlQuery));
+
+  const setPageParams = (params: URLSearchParams, next: GridPagination) => {
+    const skipKey = scopedKey("skipCount", prefix);
+    const maxKey = scopedKey("maxResultCount", prefix);
     const skipCount = next.pageIndex * next.pageSize;
-    // The grid's own pageSize stays out of the URL, as getGridUrlParams expects.
-    if (next.pageSize === pageSize) params.delete(maxKey);
+    // A prefix grid's own pageSize stays out of the URL, as getGridUrlParams
+    // expects; a default grid leaves out 10 (see Pagination).
+    if (next.pageSize === (prefix ? pageSize : 10)) params.delete(maxKey);
     else params.set(maxKey, next.pageSize.toString());
     if (skipCount === 0) params.delete(skipKey);
     else params.set(skipKey, skipCount.toString());
+  };
+
+  const writeUrlPage = (next: GridPagination) => {
+    if (!urlScope) return;
+    const params = currentParams();
+    setPageParams(params, next);
     const query = params.toString();
     navigate(
       `${urlScope.pathname}?${query}`,
@@ -286,6 +300,57 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     if (urlScope) writeUrlPage(next);
     else setPagination(next);
     configWithDefaults.onPaginationChange?.(next);
+  };
+
+  // A server sort lives in the URL like the filters: written with a push, from
+  // page one, and read back on every render. "none" mode keeps it in table
+  // state. The grid then leaves the rows in the order they come.
+  const serverSorting = activeServerSorting(config);
+  const urlSort =
+    serverSorting && address
+      ? readSort(
+          new URLSearchParams(effectiveQuery(addressWrites.pending, urlQuery)),
+          prefix,
+          serverSorting.defaultSort
+        )
+      : undefined;
+  const sorting =
+    serverSorting && address
+      ? urlSort
+        ? [urlSort]
+        : []
+      : tableState.sorting;
+
+  const writeUrlSort = (
+    next: ColumnSort | undefined,
+    page?: GridPagination
+  ) => {
+    if (!address) return;
+    const params = applySortToParams(
+      currentParams(),
+      next,
+      prefix,
+      serverSorting?.defaultSort
+    );
+    if (page) setPageParams(params, page);
+    const query = params.toString();
+    navigate(
+      query ? `${address.pathname}?${query}` : address.pathname,
+      addressWrites.record(urlQuery, query)
+    );
+  };
+
+  const changeServerSort = (picked: ColumnSort | undefined) => {
+    const next = picked ?? serverSorting?.defaultSort;
+    if (isSameSort(next, sorting[0])) return;
+    const nextSorting = next ? [next] : [];
+    if (address) writeUrlSort(next);
+    else setSorting(nextSorting);
+    configWithDefaults.onSortingChange?.(nextSorting);
+    // A prefix grid's page went with its skipCount.
+    if (!urlScope) {
+      goToPage({ pageIndex: 0, pageSize: currentPagination.pageSize });
+    }
   };
 
   // "none" mode keeps its applied server filters here, where they outlive the
@@ -398,7 +463,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     data,
     columns,
     state: {
-      sorting: tableState.sorting,
+      sorting,
       columnFilters: tableState.columnFilters,
       columnVisibility: tableState.columnVisibility,
       rowSelection: rowSelectionState,
@@ -410,7 +475,12 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     },
     onSortingChange: (updater) => {
       const newSorting =
-        typeof updater === "function" ? updater(tableState.sorting) : updater;
+        typeof updater === "function" ? updater(sorting) : updater;
+      if (serverSorting) {
+        // One column: the last one is the one just picked.
+        changeServerSort(newSorting.at(-1));
+        return;
+      }
       setSorting(newSorting);
       configWithDefaults.onSortingChange?.(newSorting);
     },
@@ -488,7 +558,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
       : undefined,
     getGroupedRowModel: enableGrouping ? getGroupedRowModel() : undefined,
     getExpandedRowModel: getExpandedRowModel(),
-    manualSorting: configWithDefaults.manualSorting,
+    manualSorting: serverSorting ? true : configWithDefaults.manualSorting,
     manualFiltering: configWithDefaults.manualFiltering,
     manualPagination,
     rowCount: configWithDefaults.rowCount,
@@ -505,6 +575,11 @@ function MasterDataGridView<TData = Record<string, unknown>>({
         !manualPagination && { paginateExpandedRows: false }),
     }),
     enableSorting,
+    // Removing a sort brings the default one back, so on the default itself a
+    // header's toggle turns it around instead.
+    enableSortingRemoval:
+      !serverSorting?.defaultSort ||
+      !isSameSort(sorting[0], serverSorting.defaultSort),
     enableColumnFilters: enableFiltering,
     enableGlobalFilter: enableSearch && !searchFilter,
     enableGrouping,
@@ -572,12 +647,30 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   }, [table, resetToDefaults]);
   // A default grid's reset page reaches the URL through Pagination's effect.
   // The other modes keep the page outside table state, so move and report it.
-  const onReset = isDefaultUrl
-    ? handleReset
-    : () => {
-        handleReset();
-        goToPage({ pageIndex: 0, pageSize });
-      };
+  // A sort the server applied is reported too, or the app would go on sorting;
+  // one in the URL leaves it together with the page, in one navigation.
+  const onReset = () => {
+    const firstPage = { pageIndex: 0, pageSize };
+    const defaultSort = serverSorting?.defaultSort;
+    const resetsSort =
+      Boolean(serverSorting || configWithDefaults.manualSorting) &&
+      !isSameSort(sorting[0], defaultSort);
+    const sortInUrl = resetsSort && Boolean(serverSorting && address);
+    handleReset();
+    if (sortInUrl) {
+      // A default grid without a pager has no page size in the URL.
+      const hasPage = urlScope || enablePagination;
+      writeUrlSort(undefined, hasPage ? firstPage : undefined);
+    }
+    if (resetsSort) {
+      configWithDefaults.onSortingChange?.(defaultSort ? [defaultSort] : []);
+    }
+    if (isDefaultUrl) return;
+    if (!sortInUrl) goToPage(firstPage);
+    else if (!samePage(firstPage, currentPagination)) {
+      configWithDefaults.onPaginationChange?.(firstPage);
+    }
+  };
   const groupRowLookup = useMemo(() => {
     const labelField = configWithDefaults.grouping?.groupLabelField;
     if (!labelField || !enableGrouping) return undefined;

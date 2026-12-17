@@ -1,5 +1,7 @@
+import type { ColumnSort } from "@tanstack/react-table";
 import type { ServerFilterConfig, ServerFilterValue } from "../types";
 import { readFilterValues, urlKeysOf } from "./server-filter-utils";
+import { readSort } from "./server-sorting";
 import { scopedKey } from "./url-scope";
 
 /** The page size a grid assumes when the URL names none and no pageSize is given. */
@@ -22,6 +24,12 @@ export interface GridUrlParams {
    * ABP list call: `{ ...query, skipCount, maxResultCount }`.
    */
   query: Record<string, string | string[]>;
+  /**
+   * The sort of a grid with `serverSorting`: the URL's, else `defaultSort`.
+   * Anyone can type a URL, so map `id` to your API's field through a list of
+   * the columns you allow.
+   */
+  sorting?: ColumnSort;
 }
 
 type SearchParamsInput =
@@ -78,6 +86,8 @@ function count(raw: string | null, minimum: number): number | undefined {
  *   only when it is 10, which is the fallback used here.
  * Spread `query` (not `filters`) into the API call: it holds the filters'
  * URL params as the API takes them, e.g. a date range's `keyFrom` / `keyTo`.
+ * A grid with `serverSorting.defaultSort` also needs it passed as
+ * `defaultSort`, since the URL leaves it out.
  * Keys belonging to other grids, or to no grid, are ignored. A `skipCount`
  * that falls inside a page is rounded down to that page's first row, which is
  * the page a prefix-mode grid shows for it.
@@ -91,9 +101,15 @@ export function getGridUrlParams(
     prefix?: string;
     filters?: ServerFilterConfig[];
     pageSize?: number;
+    defaultSort?: ColumnSort;
   } = {}
 ): GridUrlParams {
-  const { prefix, filters = [], pageSize = DEFAULT_PAGE_SIZE } = options;
+  const {
+    prefix,
+    filters = [],
+    pageSize = DEFAULT_PAGE_SIZE,
+    defaultSort,
+  } = options;
   const params = toSearchParams(searchParams);
   const maxResultCount =
     count(params.get(scopedKey("maxResultCount", prefix)), 1) ?? pageSize;
@@ -103,6 +119,7 @@ export function getGridUrlParams(
     maxResultCount,
     filters: readFilterValues(filters, params, prefix),
     query: readFilterQuery(filters, params, prefix),
+    sorting: readSort(params, prefix, defaultSort),
   };
 }
 
