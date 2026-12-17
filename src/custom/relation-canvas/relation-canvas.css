@@ -1,0 +1,5 @@
+/*
+ * React Flow's stylesheet, inside Tailwind's base layer: every utility class
+ * wins over it, and an app that uses the canvas has no layer order to set.
+ */
+@import "@xyflow/react/style.css" layer(base);
