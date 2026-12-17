@@ -2,11 +2,12 @@
 
 ## 0.13.0 (2026-12-17)
 
-A minor release: a new module, `ChangeList`, for a record's change history, and a Search box for `MasterDataGrid` that searches on the server (which also changes how a grid in default mode keeps its page, see Changed). No new dependencies.
+A minor release: a new module, `ChangeList`, for a record's change history; a new module, `FeedbackLauncher`, a button and panel for sending feedback; and a Search box for `MasterDataGrid` that searches on the server (which also changes how a grid in default mode keeps its page, see Changed). No new dependencies.
 
 ### Added
 
 - `ChangeList` (`@ayasofyazilim-clomerce/ui/custom/change-list`): a change history list on the `Timeline` parts. One entry per save sits under a heading per day, with the old value of each field struck through next to the new one. It takes entries that are already written for the reader (`who`, `action`, `time`, `fields`, an optional `detail` line, and a `summary` with `firstValues` that fold behind a toggle) and its texts as props, with English defaults. `footer` renders under the list, and under the empty text, for a count and a pager. It knows nothing about where the entries come from and renders from a server page. (#1270)
+- `FeedbackLauncher` (`custom/feedback-launcher`): a round button that opens a panel for sending feedback (title, text, visibility, images), a popover on a wide screen and a bottom sheet on a narrow one, with the button in a corner or inline. Props only (`onSubmit`, `onRetry`, `labels`), with `attachmentTools` and `attachmentActions` for adding ways to make or edit an image. `validateAttachments` (`lib/validate-attachments`) is the type, size and count check every image goes through. (#1273)
 - `MasterDataGrid`: `serverFilters[].searchBox`, a Search box that searches on the server. A static page that uses it needs a `<Suspense>` boundary around the grid. No app has to change anything. (#1269)
 
 ### Changed
