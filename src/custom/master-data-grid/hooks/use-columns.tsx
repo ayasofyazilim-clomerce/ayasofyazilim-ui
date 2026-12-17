@@ -40,11 +40,9 @@ import {
 } from "../utils/column-generator";
 import { getTranslations } from "../utils/translation-utils";
 import type { UseEditingReturn } from "./use-editing";
-import {
-  activeSubRows,
-  selectablePageTreeRows,
-  withRowsSelected,
-} from "../utils/tree-rows";
+import { SelectRowsCheckbox } from "../components/table/select-rows-checkbox";
+import { selectablePageRows } from "../utils/row-selection";
+import { activeSubRows } from "../utils/tree-rows";
 
 // Maps a ButtonVariant to the DropdownMenuItem's supported variant + extra className.
 /**
@@ -505,32 +503,14 @@ export function useColumns<TData>({
       leadingColumns.push({
         id: "select",
         header: ({ table }) => {
-          if (treeRows) {
-            // One row set (the page's selectable rows at every depth) drives
-            // checked, disabled and the toggle; see selectablePageTreeRows.
-            const rows = selectablePageTreeRows(table);
-            const selectedCount = rows.filter((row) =>
-              row.getIsSelected()
-            ).length;
+          const selection = configRef.current.selection;
+          if (selection?.selectAll === false) return null;
+          // A grid that selects one row keeps TanStack's own toggle.
+          if (treeRows || selection?.mode !== "single") {
             return (
-              <Checkbox
-                checked={
-                  rows.length > 0 && selectedCount === rows.length
-                    ? true
-                    : selectedCount > 0
-                      ? "indeterminate"
-                      : false
-                }
-                disabled={rows.length === 0}
-                onCheckedChange={(value) =>
-                  table.setRowSelection((selection) =>
-                    withRowsSelected(
-                      selection,
-                      selectablePageTreeRows(table),
-                      !!value
-                    )
-                  )
-                }
+              <SelectRowsCheckbox
+                table={table}
+                rows={selectablePageRows(table)}
                 aria-label={getTranslations("column.selectAll", t)}
               />
             );
@@ -546,9 +526,7 @@ export function useColumns<TData>({
               }
               // Without this the select-all box stays lit while every row
               // underneath it is unselectable, so pressing it does nothing.
-              disabled={
-                !table.getRowModel().rows.some((row) => row.getCanSelect())
-              }
+              disabled={selectablePageRows(table).length === 0}
               onCheckedChange={(value) =>
                 table.toggleAllPageRowsSelected(!!value)
               }

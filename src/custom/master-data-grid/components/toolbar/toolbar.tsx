@@ -512,7 +512,8 @@ export function Toolbar<TData>({
       return true;
     }) ?? false;
 
-  const showsRowCount = config.enablePagination === false;
+  const showsRowCount =
+    config.enablePagination === false && config.enableRowCount !== false;
 
   const hasAnyEnabledFeature =
     config.enableSearch ||

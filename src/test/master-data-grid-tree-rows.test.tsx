@@ -211,7 +211,7 @@ describe("MasterDataGrid tree rows (subRows)", () => {
       within(rowOf(name)).getByRole("checkbox");
 
     fireEvent.click(checkbox("C01"));
-    expect(onSelectionChange).toHaveBeenLastCalledWith([c01]);
+    expect(onSelectionChange).toHaveBeenLastCalledWith([c01], ["0.1"]);
     expect(checkbox("C01")).toBeChecked();
     expect(checkbox("P0")).not.toBeChecked();
     expect(checkbox("C00")).not.toBeChecked();
@@ -223,7 +223,7 @@ describe("MasterDataGrid tree rows (subRows)", () => {
     expect(screen.queryByText("C01")).toBeNull();
 
     fireEvent.click(checkbox("P1"));
-    expect(onSelectionChange).toHaveBeenLastCalledWith([c01, p1]);
+    expect(onSelectionChange).toHaveBeenLastCalledWith([c01, p1], ["1", "0.1"]);
     expect(checkbox("C10")).not.toBeChecked();
   });
 
@@ -259,15 +259,10 @@ describe("MasterDataGrid tree rows (subRows)", () => {
       expect(selectAll(container)).not.toBeChecked();
 
       fireEvent.click(selectAll(container));
-      expect(onSelectionChange).toHaveBeenLastCalledWith([
-        p0,
-        c00,
-        c01,
-        g010,
-        p1,
-        c10,
-        c11,
-      ]);
+      expect(onSelectionChange).toHaveBeenLastCalledWith(
+        [p0, c00, c01, g010, p1, c10, c11],
+        ["0", "1", "0.0", "0.1", "0.1.0", "1.0", "1.1"]
+      );
       expect(selectAll(container)).toBeChecked();
       fireEvent.click(
         within(rowOf("P0")).getByRole("button", { name: "Expand row" })
@@ -275,7 +270,7 @@ describe("MasterDataGrid tree rows (subRows)", () => {
       expect(within(rowOf("C00")).getByRole("checkbox")).toBeChecked();
 
       fireEvent.click(selectAll(container));
-      expect(onSelectionChange).toHaveBeenLastCalledWith([]);
+      expect(onSelectionChange).toHaveBeenLastCalledWith([], []);
       expect(selectAll(container)).not.toBeChecked();
       expect(within(rowOf("C00")).getByRole("checkbox")).not.toBeChecked();
     });
@@ -290,10 +285,10 @@ describe("MasterDataGrid tree rows (subRows)", () => {
         },
       });
       fireEvent.click(selectAll(container));
-      expect(onSelectionChange).toHaveBeenLastCalledWith([p0, p1]);
+      expect(onSelectionChange).toHaveBeenLastCalledWith([p0, p1], ["0", "1"]);
       expect(selectAll(container)).toBeChecked();
       fireEvent.click(selectAll(container));
-      expect(onSelectionChange).toHaveBeenLastCalledWith([]);
+      expect(onSelectionChange).toHaveBeenLastCalledWith([], []);
       expect(selectAll(container)).not.toBeChecked();
     });
 
@@ -308,13 +303,10 @@ describe("MasterDataGrid tree rows (subRows)", () => {
       });
       expect(selectAll(container)).not.toBeDisabled();
       fireEvent.click(selectAll(container));
-      expect(onSelectionChange).toHaveBeenLastCalledWith([
-        c00,
-        c01,
-        g010,
-        c10,
-        c11,
-      ]);
+      expect(onSelectionChange).toHaveBeenLastCalledWith(
+        [c00, c01, g010, c10, c11],
+        ["0.0", "0.1", "0.1.0", "1.0", "1.1"]
+      );
       expect(selectAll(container)).toBeChecked();
     });
 
@@ -325,7 +317,10 @@ describe("MasterDataGrid tree rows (subRows)", () => {
         pageSize: 1,
       });
       fireEvent.click(selectAll(container));
-      expect(onSelectionChange).toHaveBeenLastCalledWith([p0, c00, c01, g010]);
+      expect(onSelectionChange).toHaveBeenLastCalledWith(
+        [p0, c00, c01, g010],
+        ["0", "0.0", "0.1", "0.1.0"]
+      );
       expect(selectAll(container)).toBeChecked();
     });
   });

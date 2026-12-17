@@ -156,7 +156,7 @@ describe("memoizeRows: what re-renders", () => {
     }
     expect(selectAll()).toHaveAttribute("aria-checked", "mixed");
     expect(onSelectionChange).toHaveBeenCalledTimes(1);
-    expect(onSelectionChange).toHaveBeenCalledWith([flat[1]]);
+    expect(onSelectionChange).toHaveBeenCalledWith([flat[1]], ["B"]);
   });
 
   it("without it, the same tick re-renders every row (the probe counts them)", () => {
@@ -695,7 +695,7 @@ describe.each([
         expect(rowBox(name)).toHaveAttribute("aria-checked", "false");
       }
       expect(onSelectionChange).toHaveBeenCalledTimes(3);
-      expect(onSelectionChange).toHaveBeenLastCalledWith([]);
+      expect(onSelectionChange).toHaveBeenLastCalledWith([], []);
     });
   }
 );
@@ -942,7 +942,7 @@ describe("memoizeRows: more row state", () => {
     expect(rowBox("A")).toHaveAttribute("aria-checked", "false");
     expect(rowBox("C")).toHaveAttribute("aria-checked", "true");
     expect(onSelectionChange).toHaveBeenCalledTimes(2);
-    expect(onSelectionChange).toHaveBeenLastCalledWith([flat[2]]);
+    expect(onSelectionChange).toHaveBeenLastCalledWith([flat[2]], ["C"]);
   });
 
   it("toggling memoizeRows at runtime remounts every row (set it once)", () => {
