@@ -2,11 +2,21 @@
 
 ## 0.13.0 (2026-12-17)
 
-A minor release: a new module, `ChangeList`, for a record's change history. Nothing existing changes. No new dependencies.
+A minor release: a new module, `ChangeList`, for a record's change history, and a Search box for `MasterDataGrid` that searches on the server (which also changes how a grid in default mode keeps its page, see Changed). No new dependencies.
 
 ### Added
 
 - `ChangeList` (`@ayasofyazilim-clomerce/ui/custom/change-list`): a change history list on the `Timeline` parts. One entry per save sits under a heading per day, with the old value of each field struck through next to the new one. It takes entries that are already written for the reader (`who`, `action`, `time`, `fields`, an optional `detail` line, and a `summary` with `firstValues` that fold behind a toggle) and its texts as props, with English defaults. `footer` renders under the list, and under the empty text, for a count and a pager. It knows nothing about where the entries come from and renders from a server page. (#1270)
+- `MasterDataGrid`: `serverFilters[].searchBox`, a Search box that searches on the server. A static page that uses it needs a `<Suspense>` boundary around the grid. No app has to change anything. (#1269)
+
+### Changed
+
+- `MasterDataGrid` in default mode (no `prefix`): a server filter change returns the grid to page 1, and calls `onPaginationChange` when that moves the page (it used to keep the page). After mount the page follows the URL: Back, Forward and links move the grid to the page they name, or to page 1 when they name none, and call `onPaginationChange` (the grid used to write its own page over them; only the page follows, the grid still keeps its own page size and writes it over a link's `maxResultCount`). A page past the last one is kept, as in prefix mode (the grid used to go back to page 1; it can happen on Back after rows were deleted). The side panel's Clear keeps `maxResultCount`. (#1269)
+- `MasterDataGrid` with a `prefix`: the pager shows page 1 as soon as a filter changes, before the rows arrive, and a page size that is still loading survives a filter change. (#1269)
+
+### Fixed
+
+- `MasterDataGrid`: the toolbar's Reset also clears the text of the local search. (#1269)
 
 ## 0.12.1 (2026-12-15)
 
