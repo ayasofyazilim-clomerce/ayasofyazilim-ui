@@ -122,7 +122,7 @@ export async function encodeImage(
   if (allowed.length === 0) throw new Error("No image type is allowed.");
   const preferred = allowed.includes(type.toLowerCase())
     ? type.toLowerCase()
-    : allowed[0];
+    : (allowed[0] ?? PNG);
   const lossy = LOSSY_TYPES.filter((t) => allowed.includes(t));
   // A browser that cannot make a type answers with a PNG; remember it for this picture only.
   const unsupported = new Set<string>();

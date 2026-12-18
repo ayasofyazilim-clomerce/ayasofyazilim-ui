@@ -149,7 +149,7 @@ describe("encodeImage", () => {
       maxBytes: 1000,
       createCanvas,
     });
-    expect(attempts[0].type).toBe("image/webp");
+    expect(attempts[0]?.type).toBe("image/webp");
   });
 
   it("rejects with ImageTooLargeError, saying the limit, when nothing fits", async () => {

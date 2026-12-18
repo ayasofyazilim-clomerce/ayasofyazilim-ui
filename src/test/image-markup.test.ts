@@ -139,10 +139,10 @@ describe("drawShape", () => {
       { kind: "rectangle", color: "#ef4444", rect: { x: 5, y: 6, width: 70, height: 80 } },
       SIZE
     );
-    expect(named("rect")[0].args).toEqual([5, 6, 70, 80]);
+    expect(named("rect")[0]?.args).toEqual([5, 6, 70, 80]);
     const stroke = named("stroke")[0];
-    expect(stroke.state.strokeStyle).toBe("#ef4444");
-    expect(stroke.state.lineWidth).toBe(4);
+    expect(stroke?.state.strokeStyle).toBe("#ef4444");
+    expect(stroke?.state.lineWidth).toBe(4);
   });
 
   it("strokes an ellipse around the middle of its box", () => {
@@ -152,7 +152,7 @@ describe("drawShape", () => {
       { kind: "ellipse", color: "#2563eb", rect: { x: 0, y: 0, width: 100, height: 60 } },
       SIZE
     );
-    expect(named("ellipse")[0].args).toEqual([50, 30, 50, 30, 0, 0, Math.PI * 2]);
+    expect(named("ellipse")[0]?.args).toEqual([50, 30, 50, 30, 0, 0, Math.PI * 2]);
   });
 
   it("fills a Hide box solid whatever colour is chosen, with no stroke", () => {
@@ -163,8 +163,8 @@ describe("drawShape", () => {
       SIZE
     );
     const fill = named("fillRect")[0];
-    expect(fill.args).toEqual([1, 2, 30, 40]);
-    expect(fill.state.fillStyle).toBe(HIDE_FILL);
+    expect(fill?.args).toEqual([1, 2, 30, 40]);
+    expect(fill?.state.fillStyle).toBe(HIDE_FILL);
     expect(named("stroke")).toHaveLength(0);
   });
 
@@ -177,10 +177,10 @@ describe("drawShape", () => {
     );
     expect(named("stroke")).toHaveLength(1);
     const head = named("fill")[0];
-    expect(head.state.fillStyle).toBe("#111827");
+    expect(head?.state.fillStyle).toBe("#111827");
     // The head starts at the tip.
     const moves = named("moveTo");
-    expect(moves[moves.length - 1].args).toEqual([100, 0]);
+    expect(moves[moves.length - 1]?.args).toEqual([100, 0]);
   });
 
   it("draws nothing for an arrow with no length", () => {
@@ -211,14 +211,14 @@ describe("drawShape", () => {
     );
     expect(named("moveTo")).toHaveLength(1);
     expect(named("quadraticCurveTo")).toHaveLength(2);
-    expect(named("lineTo")[0].args).toEqual([30, 10]);
+    expect(named("lineTo")[0]?.args).toEqual([30, 10]);
     expect(named("stroke")).toHaveLength(1);
   });
 
   it("draws a single pen point as a dot", () => {
     const { context, named } = recordingContext();
     drawShape(context, { kind: "pen", color: "#f00", points: [{ x: 3, y: 4 }] }, SIZE);
-    expect(named("arc")[0].args).toEqual([3, 4, 2, 0, Math.PI * 2]);
+    expect(named("arc")[0]?.args).toEqual([3, 4, 2, 0, Math.PI * 2]);
     expect(named("fill")).toHaveLength(1);
   });
 
@@ -239,7 +239,7 @@ describe("drawShape", () => {
       ["fillText", "two", 20 + 33 * 1.2],
     ]);
     const fill = calls.find((c) => c.name === "fillText")!;
-    expect(fill.state.fillStyle).toBe("#ef4444");
+    expect(fill?.state.fillStyle).toBe("#ef4444");
     const edge = calls.find((c) => c.name === "strokeText")!;
     expect(edge.state.strokeStyle).toBe("#ffffff");
     expect(String(fill.state.font)).toContain("33px");
@@ -262,7 +262,7 @@ describe("drawMarkup", () => {
       { kind: "rectangle", color: "#f00", rect: { x: 0, y: 0, width: 10, height: 10 } },
     ];
     drawMarkup(context, shapes, SIZE, 0.5);
-    expect(named("scale")[0].args).toEqual([0.5, 0.5]);
+    expect(named("scale")[0]?.args).toEqual([0.5, 0.5]);
     const kinds = calls
       .filter((c) => c.name === "fillRect" || c.name === "rect")
       .map((c) => c.name);

@@ -114,30 +114,36 @@ export function rectFromPoints(a: Point, b: Point): Rect {
  * point is always kept, so the stroke ends where the pointer did.
  */
 export function thinPoints(points: readonly Point[], minDistance: number): Point[] {
-  if (points.length <= 2) return [...points];
-  const kept: Point[] = [points[0]];
+  const first = points[0];
+  const final = points[points.length - 1];
+  if (points.length <= 2 || !first || !final) return [...points];
+  const kept: Point[] = [first];
+  let last = first;
   for (let i = 1; i < points.length - 1; i += 1) {
-    const last = kept[kept.length - 1];
-    if (Math.hypot(points[i].x - last.x, points[i].y - last.y) >= minDistance) {
-      kept.push(points[i]);
+    const point = points[i];
+    if (point && Math.hypot(point.x - last.x, point.y - last.y) >= minDistance) {
+      kept.push(point);
+      last = point;
     }
   }
-  kept.push(points[points.length - 1]);
+  kept.push(final);
   return kept;
 }
 
 /** A light or a dark edge for text, whichever contrasts with the colour. Unknown colours get the light edge. */
 export function edgeColorFor(color: string): string {
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
-  if (!hex) return LIGHT_EDGE;
+  const body = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim())?.[1];
+  if (!body) return LIGHT_EDGE;
   const digits =
-    hex[1].length === 3
-      ? hex[1]
+    body.length === 3
+      ? body
           .split("")
           .map((d) => d + d)
           .join("")
-      : hex[1];
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16));
+      : body;
+  const [r = 0, g = 0, b = 0] = [0, 2, 4].map((i) =>
+    parseInt(digits.slice(i, i + 2), 16)
+  );
   const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
   return luminance > 0.6 ? DARK_EDGE : LIGHT_EDGE;
 }
@@ -148,12 +154,15 @@ export function edgeColorFor(color: string): string {
  */
 export function isMeaningful(shape: MarkupShape, minSize: number): boolean {
   switch (shape.kind) {
-    case "pen":
-      return shape.points.some(
-        (p) =>
-          Math.hypot(p.x - shape.points[0].x, p.y - shape.points[0].y) >=
-          minSize
+    case "pen": {
+      const first = shape.points[0];
+      return (
+        !!first &&
+        shape.points.some(
+          (p) => Math.hypot(p.x - first.x, p.y - first.y) >= minSize
+        )
       );
+    }
     case "arrow":
       return (
         Math.hypot(shape.to.x - shape.from.x, shape.to.y - shape.from.y) >=
@@ -169,23 +178,30 @@ export function isMeaningful(shape: MarkupShape, minSize: number): boolean {
 }
 
 function drawPen(ctx: MarkupContext, points: readonly Point[], width: number) {
-  if (points.length === 0) return;
+  const first = points[0];
+  if (!first) return;
   if (points.length === 1) {
     ctx.beginPath();
-    ctx.arc(points[0].x, points[0].y, width / 2, 0, Math.PI * 2);
+    ctx.arc(first.x, first.y, width / 2, 0, Math.PI * 2);
     ctx.fill();
     return;
   }
   ctx.beginPath();
-  ctx.moveTo(points[0].x, points[0].y);
+  ctx.moveTo(first.x, first.y);
   // A curve through the middle of each pair of points, which keeps a hand-drawn line smooth.
   for (let i = 1; i < points.length - 1; i += 1) {
-    const midX = (points[i].x + points[i + 1].x) / 2;
-    const midY = (points[i].y + points[i + 1].y) / 2;
-    ctx.quadraticCurveTo(points[i].x, points[i].y, midX, midY);
+    const point = points[i];
+    const next = points[i + 1];
+    if (!point || !next) continue;
+    ctx.quadraticCurveTo(
+      point.x,
+      point.y,
+      (point.x + next.x) / 2,
+      (point.y + next.y) / 2
+    );
   }
   const last = points[points.length - 1];
-  ctx.lineTo(last.x, last.y);
+  if (last) ctx.lineTo(last.x, last.y);
   ctx.stroke();
 }
 
