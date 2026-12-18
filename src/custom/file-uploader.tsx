@@ -3,9 +3,11 @@
 import { FileText, Folder, FolderOpen, Upload, X } from "lucide-react";
 import * as React from "react";
 import Dropzone, {
+  ErrorCode,
   FileWithPath as DefaultFileWithPath,
   DropzoneState,
   type DropzoneProps,
+  type FileError,
   type FileRejection,
 } from "react-dropzone";
 import {
@@ -135,7 +137,12 @@ export type FileUploaderTranslations = {
   "FileUploader.CanUploadSingle"?: string;
   "FileUploader.CannotUploadMoreThanOne"?: string;
   "FileUploader.CannotUploadMoreThan{0}"?: string;
+  /** A rejected file's toast; `{0}` is the file name, `{1}` the reasons (the two `Error` texts below, or `CannotUploadMoreThan…` for too many files). */
   "FileUploader.RejectedFile{0}"?: string;
+  /** Why a file was rejected: its type is not accepted; `{0}` lists the accepted types and extensions. */
+  "FileUploader.Error.FileInvalidType{0}"?: string;
+  /** Why a file was rejected: it is too large; `{0}` is the size limit. */
+  "FileUploader.Error.FileTooLarge{0}"?: string;
   "FileUploader.Uploading{0}"?: string;
   "FileUploader.{0}Uploaded"?: string;
   "FileUploader.FailedToUpload{0}"?: string;
@@ -165,7 +172,9 @@ const defaultTranslations: Required<FileUploaderTranslations> = {
   "FileUploader.CannotUploadMoreThanOne":
     "Cannot upload more than 1 file at a time",
   "FileUploader.CannotUploadMoreThan{0}": "Cannot upload more than {0} files",
-  "FileUploader.RejectedFile{0}": "File {0} was rejected because of {1}",
+  "FileUploader.RejectedFile{0}": "File {0} was rejected: {1}",
+  "FileUploader.Error.FileInvalidType{0}": "File type must be one of {0}",
+  "FileUploader.Error.FileTooLarge{0}": "File is larger than {0}",
   "FileUploader.Uploading{0}": "Uploading {0}...",
   "FileUploader.{0}Uploaded": "{0} uploaded",
   "FileUploader.FailedToUpload{0}": "Failed to upload {0}",
@@ -196,6 +205,66 @@ function tReplace(template: string, ...args: (string | number)[]): string {
   );
 }
 
+const DEFAULT_ACCEPT: NonNullable<DropzoneProps["accept"]> = { "image/*": [] };
+const DEFAULT_MAX_SIZE = 1024 * 1024 * 2;
+const DEFAULT_MAX_FILE_COUNT = 1;
+
+export type FileRejectionContext = {
+  /** The uploader's texts; English for the keys left out. */
+  t?: FileUploaderTranslations;
+  /** The uploader's `accept`; names the accepted types in the reason a type was not accepted. */
+  accept?: DropzoneProps["accept"];
+  /** The uploader's `maxSize`; the size limit in the reason a file was too large. */
+  maxSize?: number;
+  /** The uploader's `maxFileCount`; the limit in the reason too many files were dropped. */
+  maxFileCount?: number;
+};
+
+/**
+ * The reasons react-dropzone gave for one rejected file, in the uploader's texts.
+ *
+ * It knows the codes the uploader's own limits raise (`file-invalid-type`, `file-too-large`,
+ * `too-many-files`). Any other code, such as `file-too-small` or one from a custom validator,
+ * keeps react-dropzone's own message. The reasons are joined with a comma.
+ *
+ * @example getRejectionReason(rejection.errors, { t, accept, maxSize, maxFileCount })
+ */
+export function getRejectionReason(
+  errors: readonly FileError[],
+  context: FileRejectionContext = {}
+): string {
+  const {
+    accept = DEFAULT_ACCEPT,
+    maxSize = DEFAULT_MAX_SIZE,
+    maxFileCount = DEFAULT_MAX_FILE_COUNT,
+  } = context;
+  const t = { ...defaultTranslations, ...context.t };
+  return errors
+    .map((error) => {
+      switch (error.code) {
+        case ErrorCode.FileInvalidType:
+          return tReplace(
+            t["FileUploader.Error.FileInvalidType{0}"],
+            Object.entries(accept)
+              .flatMap(([mimeType, extensions]) => [mimeType, ...extensions])
+              .join(", ")
+          );
+        case ErrorCode.FileTooLarge:
+          return tReplace(
+            t["FileUploader.Error.FileTooLarge{0}"],
+            formatBytes(maxSize, { units: sizeUnits(t) })
+          );
+        case ErrorCode.TooManyFiles:
+          return maxFileCount === 1
+            ? t["FileUploader.CannotUploadMoreThanOne"]
+            : tReplace(t["FileUploader.CannotUploadMoreThan{0}"], maxFileCount);
+        default:
+          return error.message;
+      }
+    })
+    .join(", ");
+}
+
 type ButtonFileUploaderProps = {
   variant: "button";
   children?: React.ReactNode;
@@ -210,11 +279,9 @@ export function FileUploader(props: BaseFileUploaderProps) {
     onValueChange,
     onUpload,
     progresses,
-    accept = {
-      "image/*": [],
-    },
-    maxSize = 1024 * 1024 * 2,
-    maxFileCount = 1,
+    accept = DEFAULT_ACCEPT,
+    maxSize = DEFAULT_MAX_SIZE,
+    maxFileCount = DEFAULT_MAX_FILE_COUNT,
     multiple = false,
     disabled = false,
     classNames,
@@ -267,7 +334,7 @@ export function FileUploader(props: BaseFileUploaderProps) {
             tReplace(
               t["FileUploader.RejectedFile{0}"],
               file.name,
-              errors.map((error) => error.message).join(", ")
+              getRejectionReason(errors, { t, accept, maxSize, maxFileCount })
             )
           );
         });
@@ -294,7 +361,17 @@ export function FileUploader(props: BaseFileUploaderProps) {
       }
     },
 
-    [files, isOpen, maxFileCount, multiple, onUpload, setFiles, t]
+    [
+      accept,
+      files,
+      isOpen,
+      maxFileCount,
+      maxSize,
+      multiple,
+      onUpload,
+      setFiles,
+      t,
+    ]
   );
 
   function onRemove(index: number) {
@@ -632,8 +709,8 @@ function DropzoneTrigger(props: DropzoneTriggerProps) {
     getRootProps,
     getInputProps,
     isDragActive = true,
-    maxFileCount = 1,
-    maxSize = 1024 * 1024 * 2,
+    maxFileCount = DEFAULT_MAX_FILE_COUNT,
+    maxSize = DEFAULT_MAX_SIZE,
     isDisabled,
     t,
     // ...dropzoneProps
