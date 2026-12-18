@@ -161,6 +161,19 @@ describe("ScreenSnip", () => {
     expect(result.canvas.height).toBe(900);
   });
 
+  it("puts focus back on the picture when Use whole picture or Select again replaces the focused button", () => {
+    setup();
+    const picture = () => screen.getByRole("group", { name: "Picture of your screen" });
+    const whole = screen.getByRole("button", { name: "Use whole picture" });
+    whole.focus();
+    fireEvent.click(whole);
+    expect(picture()).toHaveFocus();
+    const again = screen.getByRole("button", { name: "Select again" });
+    again.focus();
+    fireEvent.click(again);
+    expect(picture()).toHaveFocus();
+  });
+
   it("Select again throws the area away", () => {
     setup();
     select([100, 100], [300, 200]);
@@ -278,8 +291,12 @@ describe("ScreenSnip", () => {
       expect(onDone).toHaveBeenCalledTimes(1);
     });
 
-    it("a click outside does not close it", () => {
+    it("a click outside does not close it", async () => {
       const { onDone } = setup();
+      // Radix starts listening for an outside press a moment after it opens; a press sooner than that proves nothing.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
       act(() => {
         fireEvent.pointerDown(document.body);
         fireEvent.click(document.body);

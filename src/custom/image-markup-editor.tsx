@@ -285,6 +285,7 @@ export function ImageMarkupEditor({
   const [overlayNode, setOverlayNode] =
     React.useState<HTMLCanvasElement | null>(null);
   const textRef = React.useRef<HTMLTextAreaElement>(null);
+  const pictureRef = React.useRef<HTMLDivElement>(null);
   const dragRef = React.useRef<Drag | null>(null);
   const mountedRef = React.useRef(true);
   React.useEffect(() => {
@@ -308,9 +309,10 @@ export function ImageMarkupEditor({
   React.useEffect(() => {
     const node = stageNode;
     if (!node) return;
+    // The layout size, not the rectangle on the screen: the dialog zooms in when it opens, and a rectangle measured
+    // during that is smaller than the room the picture will have.
     const measure = () => {
-      const rect = node.getBoundingClientRect();
-      setRoom({ width: rect.width, height: rect.height });
+      setRoom({ width: node.clientWidth, height: node.clientHeight });
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -420,12 +422,21 @@ export function ImageMarkupEditor({
     setText((box) => (box ? { ...box, color: next } : box));
   }
 
+  // The text box is gone: a keyboard user carries on from the picture, not from the top of the dialog.
+  function focusPicture() {
+    pictureRef.current?.focus();
+  }
+
   function undo() {
+    // One step at a time: a text box that is open, then a shape that is half started, then the last mark.
     if (textBoxRef.current) {
       setText(null);
       return;
     }
-    setAnchor(null);
+    if (anchor) {
+      setAnchor(null);
+      return;
+    }
     setShapes((previous) => previous.slice(0, -1));
   }
 
@@ -647,7 +658,11 @@ export function ImageMarkupEditor({
           aria-label={entry.label}
           title={entry.label}
           style={{ backgroundColor: entry.value }}
-          className="border-background ring-border data-[state=on]:ring-foreground size-7 min-w-7 rounded-full border-2 p-0 ring-1 data-[state=on]:ring-2"
+          className={cn(
+            "border-background ring-border data-[state=on]:ring-foreground rounded-full border-2 p-0 ring-1 data-[state=on]:ring-2",
+            // A finger needs more room than a pointer: 36 px on a narrow screen, 28 px otherwise.
+            narrow ? "size-9 min-w-9" : "size-7 min-w-7"
+          )}
         />
       ))}
     </ToggleGroup>
@@ -725,6 +740,7 @@ export function ImageMarkupEditor({
           if (text) {
             event.preventDefault();
             setText(null);
+            focusPicture();
           } else if (anchor) {
             event.preventDefault();
             setAnchor(null);
@@ -762,6 +778,7 @@ export function ImageMarkupEditor({
           className="bg-muted flex min-h-0 flex-1 items-center justify-center overflow-hidden"
         >
           <div
+            ref={pictureRef}
             role="group"
             aria-label={labels.canvas}
             aria-describedby={helpId}
@@ -814,6 +831,7 @@ export function ImageMarkupEditor({
                   ) {
                     event.preventDefault();
                     commitText();
+                    focusPicture();
                   }
                 }}
                 onBlur={commitText}

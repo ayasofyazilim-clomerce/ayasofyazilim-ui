@@ -308,12 +308,28 @@ describe("ImageMarkupEditor", () => {
       ]);
     });
 
+    it("gives focus back to the picture after Enter and after Esc, so the keyboard carries on from there", async () => {
+      setup();
+      const picture = () =>
+        screen.getByRole("group", { name: "Picture to draw on" });
+      const box = await openText();
+      await userEvent.type(box, "Note{Enter}");
+      expect(picture()).toHaveFocus();
+      const second = await openText([80, 80]);
+      await userEvent.type(second, "Dropped{Escape}");
+      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(picture()).toHaveFocus();
+    });
+
     it("puts the text on the picture when the box loses focus, once", async () => {
       const { onSave } = setup();
       const box = await openText();
       await userEvent.type(box, "Blur");
-      fireEvent.blur(box);
-      fireEvent.blur(box);
+      // Two blurs before React has re-rendered, as when a browser also blurs a box that is being removed.
+      act(() => {
+        fireEvent.blur(box);
+        fireEvent.blur(box);
+      });
       await done();
       await waitFor(() => expect(onSave).toHaveBeenCalled());
       expect(saved(onSave).named("fillText")).toHaveLength(1);
@@ -404,6 +420,19 @@ describe("ImageMarkupEditor", () => {
       expect(saved(onSave).named("rect")).toHaveLength(0);
     });
 
+    it("Ctrl+Z drops a shape that was only started, and leaves the one before it", async () => {
+      const { onSave } = setup();
+      drag([50, 50], [150, 150]);
+      act(() => stage().focus());
+      // The start of a second shape, then undo: only the start goes.
+      await userEvent.keyboard("{Enter}");
+      await userEvent.keyboard("{Control>}z{/Control}");
+      expect(screen.getByRole("button", { name: "Undo" })).toBeEnabled();
+      await done();
+      await waitFor(() => expect(onSave).toHaveBeenCalled());
+      expect(saved(onSave).named("rect")).toHaveLength(1);
+    });
+
     it("opens a text box at the cross for the Text tool", async () => {
       setup();
       await chooseTool("Text");
@@ -431,8 +460,12 @@ describe("ImageMarkupEditor", () => {
       expect(onSave).not.toHaveBeenCalled();
     });
 
-    it("a click outside does not close it", () => {
+    it("a click outside does not close it", async () => {
       const { onCancel } = setup();
+      // Radix starts listening for an outside press a moment after it opens; a press sooner than that proves nothing.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
       // The dialog makes the page behind it inert, so the click is sent straight to the page.
       fireEvent.pointerDown(document.body);
       fireEvent.click(document.body);

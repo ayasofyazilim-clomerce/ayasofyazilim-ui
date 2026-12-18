@@ -160,9 +160,10 @@ export function ScreenSnip({
   React.useEffect(() => {
     const node = stageNode;
     if (!node) return;
+    // The layout size, not the rectangle on the screen: the dialog zooms in when it opens, and a rectangle measured
+    // during that is smaller than the room the picture will have.
     const measure = () => {
-      const bounds = node.getBoundingClientRect();
-      setRoom({ width: bounds.width, height: bounds.height });
+      setRoom({ width: node.clientWidth, height: node.clientHeight });
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -307,6 +308,17 @@ export function ScreenSnip({
     }
   }
 
+  // These buttons are replaced when the selection changes, so focus goes back to the picture, where the arrow keys work.
+  function selectWhole() {
+    setRect(wholeRect(size));
+    boxRef.current?.focus();
+  }
+
+  function selectAgain() {
+    setRect(null);
+    boxRef.current?.focus();
+  }
+
   const selection = rect
     ? {
         left: rect.x * scale,
@@ -433,7 +445,7 @@ export function ScreenSnip({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setRect(null)}
+                  onClick={selectAgain}
                 >
                   {labels.again}
                 </Button>
@@ -454,7 +466,7 @@ export function ScreenSnip({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setRect(wholeRect(size))}
+                onClick={selectWhole}
               >
                 {labels.whole}
               </Button>

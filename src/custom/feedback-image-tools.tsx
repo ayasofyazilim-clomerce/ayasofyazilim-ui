@@ -27,8 +27,9 @@ import type { MarkupTool } from "@ayasofyazilim-clomerce/ui/lib/image-markup";
 import {
   DEFAULT_WORKING_SIZE,
   loadImage,
+  releaseCanvas,
+  shrinkCanvas,
 } from "@ayasofyazilim-clomerce/ui/lib/load-image";
-import { mountOverlay } from "@ayasofyazilim-clomerce/ui/lib/mount-overlay";
 import {
   frameFromStream,
   openScreenStream,
@@ -61,6 +62,11 @@ export interface FeedbackImageToolOptions {
   colors?: readonly MarkupColor[];
   /** Narrower than this many pixels the editor is full screen. Default `768`. */
   breakpoint?: number;
+  /**
+   * The longest side a picture is opened at in the editor, in pixels: a bigger one is made smaller first, because a
+   * canvas has a size limit (about 16.7 million pixels on iOS Safari). Default 4096.
+   */
+  maxWorkingSize?: number;
 }
 
 export interface SnipToolOptions extends FeedbackImageToolOptions {
@@ -81,16 +87,16 @@ export interface DrawActionOptions extends FeedbackImageToolOptions {
   id?: string;
   /** Put before the extension of the edited picture's name, `"-edited"` by default. */
   editedSuffix?: string;
-  /** The longest side the picture is opened at, in pixels. Default 4096. */
-  maxWorkingSize?: number;
 }
 
 type EditorModule = typeof import("@ayasofyazilim-clomerce/ui/custom/image-markup-editor");
 type SnipModule = typeof import("@ayasofyazilim-clomerce/ui/custom/screen-snip");
+type MountOverlay = typeof import("@ayasofyazilim-clomerce/ui/lib/mount-overlay").mountOverlay;
 
 /** Shows the editor over `image`; resolves the file `makeFile` makes of the result, or `null` if it was cancelled. */
 function editToFile(
   { ImageMarkupEditor }: EditorModule,
+  mountOverlay: MountOverlay,
   image: CanvasImageSource,
   size: { width: number; height: number },
   options: FeedbackImageToolOptions,
@@ -102,7 +108,11 @@ function editToFile(
       // The file is made while the editor shows "Saving…": a picture that cannot fit the limit is reported in the
       // editor, with the drawing kept, instead of being lost after it closed.
       onSave={async (canvas) => {
-        done(await makeFile(canvas));
+        try {
+          done(await makeFile(canvas));
+        } finally {
+          releaseCanvas(canvas);
+        }
       }}
       onCancel={() => done(null)}
       labels={options.editorLabels}
@@ -131,6 +141,7 @@ export function createSnipTool(
     maxBytes = DEFAULT_MAX_IMAGE_BYTES,
     allowDraw = true,
     fileNamePrefix = "screenshot",
+    maxWorkingSize = DEFAULT_WORKING_SIZE,
   } = options;
   return {
     id,
@@ -146,6 +157,7 @@ export function createSnipTool(
         allowDraw
           ? import("@ayasofyazilim-clomerce/ui/custom/image-markup-editor")
           : null,
+        import("@ayasofyazilim-clomerce/ui/lib/mount-overlay"),
       ]);
       // If the picker is cancelled the modules are never awaited; a failed load must not be reported as unhandled.
       modules.catch(() => undefined);
@@ -153,16 +165,26 @@ export function createSnipTool(
       const stream = await streamPromise;
       if (!stream) return null;
       const frame = await frameFromStream(stream, options.frame);
-      const [snip, editor]: [SnipModule, EditorModule | null] = await modules;
+      const [snip, editor, { mountOverlay }]: [
+        SnipModule,
+        EditorModule | null,
+        { mountOverlay: MountOverlay },
+      ] = await modules;
 
-      const result = await mountOverlay<ScreenSnipResult | null>((done) => (
-        <snip.ScreenSnip
-          frame={frame}
-          allowDraw={allowDraw}
-          labels={options.snipLabels}
-          onDone={done}
-        />
-      ));
+      let result: ScreenSnipResult | null;
+      try {
+        result = await mountOverlay<ScreenSnipResult | null>((done) => (
+          <snip.ScreenSnip
+            frame={frame}
+            allowDraw={allowDraw}
+            labels={options.snipLabels}
+            onDone={done}
+          />
+        ));
+      } finally {
+        // The whole screen is the biggest picture there is; only the chosen part is kept.
+        releaseCanvas(frame);
+      }
       if (!result) return null;
 
       const toFile = async (canvas: HTMLCanvasElement) => {
@@ -174,17 +196,29 @@ export function createSnipTool(
         return blobToFile(blob, snipFileName(new Date(), blob.type, fileNamePrefix));
       };
 
-      if (result.action === "draw" && editor) {
-        // Cancelling the editor adds nothing: the person asked to draw on it, not to keep it as it is.
-        return editToFile(
-          editor,
-          result.canvas,
-          { width: result.canvas.width, height: result.canvas.height },
-          options,
-          toFile
-        );
+      const chosen = result.canvas;
+      try {
+        if (result.action === "draw" && editor) {
+          // A crop of several screens would be bigger than a canvas may be in the editor: it is made smaller first.
+          const working = shrinkCanvas(chosen, maxWorkingSize);
+          try {
+            // Cancelling the editor adds nothing: the person asked to draw on it, not to keep it as it is.
+            return await editToFile(
+              editor,
+              mountOverlay,
+              working,
+              { width: working.width, height: working.height },
+              options,
+              toFile
+            );
+          } finally {
+            if (working !== chosen) releaseCanvas(working);
+          }
+        }
+        return await toFile(chosen);
+      } finally {
+        releaseCanvas(chosen);
       }
-      return toFile(result.canvas);
     },
   };
 }
@@ -213,12 +247,17 @@ export function createDrawAction(
     async run(file, context) {
       // The narrow panel is a modal sheet: two dialogs would fight over the focus, so the panel goes away first.
       context.hidePanel();
-      const editor = import("@ayasofyazilim-clomerce/ui/custom/image-markup-editor");
-      editor.catch(() => undefined);
+      const modules = Promise.all([
+        import("@ayasofyazilim-clomerce/ui/custom/image-markup-editor"),
+        import("@ayasofyazilim-clomerce/ui/lib/mount-overlay"),
+      ]);
+      modules.catch(() => undefined);
       const loaded = await loadImage(file, maxWorkingSize);
       try {
+        const [editor, { mountOverlay }] = await modules;
         return await editToFile(
-          await editor,
+          editor,
+          mountOverlay,
           loaded.image,
           { width: loaded.width, height: loaded.height },
           options,

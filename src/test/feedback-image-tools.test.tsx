@@ -331,6 +331,29 @@ describe("createSnipTool", () => {
     expect(screen.getByText("1/5 images")).toBeInTheDocument();
   });
 
+  it("makes a chosen area smaller before the editor opens it when it is bigger than maxWorkingSize", async () => {
+    const { user } = setup({
+      attachmentTools: [createSnipTool({ maxWorkingSize: 100 })],
+    });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Snip" }));
+    await user.click(await screen.findByRole("button", { name: "Mock draw" }));
+    await screen.findByTestId("editor");
+    // 400 × 200 on the long side 100 is 100 × 50, the same shape.
+    expect(mockEditor?.source).toMatchObject({ width: 100, height: 50 });
+  });
+
+  it("gives the screen's picture back as soon as the area is chosen, and the area when the file is made", async () => {
+    const frame = mockCanvas(1600, 900);
+    mockFrameFromStream.mockResolvedValue(frame);
+    const { user } = setup({ attachmentTools: [createSnipTool()] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Snip" }));
+    await user.click(await screen.findByRole("button", { name: "Mock use" }));
+    await waitFor(() => expect(thumbnails()).toHaveLength(1));
+    expect([frame.width, frame.height]).toEqual([0, 0]);
+  });
+
   it("adds nothing when the editor is cancelled after Draw on it", async () => {
     const { user } = setup({ attachmentTools: [createSnipTool()] });
     await openPanel(user);
