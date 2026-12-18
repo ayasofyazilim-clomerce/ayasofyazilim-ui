@@ -250,7 +250,19 @@ export interface ColumnConfig<TData = unknown> {
 export interface GroupingConfig {
   enabled?: boolean;
   groupBy?: string[];
+  /**
+   * The groups that start open: `true` for all, or ids such as `{ "kind:A": true }`
+   * (`<column id>:<value>`; a nested group is `kind:A>shelf:x`). Read once, but live
+   * together with `onExpandedChange`.
+   */
   expanded?: Record<string, boolean> | true;
+  /**
+   * Called when a group is opened or folded. With `expanded` the app owns what is open: the
+   * grid always shows `expanded`, so a button outside the grid can open every group. The
+   * record may also hold row ids. What a search opens, and the groups folded during one, are
+   * not reported.
+   */
+  onExpandedChange?: (expanded: Record<string, boolean> | true) => void;
   hideNullGroups?: boolean;
   /** Field on the matched parent row (where row.id === groupingValue) to display as group label */
   groupLabelField?: string;
@@ -296,7 +308,14 @@ export interface SelectionConfig<TData = unknown> {
   defaultSelectedIds?: string[];
   /** Controlled selection - grid always reflects this array; update it in onSelectionChange to keep in sync */
   selectedIds?: string[];
-  onSelectionChange?: (selectedRows: TData[]) => void;
+  /**
+   * Called on every change with the whole selection, whatever is folded, filtered out or on
+   * another page. `selectedRows` are the selected rows in `data`, in that order. `selectedIds`
+   * are all selected ids, in no set order, also of rows `data` does not hold (any more), such
+   * as those of a server-paged list's other pages. Save the ids, and pass `getRowId`: without
+   * it an id is a position.
+   */
+  onSelectionChange?: (selectedRows: TData[], selectedIds: string[]) => void;
   rowSelectable?: (row: TData) => boolean;
   /**
    * Opt-in: the accessible name of a row's checkbox, such as "Select Invoice 42", so a screen
@@ -305,6 +324,15 @@ export interface SelectionConfig<TData = unknown> {
    * which remounts every cell.
    */
   rowLabel?: (row: TData) => string;
+  /** `false` hides the header's select-all checkbox. Default `true`. */
+  selectAll?: boolean;
+  /**
+   * Opt-in: a checkbox in every group header, before its label. It sets the rows of its group
+   * that are in the list, so during a search only those that match. Named by the
+   * `column.selectGroup` resource. Not with `mode: "single"`, nor on a group that
+   * `grouping.hideGroupParentRows` draws as its parent row, which has its own checkbox.
+   */
+  groupCheckbox?: boolean;
 }
 
 export interface PinningConfig {
@@ -572,6 +600,8 @@ export interface MasterDataGridBaseConfig<TData = unknown> {
   cellClassName?: string | ((cell: { row: TData; columnId: string }) => string);
 
   enablePagination?: boolean;
+  /** `false` hides the total, in the footer and, without pagination, in the toolbar. Default `true`. */
+  enableRowCount?: boolean;
   pageSize?: number;
   pageSizeOptions?: number[];
   loading?: boolean;

@@ -15,7 +15,8 @@ export function getTranslations(
 
   if (replacements) {
     Object.entries(replacements).forEach(([placeholder, value]) => {
-      text = text.replace(`{${placeholder}}`, value);
+      // As a function, so that a `$&` in the value stays as it is.
+      text = text.replace(`{${placeholder}}`, () => value);
     });
   }
 

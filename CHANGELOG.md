@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.13.0 (2026-12-17)
+
+A minor release: a new module, `ChangeList`, for a record's change history; a new module, `FeedbackLauncher`, a button and panel for sending feedback; for `MasterDataGrid`, a Search box and sorting that run on the server (which also changes how a grid in default mode keeps its page, see Changed) and a selection that holds every selected row of a grouped or server-paged grid; and a `MultiSelect` fix for disabled options. No new dependencies.
+
+### Added
+
+- `ChangeList` (`@ayasofyazilim-clomerce/ui/custom/change-list`): a change history list on the `Timeline` parts. One entry per save sits under a heading per day, with the old value of each field struck through next to the new one. It takes entries that are already written for the reader (`who`, `action`, `time`, `fields`, an optional `detail` line, and a `summary` with `firstValues` that fold behind a toggle) and its texts as props, with English defaults. `footer` renders under the list, and under the empty text, for a count and a pager. It knows nothing about where the entries come from and renders from a server page. (#1270)
+- `FeedbackLauncher` (`custom/feedback-launcher`): a round button that opens a one-card panel for sending feedback, a popover on a wide screen and a bottom sheet on a narrow one, with the button in a corner or inline. One text box (the title is made from its first line, `titleMaxLength` default 80), an icon toolbar with an "Add image" button, a "who can see this" menu (`visibilityOptions`, each with an optional `icon`), the page it was sent from, and Ctrl/Cmd+Enter to send. Optional `suggestions` are starter chips shown while the box is empty. Closing keeps the draft; there is no Cancel button. Props only (`onSubmit`, `onRetry`, `labels`), with `attachmentTools` and `attachmentActions` for ways to make or edit an image. `validateAttachments` (`lib/validate-attachments`) is the type, size and count check every image goes through. (#1274)
+- `MasterDataGrid`: `serverFilters[].searchBox`, a Search box that searches on the server. A static page that uses it needs a `<Suspense>` boundary around the grid. No app has to change anything. (#1269)
+- `MasterDataGrid`: `serverSorting` (`true` or `{ defaultSort }`), a sort picked in a column's menu goes to the server through the URL (`sorting=<column id> asc|desc`, with a `prefix` `<prefix>.sorting`), so it sorts every page of a server-paged list. New type `ServerSortingConfig`. `getGridUrlParams` takes `defaultSort` and returns `sorting`, so an app that spreads the whole result into an API call would now send it too (the documented use spreads only `query`). With the flag, the server page must map the column id to a field it allows, and a static page needs a `<Suspense>` boundary around the grid. No app has to change anything. (#1271)
+- `MasterDataGrid`: `selection.onSelectionChange` gets the ids of every selected row as a second argument, also of rows on another server page. (#1276)
+- `MasterDataGrid`: `grouping.onExpandedChange`; together with `grouping.expanded` the app owns which groups are open, for an "Open all" button. `selection.groupCheckbox` ticks a whole group, `selection.selectAll: false` hides select-all, `enableRowCount: false` hides the total. All optional. New optional resource `column.selectGroup`. (#1276)
+
+### Changed
+
+- `MasterDataGrid` in default mode (no `prefix`): a server filter change returns the grid to page 1, and calls `onPaginationChange` when that moves the page (it used to keep the page). After mount the page follows the URL: Back, Forward and links move the grid to the page they name, or to page 1 when they name none, and call `onPaginationChange` (the grid used to write its own page over them; only the page follows, the grid still keeps its own page size and writes it over a link's `maxResultCount`). A page past the last one is kept, as in prefix mode (the grid used to go back to page 1; it can happen on Back after rows were deleted). The side panel's Clear keeps `maxResultCount`. (#1269)
+- `MasterDataGrid` with a `prefix`: the pager shows page 1 as soon as a filter changes, before the rows arrive, and a page size that is still loading survives a filter change. (#1269)
+- `MasterDataGrid` `selection.onSelectionChange`: its rows come in data order and are every selected row in `data`, also those folded, filtered out or on another page. A test that asserts `toHaveBeenCalledWith([row])` needs the ids too. (#1276)
+- `MasterDataGrid` `groupFallbackRenderer` gets a nested group's rows in `subRows` and `subRowCount`, not one row for each sub-group. (#1276)
+- `MasterDataGrid`: the footer's "n of m selected" also shows when the selected rows are all on other server pages or hidden by a search ("0 of 6"). With `enableVirtualization` and `grouping` together, which never drew group headers, the checkbox on a group's blank line is now disabled (it ticked the whole group). (#1276)
+- `withRowsSelected` moved from `custom/master-data-grid/utils/tree-rows` to `utils/row-selection`, and `selectablePageRows` there replaces `selectablePageTreeRows`. (#1276)
+
+### Fixed
+
+- `MasterDataGrid`: the toolbar's Reset also clears the text of the local search. (#1269)
+- `MasterDataGrid` with `manualSorting`: the toolbar's Reset calls `onSortingChange([])`. It used to clear the arrow only, so the rows stayed sorted. An app that navigates from `onSortingChange` in default or prefix mode still keeps the sort when Reset also changes the page or the page size: use `serverSorting` there. (#1271)
+- `MasterDataGrid`: Reset is offered whenever the sort is not the default one. It used to go missing when a sorted list came back from its loading skeleton. (#1271)
+- `MasterDataGrid`: `onSelectionChange` lost the selected rows that were folded, filtered out or on another page. (#1276)
+- `MasterDataGrid` with `grouping`: a search, local or `searchBox`, opens the groups that hold a match; the total and the group counts count rows, not headers; select-all covers folded groups and reports no row twice; a ticked row that `rowSelectable` locks keeps its tick. (#1276)
+- `MultiSelect`: Select all selects only the enabled options and a second click clears them; Select all, Clear and Backspace leave a disabled option's value as it is, so Clear now reports the disabled values it keeps instead of `[]`. (#1275)
+
 ## 0.12.1 (2026-12-15)
 
 A patch release: a breadcrumb no longer loses a record's step on a full page load. No new dependencies.
