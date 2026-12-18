@@ -139,7 +139,7 @@ export type FileUploaderTranslations = {
   "FileUploader.CannotUploadMoreThan{0}"?: string;
   /** A rejected file's toast; `{0}` is the file name, `{1}` the reasons (the two `Error` texts below, or `CannotUploadMoreThan…` for too many files). */
   "FileUploader.RejectedFile{0}"?: string;
-  /** Why a file was rejected: its type is not accepted; `{0}` lists the accepted extensions (an `accept` entry without extensions shows its MIME type). */
+  /** Why a file was rejected: its type is not accepted; `{0}` lists the accepted extensions (an `accept` entry without extensions, or with a wildcard type such as `image/*`, also shows its MIME type). */
   "FileUploader.Error.FileInvalidType{0}"?: string;
   /** Why a file was rejected: it is too large; `{0}` is the size limit. */
   "FileUploader.Error.FileTooLarge{0}"?: string;
@@ -222,13 +222,17 @@ export type FileRejectionContext = {
 
 /**
  * The accepted types as a person reads them: each `accept` entry's extensions, or its MIME type
- * when it lists none (`"image/*": []`). Each name appears once.
+ * when it lists none. A wildcard type (`image/*`) keeps its MIME type next to its extensions,
+ * because react-dropzone accepts every file of that kind, not only those extensions.
+ * Each name appears once.
  *
  * @example acceptedTypeNames({ "application/pdf": [".pdf"], "image/*": [] }) // ".pdf, image/*"
  */
 function acceptedTypeNames(accept: NonNullable<DropzoneProps["accept"]>): string {
   const names = Object.entries(accept).flatMap(([mimeType, extensions]) =>
-    extensions.length > 0 ? extensions : [mimeType]
+    mimeType.endsWith("/*") || extensions.length === 0
+      ? [mimeType, ...extensions]
+      : extensions
   );
   return [...new Set(names)].join(", ");
 }

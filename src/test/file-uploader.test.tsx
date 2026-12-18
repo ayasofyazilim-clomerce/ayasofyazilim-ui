@@ -190,7 +190,7 @@ describe("FileUploader", () => {
       );
     });
 
-    it("lists every accepted type and extension in the reason", async () => {
+    it("lists the accepted extensions in the reason", async () => {
       const { container } = render(
         <FileUploader
           variant="dropzone"
@@ -351,11 +351,20 @@ describe("FileUploader", () => {
               "application/pdf": [".pdf"],
               "image/jpeg": [".jpg", ".jpeg"],
               "image/pjpeg": [".jpg"],
-              "text/*": [],
+              "application/x-custom": [],
             },
           }
         )
-      ).toBe("File type must be one of .pdf, .jpg, .jpeg, text/*");
+      ).toBe("File type must be one of .pdf, .jpg, .jpeg, application/x-custom");
+    });
+
+    it("keeps a wildcard type's MIME name next to its extensions", () => {
+      expect(
+        getRejectionReason(
+          [{ code: "file-invalid-type", message: "File type must be ..." }],
+          { accept: { "image/*": [".heic"], "application/pdf": [".pdf"] } }
+        )
+      ).toBe("File type must be one of image/*, .heic, .pdf");
     });
   });
 
