@@ -137,7 +137,7 @@ export type FileUploaderTranslations = {
   "FileUploader.CanUploadSingle"?: string;
   "FileUploader.CannotUploadMoreThanOne"?: string;
   "FileUploader.CannotUploadMoreThan{0}"?: string;
-  /** A rejected file's toast; `{0}` is the file name, `{1}` the reasons (the two `Error` texts below). */
+  /** A rejected file's toast; `{0}` is the file name, `{1}` the reasons (the two `Error` texts below, or `CannotUploadMoreThan…` for too many files). */
   "FileUploader.RejectedFile{0}"?: string;
   /** Why a file was rejected: its type is not accepted; `{0}` lists the accepted types and extensions. */
   "FileUploader.Error.FileInvalidType{0}"?: string;
