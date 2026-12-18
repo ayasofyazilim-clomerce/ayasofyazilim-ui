@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.13.0 (2026-12-17)
+## 0.13.0 (2026-12-18)
 
-A minor release: a new module, `ChangeList`, for a record's change history; a new module, `FeedbackLauncher`, a button and panel for sending feedback; for `MasterDataGrid`, a Search box and sorting that run on the server (which also changes how a grid in default mode keeps its page, see Changed) and a selection that holds every selected row of a grouped or server-paged grid; and a `MultiSelect` fix for disabled options. No new dependencies.
+A minor release: a new module, `ChangeList`, for a record's change history; a new module, `FeedbackLauncher`, a button and panel for sending feedback; a new module, `RelationCanvas`, a canvas of records and how they relate; for `MasterDataGrid`, a Search box and sorting that run on the server (which also changes how a grid in default mode keeps its page, see Changed) and a selection that holds every selected row of a grouped or server-paged grid; and a `MultiSelect` fix for disabled options. One new dependency: `@xyflow/react` 13.1.0, pinned exactly (MIT), which only `custom/relation-canvas` loads.
 
 ### Added
 
@@ -12,6 +12,7 @@ A minor release: a new module, `ChangeList`, for a record's change history; a ne
 - `MasterDataGrid`: `serverSorting` (`true` or `{ defaultSort }`), a sort picked in a column's menu goes to the server through the URL (`sorting=<column id> asc|desc`, with a `prefix` `<prefix>.sorting`), so it sorts every page of a server-paged list. New type `ServerSortingConfig`. `getGridUrlParams` takes `defaultSort` and returns `sorting`, so an app that spreads the whole result into an API call would now send it too (the documented use spreads only `query`). With the flag, the server page must map the column id to a field it allows, and a static page needs a `<Suspense>` boundary around the grid. No app has to change anything. (#1271)
 - `MasterDataGrid`: `selection.onSelectionChange` gets the ids of every selected row as a second argument, also of rows on another server page. (#1276)
 - `MasterDataGrid`: `grouping.onExpandedChange`; together with `grouping.expanded` the app owns which groups are open, for an "Open all" button. `selection.groupCheckbox` ticks a whole group, `selection.selectAll: false` hides select-all, `enableRowCount: false` hides the total. All optional. New optional resource `column.selectGroup`. (#1276)
+- `RelationCanvas` (`custom/relation-canvas`): a read-only canvas of records in frames around one record, joined by lines, with pan, zoom and fit, "Needs attention" and group filters, a details panel with connections, and a controlled or uncontrolled view. `RelationCanvasLoading` (`custom/relation-canvas/loading`) is its server-safe loading shape. Built on `@xyflow/react` 13.1.0 (new dependency, MIT); only apps that import the canvas load it. An app whose Jest tests import it must let `@xyflow/*` and `d3-*` through `transformIgnorePatterns`, because they ship ES modules only. An app with its own `@xyflow/react` at another version installs two copies. (#1277)
 
 ### Changed
 
