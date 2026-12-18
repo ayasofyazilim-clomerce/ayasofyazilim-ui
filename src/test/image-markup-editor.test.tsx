@@ -10,77 +10,29 @@ import {
 } from "@ayasofyazilim-clomerce/ui/custom/image-markup-editor";
 import { HIDE_FILL } from "@ayasofyazilim-clomerce/ui/lib/image-markup";
 import { mockViewport } from "./helpers/viewport";
-import { recordingContext } from "./helpers/recording-context";
+import {
+  installCanvasStub,
+  installPointerEventPolyfill,
+  recorderOf,
+} from "./helpers/canvas-test-kit";
 
 // The picture is 800 × 600 and shown 400 × 300, so one screen pixel is two picture pixels.
 const PICTURE = { width: 800, height: 600 };
 const SHOWN = { width: 400, height: 300 };
 const RED = DEFAULT_MARKUP_COLORS[0]!.value;
 
-const recorders = new WeakMap<
-  HTMLCanvasElement,
-  ReturnType<typeof recordingContext>
->();
-function recorderOf(canvas: HTMLCanvasElement) {
-  let recorder = recorders.get(canvas);
-  if (!recorder) {
-    recorder = recordingContext();
-    recorders.set(canvas, recorder);
-  }
-  return recorder;
-}
+beforeAll(installPointerEventPolyfill);
 
-// jsdom has no PointerEvent, so `fireEvent.pointerDown(el, { clientX })` would build a plain Event and drop the
-// coordinates. A MouseEvent subclass carries them, with the two fields the editor reads on top.
-beforeAll(() => {
-  if ("PointerEvent" in window) return;
-  class PointerEventPolyfill extends MouseEvent {
-    pointerId: number;
-    pointerType: string;
-    constructor(type: string, init: MouseEventInit & PointerEventInit = {}) {
-      super(type, init);
-      this.pointerId = init.pointerId ?? 0;
-      this.pointerType = init.pointerType ?? "mouse";
-    }
-  }
-  Object.defineProperty(window, "PointerEvent", {
-    configurable: true,
-    value: PointerEventPolyfill,
-  });
-});
-
-let restoreGetContext: () => void;
-let restoreRect: () => void;
+let canvasStub: ReturnType<typeof installCanvasStub>;
 let viewport: ReturnType<typeof mockViewport>;
 beforeEach(() => {
   // jsdom has no matchMedia, which the editor's width check needs. A wide screen unless a test narrows it.
   viewport = mockViewport(1280);
-  const getContext = HTMLCanvasElement.prototype.getContext;
-  const rect = HTMLCanvasElement.prototype.getBoundingClientRect;
-  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) {
-    return recorderOf(this).context;
-  } as unknown as typeof HTMLCanvasElement.prototype.getContext;
-  HTMLCanvasElement.prototype.getBoundingClientRect = () =>
-    ({
-      left: 0,
-      top: 0,
-      right: SHOWN.width,
-      bottom: SHOWN.height,
-      x: 0,
-      y: 0,
-      ...SHOWN,
-      toJSON() {},
-    }) as DOMRect;
-  restoreGetContext = () => {
-    HTMLCanvasElement.prototype.getContext = getContext;
-  };
-  restoreRect = () => {
-    HTMLCanvasElement.prototype.getBoundingClientRect = rect;
-  };
+  canvasStub = installCanvasStub();
+  canvasStub.sizeElements("canvas", SHOWN);
 });
 afterEach(() => {
-  restoreGetContext();
-  restoreRect();
+  canvasStub.restore();
   viewport.restore();
 });
 
@@ -157,6 +109,14 @@ describe("ImageMarkupEditor", () => {
     expect(screen.getByText("800 × 600 px")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
+  });
+
+  it("paints the picture in as soon as it opens, before anything is drawn on it", () => {
+    // The dialog's content mounts a render after the editor does: the picture must still arrive without a mark.
+    const { image } = setup();
+    const base = document.querySelector("canvas") as HTMLCanvasElement;
+    const draw = recorderOf(base).calls.find((call) => call.name === "drawImage");
+    expect(draw?.args).toEqual([image, 0, 0, 800, 600]);
   });
 
   it("uses the labels it is given and keeps English for the ones it is not given", () => {

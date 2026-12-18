@@ -267,9 +267,12 @@ export function ImageMarkupEditor({
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string>();
 
-  const stageRef = React.useRef<HTMLDivElement>(null);
-  const baseRef = React.useRef<HTMLCanvasElement>(null);
-  const overlayRef = React.useRef<HTMLCanvasElement>(null);
+  // State rather than refs: the dialog's content mounts a render after this component does, and the effects below
+  // must run when the elements arrive.
+  const [stageNode, setStageNode] = React.useState<HTMLDivElement | null>(null);
+  const [baseNode, setBaseNode] = React.useState<HTMLCanvasElement | null>(null);
+  const [overlayNode, setOverlayNode] =
+    React.useState<HTMLCanvasElement | null>(null);
   const textRef = React.useRef<HTMLTextAreaElement>(null);
   const dragRef = React.useRef<Drag | null>(null);
   const mountedRef = React.useRef(true);
@@ -291,9 +294,8 @@ export function ImageMarkupEditor({
 
   // The picture as large as it fits in the room, never larger than itself.
   const [room, setRoom] = React.useState<Size | null>(null);
-  const stageNode = stageRef.current;
   React.useEffect(() => {
-    const node = stageRef.current;
+    const node = stageNode;
     if (!node) return;
     const measure = () => {
       const rect = node.getBoundingClientRect();
@@ -303,7 +305,7 @@ export function ImageMarkupEditor({
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [open, stageNode]);
+  }, [stageNode]);
   const shown: Size = React.useMemo(() => {
     if (!room || room.width <= 0 || room.height <= 0) return size;
     const fit = fitFrame(size, {
@@ -321,13 +323,13 @@ export function ImageMarkupEditor({
   const live = draft ?? keyboardShape;
 
   React.useEffect(() => {
-    const context = baseRef.current?.getContext("2d");
+    const context = baseNode?.getContext("2d");
     if (!context) return;
     paintPicture(context, source, shapes, previewWidth, previewHeight, previewScale);
-  }, [source, shapes, previewWidth, previewHeight, previewScale, open]);
+  }, [baseNode, source, shapes, previewWidth, previewHeight, previewScale]);
 
   React.useEffect(() => {
-    const canvas = overlayRef.current;
+    const canvas = overlayNode;
     const context = canvas?.getContext("2d");
     if (!canvas || !context) return;
     context.clearRect(0, 0, canvas.width, canvas.height);
@@ -353,7 +355,16 @@ export function ImageMarkupEditor({
       }
       context.restore();
     }
-  }, [live, cross, size, previewScale, shownScale, previewWidth, previewHeight, open]);
+  }, [
+    overlayNode,
+    live,
+    cross,
+    size,
+    previewScale,
+    shownScale,
+    previewWidth,
+    previewHeight,
+  ]);
 
   React.useEffect(() => {
     if (text) textRef.current?.focus();
@@ -416,7 +427,7 @@ export function ImageMarkupEditor({
     point: Point;
     minSize: number;
   } | null {
-    const rect = overlayRef.current?.getBoundingClientRect();
+    const rect = overlayNode?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return null;
     const toPicture = size.width / rect.width;
     return {
@@ -721,7 +732,7 @@ export function ImageMarkupEditor({
         </DialogDescription>
 
         <div
-          ref={stageRef}
+          ref={setStageNode}
           className="bg-muted flex min-h-0 flex-1 items-center justify-center overflow-hidden"
         >
           <div
@@ -737,14 +748,14 @@ export function ImageMarkupEditor({
               {labels.canvasHelp}
             </span>
             <canvas
-              ref={baseRef}
+              ref={setBaseNode}
               width={previewWidth}
               height={previewHeight}
               aria-hidden
               className="absolute inset-0 size-full"
             />
             <canvas
-              ref={overlayRef}
+              ref={setOverlayNode}
               width={previewWidth}
               height={previewHeight}
               aria-hidden
