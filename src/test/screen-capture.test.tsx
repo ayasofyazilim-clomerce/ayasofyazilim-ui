@@ -150,6 +150,29 @@ describe("frameFromStream", () => {
     }
   });
 
+  it("takes the frame anyway when a still picture sends no new frames, instead of failing", async () => {
+    const { stream: made, stop } = stream();
+    stubVideo({ w: 640, h: 360 });
+    const drawImage = stubCanvas();
+    // The video never calls back, as a page that is not changing may not.
+    const request = jest.fn(() => 1);
+    (HTMLVideoElement.prototype as unknown as { requestVideoFrameCallback: unknown }).requestVideoFrameCallback =
+      request;
+    try {
+      const canvas = await frameFromStream(made, {
+        settleMs: 0,
+        frames: 3,
+        frameWaitMs: 30,
+      });
+      expect([canvas.width, canvas.height]).toEqual([640, 360]);
+      expect(drawImage).toHaveBeenCalled();
+      expect(stop).toHaveBeenCalledTimes(2);
+    } finally {
+      delete (HTMLVideoElement.prototype as unknown as Record<string, unknown>)
+        .requestVideoFrameCallback;
+    }
+  });
+
   it("stops the tracks and rejects when the stream has no picture", async () => {
     const { stream: made, stop } = stream();
     stubVideo({ w: 0, h: 0 });

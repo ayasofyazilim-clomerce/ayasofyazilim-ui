@@ -265,12 +265,12 @@ export function drawShape(
   ctx.lineWidth = width;
   if (shape.kind === "hide") {
     ctx.fillStyle = HIDE_FILL;
-    ctx.fillRect(
-      shape.rect.x,
-      shape.rect.y,
-      shape.rect.width,
-      shape.rect.height
-    );
+    // Out to whole pixels: a box that ends half way into a pixel would leave half of what is under it showing.
+    const left = Math.floor(Math.min(shape.rect.x, shape.rect.x + shape.rect.width));
+    const top = Math.floor(Math.min(shape.rect.y, shape.rect.y + shape.rect.height));
+    const right = Math.ceil(Math.max(shape.rect.x, shape.rect.x + shape.rect.width));
+    const bottom = Math.ceil(Math.max(shape.rect.y, shape.rect.y + shape.rect.height));
+    ctx.fillRect(left, top, right - left, bottom - top);
     ctx.restore();
     return;
   }

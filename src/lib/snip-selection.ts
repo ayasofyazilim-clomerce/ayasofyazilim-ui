@@ -125,15 +125,20 @@ export function nudgeSelection(
   return moveRect(rect, dx, dy, bounds);
 }
 
-/** The part of a frame inside a rectangle, as a new canvas at the frame's own resolution. */
+/**
+ * The part of a frame inside a rectangle, as a new canvas at the frame's own resolution. Both edges are rounded, not the
+ * corner and the size, so the crop is never a pixel off from what was drawn on the screen.
+ */
 export function cropFrame(frame: HTMLCanvasElement, rect: Rect): HTMLCanvasElement {
-  const x = Math.max(0, Math.round(rect.x));
-  const y = Math.max(0, Math.round(rect.y));
-  const width = Math.max(1, Math.min(frame.width - x, Math.round(rect.width)));
-  const height = Math.max(1, Math.min(frame.height - y, Math.round(rect.height)));
+  const left = Math.min(Math.max(0, Math.round(rect.x)), Math.max(0, frame.width - 1));
+  const top = Math.min(Math.max(0, Math.round(rect.y)), Math.max(0, frame.height - 1));
+  const right = Math.min(frame.width, Math.max(left + 1, Math.round(rect.x + rect.width)));
+  const bottom = Math.min(frame.height, Math.max(top + 1, Math.round(rect.y + rect.height)));
+  const width = right - left;
+  const height = bottom - top;
   const out = document.createElement("canvas");
   out.width = width;
   out.height = height;
-  out.getContext("2d")?.drawImage(frame, x, y, width, height, 0, 0, width, height);
+  out.getContext("2d")?.drawImage(frame, left, top, width, height, 0, 0, width, height);
   return out;
 }

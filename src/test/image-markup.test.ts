@@ -245,6 +245,17 @@ describe("drawShape", () => {
     expect(String(fill.state.font)).toContain("33px");
   });
 
+  it("covers a Hide box out to whole pixels, so no edge pixel is left half showing", () => {
+    const { context, named } = recordingContext();
+    drawShape(
+      context,
+      { kind: "hide", rect: { x: 10.5, y: 20.25, width: 20, height: 10.5 } },
+      SIZE
+    );
+    // 10.5 to 30.5 becomes 10 to 31; 20.25 to 30.75 becomes 20 to 31.
+    expect(named("fillRect")[0]?.args).toEqual([10, 20, 21, 11]);
+  });
+
   it("leaves the context as it found it", () => {
     const { context, calls } = recordingContext();
     drawShape(context, { kind: "hide", rect: { x: 0, y: 0, width: 5, height: 5 } }, SIZE);

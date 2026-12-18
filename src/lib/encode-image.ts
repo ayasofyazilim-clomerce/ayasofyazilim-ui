@@ -5,6 +5,8 @@
  * The canvas should be opaque (paint a background first): JPEG has no transparency.
  */
 
+import { releaseCanvas } from "@ayasofyazilim-clomerce/ui/lib/load-image";
+
 export const DEFAULT_IMAGE_TYPES: readonly string[] = [
   "image/png",
   "image/jpeg",
@@ -17,6 +19,25 @@ export const DEFAULT_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const PNG = "image/png";
 const LOSSY_TYPES = ["image/webp", "image/jpeg"];
 
+/**
+ * The types an entry of `types` stands for. A family (`image/*`, which is also the launcher's own default) or a bare `*`
+ * means the three types this module can make; any other family means none.
+ */
+function expandTypes(types: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const entry of types) {
+    const type = entry.trim().toLowerCase();
+    const made =
+      type === "image/*" || type === "*"
+        ? DEFAULT_IMAGE_TYPES
+        : type.endsWith("/*")
+          ? []
+          : [type];
+    for (const t of made) if (t && !out.includes(t)) out.push(t);
+  }
+  return out;
+}
+
 /** The picture could not be made small enough, even after it was made smaller. */
 export class ImageTooLargeError extends Error {
   constructor(readonly maxBytes: number) {
@@ -28,7 +49,10 @@ export class ImageTooLargeError extends Error {
 export interface EncodeImageOptions {
   /** The type to try first. Default PNG. If it is not in `types`, the first of `types` is tried instead. */
   type?: string;
-  /** The types the result may have. Default PNG, JPEG and WebP. */
+  /**
+   * The types the result may have. Default PNG, JPEG and WebP. `image/*` stands for those three, so the launcher's
+   * `acceptedImageTypes` can be passed as it is.
+   */
   types?: readonly string[];
   /** The most bytes the result may have. Default 10 MiB. */
   maxBytes?: number;
@@ -118,7 +142,7 @@ export async function encodeImage(
     maxBytes = DEFAULT_MAX_IMAGE_BYTES,
     createCanvas = defaultCreateCanvas,
   } = options;
-  const allowed = types.map((t) => t.toLowerCase());
+  const allowed = expandTypes(types);
   if (allowed.length === 0) throw new Error("No image type is allowed.");
   const preferred = allowed.includes(type.toLowerCase())
     ? type.toLowerCase()
@@ -150,17 +174,29 @@ export async function encodeImage(
     return blob;
   }
 
-  for (const step of ladder(preferred, lossy.length > 0)) {
-    const candidates = step.type === null ? lossy : [step.type];
-    for (const candidate of candidates) {
-      const blob = await attempt(step.scale, candidate, step.quality);
-      if (blob && blob.size <= maxBytes) return blob;
-      // The first lossy type that works is the one used for the rest of the steps.
-      if (blob && step.type === null) break;
+  try {
+    for (const step of ladder(preferred, lossy.length > 0)) {
+      // A picture that was lossy to begin with stays that type for as long as it can: a photo is not turned into WebP
+      // just because the first try was over the limit.
+      const candidates =
+        step.type === null
+          ? lossy.includes(preferred)
+            ? [preferred, ...lossy.filter((t) => t !== preferred)]
+            : lossy
+          : [step.type];
+      for (const candidate of candidates) {
+        const blob = await attempt(step.scale, candidate, step.quality);
+        if (blob && blob.size <= maxBytes) return blob;
+        // The first lossy type that works is the one used for the rest of the steps.
+        if (blob && step.type === null) break;
+      }
     }
+    if (!made) throw new Error("The browser could not make an image.");
+    throw new ImageTooLargeError(maxBytes);
+  } finally {
+    // The smaller copies were only for this call.
+    for (const copy of copies.values()) if (copy !== canvas) releaseCanvas(copy);
   }
-  if (!made) throw new Error("The browser could not make an image.");
-  throw new ImageTooLargeError(maxBytes);
 }
 
 const EXTENSIONS: Record<string, string> = {

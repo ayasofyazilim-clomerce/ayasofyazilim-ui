@@ -46,4 +46,26 @@ describe("mountOverlay", () => {
     });
     await expect(promise).resolves.toBeUndefined();
   });
+
+  it("rejects and takes the overlay away when it throws while rendering, so the caller is not left waiting", async () => {
+    // Outside `act`, as in a browser: inside it React hands a render error back to the test as well.
+    const scope = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const before = scope.IS_REACT_ACT_ENVIRONMENT;
+    scope.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      const Broken = () => {
+        throw new Error("the overlay broke");
+      };
+      const settled = mountOverlay<void>(() => <Broken />).then(
+        () => "resolved",
+        (error: Error) => error.message
+      );
+      await expect(settled).resolves.toBe("the overlay broke");
+      await waitFor(() =>
+        expect(document.querySelector("[data-slot='mounted-overlay']")).toBeNull()
+      );
+    } finally {
+      scope.IS_REACT_ACT_ENVIRONMENT = before;
+    }
+  });
 });

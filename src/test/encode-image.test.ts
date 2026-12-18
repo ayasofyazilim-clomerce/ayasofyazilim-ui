@@ -141,6 +141,52 @@ describe("encodeImage", () => {
     expect(attempts[0]).toEqual({ width: 1000, type: "image/jpeg", quality: 0.92 });
   });
 
+  it("keeps a JPEG a JPEG while it can, and does not turn it into WebP just because the first try was too big", async () => {
+    const { attempts, canvas, createCanvas } = setup((a) =>
+      a.type === "image/jpeg" && a.quality === 0.85 ? 500 : 5000
+    );
+    const blob = await encodeImage(canvas, {
+      type: "image/jpeg",
+      maxBytes: 1000,
+      createCanvas,
+    });
+    expect(blob.type).toBe("image/jpeg");
+    expect(attempts.map((a) => `${a.type}@${a.quality}`)).toEqual([
+      "image/jpeg@0.92",
+      "image/jpeg@0.85",
+    ]);
+  });
+
+  it("stands for PNG, JPEG and WebP when types has `image/*`, the launcher's own default", async () => {
+    const { attempts, canvas, createCanvas } = setup((a) =>
+      a.type === "image/png" ? 5000 : 500
+    );
+    const blob = await encodeImage(canvas, {
+      types: ["image/*"],
+      maxBytes: 1000,
+      createCanvas,
+    });
+    expect(blob.type).toBe("image/webp");
+    expect(attempts[0]?.type).toBe("image/png");
+  });
+
+  it("makes a PNG when types is `image/*` and the PNG fits", async () => {
+    const { canvas, createCanvas } = setup(() => 100);
+    const blob = await encodeImage(canvas, {
+      types: ["image/*"],
+      maxBytes: 1000,
+      createCanvas,
+    });
+    expect(blob.type).toBe("image/png");
+  });
+
+  it("ignores a family it cannot make", async () => {
+    const { canvas, createCanvas } = setup(() => 100);
+    await expect(
+      encodeImage(canvas, { types: ["video/*"], maxBytes: 1000, createCanvas })
+    ).rejects.toThrow("No image type is allowed.");
+  });
+
   it("starts from the first allowed type when the one asked for is not allowed", async () => {
     const { attempts, canvas, createCanvas } = setup(() => 100);
     await encodeImage(canvas, {

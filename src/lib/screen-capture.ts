@@ -62,7 +62,12 @@ export interface FrameOptions {
   settleMs?: number;
   /** How many video frames to let go by before the one that is kept, where the browser can count them. Default 3. */
   frames?: number;
-  /** Give up after this long, in milliseconds. Default 5000. */
+  /**
+   * The longest to wait for those frames, in milliseconds. A page that is not changing may send no new frames at all,
+   * so the frame is taken after this long anyway. Default 700.
+   */
+  frameWaitMs?: number;
+  /** Give up after this long, in milliseconds, when the video does not start. Default 5000. */
   timeoutMs?: number;
 }
 
@@ -90,15 +95,32 @@ type FrameCallbackVideo = HTMLVideoElement & {
   requestVideoFrameCallback?: (callback: () => void) => number;
 };
 
-/** Lets `count` video frames go by. Where the browser cannot tell, a short wait instead. */
-function letFramesPass(video: FrameCallbackVideo, count: number): Promise<void> {
+/**
+ * Lets `count` video frames go by, but never longer than `maxMs`: a still picture sends frames only when something
+ * changes, and a frame that is already on the video is as good as a new one. Where the browser cannot count frames, a
+ * short wait instead.
+ */
+function letFramesPass(
+  video: FrameCallbackVideo,
+  count: number,
+  maxMs: number
+): Promise<void> {
   const request = video.requestVideoFrameCallback?.bind(video);
-  if (!request) return delay(200);
+  if (!request) return delay(Math.min(200, maxMs));
   return new Promise<void>((resolve) => {
     let left = count;
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(finish, maxMs);
     const tick = () => {
+      if (finished) return;
       left -= 1;
-      if (left <= 0) resolve();
+      if (left <= 0) finish();
       else request(tick);
     };
     request(tick);
@@ -107,11 +129,12 @@ function letFramesPass(video: FrameCallbackVideo, count: number): Promise<void> 
 
 /**
  * Draws one frame of the stream on a canvas, at the stream's own size, and stops every track whatever happens.
- * Rejects when the stream gives no picture within `timeoutMs` (for example the person stopped sharing at once).
+ * Rejects when the video does not start within `timeoutMs`, or has no size once it has (for example the person stopped
+ * sharing at once). It does not wait for frames that a still picture never sends.
  */
 export async function frameFromStream(
   stream: MediaStream,
-  { settleMs = 250, frames = 3, timeoutMs = 5000 }: FrameOptions = {}
+  { settleMs = 250, frames = 3, frameWaitMs = 700, timeoutMs = 5000 }: FrameOptions = {}
 ): Promise<HTMLCanvasElement> {
   const video = document.createElement("video") as FrameCallbackVideo;
   video.muted = true;
@@ -120,11 +143,7 @@ export async function frameFromStream(
   try {
     await withTimeout(video.play(), timeoutMs, "The screen capture did not start.");
     await delay(settleMs);
-    await withTimeout(
-      letFramesPass(video, frames),
-      timeoutMs,
-      "The screen capture gave no picture."
-    );
+    await letFramesPass(video, frames, frameWaitMs);
     const width = video.videoWidth;
     const height = video.videoHeight;
     if (!width || !height) throw new Error("The screen capture gave no picture.");

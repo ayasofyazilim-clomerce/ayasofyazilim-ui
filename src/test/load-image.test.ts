@@ -1,7 +1,4 @@
-import {
-  fitWithin,
-  loadImage,
-} from "@ayasofyazilim-clomerce/ui/lib/load-image";
+import { fitWithin, loadImage, releaseCanvas, shrinkCanvas } from "@ayasofyazilim-clomerce/ui/lib/load-image";
 
 describe("fitWithin", () => {
   it("leaves a size that fits", () => {
@@ -15,6 +12,40 @@ describe("fitWithin", () => {
 
   it("never makes a side zero", () => {
     expect(fitWithin({ width: 10000, height: 1 }, 100)).toEqual({ width: 100, height: 1 });
+  });
+});
+
+describe("releaseCanvas and shrinkCanvas", () => {
+  function canvasOf(width: number, height: number) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    return canvas;
+  }
+
+  it("releaseCanvas empties a canvas", () => {
+    const canvas = canvasOf(300, 200);
+    releaseCanvas(canvas);
+    expect([canvas.width, canvas.height]).toEqual([0, 0]);
+  });
+
+  it("shrinkCanvas gives the same canvas back when it already fits", () => {
+    const canvas = canvasOf(300, 200);
+    expect(shrinkCanvas(canvas, 300)).toBe(canvas);
+  });
+
+  it("shrinkCanvas draws a smaller copy of the same shape and leaves the original alone", () => {
+    const drawImage = jest.fn();
+    jest
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
+    const canvas = canvasOf(400, 200);
+    const small = shrinkCanvas(canvas, 100);
+    expect(small).not.toBe(canvas);
+    expect([small.width, small.height]).toEqual([100, 50]);
+    expect([canvas.width, canvas.height]).toEqual([400, 200]);
+    expect(drawImage).toHaveBeenCalledWith(canvas, 0, 0, 100, 50);
+    jest.restoreAllMocks();
   });
 });
 

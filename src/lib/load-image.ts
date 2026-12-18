@@ -30,6 +30,32 @@ export function fitWithin(
   };
 }
 
+/** Gives a canvas's memory back. A canvas keeps its pixels until it is garbage collected, which on a phone can be late. */
+export function releaseCanvas(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
+/**
+ * `canvas` itself when it already fits in `maxSize` on the long side, otherwise a smaller copy of it. The original is
+ * left alone; release it with `releaseCanvas` when it is no longer needed.
+ */
+export function shrinkCanvas(
+  canvas: HTMLCanvasElement,
+  maxSize: number = DEFAULT_WORKING_SIZE
+): HTMLCanvasElement {
+  const fit = fitWithin(canvas, maxSize);
+  if (fit.width === canvas.width && fit.height === canvas.height) return canvas;
+  const copy = document.createElement("canvas");
+  copy.width = fit.width;
+  copy.height = fit.height;
+  const context = copy.getContext("2d");
+  if (!context) return canvas;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(canvas, 0, 0, fit.width, fit.height);
+  return copy;
+}
+
 async function fromBitmap(
   blob: Blob,
   maxSize: number
@@ -82,10 +108,7 @@ async function fromElement(blob: Blob, maxSize: number): Promise<LoadedImage> {
       image: canvas,
       width: fit.width,
       height: fit.height,
-      close: () => {
-        canvas.width = 0;
-        canvas.height = 0;
-      },
+      close: () => releaseCanvas(canvas),
     };
   } catch (error) {
     revoke();

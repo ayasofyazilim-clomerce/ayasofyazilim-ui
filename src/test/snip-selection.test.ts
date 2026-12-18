@@ -122,8 +122,9 @@ describe("cropFrame", () => {
     frame.width = 1000;
     frame.height = 500;
     const out = cropFrame(frame, { x: 10.4, y: 20.6, width: 300.2, height: 100.1 });
-    expect([out.width, out.height]).toEqual([300, 100]);
-    expect(drawImage).toHaveBeenCalledWith(frame, 10, 21, 300, 100, 0, 0, 300, 100);
+    // The edges are rounded, not the corner and the size: 10.4 to 310.6 is 10 to 311, and 20.6 to 120.7 is 21 to 121.
+    expect([out.width, out.height]).toEqual([301, 100]);
+    expect(drawImage).toHaveBeenCalledWith(frame, 10, 21, 301, 100, 0, 0, 301, 100);
   });
 
   it("keeps the crop inside the frame", () => {
