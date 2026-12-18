@@ -373,8 +373,27 @@ The rows of each value of `groupBy` get a header that folds and opens them. More
   resource, `Select group {group}`, with the group's value or its `groupLabelField` label, also beside a header of your
   own. It is left out with `mode: "single"`, and on a group that `hideGroupParentRows` draws
   as its parent row, which has a checkbox of its own.
-- **Your own header.** `groupFallbackRenderer` gets `subRows`, the group's rows that are in the list at that moment: during
-  a search only those that match. Count "5 of 7" from your own data.
+- **Keyboard.** Each header is a button. Tab reaches it, and Enter and Space open and fold it. A screen reader hears its
+  label and count, and whether it is open. A click anywhere on the header row still works. With `groupCheckbox` the
+  checkbox comes first. The group without a value shows an icon and is named by the `table.noGroupValue` resource,
+  "No value", which is also its name in `Select group {group}`. A parent row that `hideGroupParentRows` draws gets a
+  toggle named after its group, with `aria-expanded`.
+- **Your own header.** `renderGroupLabel` returns what a header says, in place of the value and the count. The grid
+  draws its button and arrow around it, so the header still works with the keyboard. Return text or icons, never a
+  button or a link: it sits inside a button. It gets `groupValue`, `subRows`, `subRowCount`, `isExpanded` and `depth`.
+  `subRows` holds the group's rows that are in the list at that moment, so during a search only those that match.
+  Count "5 of 7" from your own data.
+
+  ```tsx
+  // grouping: { enabled: true, groupBy: ["category"], renderGroupLabel }
+  const renderGroupLabel = ({ groupValue, subRowCount }) => (
+    <span>{`${categoryName(groupValue)} · ${subRowCount}`}</span>
+  );
+  ```
+
+  `groupFallbackRenderer` is deprecated. It draws the whole header with no button of the grid's own, so it gets no
+  keyboard support unless you draw your own button. Use a `button` with `aria-expanded={isExpanded}` whose click calls
+  `toggle` and stops propagation, since a click on the row toggles too. `renderGroupLabel` wins when both are set.
 - **Not with `enableVirtualization`**, which draws no group headers.
 
 ## Tree rows (`subRows`)

@@ -301,13 +301,23 @@ describe("the counts", () => {
     const groupFallbackRenderer = jest.fn(() => null);
     const grouping = { enabled: true, groupBy: ["kind", "shelf"] };
     const { update } = setup({ grouping });
-    expect(lines()).toEqual(["A(3)", "B(2)", "C(1)"]);
+    expect(lines()).toEqual(["A (3)", "B (2)", "C (1)"]);
     update({ grouping: { ...grouping, groupFallbackRenderer } });
     expect(groupFallbackRenderer).toHaveBeenCalledWith(
       expect.objectContaining({
         groupValue: "A",
         subRows: data.slice(0, 3),
         subRowCount: 3,
+      })
+    );
+    const renderGroupLabel = jest.fn(() => null);
+    update({ grouping: { ...grouping, renderGroupLabel } });
+    expect(renderGroupLabel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        groupValue: "A",
+        subRows: data.slice(0, 3),
+        subRowCount: 3,
+        depth: 0,
       })
     );
   });
@@ -402,7 +412,7 @@ describe("a search", () => {
     setup();
     toggle("C");
     search("echo");
-    expect(lines()).toEqual(["B(1)", expect.stringContaining("Echo")]);
+    expect(lines()).toEqual(["B (1)", expect.stringContaining("Echo")]);
     expect(names()).toEqual(["Echo"]);
     search("");
     expect(names()).toEqual(["Foxtrot"]);
@@ -461,7 +471,7 @@ describe("a search", () => {
   it("opens every level of nested groups", () => {
     setup({ grouping: { enabled: true, groupBy: ["kind", "shelf"] } });
     search("echo");
-    expect(lines()).toEqual(["B(1)", "y(1)", expect.stringContaining("Echo")]);
+    expect(lines()).toEqual(["B (1)", "y (1)", expect.stringContaining("Echo")]);
   });
 
   it("leaves the rows' own details closed", () => {
@@ -839,8 +849,9 @@ describe("the group checkbox (selection.groupCheckbox)", () => {
     expect(
       screen.getByRole("checkbox", { name: "Pick all of Top $& shelf" })
     ).toBeInTheDocument();
+    // The group without a value is named by `table.noGroupValue`.
     expect(
-      screen.getByRole("checkbox", { name: "Pick all of" })
+      screen.getByRole("checkbox", { name: "Pick all of No value" })
     ).toBeInTheDocument();
   });
 

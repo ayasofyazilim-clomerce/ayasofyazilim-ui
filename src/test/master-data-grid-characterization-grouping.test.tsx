@@ -55,10 +55,11 @@ describe("MasterDataGrid grouping today (characterization)", () => {
     const { container } = render();
     expect(screen.getAllByText("HQ One")).toHaveLength(1);
     const hqRow = screen.getByText("HQ One").closest("tr")!;
-    // Normal row (not a colSpan group header) with a collapse button.
+    // Normal row (not a colSpan group header) with an open toggle named after
+    // its group.
     expect(
-      within(hqRow).getByRole("button", { name: "Collapse" })
-    ).toBeInTheDocument();
+      within(hqRow).getByRole("button", { name: "HQ One" })
+    ).toHaveAttribute("aria-expanded", "true");
     expect(hqRow.querySelectorAll("td").length).toBeGreaterThan(0);
     expect(hqRow.querySelector("td[colspan]")).toBeNull();
     // No default group header for h1: no "(2)" count span anywhere.

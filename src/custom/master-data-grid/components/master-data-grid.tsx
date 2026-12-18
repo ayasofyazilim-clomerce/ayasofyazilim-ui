@@ -1048,6 +1048,9 @@ function MasterDataGridView<TData = Record<string, unknown>>({
                     groupFallbackRenderer={
                       configWithDefaults.grouping?.groupFallbackRenderer
                     }
+                    renderGroupLabel={
+                      configWithDefaults.grouping?.renderGroupLabel
+                    }
                     hideGroupParentRows={
                       configWithDefaults.grouping?.hideGroupParentRows
                     }
