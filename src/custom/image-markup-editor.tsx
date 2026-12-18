@@ -618,7 +618,11 @@ export function ImageMarkupEditor({
           )}
         >
           {TOOL_ICONS[name]}
-          <span>{labels.tools[name]}</span>
+          {/* On a wide editor the name is written out; on a narrower one the icon, the tooltip and the screen reader
+              name are enough, and the whole toolbar stays on one row. */}
+          <span className={narrow ? undefined : "hidden @min-[72rem]:inline"}>
+            {labels.tools[name]}
+          </span>
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
@@ -670,17 +674,28 @@ export function ImageMarkupEditor({
 
   const doneButton = (
     <Button type="button" disabled={saving} onClick={save}>
-      {saving ? (
-        <>
+      {/* Both texts take up room, so the toolbar does not rearrange itself when this one says "Saving…". */}
+      <span className="inline-grid">
+        <span
+          aria-hidden={saving}
+          className={cn("col-start-1 row-start-1", saving && "invisible")}
+        >
+          {labels.done}
+        </span>
+        <span
+          aria-hidden={!saving}
+          className={cn(
+            "col-start-1 row-start-1 inline-flex items-center justify-center gap-2",
+            !saving && "invisible"
+          )}
+        >
           <Loader2Icon
             className="animate-spin motion-reduce:animate-none"
             aria-hidden
           />
           {labels.saving}
-        </>
-      ) : (
-        labels.done
-      )}
+        </span>
+      </span>
     </Button>
   );
 
@@ -697,10 +712,10 @@ export function ImageMarkupEditor({
         showCloseButton={false}
         data-slot="image-markup-editor"
         className={cn(
-          "flex flex-col gap-0 overflow-hidden p-0",
+          "@container flex flex-col gap-0 overflow-hidden p-0",
           narrow
             ? "top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 rounded-none border-0 sm:max-w-none"
-            : "h-[min(44rem,calc(100dvh-2rem))] w-[min(64rem,calc(100vw-2rem))] sm:max-w-none"
+            : "h-[min(44rem,calc(100dvh-2rem))] w-[min(80rem,calc(100vw-2rem))] sm:max-w-none"
         )}
         onKeyDown={onDialogKeyDown}
         // Drawing is not undone by a stray click outside.
