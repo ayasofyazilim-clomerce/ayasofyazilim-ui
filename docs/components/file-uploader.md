@@ -63,7 +63,7 @@ Every text is a key of `t`; a key you leave out keeps its English default. A key
 | `FileUploader.CannotUploadMoreThanOne` | `Cannot upload more than 1 file at a time` | |
 | `FileUploader.CannotUploadMoreThan{0}` | `Cannot upload more than {0} files` | `{0}` the count. |
 | `FileUploader.RejectedFile{0}` | `File {0} was rejected: {1}` | `{0}` the file name, `{1}` the reasons. |
-| `FileUploader.Error.FileInvalidType{0}` | `File type must be one of {0}` | `{0}` the accepted types and extensions, comma separated. |
+| `FileUploader.Error.FileInvalidType{0}` | `File type must be one of {0}` | `{0}` the accepted extensions, comma separated; an `accept` entry without extensions, or with a wildcard type such as `image/*`, also shows its MIME type. |
 | `FileUploader.Error.FileTooLarge{0}` | `File is larger than {0}` | `{0}` the size limit. |
 | `FileUploader.Uploading{0}` | `Uploading {0}...` | `{0}` the count text below. |
 | `FileUploader.{0}Uploaded` | `{0} uploaded` | `{0}` the count text below. |

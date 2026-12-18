@@ -190,7 +190,7 @@ describe("FileUploader", () => {
       );
     });
 
-    it("lists every accepted type and extension in the reason", async () => {
+    it("lists the accepted extensions in the reason", async () => {
       const { container } = render(
         <FileUploader
           variant="dropzone"
@@ -200,7 +200,7 @@ describe("FileUploader", () => {
       await uploadAnything.upload(fileInput(container), textFile());
       await waitFor(() =>
         expect(rejectionToasts()).toEqual([
-          "File notes.txt was rejected: File type must be one of image/png, .png, image/jpeg, .jpeg, .jpg",
+          "File notes.txt was rejected: File type must be one of .png, .jpeg, .jpg",
         ])
       );
     });
@@ -220,7 +220,7 @@ describe("FileUploader", () => {
       await uploadAnything.upload(fileInput(container), textFile());
       await waitFor(() =>
         expect(rejectionToasts()).toEqual([
-          "Dosya notes.txt reddedildi: Dosya türü şunlardan biri olmalı: image/png, .png",
+          "Dosya notes.txt reddedildi: Dosya türü şunlardan biri olmalı: .png",
         ])
       );
     });
@@ -340,6 +340,31 @@ describe("FileUploader", () => {
           }
         )
       ).toBe("Over 10 Bytes, Name is too long");
+    });
+
+    it("names the accepted types by extension, a type without one by its MIME type, each once", () => {
+      expect(
+        getRejectionReason(
+          [{ code: "file-invalid-type", message: "File type must be ..." }],
+          {
+            accept: {
+              "application/pdf": [".pdf"],
+              "image/jpeg": [".jpg", ".jpeg"],
+              "image/pjpeg": [".jpg"],
+              "application/x-custom": [],
+            },
+          }
+        )
+      ).toBe("File type must be one of .pdf, .jpg, .jpeg, application/x-custom");
+    });
+
+    it("keeps a wildcard type's MIME name next to its extensions", () => {
+      expect(
+        getRejectionReason(
+          [{ code: "file-invalid-type", message: "File type must be ..." }],
+          { accept: { "image/*": [".heic"], "application/pdf": [".pdf"] } }
+        )
+      ).toBe("File type must be one of image/*, .heic, .pdf");
     });
   });
 
