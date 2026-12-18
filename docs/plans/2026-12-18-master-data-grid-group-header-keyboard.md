@@ -119,14 +119,17 @@ No new dependency and no new export, so there's no `pnpm exports` change.
 | Risk | Likelihood | Handling |
 | --- | --- | --- |
 | An app's test finds the parent-row toggle by the name "Expand" or "Collapse" | low: no test in a local copy of the one app known to use `hideGroupParentRows` looks for those names, though that copy may be out of date | the release PR's changelog says so under **Changed** |
-| The header looks different | low | the button fills the same flex row and adds only a focus ring. Checked in the browser, light and dark |
+| An app's test reads a header's text or name | low | the text gains a space, `A (3)` for `A(3)`; the group without a value gets the hidden name "No value", also in its checkbox's name. The release PR's changelog lists both under **Changed** |
+| The header looks different | low | the button has no fixed height, so the row keeps its 36px (a 36px button made it 37px under the row's border), and it adds only a focus ring. Row heights measured in the browser against main, light and dark |
 | A click toggles twice (button and row) | caught by a test | the button stops its click; a test counts `onExpandedChange` calls |
 | A click on the group checkbox folds the group | caught by a test | unchanged: its wrapper already stops the click |
 | Many groups mean many Tab stops | certain, by design | this is the standard pattern for a table. Arrow keys between rows would need a treegrid; listed under "Not done" |
 | Security, data, cost | none | markup only; nothing is fetched or stored |
 | Rollback | — | revert the PR; nothing else depends on it |
 
-Not done here: a treegrid with arrow keys, and `<tbody>` groups with `scope="rowgroup"` headers. Virtualized grids are
+Not done here: a treegrid with arrow keys, and `<tbody>` groups with `scope="rowgroup"` headers. Sub-groups of
+different groups that share a value and a count share a name too (`y (1)` under A and under B); telling them apart
+would mean naming the parent in each. Virtualized grids are
 unchanged, because they draw no group headers.
 
 ## 8. Verification

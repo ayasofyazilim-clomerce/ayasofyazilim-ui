@@ -272,11 +272,15 @@ export interface GroupingConfig {
    * What a group header says, in place of the group's value and count. The grid draws the
    * button that opens and folds the group, with its arrow, around it, so the header works with
    * the keyboard and tells a screen reader whether the group is open. Return text or icons,
-   * never a button or a link: it sits inside a button. `subRows` holds the group's rows that are
-   * in the list at that moment; `depth` is 0 for the outer group. Wins over
-   * `groupFallbackRenderer`.
+   * never a button or a link: it sits inside a button. `label` is the group's name as the grid
+   * gives it: its `groupLabelField` label or its value, or the `table.noGroupValue` resource
+   * ("No value") for the group without a value, where `hasValue` is false and `groupValue` is
+   * "null" or "". `subRows` holds the group's rows that are in the list at that moment; `depth`
+   * is 0 for the outer group. Wins over `groupFallbackRenderer`.
    */
   renderGroupLabel?: (props: {
+    label: string;
+    hasValue: boolean;
     groupValue: string;
     subRows: Record<string, unknown>[];
     subRowCount: number;

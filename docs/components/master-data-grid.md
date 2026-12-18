@@ -142,8 +142,9 @@ Besides the `MasterDataGridResources` keys, the table holds keys the grid builds
 `toolbar.export.<csv|excel|json>` and `filter.invalidValue` (a server filter's validator error with no message). It also
 holds optional accessible names: `filter.removeFilter` (each client filter row's remove button, "Remove filter"),
 `filter.removeAppliedFilter` (a server filter chip's remove button, "Remove filter: {filter}"), `filter.removeValue` (a
-tag's remove button, "Remove {value}"), `column.selectGroup` (a group's checkbox, "Select group {group}") and
-`toolbar.searchLabel` (the search box, "Search"); the filter clear buttons read `filter.clearFilter`. Inline edit fields are named after their column, like the header. Two
+tag's remove button, "Remove {value}"), `column.selectGroup` (a group's checkbox, "Select group {group}"),
+`table.noGroupValue` (the name of the group without a value, "No value") and `toolbar.searchLabel` (the search box,
+"Search"); the filter clear buttons read `filter.clearFilter`. Inline edit fields are named after their column, like the header. Two
 lookups use only your resources: `column.<columnId>` labels, so a column whose id is `edit` keeps its own header, and the
 row count's `pagination.totalItems` label, which stays off until you define it.
 
@@ -380,14 +381,18 @@ The rows of each value of `groupBy` get a header that folds and opens them. More
   toggle named after its group, with `aria-expanded`.
 - **Your own header.** `renderGroupLabel` returns what a header says, in place of the value and the count. The grid
   draws its button and arrow around it, so the header still works with the keyboard. Return text or icons, never a
-  button or a link: it sits inside a button. It gets `groupValue`, `subRows`, `subRowCount`, `isExpanded` and `depth`.
-  `subRows` holds the group's rows that are in the list at that moment, so during a search only those that match.
-  Count "5 of 7" from your own data.
+  button or a link: it sits inside a button. It gets `label`, `hasValue`, `groupValue`, `subRows`, `subRowCount`,
+  `isExpanded` and `depth`. `label` is the group's name as the grid gives it: its `groupLabelField` label or its value,
+  or "No value" (`table.noGroupValue`) for the group without a value. There `hasValue` is `false` and `groupValue` is
+  `"null"` or `""`, so show `label` rather than `groupValue`. `subRows` holds the group's rows that are in the list at
+  that moment, so during a search only those that match. Count "5 of 7" from your own data.
 
   ```tsx
+  import type { GroupingConfig } from "@ayasofyazilim-clomerce/ui/custom/master-data-grid";
+
   // grouping: { enabled: true, groupBy: ["category"], renderGroupLabel }
-  const renderGroupLabel = ({ groupValue, subRowCount }) => (
-    <span>{`${categoryName(groupValue)} · ${subRowCount}`}</span>
+  const renderGroupLabel: GroupingConfig["renderGroupLabel"] = ({ label, subRowCount }) => (
+    <span>{`${label} · ${subRowCount}`}</span>
   );
   ```
 

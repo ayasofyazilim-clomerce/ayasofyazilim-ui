@@ -234,7 +234,9 @@ export function TableBodyRenderer<TData>({
                             event.stopPropagation();
                             toggle();
                           }}
-                          className="flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm text-left outline-hidden focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
+                          // No fixed height: a 36px button would make the
+                          // row (36px with its border) 1px taller.
+                          className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm py-1 text-left outline-hidden focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
                         >
                           {isExpanded ? (
                             <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -242,7 +244,12 @@ export function TableBodyRenderer<TData>({
                             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                           )}
                           {renderGroupLabel ? (
-                            renderGroupLabel({ ...header, depth: row.depth })
+                            renderGroupLabel({
+                              ...header,
+                              label: groupName,
+                              hasValue: groupLabel !== undefined,
+                              depth: row.depth,
+                            })
                           ) : (
                             <>
                               <span>

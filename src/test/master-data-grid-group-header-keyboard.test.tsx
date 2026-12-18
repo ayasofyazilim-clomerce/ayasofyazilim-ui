@@ -179,6 +179,31 @@ describe("MasterDataGrid group headers with the keyboard", () => {
       expect(screen.getByText("Alpha")).toBeInTheDocument();
     });
 
+    it("gets the group's name, also for the group without a value", () => {
+      const byName: GroupingConfig["renderGroupLabel"] = ({
+        label,
+        hasValue,
+      }) => <span>{`${hasValue ? "Kind" : "No kind"}: ${label}`}</span>;
+      setup({
+        grouping: { renderGroupLabel: byName },
+        t: { ...testResources, "table.noGroupValue": "Empty kind" },
+      });
+      expect(header("Kind: A")).toBeInTheDocument();
+      // Not "null": the name the grid gives that group.
+      expect(header("No kind: Empty kind")).toBeInTheDocument();
+    });
+
+    it("gets the groupLabelField label as the name", () => {
+      const byName: GroupingConfig["renderGroupLabel"] = ({ label }) => (
+        <span>{`Kind ${label}`}</span>
+      );
+      setup(
+        { grouping: { renderGroupLabel: byName, groupLabelField: "name" } },
+        [...data, item("A", "Head A", "Z")]
+      );
+      expect(header("Kind Head A")).toBeInTheDocument();
+    });
+
     it("wins over groupFallbackRenderer", () => {
       const groupFallbackRenderer = jest.fn(() => <span>fallback</span>);
       setup({ grouping: { renderGroupLabel, groupFallbackRenderer } });
