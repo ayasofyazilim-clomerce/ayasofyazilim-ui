@@ -1,7 +1,11 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "../components/sonner";
-import { FileCard, FileUploader } from "../custom/file-uploader";
+import {
+  FileCard,
+  FileUploader,
+  getRejectionReason,
+} from "../custom/file-uploader";
 
 jest.mock("../components/sonner", () => ({
   toast: Object.assign(jest.fn(), { error: jest.fn(), promise: jest.fn() }),
@@ -164,6 +168,179 @@ describe("FileUploader", () => {
       expect((await lastUploadToast()).success).toBe("2 files uploaded");
     });
 
+  });
+
+  describe("rejected files", () => {
+    const textFile = (name = "notes.txt") =>
+      new File(["text"], name, { type: "text/plain" });
+
+    /** The input filters by `accept` by default; a rejection test needs the file to get through. */
+    const uploadAnything = userEvent.setup({ applyAccept: false });
+
+    const rejectionToasts = () =>
+      (toast.error as unknown as jest.Mock).mock.calls.map(([text]) => text);
+
+    it("says why a file's type is not accepted, in English by default", async () => {
+      const { container } = render(<FileUploader variant="dropzone" />);
+      await uploadAnything.upload(fileInput(container), textFile());
+      await waitFor(() =>
+        expect(rejectionToasts()).toEqual([
+          "File notes.txt was rejected: File type must be one of image/*",
+        ])
+      );
+    });
+
+    it("lists every accepted type and extension in the reason", async () => {
+      const { container } = render(
+        <FileUploader
+          variant="dropzone"
+          accept={{ "image/png": [".png"], "image/jpeg": [".jpeg", ".jpg"] }}
+        />
+      );
+      await uploadAnything.upload(fileInput(container), textFile());
+      await waitFor(() =>
+        expect(rejectionToasts()).toEqual([
+          "File notes.txt was rejected: File type must be one of image/png, .png, image/jpeg, .jpeg, .jpg",
+        ])
+      );
+    });
+
+    it("says why a file's type is not accepted in the caller's words", async () => {
+      const { container } = render(
+        <FileUploader
+          variant="dropzone"
+          accept={{ "image/png": [".png"] }}
+          t={{
+            "FileUploader.RejectedFile{0}": "Dosya {0} reddedildi: {1}",
+            "FileUploader.Error.FileInvalidType{0}":
+              "Dosya türü şunlardan biri olmalı: {0}",
+          }}
+        />
+      );
+      await uploadAnything.upload(fileInput(container), textFile());
+      await waitFor(() =>
+        expect(rejectionToasts()).toEqual([
+          "Dosya notes.txt reddedildi: Dosya türü şunlardan biri olmalı: image/png, .png",
+        ])
+      );
+    });
+
+    it("says how large a file may be, in English by default", async () => {
+      const { container } = render(
+        <FileUploader variant="dropzone" maxSize={10} />
+      );
+      await uploadAnything.upload(
+        fileInput(container),
+        new File(["x".repeat(50)], "big.png", { type: "image/png" })
+      );
+      await waitFor(() =>
+        expect(rejectionToasts()).toEqual([
+          "File big.png was rejected: File is larger than 10 Bytes",
+        ])
+      );
+    });
+
+    it("says how large a file may be in the caller's words and size units", async () => {
+      const { container } = render(
+        <FileUploader
+          variant="dropzone"
+          maxSize={10}
+          t={{
+            "FileUploader.Error.FileTooLarge{0}": "Dosya {0} sınırını aşıyor",
+            "FileUploader.Bytes": "Bayt",
+          }}
+        />
+      );
+      await uploadAnything.upload(
+        fileInput(container),
+        new File(["x".repeat(50)], "big.png", { type: "image/png" })
+      );
+      await waitFor(() =>
+        expect(rejectionToasts()).toEqual([
+          "File big.png was rejected: Dosya 10 Bayt sınırını aşıyor",
+        ])
+      );
+    });
+
+    it("gives both reasons when a file is of the wrong type and too large", async () => {
+      const { container } = render(
+        <FileUploader variant="dropzone" maxSize={2} />
+      );
+      await uploadAnything.upload(fileInput(container), textFile());
+      await waitFor(() =>
+        expect(rejectionToasts()).toEqual([
+          "File notes.txt was rejected: File type must be one of image/*, File is larger than 2 Bytes",
+        ])
+      );
+    });
+
+    it("reuses the upload limit texts when too many files are dropped", async () => {
+      const { container } = render(
+        <FileUploader
+          variant="dropzone"
+          maxFileCount={2}
+          t={{ "FileUploader.CannotUploadMoreThan{0}": "En fazla {0} dosya" }}
+        />
+      );
+      await uploadAnything.upload(fileInput(container), [
+        pngFile("a.png"),
+        pngFile("b.png"),
+        pngFile("c.png"),
+      ]);
+      await waitFor(() => expect(rejectionToasts()).toHaveLength(3));
+      expect(rejectionToasts()).toEqual([
+        "File a.png was rejected: En fazla 2 dosya",
+        "File b.png was rejected: En fazla 2 dosya",
+        "File c.png was rejected: En fazla 2 dosya",
+      ]);
+    });
+
+    it("says one file at a time when the limit is one and several are dropped", async () => {
+      const { container } = render(
+        <FileUploader variant="dropzone" multiple />
+      );
+      await uploadAnything.upload(fileInput(container), [
+        pngFile("a.png"),
+        pngFile("b.png"),
+      ]);
+      await waitFor(() => expect(rejectionToasts()).toHaveLength(2));
+      expect(rejectionToasts()[0]).toBe(
+        "File a.png was rejected: Cannot upload more than 1 file at a time"
+      );
+    });
+  });
+
+  describe("getRejectionReason", () => {
+    it("falls back to the message for a code it does not know", () => {
+      expect(
+        getRejectionReason([
+          { code: "name-too-long", message: "Name is too long" },
+        ])
+      ).toBe("Name is too long");
+    });
+
+    it("falls back to the message for a size that is too small", () => {
+      expect(
+        getRejectionReason([
+          { code: "file-too-small", message: "File is smaller than 5 bytes" },
+        ])
+      ).toBe("File is smaller than 5 bytes");
+    });
+
+    it("translates the codes it knows and keeps the message of the rest", () => {
+      expect(
+        getRejectionReason(
+          [
+            { code: "file-too-large", message: "File is larger than 10 bytes" },
+            { code: "name-too-long", message: "Name is too long" },
+          ],
+          {
+            maxSize: 10,
+            t: { "FileUploader.Error.FileTooLarge{0}": "Over {0}" },
+          }
+        )
+      ).toBe("Over 10 Bytes, Name is too long");
+    });
   });
 
   describe("FileCard on its own", () => {

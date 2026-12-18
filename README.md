@@ -155,6 +155,7 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [RelationCanvas](docs/components/relation-canvas.md)
 - [HtmlContent](docs/components/html-content.md)
 - [RichTextEditor](docs/components/rich-text-editor.md)
+- [FileUploader](docs/components/file-uploader.md)
 
 ## Using the source in a monorepo
 
