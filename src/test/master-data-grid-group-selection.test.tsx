@@ -471,7 +471,11 @@ describe("a search", () => {
   it("opens every level of nested groups", () => {
     setup({ grouping: { enabled: true, groupBy: ["kind", "shelf"] } });
     search("echo");
-    expect(lines()).toEqual(["B (1)", "y (1)", expect.stringContaining("Echo")]);
+    expect(lines()).toEqual([
+      "B (1)",
+      "y (1)",
+      expect.stringContaining("Echo"),
+    ]);
   });
 
   it("leaves the rows' own details closed", () => {

@@ -172,9 +172,10 @@ describe("MasterDataGrid group headers with the keyboard", () => {
       expect(a.querySelector("svg")).not.toBeNull();
       a.focus();
       await user.keyboard("{Enter}");
-      expect(
-        header("Kind A: 3 rows, open, depth 0")
-      ).toHaveAttribute("aria-expanded", "true");
+      expect(header("Kind A: 3 rows, open, depth 0")).toHaveAttribute(
+        "aria-expanded",
+        "true"
+      );
       expect(screen.getByText("Alpha")).toBeInTheDocument();
     });
 
