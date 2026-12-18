@@ -105,7 +105,7 @@ The app decides where the button sits; the panel follows it.
 | Images | Up to `maxImages` (default 5), each up to `maxImageBytes` (default 10 MiB), of `acceptedImageTypes` (default `image/*`). Added with the image button, by pasting, or by dropping on the panel; each thumbnail above the text has a remove button, with the count beside them. |
 | Toolbar | Icon buttons: "Add image" and any `attachmentTools` (a tool with no `icon` shows its label); the ones that do not fit go in a "more" menu. |
 | Send | A round button, `onSubmit(draft, images)`, once. While it runs the form is disabled. The hint "Ctrl+Enter to send" is not shown on a narrow screen. |
-| After sending | "Thank you, we got it", the title, and "Send another". |
+| After sending | "Thank you, we got it", the title, whatever `renderSentExtra` returns (nothing by default), and "Send another". |
 
 A click outside the panel does not close it, as in a chat window; pass `closeOnOutsideInteraction` to change that.
 Closing the panel (`Esc`, the ✕, the button) keeps what was typed, the images and the state, because the draft lives in
@@ -184,6 +184,7 @@ const draw: FeedbackAttachmentAction = {
 | `maxImageBytes` | `number` | `10485760` | |
 | `acceptedImageTypes` | `string[]` | `["image/*"]` | MIME types or families. Also the file input's `accept`. |
 | `titleMaxLength` / `textMaxLength` | `number` | `80` / `4000` | The longest title made from the first line / the longest text. |
+| `renderSentExtra` | `({ close }) => ReactNode` | none | Content under the thank-you text once an item is sent, such as a link to the person's own feedback. `close()` closes the panel, so a link can close it as it is followed. Not shown while editing, sending or after a partial failure. |
 | `attachmentTools` | `FeedbackAttachmentTool[]` | | |
 | `attachmentActions` | `FeedbackAttachmentAction[]` | | |
 | `maxVisibleTools` | `number` | `3` | |

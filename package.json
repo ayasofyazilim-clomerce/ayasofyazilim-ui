@@ -782,6 +782,10 @@
         "types": "./dist/custom/feedback-launcher.d.ts",
         "default": "./dist/custom/feedback-launcher.js"
       },
+      "./custom/feedback-thread": {
+        "types": "./dist/custom/feedback-thread.d.ts",
+        "default": "./dist/custom/feedback-thread.js"
+      },
       "./custom/file-uploader": {
         "types": "./dist/custom/file-uploader.d.ts",
         "default": "./dist/custom/file-uploader.js"
@@ -1741,6 +1745,7 @@
     "./custom/email-input/email": "./src/custom/email-input/email.tsx",
     "./custom/email-input/types": "./src/custom/email-input/types.ts",
     "./custom/feedback-launcher": "./src/custom/feedback-launcher.tsx",
+    "./custom/feedback-thread": "./src/custom/feedback-thread.tsx",
     "./custom/file-uploader": "./src/custom/file-uploader.tsx",
     "./custom/filter-component": "./src/custom/filter-component/index.tsx",
     "./custom/filter-component/fields/async-select": "./src/custom/filter-component/fields/async-select.tsx",

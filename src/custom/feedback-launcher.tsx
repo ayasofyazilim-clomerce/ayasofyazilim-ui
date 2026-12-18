@@ -276,6 +276,11 @@ export interface FeedbackLauncherProps {
   titleMaxLength?: number;
   /** Default `4000`. */
   textMaxLength?: number;
+  /**
+   * Content under the "Thank you" text once an item is sent, such as a link to the person's own feedback. It gets
+   * `close`, which closes the panel, so a link can close it as the person follows it. Nothing is shown by default.
+   */
+  renderSentExtra?: (api: { close: () => void }) => React.ReactNode;
   /** Buttons that make new files. The built-in "Add image" is always first. */
   attachmentTools?: FeedbackAttachmentTool[];
   /** Buttons on each thumbnail that edit the file. */
@@ -405,6 +410,7 @@ export function FeedbackLauncher({
   acceptedImageTypes = DEFAULT_ACCEPT,
   titleMaxLength = 80,
   textMaxLength = 4000,
+  renderSentExtra,
   attachmentTools,
   attachmentActions,
   maxVisibleTools = 3,
@@ -691,6 +697,7 @@ export function FeedbackLauncher({
       busyId={busyId}
       notices={notices}
       status={status}
+      renderSentExtra={renderSentExtra}
       canRetry={Boolean(onRetry)}
       onAddFiles={addFiles}
       onRemoveFile={removeFile}
@@ -775,6 +782,7 @@ interface FeedbackPanelProps {
   busyId: string | null;
   notices: string[];
   status: Status;
+  renderSentExtra?: (api: { close: () => void }) => React.ReactNode;
   canRetry: boolean;
   onAddFiles: (files: File[]) => void;
   onRemoveFile: (file: File) => void;
@@ -838,9 +846,11 @@ function FeedbackPanel(props: FeedbackPanelProps) {
 function SentView({
   labels,
   status,
+  renderSentExtra,
   onDone,
   onClose,
 }: FeedbackPanelProps & { status: { kind: "sent"; title: string } }) {
+  const extra = renderSentExtra?.({ close: onClose });
   const headingRef = React.useRef<HTMLParagraphElement>(null);
   React.useEffect(() => headingRef.current?.focus(), []);
   return (
@@ -863,6 +873,7 @@ function SentView({
           </p>
         </div>
       </div>
+      {extra ? <div data-slot="feedback-launcher-sent-extra">{extra}</div> : null}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose}>
           {labels.done}
