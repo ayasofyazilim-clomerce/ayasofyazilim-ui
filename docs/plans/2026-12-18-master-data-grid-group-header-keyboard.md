@@ -11,6 +11,8 @@ Acceptance criteria:
 - The group without a value (shown with a minus icon) has a name too, which the app can translate.
 - The toggle that `hideGroupParentRows` draws on a parent row says whether it is open and names its group. It no longer
   has the fixed English names "Expand" and "Collapse".
+- An app can give its own header text (`renderGroupLabel`) and still get the same button. Headers drawn with
+  `groupFallbackRenderer` behave exactly as before.
 - A click works as before. Clicking anywhere on the header row opens or folds the group, and clicking the group
   checkbox does not.
 - Nothing else looks different, apart from a focus ring on the focused header.
@@ -58,11 +60,20 @@ No issue: this closes a known limit of the grouping work (`docs/plans/2026-12-17
    - Its name becomes the group's label, the same text a default header would show: the `groupLabelField` value,
      otherwise the group value.
    - The fixed "Expand" and "Collapse" go away. No new text is needed.
-4. **Your own header (`groupFallbackRenderer`).** This depends on decision D1. With the recommended option, the library
-   leaves the custom header unchanged. The docs show how to make it keyboard-ready: a `button` with
-   `aria-expanded={isExpanded}` whose click calls `toggle` and stops propagation.
-5. **Docs.** Add a "Keyboard" point to "Grouping (`grouping`)", rewrite "Your own header" (as decided in D1), and add
-   `table.noGroupValue` to the optional resources in `default-resources.ts`.
+4. **Your own header (D1: option D).**
+   - Add `grouping.renderGroupLabel({ groupValue, subRows, subRowCount, isExpanded, depth })`. It returns only what
+     the header says, in place of the default label and count.
+   - The library draws the same button and arrow around it as in step 1, so a custom header can be used from the
+     keyboard without any extra work.
+   - It must not hold buttons or links, because it sits inside a button.
+   - When both options are set, it wins over `groupFallbackRenderer`.
+   - `groupFallbackRenderer` keeps working exactly as today, without the library's button, and is marked
+     `@deprecated`. The docs show how to make an existing one keyboard-ready: a `button` with
+     `aria-expanded={isExpanded}` whose click calls `toggle` and stops propagation.
+5. **Docs.**
+   - Add a "Keyboard" point to "Grouping (`grouping`)".
+   - Rewrite "Your own header" around `renderGroupLabel`.
+   - Add `table.noGroupValue` to the optional resources in `default-resources.ts`.
 6. **Tests first.** The new tests must fail on `main`. Then make the change and update the two tests that pin today's
    markup.
 
@@ -83,7 +94,7 @@ big for one header, and it would clash with the editable cells.
 
 | Piece | Size | Why no OSS fits |
 | --- | --- | --- |
-| The header button in the default group header: markup and the click that stops at the button | about 25 lines in `table-body-renderer.tsx` | It's a native element with two attributes. Options checked: the repo's `Button` adds fixed sizes and centering that would need overriding; react-aria `Button`/`Disclosure` adds nothing a native button lacks here; a full treegrid needs a rewrite (see 4) |
+| The header button in the default group header and around `renderGroupLabel`: markup and the click that stops at the button | about 35 lines in `table-body-renderer.tsx` | It's a native element with two attributes. Options checked: the repo's `Button` adds fixed sizes and centering that would need overriding; react-aria `Button`/`Disclosure` adds nothing a native button lacks here; a full treegrid needs a rewrite (see 4) |
 | Hidden "No value" text and the parent-row toggle's name and state | about 10 lines | Wiring of existing resources and attributes |
 
 Each piece needs your approval with the plan.
@@ -94,6 +105,8 @@ Each piece needs your approval with the plan.
 | --- | --- |
 | `src/custom/master-data-grid/components/table/table-body-renderer.tsx` | the header button, the parent-row toggle, the hidden "No value" text |
 | `src/custom/master-data-grid/default-resources.ts` | `table.noGroupValue: "No value"`, listed with the optional keys |
+| `src/custom/master-data-grid/types.ts` | `GroupingConfig.renderGroupLabel`; `@deprecated` on `groupFallbackRenderer` |
+| `src/custom/master-data-grid/components/master-data-grid.tsx` | pass `renderGroupLabel` to the body |
 | `docs/components/master-data-grid.md` | "Keyboard" point; "Your own header" |
 | `src/test/master-data-grid-group-header-keyboard.test.tsx` | new |
 | `src/test/master-data-grid-characterization-grouping.test.tsx` | the parent-row toggle is found by its group label, not "Collapse" |
@@ -132,11 +145,13 @@ unchanged, because they draw no group headers.
 
 ## 9. Decisions
 
-**D1. Your own header (`groupFallbackRenderer`)**
+**D1. Your own header (`groupFallbackRenderer`).** Decided: option D. The person asked for "the best option for
+future projects to use".
 
 | Option | What happens | Cost | Risk |
 | --- | --- | --- | --- |
-| **A. Leave it to the app (recommended)** | The library doesn't change custom headers; the docs show the 5-line button pattern | 0 lines in the library; the app whose custom header is only text needs its own small change | none for existing apps |
+| **D. New `renderGroupLabel` inside the library's button; `groupFallbackRenderer` unchanged and deprecated (chosen)** | New projects get the keyboard by default; existing apps keep working | about 20 lines and one new option | none for existing apps; the deprecated option is removed later in a minor release with a **Changed** entry |
+| A. Leave it to the app | The library doesn't change custom headers; the docs show the 5-line button pattern | 0 lines in the library; every app has to remember the button | none for existing apps, but the gap returns in every new app that forgets |
 | B. Wrap it in the library's button | The text-only custom header gets the keyboard for free | about 5 lines | the app whose custom header has its own button gets a button inside a button: invalid HTML and a hydration error in Next.js until that app drops its button. This is a breaking change, so it needs a minor version |
 | C. Opt-in `grouping.headerButton` that wraps custom headers | Apps choose | about 10 lines and a new option | none, but it adds API that only one app needs |
 
