@@ -151,6 +151,7 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [Timeline](docs/components/timeline.md)
 - [ChangeList](docs/components/change-list.md)
 - [FeedbackLauncher](docs/components/feedback-launcher.md)
+- [FeedbackThread](docs/components/feedback-thread.md)
 - [StatusBoard](docs/components/status-board.md)
 - [RelationCanvas](docs/components/relation-canvas.md)
 - [HtmlContent](docs/components/html-content.md)

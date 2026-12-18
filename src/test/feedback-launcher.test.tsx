@@ -1269,6 +1269,41 @@ describe("FeedbackLauncher: the visibility chip", () => {
 });
 
 describe("FeedbackLauncher: colours", () => {
+  it("shows nothing under the thank-you text by default", async () => {
+    const { user } = setup();
+    await openPanel(user);
+    await fillIn(user);
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Thank you, we got it");
+    expect(
+      document.querySelector("[data-slot='feedback-launcher-sent-extra']")
+    ).toBeNull();
+  });
+
+  it("renders the sent extra only once the item is sent, and its close shuts the panel", async () => {
+    const renderSentExtra = jest.fn(({ close }: { close: () => void }) => (
+      <a href="/feedback" onClick={close}>
+        See my feedback
+      </a>
+    ));
+    const { user } = setup({ renderSentExtra });
+    await openPanel(user);
+    await fillIn(user);
+    // Not while the person is still writing.
+    expect(screen.queryByText("See my feedback")).not.toBeInTheDocument();
+    expect(renderSentExtra).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    const link = await screen.findByRole("link", { name: "See my feedback" });
+    expect(link).toBeVisible();
+    expect(link).toHaveAttribute("href", "/feedback");
+
+    await user.click(link);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
+  });
+
   it("uses theme tokens only, so light and dark both work", () => {
     const source = fs.readFileSync(
       path.join(__dirname, "../custom/feedback-launcher.tsx"),
