@@ -778,6 +778,10 @@
         "types": "./dist/custom/email-input/types.d.ts",
         "default": "./dist/custom/email-input/types.js"
       },
+      "./custom/feedback-image-tools": {
+        "types": "./dist/custom/feedback-image-tools.d.ts",
+        "default": "./dist/custom/feedback-image-tools.js"
+      },
       "./custom/feedback-launcher": {
         "types": "./dist/custom/feedback-launcher.d.ts",
         "default": "./dist/custom/feedback-launcher.js"
@@ -869,6 +873,10 @@
       "./custom/image-canvas": {
         "types": "./dist/custom/image-canvas.d.ts",
         "default": "./dist/custom/image-canvas.js"
+      },
+      "./custom/image-markup-editor": {
+        "types": "./dist/custom/image-markup-editor.d.ts",
+        "default": "./dist/custom/image-markup-editor.js"
       },
       "./custom/json-editor": {
         "types": "./dist/custom/json-editor.d.ts",
@@ -1342,6 +1350,10 @@
         "types": "./dist/custom/schema-form/widgets/use-external-value-key.d.ts",
         "default": "./dist/custom/schema-form/widgets/use-external-value-key.js"
       },
+      "./custom/screen-snip": {
+        "types": "./dist/custom/screen-snip.d.ts",
+        "default": "./dist/custom/screen-snip.js"
+      },
       "./custom/section-layout-v2": {
         "types": "./dist/custom/section-layout-v2.d.ts",
         "default": "./dist/custom/section-layout-v2.js"
@@ -1558,6 +1570,10 @@
         "types": "./dist/hooks/use-on-window-resize.d.ts",
         "default": "./dist/hooks/use-on-window-resize.js"
       },
+      "./hooks/use-screen-capture-supported": {
+        "types": "./dist/hooks/use-screen-capture-supported.d.ts",
+        "default": "./dist/hooks/use-screen-capture-supported.js"
+      },
       "./hooks/use-scroll": {
         "types": "./dist/hooks/use-scroll.d.ts",
         "default": "./dist/hooks/use-scroll.js"
@@ -1566,9 +1582,37 @@
         "types": "./dist/lib/chart-series-color.d.ts",
         "default": "./dist/lib/chart-series-color.js"
       },
+      "./lib/encode-image": {
+        "types": "./dist/lib/encode-image.d.ts",
+        "default": "./dist/lib/encode-image.js"
+      },
+      "./lib/fill-template": {
+        "types": "./dist/lib/fill-template.d.ts",
+        "default": "./dist/lib/fill-template.js"
+      },
       "./lib/format-date": {
         "types": "./dist/lib/format-date.d.ts",
         "default": "./dist/lib/format-date.js"
+      },
+      "./lib/image-markup": {
+        "types": "./dist/lib/image-markup.d.ts",
+        "default": "./dist/lib/image-markup.js"
+      },
+      "./lib/load-image": {
+        "types": "./dist/lib/load-image.d.ts",
+        "default": "./dist/lib/load-image.js"
+      },
+      "./lib/mount-overlay": {
+        "types": "./dist/lib/mount-overlay.d.ts",
+        "default": "./dist/lib/mount-overlay.js"
+      },
+      "./lib/screen-capture": {
+        "types": "./dist/lib/screen-capture.d.ts",
+        "default": "./dist/lib/screen-capture.js"
+      },
+      "./lib/snip-selection": {
+        "types": "./dist/lib/snip-selection.d.ts",
+        "default": "./dist/lib/snip-selection.js"
       },
       "./lib/theme": {
         "types": "./dist/lib/theme.d.ts",
@@ -1744,6 +1788,7 @@
     "./custom/email-input": "./src/custom/email-input/index.tsx",
     "./custom/email-input/email": "./src/custom/email-input/email.tsx",
     "./custom/email-input/types": "./src/custom/email-input/types.ts",
+    "./custom/feedback-image-tools": "./src/custom/feedback-image-tools.tsx",
     "./custom/feedback-launcher": "./src/custom/feedback-launcher.tsx",
     "./custom/feedback-thread": "./src/custom/feedback-thread.tsx",
     "./custom/file-uploader": "./src/custom/file-uploader.tsx",
@@ -1767,6 +1812,7 @@
     "./custom/icons/ubuntu": "./src/custom/icons/ubuntu.tsx",
     "./custom/icons/windows": "./src/custom/icons/windows.tsx",
     "./custom/image-canvas": "./src/custom/image-canvas.tsx",
+    "./custom/image-markup-editor": "./src/custom/image-markup-editor.tsx",
     "./custom/json-editor": "./src/custom/json-editor.tsx",
     "./custom/key-value-editor": "./src/custom/key-value-editor.tsx",
     "./custom/language-switcher": "./src/custom/language-switcher.tsx",
@@ -1885,6 +1931,7 @@
     "./custom/schema-form/widgets/textarea": "./src/custom/schema-form/widgets/textarea.tsx",
     "./custom/schema-form/widgets/url": "./src/custom/schema-form/widgets/url.tsx",
     "./custom/schema-form/widgets/use-external-value-key": "./src/custom/schema-form/widgets/use-external-value-key.ts",
+    "./custom/screen-snip": "./src/custom/screen-snip.tsx",
     "./custom/section-layout-v2": "./src/custom/section-layout-v2.tsx",
     "./custom/select-tabs": "./src/custom/select-tabs.tsx",
     "./custom/selectable": "./src/custom/selectable.tsx",
@@ -1939,9 +1986,17 @@
     "./hooks/use-media-query": "./src/hooks/use-media-query.ts",
     "./hooks/use-mobile": "./src/hooks/use-mobile.ts",
     "./hooks/use-on-window-resize": "./src/hooks/use-on-window-resize.ts",
+    "./hooks/use-screen-capture-supported": "./src/hooks/use-screen-capture-supported.ts",
     "./hooks/use-scroll": "./src/hooks/use-scroll.tsx",
     "./lib/chart-series-color": "./src/lib/chart-series-color.ts",
+    "./lib/encode-image": "./src/lib/encode-image.ts",
+    "./lib/fill-template": "./src/lib/fill-template.ts",
     "./lib/format-date": "./src/lib/format-date.ts",
+    "./lib/image-markup": "./src/lib/image-markup.ts",
+    "./lib/load-image": "./src/lib/load-image.ts",
+    "./lib/mount-overlay": "./src/lib/mount-overlay.tsx",
+    "./lib/screen-capture": "./src/lib/screen-capture.ts",
+    "./lib/snip-selection": "./src/lib/snip-selection.ts",
     "./lib/theme": "./src/lib/theme.ts",
     "./lib/theme-custom-color": "./src/lib/theme-custom-color.ts",
     "./lib/theme-palettes": "./src/lib/theme-palettes.ts",
