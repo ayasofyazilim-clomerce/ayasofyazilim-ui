@@ -8,7 +8,7 @@ import type {
   FeedbackAttachmentTool,
 } from "@ayasofyazilim-clomerce/ui/custom/feedback-launcher";
 import type {
-  ImageMarkupEditorLabels,
+  ImageMarkupEditorLabelOverrides,
   MarkupColor,
 } from "@ayasofyazilim-clomerce/ui/custom/image-markup-editor";
 import type {
@@ -54,7 +54,7 @@ export interface FeedbackImageToolOptions {
   /** The most bytes a picture may have: pass the launcher's `maxImageBytes`. Default 10 MiB. */
   maxBytes?: number;
   /** The texts of the drawing editor. Default English. */
-  editorLabels?: Partial<ImageMarkupEditorLabels>;
+  editorLabels?: ImageMarkupEditorLabelOverrides;
   /** The drawing tools offered, in order. Default all six. */
   tools?: readonly MarkupTool[];
   /** The colours offered. Default red, yellow, blue and black, with English names. */

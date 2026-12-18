@@ -77,7 +77,7 @@ Both factories take these:
 | `icon` | scissors / pencil | The button's icon. |
 | `types` | PNG, JPEG, WebP | The types the app accepts. Pass the launcher's `acceptedImageTypes` when it lists types. |
 | `maxBytes` | 10 MiB | The most bytes a picture may have. Pass the launcher's `maxImageBytes`. |
-| `editorLabels` | English | The texts of the editor (`Partial<ImageMarkupEditorLabels>`). |
+| `editorLabels` | English | The texts of the editor (`ImageMarkupEditorLabelOverrides`). |
 | `tools`, `colors` | six tools, four colours | The drawing tools and colours offered. |
 | `breakpoint` | `768` | Narrower than this many pixels the editor is full screen. |
 

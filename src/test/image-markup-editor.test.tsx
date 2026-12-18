@@ -124,7 +124,8 @@ describe("ImageMarkupEditor", () => {
       labels: {
         title: "Resme çiz",
         done: "Bitti",
-        tools: { pen: "Kalem" } as never,
+        tools: { pen: "Kalem" },
+        hints: { pen: "Serbest çizin." },
         size: "{0} × {1} piksel",
       },
     });

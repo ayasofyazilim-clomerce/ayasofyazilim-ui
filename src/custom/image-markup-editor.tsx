@@ -96,6 +96,17 @@ export interface ImageMarkupEditorLabels {
   saveFailed: string;
 }
 
+/**
+ * Texts to replace. Any text may be left out; the names of the tools and their hints may be given one by one. What is
+ * left out stays English.
+ */
+export type ImageMarkupEditorLabelOverrides = Partial<
+  Omit<ImageMarkupEditorLabels, "tools" | "hints">
+> & {
+  tools?: Partial<ImageMarkupEditorLabels["tools"]>;
+  hints?: Partial<ImageMarkupEditorLabels["hints"]>;
+};
+
 export const DEFAULT_IMAGE_MARKUP_EDITOR_LABELS: ImageMarkupEditorLabels = {
   title: "Draw on image",
   description: "Draw on the picture, then choose Done to keep your changes.",
@@ -150,7 +161,7 @@ export interface ImageMarkupEditorProps {
   colors?: readonly MarkupColor[];
   /** The tool chosen at first. Default Rectangle, or the first of `tools`. */
   initialTool?: MarkupTool;
-  labels?: Partial<ImageMarkupEditorLabels>;
+  labels?: ImageMarkupEditorLabelOverrides;
   /** Narrower than this many pixels the editor is full screen with the tools below. Default `768`. */
   breakpoint?: number;
 }

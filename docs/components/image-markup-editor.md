@@ -65,7 +65,7 @@ cross. Pen needs a pointer (mouse, pen or finger). A second finger touching down
 | `tools` | all six | The tools shown, in order. |
 | `colors` | red, yellow, blue, black | `{ value: "#rrggbb", label }[]`. The labels are the colours' accessible names, so translate them. |
 | `initialTool` | `"rectangle"` | |
-| `labels` | English | `Partial<ImageMarkupEditorLabels>`; see below. |
+| `labels` | English | `ImageMarkupEditorLabelOverrides`: any text may be left out, and `tools` and `hints` may name just some tools; see below. |
 | `breakpoint` | `768` | Narrower than this many pixels the editor is full screen. |
 
 ## Texts
