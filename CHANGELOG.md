@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.1 (2026-12-18)
+
+A patch release: `FileUploader` says why a file was rejected in the app's language. No new dependencies.
+
+### Added
+
+- `FileUploader` texts `FileUploader.Error.FileInvalidType{0}` and `FileUploader.Error.FileTooLarge{0}`; the reason in a rejected file's toast now follows the uploader's `t`, so an app that passes `t` gets the whole toast in its language. A reason for too many files reuses `FileUploader.CannotUploadMoreThanOne` and `FileUploader.CannotUploadMoreThan{0}`. New exports `getRejectionReason` and the type `FileRejectionContext` from `custom/file-uploader`. (#1279)
+
+### Changed
+
+- `FileUploader` (default text only, no type change): `FileUploader.RejectedFile{0}` now reads "File {0} was rejected: {1}" (was "… was rejected because of {1}"), and the English reasons are the uploader's own ("File is larger than 2 MB", "File type must be one of …", "Cannot upload more than 1 file at a time") instead of react-dropzone's. An app that asserts on the old English toast text needs to update it. An app that passes `FileUploader.RejectedFile{0}` keeps its own wording, with the reasons in the right language once it adds the two `Error` keys. (#1279)
+
 ## 0.13.0 (2026-12-18)
 
 A minor release: a new module, `ChangeList`, for a record's change history; a new module, `FeedbackLauncher`, a button and panel for sending feedback; a new module, `RelationCanvas`, a canvas of records and how they relate; for `MasterDataGrid`, a Search box and sorting that run on the server (which also changes how a grid in default mode keeps its page, see Changed) and a selection that holds every selected row of a grouped or server-paged grid; and a `MultiSelect` fix for disabled options. One new dependency: `@xyflow/react` 13.1.0, pinned exactly (MIT), which only `custom/relation-canvas` loads.
