@@ -80,13 +80,18 @@ Both factories take these:
 | `editorLabels` | English | The texts of the editor (`ImageMarkupEditorLabelOverrides`). |
 | `tools`, `colors` | six tools, four colours | The drawing tools and colours offered. |
 | `breakpoint` | `768` | Narrower than this many pixels the editor is full screen. |
+| `maxWorkingSize` | `4096` | The longest side, in pixels, a picture is opened at in the editor: a bigger one is made smaller first, because a canvas has a size limit (about 16.7 million pixels on iOS Safari). |
 
 `createSnipTool` also takes `id` (`"snip"`), `snipLabels` (the texts of the selection view), `allowDraw` (`true`; turn
 it off to leave out "Draw on it" and never load the editor), `fileNamePrefix` (`"screenshot"`, giving
-`screenshot-20261218-153045.png`) and `frame` (how the frame is taken from the stream; the defaults suit a person).
+`screenshot-20261218-153045.png`) and `frame` (how the frame is taken from the stream; the defaults suit a person:
+`settleMs` 250 to let the picker's own window go away, then up to `frames` 3 new video frames but never longer than
+`frameWaitMs` 700, because a page that is not changing sends none).
 
-`createDrawAction` also takes `id` (`"draw"`), `editedSuffix` (`"-edited"`) and `maxWorkingSize` (`4096`: the longest
-side a picture is opened at, because a canvas has a size limit).
+`createDrawAction` also takes `id` (`"draw"`) and `editedSuffix` (`"-edited"`).
+
+Every canvas the tools make (the whole screen, the chosen area, the working copy, the picture that is saved) is emptied
+as soon as it is not needed, so a phone does not keep a few screens' worth of pixels until the browser collects them.
 
 ## Size and type
 
