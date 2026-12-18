@@ -22,7 +22,7 @@ const config: Config = {
         },
       },
     ],
-    "^.+\\.(js|jsx)$": [
+    "^.+\\.(js|jsx|mjs)$": [
       "ts-jest",
       {
         tsconfig: {
@@ -46,9 +46,9 @@ const config: Config = {
   // ESM-only packages must be transformed. pnpm nests them under
   // node_modules/.pnpm/<name>@<v>/node_modules/<name>, so skip ".pnpm" in the
   // first segment and let the package name decide at the inner one.
-  // @x0k/json-schema-merge arrives with @rjsf/utils 6.11.
+  // @x0k/json-schema-merge arrives with @rjsf/utils 6.11, d3-* with @xyflow/react.
   transformIgnorePatterns: [
-    "node_modules/(?!(\\.pnpm|react-phone-number-input|lucide-react|culori|@x0k/json-schema-merge)/)",
+    "node_modules/(?!(\\.pnpm|react-phone-number-input|lucide-react|culori|@x0k/json-schema-merge|@xyflow|d3-[a-z-]+)/)",
   ],
 };
 

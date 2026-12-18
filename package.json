@@ -92,6 +92,7 @@
     "@types/leaflet-draw": "^1.0.13",
     "@types/leaflet.markercluster": "^1.5.6",
     "@types/lodash": "^4.17.20",
+    "@xyflow/react": "13.1.0",
     "@zxing/browser": "^0.2.0",
     "@zxing/library": "^0.23.0",
     "ajv": "^8.17.1",
@@ -1161,6 +1162,38 @@
         "types": "./dist/custom/phone-input.d.ts",
         "default": "./dist/custom/phone-input.js"
       },
+      "./custom/relation-canvas": {
+        "types": "./dist/custom/relation-canvas/index.d.ts",
+        "default": "./dist/custom/relation-canvas/index.js"
+      },
+      "./custom/relation-canvas/flow": {
+        "types": "./dist/custom/relation-canvas/flow.d.ts",
+        "default": "./dist/custom/relation-canvas/flow.js"
+      },
+      "./custom/relation-canvas/graph": {
+        "types": "./dist/custom/relation-canvas/graph.d.ts",
+        "default": "./dist/custom/relation-canvas/graph.js"
+      },
+      "./custom/relation-canvas/labels": {
+        "types": "./dist/custom/relation-canvas/labels.d.ts",
+        "default": "./dist/custom/relation-canvas/labels.js"
+      },
+      "./custom/relation-canvas/loading": {
+        "types": "./dist/custom/relation-canvas/loading.d.ts",
+        "default": "./dist/custom/relation-canvas/loading.js"
+      },
+      "./custom/relation-canvas/nodes": {
+        "types": "./dist/custom/relation-canvas/nodes.d.ts",
+        "default": "./dist/custom/relation-canvas/nodes.js"
+      },
+      "./custom/relation-canvas/panel": {
+        "types": "./dist/custom/relation-canvas/panel.d.ts",
+        "default": "./dist/custom/relation-canvas/panel.js"
+      },
+      "./custom/relation-canvas/parts": {
+        "types": "./dist/custom/relation-canvas/parts.d.ts",
+        "default": "./dist/custom/relation-canvas/parts.js"
+      },
       "./custom/responsive-sheet": {
         "types": "./dist/custom/responsive-sheet.d.ts",
         "default": "./dist/custom/responsive-sheet.js"
@@ -1803,6 +1836,14 @@
     "./custom/navigation-guard": "./src/custom/navigation-guard.tsx",
     "./custom/password-input": "./src/custom/password-input.tsx",
     "./custom/phone-input": "./src/custom/phone-input.tsx",
+    "./custom/relation-canvas": "./src/custom/relation-canvas/index.tsx",
+    "./custom/relation-canvas/flow": "./src/custom/relation-canvas/flow.ts",
+    "./custom/relation-canvas/graph": "./src/custom/relation-canvas/graph.ts",
+    "./custom/relation-canvas/labels": "./src/custom/relation-canvas/labels.ts",
+    "./custom/relation-canvas/loading": "./src/custom/relation-canvas/loading.tsx",
+    "./custom/relation-canvas/nodes": "./src/custom/relation-canvas/nodes.tsx",
+    "./custom/relation-canvas/panel": "./src/custom/relation-canvas/panel.tsx",
+    "./custom/relation-canvas/parts": "./src/custom/relation-canvas/parts.tsx",
     "./custom/responsive-sheet": "./src/custom/responsive-sheet.tsx",
     "./custom/rich-text-editor": "./src/custom/rich-text-editor.tsx",
     "./custom/schema-form": "./src/custom/schema-form/index.tsx",
