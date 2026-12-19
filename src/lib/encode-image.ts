@@ -20,15 +20,15 @@ const PNG = "image/png";
 const LOSSY_TYPES = ["image/webp", "image/jpeg"];
 
 /**
- * The types an entry of `types` stands for. A family (`image/*`, which is also the launcher's own default) or a bare `*`
- * means the three types this module can make; any other family means none.
+ * The types an entry of `types` stands for. `image/*` (also the launcher's own default), the any-type wildcard (a star,
+ * a slash and a star) and a bare star mean the three types this module can make; any other family means none.
  */
 function expandTypes(types: readonly string[]): string[] {
   const out: string[] = [];
   for (const entry of types) {
     const type = entry.trim().toLowerCase();
     const made =
-      type === "image/*" || type === "*"
+      type === "image/*" || type === "*/*" || type === "*"
         ? DEFAULT_IMAGE_TYPES
         : type.endsWith("/*")
           ? []
@@ -50,8 +50,8 @@ export interface EncodeImageOptions {
   /** The type to try first. Default PNG. If it is not in `types`, the first of `types` is tried instead. */
   type?: string;
   /**
-   * The types the result may have. Default PNG, JPEG and WebP. `image/*` stands for those three, so the launcher's
-   * `acceptedImageTypes` can be passed as it is.
+   * The types the result may have. Default PNG, JPEG and WebP. `image/*`, the any-type wildcard and a bare star stand for those three, so
+   * the launcher's `acceptedImageTypes` can be passed as it is.
    */
   types?: readonly string[];
   /** The most bytes the result may have. Default 10 MiB. */

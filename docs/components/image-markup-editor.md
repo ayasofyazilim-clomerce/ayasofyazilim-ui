@@ -73,6 +73,13 @@ cross. Pen needs a pointer (mouse, pen or finger). A second finger touching down
 Every text is a prop with an English default, exported as `DEFAULT_IMAGE_MARKUP_EDITOR_LABELS`. `tools` and `hints` are
 records keyed by tool (`pen`, `arrow`, `rectangle`, `ellipse`, `text`, `hide`); pass only the ones you replace. `size`
 is a template: `{0}` is the width and `{1}` the height. The colours' names are in the `colors` prop, not in the labels.
+
+## Layout
+
+The dialog is as wide as `min(80rem, 100vw - 2rem)`. Where it is narrower than 72rem (about 1150 px) the tool names are
+hidden and the toolbar shows icons only, so it stays on one row; each tool keeps its name as its accessible name and as
+its tooltip. Narrower than `breakpoint` the editor is full screen and the tools sit at the bottom with their names under
+the icons. Where the editor shows "Saving…" the toolbar does not change size.
 `canvasHelp` is read with the picture's name and explains the keyboard.
 
 ## Look

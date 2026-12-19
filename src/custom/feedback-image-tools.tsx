@@ -165,14 +165,11 @@ export function createSnipTool(
       const stream = await streamPromise;
       if (!stream) return null;
       const frame = await frameFromStream(stream, options.frame);
-      const [snip, editor, { mountOverlay }]: [
-        SnipModule,
-        EditorModule | null,
-        { mountOverlay: MountOverlay },
-      ] = await modules;
-
       let result: ScreenSnipResult | null;
+      let loaded: [SnipModule, EditorModule | null, { mountOverlay: MountOverlay }];
       try {
+        loaded = await modules;
+        const [snip, , { mountOverlay }] = loaded;
         result = await mountOverlay<ScreenSnipResult | null>((done) => (
           <snip.ScreenSnip
             frame={frame}
@@ -182,7 +179,8 @@ export function createSnipTool(
           />
         ));
       } finally {
-        // The whole screen is the biggest picture there is; only the chosen part is kept.
+        // The whole screen is the biggest picture there is; only the chosen part is kept. mountOverlay settles after the
+        // overlay is gone, so nothing is still drawing from the frame, and a modules failure frees it too.
         releaseCanvas(frame);
       }
       if (!result) return null;
@@ -196,6 +194,7 @@ export function createSnipTool(
         return blobToFile(blob, snipFileName(new Date(), blob.type, fileNamePrefix));
       };
 
+      const [, editor, { mountOverlay }] = loaded;
       const chosen = result.canvas;
       try {
         if (result.action === "draw" && editor) {

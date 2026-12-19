@@ -61,11 +61,66 @@ describe("mountOverlay", () => {
         (error: Error) => error.message
       );
       await expect(settled).resolves.toBe("the overlay broke");
-      await waitFor(() =>
-        expect(document.querySelector("[data-slot='mounted-overlay']")).toBeNull()
-      );
+      // The promise settles after the overlay is gone.
+      expect(document.querySelector("[data-slot='mounted-overlay']")).toBeNull();
     } finally {
       scope.IS_REACT_ACT_ENVIRONMENT = before;
     }
+  });
+
+  describe("an overlay that throws is reported, as React would have reported it", () => {
+    const scope = globalThis as {
+      IS_REACT_ACT_ENVIRONMENT?: boolean;
+      reportError?: (error: unknown) => void;
+    };
+    const Broken = () => {
+      throw new Error("reported");
+    };
+    let before: boolean | undefined;
+    let reportBefore: ((error: unknown) => void) | undefined;
+    beforeEach(() => {
+      before = scope.IS_REACT_ACT_ENVIRONMENT;
+      reportBefore = scope.reportError;
+      scope.IS_REACT_ACT_ENVIRONMENT = false;
+    });
+    afterEach(() => {
+      scope.IS_REACT_ACT_ENVIRONMENT = before;
+      scope.reportError = reportBefore;
+      jest.restoreAllMocks();
+    });
+
+    it("with the page's reportError where there is one", async () => {
+      const report = jest.fn();
+      scope.reportError = report;
+      await mountOverlay<void>(() => <Broken />).catch(() => undefined);
+      expect(report).toHaveBeenCalledTimes(1);
+      expect((report.mock.calls[0]?.[0] as Error).message).toBe("reported");
+    });
+
+    it("with console.error where there is none", async () => {
+      scope.reportError = undefined;
+      const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      await mountOverlay<void>(() => <Broken />).catch(() => undefined);
+      expect(log.mock.calls.some((call) => (call[0] as Error)?.message === "reported")).toBe(true);
+    });
+  });
+
+  it("settles only after the overlay is gone, so what it drew from can be freed", async () => {
+    let promise!: Promise<string>;
+    act(() => {
+      promise = mountOverlay<string>((done) => (
+        <button onClick={() => done("picked")}>Pick</button>
+      ));
+    });
+    let inDom: boolean | undefined;
+    const settled = promise.then((value) => {
+      inDom = document.querySelector("[data-slot='mounted-overlay']") !== null;
+      return value;
+    });
+    await act(async () => {
+      (await screen.findByRole("button", { name: "Pick" })).click();
+    });
+    await expect(settled).resolves.toBe("picked");
+    expect(inDom).toBe(false);
   });
 });

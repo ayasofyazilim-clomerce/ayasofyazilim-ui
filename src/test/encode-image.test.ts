@@ -170,6 +170,14 @@ describe("encodeImage", () => {
     expect(attempts[0]?.type).toBe("image/png");
   });
 
+  it("stands for the three types when types is `*/*` or `*`, as the launcher reads them", async () => {
+    for (const types of [["*/*"], ["*"]]) {
+      const { canvas, createCanvas } = setup(() => 100);
+      const blob = await encodeImage(canvas, { types, maxBytes: 1000, createCanvas });
+      expect(blob.type).toBe("image/png");
+    }
+  });
+
   it("makes a PNG when types is `image/*` and the PNG fits", async () => {
     const { canvas, createCanvas } = setup(() => 100);
     const blob = await encodeImage(canvas, {
