@@ -97,12 +97,77 @@ describe("mountOverlay", () => {
       expect((report.mock.calls[0]?.[0] as Error).message).toBe("reported");
     });
 
+    it("also when it had already finished: the promise stays resolved and the error is not lost", async () => {
+      const report = jest.fn();
+      scope.reportError = report;
+      const BreaksAfterDone = ({ done }: { done: (value: string) => void }) => {
+        const [broken, setBroken] = React.useState(false);
+        if (broken) throw new Error("reported late");
+        return (
+          <button
+            onClick={() => {
+              done("ok");
+              setBroken(true);
+            }}
+          >
+            Finish
+          </button>
+        );
+      };
+      const promise = mountOverlay<string>((done) => (
+        <BreaksAfterDone done={done} />
+      ));
+      (await screen.findByRole("button", { name: "Finish" })).click();
+      await expect(promise).resolves.toBe("ok");
+      expect(report).toHaveBeenCalledTimes(1);
+      expect((report.mock.calls[0]?.[0] as Error).message).toBe("reported late");
+    });
+
     it("with console.error where there is none", async () => {
       scope.reportError = undefined;
       const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
       await mountOverlay<void>(() => <Broken />).catch(() => undefined);
       expect(log.mock.calls.some((call) => (call[0] as Error)?.message === "reported")).toBe(true);
     });
+  });
+
+  it("still removes the overlay and settles when unmounting it throws", async () => {
+    let mounted!: typeof import("@ayasofyazilim-clomerce/ui/lib/mount-overlay");
+    jest.isolateModules(() => {
+      jest.doMock("react-dom/client", () => ({
+        createRoot: () => ({
+          render: () => undefined,
+          unmount: () => {
+            throw new Error("unmount failed");
+          },
+        }),
+      }));
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      mounted = require("@ayasofyazilim-clomerce/ui/lib/mount-overlay");
+    });
+    // The throw from the timer is reported to the page, as any uncaught error is; here it is only noted.
+    const reported: string[] = [];
+    const note = (event: ErrorEvent) => {
+      reported.push(event.message);
+      event.preventDefault();
+    };
+    window.addEventListener("error", note);
+    try {
+      const promise = mounted.mountOverlay<string>((done) => {
+        done("finished");
+        return null;
+      });
+      const outcome = await Promise.race([
+        promise,
+        new Promise((resolve) => setTimeout(() => resolve("never settled"), 500)),
+      ]);
+      expect(outcome).toBe("finished");
+      expect(document.querySelector("[data-slot='mounted-overlay']")).toBeNull();
+      expect(reported.some((message) => message.includes("unmount failed"))).toBe(true);
+    } finally {
+      window.removeEventListener("error", note);
+      jest.dontMock("react-dom/client");
+    }
   });
 
   it("settles only after the overlay is gone, so what it drew from can be freed", async () => {

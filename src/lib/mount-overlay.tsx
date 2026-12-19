@@ -35,18 +35,22 @@ export function mountOverlay<T>(
     const takeAway = (settle: () => void) => {
       // Not inside the render that finished it: React cannot unmount a root while it is rendering.
       setTimeout(() => {
-        root.unmount();
-        container.remove();
-        settle();
+        try {
+          root.unmount();
+        } finally {
+          // However the cleanup of the overlay ends, it is out of the page and the caller hears about it.
+          container.remove();
+          settle();
+        }
       }, 0);
     };
     const root = createRoot(container, {
-      // A render error unmounts the tree by itself; this also reports it (React's own report is replaced by this
-      // handler), settles the promise and removes the container.
+      // An error unmounts the tree by itself. This reports it (React's own report is replaced by this handler), also
+      // when the overlay had already finished, and, if it had not, settles the promise and removes the container.
       onUncaughtError: (error) => {
+        reportRenderError(error);
         if (finished) return;
         finished = true;
-        reportRenderError(error);
         takeAway(() => reject(error));
       },
     });
