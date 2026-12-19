@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 (2026-12-20)
+
+### Fixed
+
+- `createSchemaSections`' `nest` gives every section an object, an empty one where the data has no value in it. Before, a section left out was never validated, so a new record's form (`nest(undefined)`) let its required fields go unchecked. (#1286)
+
 ## 0.2.0 (2026-12-14)
 
 ### Added
