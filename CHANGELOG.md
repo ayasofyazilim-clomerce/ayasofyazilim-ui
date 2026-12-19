@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.14.0 (2026-12-19)
+
+A minor release: a new module, `FeedbackThread`, that shows one feedback item's conversation, with a matching slot on `FeedbackLauncher`; keyboard support for the group headers of `MasterDataGrid` (their markup changes, see Changed); and a clearer reason in `FileUploader` when a file type is not accepted. No new dependencies.
+
+### Added
+
+- `FeedbackThread` (`@ayasofyazilim-clomerce/ui/custom/feedback-thread`): the read side of `FeedbackLauncher`. It shows one feedback item as a thread on the `Timeline` parts: the message that was sent with its pictures, then the replies and the events (a new status) in the order they happened, and a slot for the app's reply box. A picture is a link that opens larger in a new tab (`rel="noopener noreferrer"`); its `src` is used as given. The remove button on a picture shows only when `onRemoveImage` is given: the library neither decides permissions nor asks for confirmation. Props only (texts with English defaults): it fetches nothing and has no date or language logic. (#1282)
+- `FeedbackLauncher`: `renderSentExtra({ close })`, content under the thank-you text once an item is sent, for example a link to the person's own feedback; `close()` closes the panel. Nothing is shown by default, so no app changes. It is not shown after a partial failure, where Retry stays the one action. (#1282)
+- `MasterDataGrid`: `grouping.renderGroupLabel`, so an app gives a group header's text and the grid draws the button and the arrow around it, which keeps keyboard support. It gets `groupValue`, `subRows`, `subRowCount`, `isExpanded`, `depth`, plus `label` (the group's name as the grid gives it) and `hasValue`, so an app never prints the `"null"` of the group without a value. The `TableBodyRenderer` subpath takes the matching prop. New optional resource `table.noGroupValue` (English default "No value"), the hidden name of a header that has no group value. (#1284)
+
+### Changed
+
+- `MasterDataGrid`: the default group header is now a real `<button>` with `aria-expanded`. Tab reaches it, Enter and Space open and fold it, and a screen reader hears whether it is open. A click anywhere on the row still toggles the group, once. The look is the same apart from a focus ring. What an app's tests may notice (#1284):
+  - one more Tab stop and one more button for each header, which matters to a test that counts buttons or matches a loose name;
+  - a click on the header's button stops there, so ancestor and `document` click listeners no longer see it (a click elsewhere in the row still reaches them);
+  - the `hideGroupParentRows` toggle is named after its group (its `groupLabelField` label, else the group's value) and not "Expand" or "Collapse", and it now has `type="button"` and `aria-expanded`;
+  - the checkbox of the no-value group is "Select group No value", not "Select group";
+  - header text has a space between the label and the count ("A (3)", was "A(3)"), which shows in `textContent`; the no-value header's `textContent` holds its hidden name ("No value (1)").
+
+### Deprecated
+
+- `MasterDataGrid` `grouping.groupFallbackRenderer`: it still works as before, with no button of the grid's own. Use `renderGroupLabel`, or add a button to the fallback. (#1284)
+
+### Fixed
+
+- `MasterDataGrid`: a group header could not be reached with the keyboard, and a screen reader did not hear whether it was open. (#1284)
+- `FileUploader`: the reason for a rejected file type lists the accepted extensions, each once (`File type must be one of .pdf, .docx`), instead of every MIME type next to its extensions. An `accept` entry without extensions, or with a wildcard type such as `image/*`, also shows its MIME type, because a wildcard accepts every file of that family. An app test that asserts the old MIME listing needs its expected text updated. (#1283)
+
 ## 0.13.1 (2026-12-18)
 
 A patch release: `FileUploader` says why a file was rejected in the app's language. No new dependencies.
