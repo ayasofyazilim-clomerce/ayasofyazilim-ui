@@ -268,7 +268,31 @@ export interface GroupingConfig {
   groupLabelField?: string;
   /** Hide leaf rows whose `id` appears as a group value (they are already shown as group headers) */
   hideGroupParentRows?: boolean;
-  /** Custom renderer for the fallback group header (used when the parent row is not in the current page). `subRows` contains the original data of all child rows - use them to derive labels or any other display fields. */
+  /**
+   * What a group header says, in place of the group's value and count. The grid draws the
+   * button that opens and folds the group, with its arrow, around it, so the header works with
+   * the keyboard and tells a screen reader whether the group is open. Return text or icons,
+   * never a button or a link: it sits inside a button. `label` is the group's name as the grid
+   * gives it: its `groupLabelField` label or its value, or the `table.noGroupValue` resource
+   * ("No value") for the group without a value, where `hasValue` is false and `groupValue` is
+   * "null" or "". `subRows` holds the group's rows that are in the list at that moment; `depth`
+   * is 0 for the outer group. Wins over `groupFallbackRenderer`.
+   */
+  renderGroupLabel?: (props: {
+    label: string;
+    hasValue: boolean;
+    groupValue: string;
+    subRows: Record<string, unknown>[];
+    subRowCount: number;
+    isExpanded: boolean;
+    depth: number;
+  }) => React.ReactNode;
+  /**
+   * Custom renderer for the fallback group header (used when the parent row is not in the current page). `subRows` contains the original data of all child rows - use them to derive labels or any other display fields.
+   * @deprecated Use `renderGroupLabel`, which keeps the grid's button, so the header works with
+   * the keyboard. A header drawn here has no button unless it draws its own: one with
+   * `aria-expanded={isExpanded}` whose click calls `toggle` and stops propagation.
+   */
   groupFallbackRenderer?: (props: {
     groupValue: string;
     subRows: Record<string, unknown>[];
