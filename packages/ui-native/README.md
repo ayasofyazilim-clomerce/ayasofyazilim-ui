@@ -41,8 +41,9 @@ give it a new `key`. The submit text is `ui:submitButtonOptions.submitText` (RJS
 
 ## Install
 
-Published to GitHub Packages, which needs a token with `read:packages` even for public packages (see
-[schema-form-core](../schema-form-core/README.md#install)).
+**Not yet published.** Version 0.1.0 is ready in this repository but not in GitHub Packages yet; until it is, install
+the packed tarball as [`example/`](example) does. Once published, it comes from GitHub Packages, which needs a token
+with `read:packages` even for public packages (see [schema-form-core](../schema-form-core/README.md#install)).
 
 Peers: `react` 19.1 or later, `react-native` 0.81 or later, `nativewind` 4, and `@rn-primitives/label`, `checkbox`,
 `portal`, `radio-group`, `select` and `switch` 1.5 (an app with React Native Reusables has them; otherwise
