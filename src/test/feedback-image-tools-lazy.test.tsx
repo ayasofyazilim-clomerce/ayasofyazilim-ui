@@ -37,6 +37,13 @@ beforeEach(() => {
     .mockRejectedValue(new DOMException("closed", "NotAllowedError"));
 });
 
+afterEach(() => {
+  // `jest.resetModules` does not forget a `doMock`: a test that mocks a library must not leave it behind.
+  jest.dontMock("@ayasofyazilim-clomerce/ui/lib/screen-capture");
+  jest.dontMock("@ayasofyazilim-clomerce/ui/lib/mount-overlay");
+  jest.dontMock("@ayasofyazilim-clomerce/ui/lib/load-image");
+});
+
 function tools(): Tools {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   return require("@ayasofyazilim-clomerce/ui/custom/feedback-image-tools");
@@ -58,6 +65,24 @@ describe("the image tools load their overlays lazily", () => {
   it("loads only the snip overlay when drawing is off", async () => {
     await tools().createSnipTool({ allowDraw: false }).run(context);
     expect(mockLoads).toEqual({ snip: 1, editor: 0 });
+  });
+
+  it("frees the whole-screen picture when an overlay module fails to load", async () => {
+    const frame = document.createElement("canvas");
+    frame.width = 640;
+    frame.height = 360;
+    jest.doMock("@ayasofyazilim-clomerce/ui/lib/screen-capture", () => ({
+      openScreenStream: () => Promise.resolve({}),
+      frameFromStream: () => Promise.resolve(frame),
+    }));
+    jest.doMock("@ayasofyazilim-clomerce/ui/lib/mount-overlay", () => {
+      throw new Error("the module did not load");
+    });
+    await expect(tools().createSnipTool().run(context)).rejects.toThrow(
+      "the module did not load"
+    );
+    // Freed: a canvas that is emptied takes no memory.
+    expect([frame.width, frame.height]).toEqual([0, 0]);
   });
 
   it("loads only the editor when the draw action is first used", async () => {

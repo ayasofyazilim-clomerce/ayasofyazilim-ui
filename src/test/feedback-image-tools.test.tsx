@@ -239,7 +239,7 @@ describe("createSnipTool", () => {
     );
   });
 
-  it("adds nothing when the picker is closed, brings the panel back and says nothing is wrong", async () => {
+  it("adds nothing when the picker is closed, brings the panel back with the cursor in the text box and says nothing is wrong", async () => {
     getDisplayMedia.mockRejectedValue(
       new DOMException("closed", "NotAllowedError")
     );
@@ -249,21 +249,36 @@ describe("createSnipTool", () => {
     expect(
       await screen.findByRole("button", { name: "Send feedback" })
     ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("textbox", { name: /what happened/i })
+      ).toHaveFocus()
+    );
     expect(thumbnails()).toEqual([]);
     expect(screen.queryByText(/did not work/)).not.toBeInTheDocument();
     expect(mockFrameFromStream).not.toHaveBeenCalled();
   });
 
-  it("says so when the capture fails for another reason, and brings the panel back", async () => {
-    getDisplayMedia.mockRejectedValue(new DOMException("none", "NotFoundError"));
-    const { user } = setup({ attachmentTools: [createSnipTool()] });
-    await openPanel(user);
-    await user.click(screen.getByRole("button", { name: "Snip" }));
-    expect(
-      await screen.findByText("Snip did not work. Try again.")
-    ).toBeInTheDocument();
-    expect(thumbnails()).toEqual([]);
-  });
+  // `AbortError` is what a browser throws for a failure no other name fits, so it is shown, not taken for a cancel.
+  it.each(["NotFoundError", "AbortError"])(
+    "says so when the capture fails for another reason (%s), and brings the panel back with the cursor in the text box",
+    async (name) => {
+      getDisplayMedia.mockRejectedValue(new DOMException("none", name));
+      const { user } = setup({ attachmentTools: [createSnipTool()] });
+      await openPanel(user);
+      await user.click(screen.getByRole("button", { name: "Snip" }));
+      expect(
+        await screen.findByText("Snip did not work. Try again.")
+      ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(
+          screen.getByRole("textbox", { name: /what happened/i })
+        ).toHaveFocus()
+      );
+      expect(thumbnails()).toEqual([]);
+      expect(mockFrameFromStream).not.toHaveBeenCalled();
+    }
+  );
 
   it("puts the chosen area in the strip as a PNG named after the time, when it is used as it is", async () => {
     const { user } = setup({ attachmentTools: [createSnipTool()] });

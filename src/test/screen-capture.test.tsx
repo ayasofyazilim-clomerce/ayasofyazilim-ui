@@ -79,6 +79,17 @@ describe("openScreenStream", () => {
     await expect(openScreenStream()).resolves.toBeNull();
   });
 
+  it("rejects for AbortError, which a browser throws for a failure that no other name fits, so it is not taken for a cancel", async () => {
+    setMediaDevices({
+      getDisplayMedia: jest
+        .fn()
+        .mockRejectedValue(new DOMException("stopped", "AbortError")),
+    });
+    await expect(openScreenStream()).rejects.toMatchObject({
+      name: "AbortError",
+    });
+  });
+
   it("rejects for anything else, such as a call that was not from a click", async () => {
     setMediaDevices({
       getDisplayMedia: jest
