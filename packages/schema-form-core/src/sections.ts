@@ -23,7 +23,12 @@ export type SchemaSections<T extends GenericObjectType = GenericObjectType> = {
   schema: GenericObjectType;
   /** The uiSchema with each field's entry moved into its section. */
   uiSchema: UiSchema;
-  /** Flat data, such as a record from the API, as the sectioned form takes it. */
+  /**
+   * Flat data, such as a record from the API, as the sectioned form takes it.
+   * Every section is in the result, an empty object where the data has no
+   * value in it, so a new record (`nest(undefined)`) checks each section's
+   * required fields too.
+   */
   nest: (data: Partial<T> | undefined) => GenericObjectType;
   /** The sectioned form's data back in the flat shape. */
   flatten: (data: GenericObjectType | undefined) => T;
@@ -49,6 +54,10 @@ export type SchemaSections<T extends GenericObjectType = GenericObjectType> = {
  *   names each section where its first field was.
  * - Labels made for the flat schema (`createUiSchemaWithResource`) stay valid:
  *   build the uiSchema from the flat schema first, then pass it here.
+ *
+ * - `nest` gives every section an object, empty where the data has no value in
+ *   it. The validator checks a section's `required` only on an object that
+ *   exists, so a new record's form needs them all.
  *
  * With no sections the schema and uiSchema come back unchanged, and `nest`
  * and `flatten` return the data as it is.
@@ -176,7 +185,12 @@ export function createSchemaSections<
     schema: nestedSchema,
     uiSchema: nestedUiSchema,
     nest: (data) => {
-      const nested: GenericObjectType = {};
+      // Every section is there, empty when the data has no value in it: the
+      // validator checks a section's `required` only on an object that exists,
+      // so a section left out would let its required fields go unchecked.
+      const nested: GenericObjectType = Object.fromEntries(
+        used.map((section) => [section.key, {}])
+      );
       for (const [key, value] of Object.entries(data ?? {})) {
         const section = sectionOf.get(key);
         if (!section) nested[key] = value;
