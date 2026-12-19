@@ -169,6 +169,12 @@ const draw: FeedbackAttachmentAction = {
 - `maxVisibleTools` (default 3, "Add image" included) says how many buttons show; the rest go in a "more" menu. It is a
   count, not a measured width, so the toolbar is the same on the server and the client.
 
+### Ready-made image tools
+
+The library ships the two tools a feedback form usually wants: a **Snip** tool that captures part of the screen, and a
+**Draw** action that draws on a thumbnail. Use `createSnipTool()` and `createDrawAction()` from
+`@ayasofyazilim-clomerce/ui/custom/feedback-image-tools`; see [Feedback image tools](feedback-image-tools.md).
+
 ## Props
 
 | Prop | Type | Default | Notes |
