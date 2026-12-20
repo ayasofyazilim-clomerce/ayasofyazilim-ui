@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.0 (2026-12-20)
+
+A minor release: two image tools for `FeedbackLauncher`, a screen snip and a drawing editor, with the parts they are made of. Everything is new modules; nothing existing changes, and there are no new dependencies.
+
+### Added
+
+- `createSnipTool` and `createDrawAction` (`@ayasofyazilim-clomerce/ui/custom/feedback-image-tools`): two plain objects for `FeedbackLauncher`'s existing `attachmentTools` and `attachmentActions` props, so the form, the send flow and the upload do not change. **Snip** lets the person pick a tab, window or screen in the browser's own picker, drag over the part to keep, and use it as it is or draw on it first; the result is a PNG file. **Draw** is a pencil on each thumbnail that opens the picture in the drawing editor and puts the edited picture in its place (same type, `-edited` added to the name). The overlays and the editor load on first use, so an app that does not use the tools pays nothing. The tools take the app's `types` and `maxBytes`, and every label is a prop with an English default (`label`, `snipLabels`, `editorLabels`). Snip needs `getDisplayMedia`, which phones mostly lack: `useScreenCaptureSupported()` lets an app hide it there, and Draw works everywhere. (#1287)
+- `ImageMarkupEditor` (`custom/image-markup-editor`) and `ScreenSnip` (`custom/screen-snip`), usable on their own: a drawing editor with a pen, arrow, rectangle, ellipse, text and a solid **Hide** box, four colours, undo and a keyboard crosshair; and a full-screen view over a frozen picture with a draggable, resizable selection. (#1287)
+- The libraries they are made of: `lib/image-markup` (pure drawing), `lib/encode-image` (PNG first, then lossy, then smaller, until the picture is under the byte limit), `lib/load-image`, `lib/screen-capture`, `lib/snip-selection`, `lib/mount-overlay` and `lib/fill-template`, and the hook `hooks/use-screen-capture-supported`. (#1287)
+
 ## 0.14.0 (2026-12-19)
 
 A minor release: a new module, `FeedbackThread`, that shows one feedback item's conversation, with a matching slot on `FeedbackLauncher`; keyboard support for the group headers of `MasterDataGrid` (their markup changes, see Changed); and a clearer reason in `FileUploader` when a file type is not accepted. No new dependencies.
