@@ -21,7 +21,14 @@ type Tools =
   typeof import("@ayasofyazilim-clomerce/ui/custom/feedback-image-tools");
 
 const noop = () => undefined;
-const context = { files: [], hidePanel: noop, showPanel: noop };
+const context = {
+  files: [],
+  hidePanel: noop,
+  showPanel: noop,
+  filesLeft: 5,
+  details: [],
+  textBudget: 4000,
+};
 
 beforeEach(() => {
   jest.resetModules();
