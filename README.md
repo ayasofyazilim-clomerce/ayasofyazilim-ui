@@ -153,6 +153,7 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [FeedbackLauncher](docs/components/feedback-launcher.md)
 - [FeedbackThread](docs/components/feedback-thread.md)
 - [Feedback image tools](docs/components/feedback-image-tools.md) (snip and draw for the launcher)
+- [Page notes](docs/components/page-notes.md) (point at an element, text or area of a page, and describe it in words)
 - [ImageMarkupEditor](docs/components/image-markup-editor.md)
 - [ScreenSnip](docs/components/screen-snip.md)
 - [StatusBoard](docs/components/status-board.md)

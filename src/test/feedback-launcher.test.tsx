@@ -14,8 +14,10 @@ import {
   FeedbackLauncher,
   type FeedbackAttachmentAction,
   type FeedbackAttachmentTool,
+  type FeedbackDetail,
   type FeedbackLauncherProps,
 } from "../custom/feedback-launcher";
+import { composeFeedbackText } from "@ayasofyazilim-clomerce/ui/lib/feedback-compose";
 
 /**
  * The launcher is a round button that opens a panel: a popover on a wide screen, a bottom sheet on a narrow one. The
@@ -346,6 +348,7 @@ describe("FeedbackLauncher: sending", () => {
         title: "Grid freezes",
         text: "Grid freezes\nIt froze.",
         visibility: "Private",
+        details: [],
       },
       [shot]
     );
@@ -816,6 +819,555 @@ describe("FeedbackLauncher: attachment tools", () => {
     expect(
       screen.queryByRole("button", { name: "More attachment tools" })
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("FeedbackLauncher: details from a tool", () => {
+  function detail(id: string, text: string, label = `Detail ${id}`): FeedbackDetail {
+    return { id, label, text, data: { id } };
+  }
+  function tool(
+    run: FeedbackAttachmentTool["run"],
+    id = "notes"
+  ): FeedbackAttachmentTool {
+    return { id, label: `Tool ${id}`, run };
+  }
+
+  it("shows what a tool added as a chip under the text, and hands it to onSubmit with the draft", async () => {
+    const run = jest
+      .fn()
+      .mockResolvedValue({ details: [detail("a", "Notes (1)\n\n1. one")] });
+    const { user, onSubmit } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await fillIn(user, "Dates look wrong");
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+
+    const list = await screen.findByRole("list", { name: "Added to your feedback" });
+    expect(within(list).getByText("Detail a")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Thank you, we got it");
+    const [draft] = onSubmit.mock.calls[0];
+    expect(draft.details).toEqual([detail("a", "Notes (1)\n\n1. one")]);
+    expect(composeFeedbackText(draft)).toBe(
+      "Dates look wrong\n\nNotes (1)\n\n1. one"
+    );
+    // The details are not folded into `text`: the app decides how to send them.
+    expect(draft.text).toBe("Dates look wrong");
+  });
+
+  it("lets a tool resolve files and details together, and a plain file as before", async () => {
+    const shot = image("area.png");
+    const run = jest
+      .fn()
+      .mockResolvedValue({ files: [shot], details: [detail("a", "x")] });
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await waitFor(() => expect(thumbnails()).toHaveLength(1));
+    expect(screen.getByText("Detail a")).toBeInTheDocument();
+  });
+
+  it("hands the tool what it added before and how many characters are left for it", async () => {
+    const seen: { details: FeedbackDetail[]; textBudget: number }[] = [];
+    const run = jest.fn(async (ctx) => {
+      seen.push({ details: ctx.details, textBudget: ctx.textBudget });
+      return { details: [detail("a", "x".repeat(100))] };
+    });
+    const { user } = setup({
+      attachmentTools: [tool(run)],
+      textMaxLength: 1000,
+    });
+    await openPanel(user);
+    await fillIn(user, "Hello");
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await waitFor(() => expect(seen).toHaveLength(2));
+    // 1000, less the 5 typed, less the 2 that separate the text from the detail.
+    expect(seen[0]).toEqual({ details: [], textBudget: 993 });
+    // Its own details are free for it: its result replaces them.
+    expect(seen[1]?.details.map((d) => d.id)).toEqual(["a"]);
+    expect(seen[1]?.textBudget).toBe(993);
+  });
+
+  it("replaces a tool's earlier details when it runs again, in place, and removes them when it resolves none", async () => {
+    const run = jest
+      .fn()
+      .mockResolvedValueOnce({ details: [detail("a", "first"), detail("b", "second")] })
+      .mockResolvedValueOnce({ details: [detail("a", "first, changed")] })
+      .mockResolvedValueOnce({ details: [] });
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    const press = () => user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await press();
+    await screen.findByText("Detail b");
+    await press();
+    await waitFor(() =>
+      expect(screen.queryByText("Detail b")).not.toBeInTheDocument()
+    );
+    expect(screen.getByText("Detail a")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "View: Detail a" }));
+    expect(screen.getByText("first, changed")).toBeInTheDocument();
+    await press();
+    await waitFor(() =>
+      expect(screen.queryByText("Detail a")).not.toBeInTheDocument()
+    );
+    expect(
+      screen.queryByRole("list", { name: "Added to your feedback" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("takes a single file from another window as a file, not as a result object", async () => {
+    // A File made in an iframe is not an instance of this window's File.
+    const frame = document.createElement("iframe");
+    document.body.appendChild(frame);
+    const OtherFile = (frame.contentWindow as unknown as { File: typeof File }).File;
+    const foreign = new OtherFile(["x"], "from-frame.png", { type: "image/png" });
+    expect(foreign instanceof File).toBe(false);
+    const run = jest.fn().mockResolvedValue(foreign);
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await waitFor(() => expect(thumbnails()).toHaveLength(1));
+    frame.remove();
+  });
+
+  it("keeps what a tool added before when it resolves a file and no details", async () => {
+    const run = jest
+      .fn()
+      .mockResolvedValueOnce({ details: [detail("a", "x")] })
+      .mockResolvedValueOnce({ files: [image("more.png")] });
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    const press = () => user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await press();
+    await screen.findByText("Detail a");
+    await press();
+    await waitFor(() => expect(thumbnails()).toHaveLength(1));
+    expect(screen.getByText("Detail a")).toBeInTheDocument();
+  });
+
+  it("keeps the details of two tools apart, and Edit runs the tool that made it", async () => {
+    const runA = jest.fn().mockResolvedValue({ details: [detail("a", "from a")] });
+    const runB = jest.fn().mockResolvedValue({ details: [detail("b", "from b")] });
+    const { user } = setup({
+      attachmentTools: [tool(runA, "one"), tool(runB, "two")],
+    });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool one" }));
+    await screen.findByText("Detail a");
+    await user.click(screen.getByRole("button", { name: "Tool two" }));
+    await screen.findByText("Detail b");
+
+    await user.click(screen.getByRole("button", { name: "Edit: Detail b" }));
+    await waitFor(() => expect(runB).toHaveBeenCalledTimes(2));
+    expect(runA).toHaveBeenCalledTimes(1);
+  });
+
+  it("views the text of a detail unrendered and hides it again", async () => {
+    const run = jest.fn().mockResolvedValue({
+      details: [detail("a", "Notes (1)\n<b>not markup</b>")],
+    });
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    const view = screen.getByRole("button", { name: "View: Detail a" });
+    expect(view).toHaveAttribute("aria-expanded", "false");
+    await user.click(view);
+    expect(view).toHaveAttribute("aria-expanded", "true");
+    const body = document.getElementById(view.getAttribute("aria-controls")!)!;
+    expect(body.textContent).toBe("Notes (1)\n<b>not markup</b>");
+    expect(body.querySelector("b")).toBeNull();
+    await user.click(view);
+    expect(document.getElementById(view.getAttribute("aria-controls")!)).toBeNull();
+  });
+
+  it("removes a detail, so it is not sent", async () => {
+    const run = jest.fn().mockResolvedValue({ details: [detail("a", "x")] });
+    const { user, onSubmit } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await fillIn(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    await user.click(screen.getByRole("button", { name: "Remove: Detail a" }));
+    expect(screen.queryByText("Detail a")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Thank you, we got it");
+    expect(onSubmit.mock.calls[0][0].details).toEqual([]);
+  });
+
+  it("counts the details toward the limit, and shows the count only while there are details", async () => {
+    const run = jest.fn().mockResolvedValue({ details: [detail("a", "x".repeat(40))] });
+    const { user } = setup({ attachmentTools: [tool(run)], textMaxLength: 100 });
+    await openPanel(user);
+    await fillIn(user, "Hello");
+    expect(document.querySelector("[data-slot='feedback-launcher-count']")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    // 5 + a blank line (2) + 40
+    expect(
+      document.querySelector("[data-slot='feedback-launcher-count']")
+    ).toHaveTextContent("47/100");
+    // The text box can take only what is left.
+    expect(screen.getByLabelText("What happened?")).toHaveAttribute("maxlength", "58");
+  });
+
+  it("refuses details that do not fit, with a notice naming the tool, and keeps what was there", async () => {
+    const run = jest
+      .fn()
+      .mockResolvedValueOnce({ details: [detail("a", "small")] })
+      .mockResolvedValueOnce({ details: [detail("a", "x".repeat(500))] });
+    const { user } = setup({ attachmentTools: [tool(run)], textMaxLength: 100 });
+    await openPanel(user);
+    await fillIn(user, "Hello");
+    const press = () => user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await press();
+    await screen.findByText("Detail a");
+    await press();
+    expect(
+      await screen.findByText(/What Tool notes added does not fit in the message/)
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "View: Detail a" }));
+    expect(screen.getByText("small")).toBeInTheDocument();
+  });
+
+  it("does not send while the text and the details together are over the limit", async () => {
+    const run = jest.fn().mockResolvedValue({ details: [detail("a", "x".repeat(60))] });
+    const { user, onSubmit } = setup({ attachmentTools: [tool(run)], textMaxLength: 100 });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    // A person can paste past the box's own limit; the launcher still must not send it.
+    const box = screen.getByLabelText("What happened?");
+    fireEvent.change(box, { target: { value: "y".repeat(80) } });
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    fireEvent.change(box, { target: { value: "y".repeat(30) } });
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Thank you, we got it");
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("still needs the person's own words: details alone do not enable Send", async () => {
+    const run = jest.fn().mockResolvedValue({ details: [detail("a", "x")] });
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+  });
+
+  it("starts a fresh draft with no details after Send another and after Done", async () => {
+    const run = jest.fn().mockResolvedValue({ details: [detail("a", "x")] });
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await fillIn(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.click(await screen.findByRole("button", { name: "Send another" }));
+    expect(screen.queryByText("Detail a")).not.toBeInTheDocument();
+  });
+
+  it("keeps the details through a close and an open of the panel", async () => {
+    const run = jest.fn().mockResolvedValue({ details: [detail("a", "x")] });
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await openPanel(user);
+    expect(screen.getByText("Detail a")).toBeInTheDocument();
+  });
+
+  it("keeps a tool that needs no room usable with a full strip, and tells it how many images are left", async () => {
+    const seen: number[] = [];
+    const run = jest.fn(async (ctx) => {
+      seen.push(ctx.filesLeft);
+      return { details: [detail("a", "x")] };
+    });
+    const { user } = setup({
+      attachmentTools: [
+        { ...tool(run), needsFileRoom: false },
+        { ...tool(jest.fn().mockResolvedValue(null), "plain") },
+      ],
+      maxImages: 2,
+    });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    await addByPicker(user, image("one.png"), image("two.png"));
+    await waitFor(() => expect(thumbnails()).toHaveLength(2));
+    // The ordinary tool, like "Add image", has nothing to add to a full strip.
+    expect(screen.getByRole("button", { name: "Tool plain" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Tool notes" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await waitFor(() => expect(seen).toEqual([2, 0]));
+  });
+
+  it("tells the tool a budget with the separator already taken off", async () => {
+    let budget = -1;
+    const probe = jest.fn(async (ctx) => {
+      budget = ctx.textBudget;
+      return null;
+    });
+    const { user } = setup({
+      attachmentTools: [tool(probe, "probe")],
+      textMaxLength: 50,
+    });
+    await openPanel(user);
+    await fillIn(user, "x".repeat(10));
+    await user.click(screen.getByRole("button", { name: "Tool probe" }));
+    // 50, less 10 typed, less the 2 that separate the text from a detail.
+    await waitFor(() => expect(budget).toBe(38));
+  });
+
+  it("takes a detail of exactly the budget, and refuses one more", async () => {
+    const sizes = [38, 39];
+    const run = jest.fn(async () => ({
+      details: [detail("a", "y".repeat(sizes.shift() as number))],
+    }));
+    const { user } = setup({ attachmentTools: [tool(run)], textMaxLength: 50 });
+    await openPanel(user);
+    await fillIn(user, "x".repeat(10));
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    expect(
+      document.querySelector("[data-slot='feedback-launcher-count']")
+    ).toHaveTextContent("50/50");
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    expect(
+      await screen.findByText(/What Tool notes added does not fit/)
+    ).toBeInTheDocument();
+  });
+
+  it("counts the trimmed text, which is what is sent", async () => {
+    const run = jest.fn().mockResolvedValue({ details: [detail("a", "z".repeat(10))] });
+    const { user, onSubmit } = setup({ attachmentTools: [tool(run)], textMaxLength: 60 });
+    await openPanel(user);
+    // 5 letters and 45 spaces: 50 typed, 5 sent.
+    fireEvent.change(screen.getByLabelText("What happened?"), {
+      target: { value: `hello${" ".repeat(45)}` },
+    });
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    expect(screen.queryByText(/does not fit/)).not.toBeInTheDocument();
+    expect(
+      document.querySelector("[data-slot='feedback-launcher-count']")
+    ).toHaveTextContent("17/60");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Thank you, we got it");
+    expect(composeFeedbackText(onSubmit.mock.calls[0][0]).length).toBe(17);
+  });
+
+  it("says why Send is off when over the limit, in a live region that is always there", async () => {
+    const run = jest.fn().mockResolvedValue({ details: [detail("a", "x".repeat(20))] });
+    const { user } = setup({ attachmentTools: [tool(run)], textMaxLength: 60 });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    const region = document.querySelector("[role='status']") as HTMLElement;
+    expect(region).toHaveAttribute("aria-live", "polite");
+    expect(screen.queryByText(/characters too many/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("What happened?"), {
+      target: { value: "y".repeat(50) },
+    });
+    // 50 + 2 + 20 = 72 against 60.
+    const message = await screen.findByText("12 characters too many. Shorten your text or remove something.");
+    expect(region).toContainElement(message);
+    const send = screen.getByRole("button", { name: "Send" });
+    expect(send).toBeDisabled();
+    expect(send).toHaveAttribute("aria-describedby", message.id);
+    fireEvent.change(screen.getByLabelText("What happened?"), {
+      target: { value: "y".repeat(30) },
+    });
+    expect(screen.queryByText(/characters too many/)).not.toBeInTheDocument();
+    expect(send).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("moves focus to the chip that takes its place when one is removed, or to the text box after the last", async () => {
+    const run = jest.fn().mockResolvedValue({
+      details: [detail("a", "1"), detail("b", "2"), detail("c", "3")],
+    });
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail c");
+    await user.click(screen.getByRole("button", { name: "Remove: Detail b" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "View: Detail c" })
+    );
+    await user.click(screen.getByRole("button", { name: "Remove: Detail c" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "View: Detail a" })
+    );
+    await user.click(screen.getByRole("button", { name: "Remove: Detail a" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("What happened?"));
+  });
+
+  it("points the View button at the text only while it is shown", async () => {
+    const run = jest.fn().mockResolvedValue({ details: [detail("a", "x")] });
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    const view = screen.getByRole("button", { name: "View: Detail a" });
+    expect(view).not.toHaveAttribute("aria-controls");
+    await user.click(view);
+    expect(document.getElementById(view.getAttribute("aria-controls")!)).not.toBeNull();
+  });
+
+  it("keeps the details of two tools that use the same id, each under its own tool", async () => {
+    const runA = jest.fn().mockResolvedValue({ details: [detail("summary", "from one", "Summary one")] });
+    const runB = jest.fn().mockResolvedValue({ details: [detail("summary", "from two", "Summary two")] });
+    const spy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const { user, onSubmit } = setup({
+      attachmentTools: [tool(runA, "one"), tool(runB, "two")],
+    });
+    await openPanel(user);
+    await fillIn(user);
+    await user.click(screen.getByRole("button", { name: "Tool one" }));
+    await screen.findByText("Summary one");
+    await user.click(screen.getByRole("button", { name: "Tool two" }));
+    await screen.findByText("Summary two");
+    expect(screen.getByText("Summary one")).toBeInTheDocument();
+    // Two chips with the same id must not share a React key.
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Thank you, we got it");
+    expect(onSubmit.mock.calls[0][0].details.map((d: FeedbackDetail) => d.label)).toEqual([
+      "Summary one",
+      "Summary two",
+    ]);
+  });
+
+  it("keeps the last of two details with the same id in one result, so no two chips share a key", async () => {
+    const run = jest.fn().mockResolvedValue({
+      details: [detail("a", "first", "First"), detail("a", "second", "Second")],
+    });
+    const spy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Second");
+    expect(screen.queryByText("First")).not.toBeInTheDocument();
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it("keys the chips by tool and id together, so ids that join to the same text do not collide", async () => {
+    const runA = jest.fn().mockResolvedValue({ details: [detail("b:c", "from a", "Chip one")] });
+    const runB = jest.fn().mockResolvedValue({ details: [detail("c", "from a:b", "Chip two")] });
+    const spy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const { user } = setup({ attachmentTools: [tool(runA, "a"), tool(runB, "a:b")] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool a" }));
+    await screen.findByText("Chip one");
+    await user.click(screen.getByRole("button", { name: "Tool a:b" }));
+    await screen.findByText("Chip two");
+    expect(screen.getByText("Chip one")).toBeInTheDocument();
+    const complaints = spy.mock.calls.filter((call) => String(call[0]).includes("same key"));
+    spy.mockRestore();
+    expect(complaints).toHaveLength(0);
+  });
+
+  it("reads a result with details as a result even when it also has the shape of a file", async () => {
+    const run = jest.fn().mockResolvedValue({
+      name: "n",
+      size: 1,
+      type: "t",
+      details: [detail("a", "kept")],
+    });
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    expect(thumbnails()).toHaveLength(0);
+    expect(screen.queryByText(/not an image type/)).not.toBeInTheDocument();
+  });
+
+  // The fixtures differ from a file in what reading them as one would do. With a type that is not an image, the file shape
+  // would be refused and the made file lost. With an empty list of files, and a detail to wait for, the file shape would
+  // add a thumbnail that the result does not have, and lose the detail. Each fails when the shape of a file is checked
+  // before the files and the details.
+  it("reads a result with files as a result even when it also has the shape of a file", async () => {
+    const run = jest.fn().mockResolvedValue({
+      name: "n",
+      size: 1,
+      type: "application/pdf",
+      files: [image("made.png")],
+    });
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await waitFor(() => expect(thumbnails()).toHaveLength(1));
+    expect(screen.queryByText(/not an image type/)).not.toBeInTheDocument();
+  });
+
+  it("reads a result with an empty list of files and a detail as a result, not as a file", async () => {
+    const run = jest.fn().mockResolvedValue({
+      name: "n",
+      size: 1,
+      type: "image/png",
+      files: [],
+      details: [detail("a", "real")],
+    });
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    expect(thumbnails()).toHaveLength(0);
+    expect(screen.queryByText(/not an image type|did not work/)).not.toBeInTheDocument();
+  });
+
+  it("shows no chip for a detail whose text is only white space", async () => {
+    const run = jest.fn().mockResolvedValue({
+      details: [detail("blank", " \n\t "), detail("a", "real")],
+    });
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await screen.findByText("Detail a");
+    expect(screen.queryByText("Detail blank")).not.toBeInTheDocument();
+  });
+
+  it("does nothing for a tool that resolves an empty object", async () => {
+    const run = jest.fn().mockResolvedValue({});
+    const { user } = setup({ attachmentTools: [tool(run)] });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    await waitFor(() => expect(run).toHaveBeenCalled());
+    expect(thumbnails()).toHaveLength(0);
+    expect(screen.queryByText(/not an image type|did not work/)).not.toBeInTheDocument();
+  });
+
+  it("words the chip's buttons with the labels that are passed", async () => {
+    const run = jest.fn().mockResolvedValue({ details: [detail("a", "x")] });
+    const { user } = setup({
+      attachmentTools: [tool(run)],
+      labels: {
+        detailsGroup: "Eklenenler",
+        detailView: "Göster",
+        detailEdit: "Düzenle",
+        detailRemove: "Kaldır",
+        detailAction: "{1}: {0}",
+        characterCount: "{0} / {1}",
+      },
+    });
+    await openPanel(user);
+    await fillIn(user, "ab");
+    await user.click(screen.getByRole("button", { name: "Tool notes" }));
+    expect(await screen.findByRole("list", { name: "Eklenenler" })).toBeInTheDocument();
+    for (const name of ["Detail a: Göster", "Detail a: Düzenle", "Detail a: Kaldır"]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+    expect(
+      document.querySelector("[data-slot='feedback-launcher-count']")
+    ).toHaveTextContent("5 / 4000");
   });
 });
 

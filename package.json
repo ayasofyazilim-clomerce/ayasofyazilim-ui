@@ -1578,6 +1578,10 @@
         "types": "./dist/hooks/use-scroll.d.ts",
         "default": "./dist/hooks/use-scroll.js"
       },
+      "./lib/accessible-name": {
+        "types": "./dist/lib/accessible-name.d.ts",
+        "default": "./dist/lib/accessible-name.js"
+      },
       "./lib/chart-series-color": {
         "types": "./dist/lib/chart-series-color.d.ts",
         "default": "./dist/lib/chart-series-color.js"
@@ -1585,6 +1589,10 @@
       "./lib/encode-image": {
         "types": "./dist/lib/encode-image.d.ts",
         "default": "./dist/lib/encode-image.js"
+      },
+      "./lib/feedback-compose": {
+        "types": "./dist/lib/feedback-compose.d.ts",
+        "default": "./dist/lib/feedback-compose.js"
       },
       "./lib/fill-template": {
         "types": "./dist/lib/fill-template.d.ts",
@@ -1605,6 +1613,14 @@
       "./lib/mount-overlay": {
         "types": "./dist/lib/mount-overlay.d.ts",
         "default": "./dist/lib/mount-overlay.js"
+      },
+      "./lib/page-anchors": {
+        "types": "./dist/lib/page-anchors.d.ts",
+        "default": "./dist/lib/page-anchors.js"
+      },
+      "./lib/page-notes": {
+        "types": "./dist/lib/page-notes.d.ts",
+        "default": "./dist/lib/page-notes.js"
       },
       "./lib/screen-capture": {
         "types": "./dist/lib/screen-capture.d.ts",
@@ -1988,13 +2004,17 @@
     "./hooks/use-on-window-resize": "./src/hooks/use-on-window-resize.ts",
     "./hooks/use-screen-capture-supported": "./src/hooks/use-screen-capture-supported.ts",
     "./hooks/use-scroll": "./src/hooks/use-scroll.tsx",
+    "./lib/accessible-name": "./src/lib/accessible-name.ts",
     "./lib/chart-series-color": "./src/lib/chart-series-color.ts",
     "./lib/encode-image": "./src/lib/encode-image.ts",
+    "./lib/feedback-compose": "./src/lib/feedback-compose.ts",
     "./lib/fill-template": "./src/lib/fill-template.ts",
     "./lib/format-date": "./src/lib/format-date.ts",
     "./lib/image-markup": "./src/lib/image-markup.ts",
     "./lib/load-image": "./src/lib/load-image.ts",
     "./lib/mount-overlay": "./src/lib/mount-overlay.tsx",
+    "./lib/page-anchors": "./src/lib/page-anchors.ts",
+    "./lib/page-notes": "./src/lib/page-notes.ts",
     "./lib/screen-capture": "./src/lib/screen-capture.ts",
     "./lib/snip-selection": "./src/lib/snip-selection.ts",
     "./lib/theme": "./src/lib/theme.ts",

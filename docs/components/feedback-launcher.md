@@ -104,6 +104,7 @@ The app decides where the button sits; the panel follows it.
 | Page chip | `context`, if you pass it, as a small chip with a pin. Its tooltip is `labels.pageAuto`; screen readers hear "Page: /en/crew Sent with your feedback". The app builds the value; the launcher only shows it. |
 | Images | Up to `maxImages` (default 5), each up to `maxImageBytes` (default 10 MiB), of `acceptedImageTypes` (default `image/*`). Added with the image button, by pasting, or by dropping on the panel; each thumbnail above the text has a remove button, with the count beside them. |
 | Toolbar | Icon buttons: "Add image" and any `attachmentTools` (a tool with no `icon` shows its label); the ones that do not fit go in a "more" menu. |
+| Details | What a tool added besides files (see "Tools that add text"): a chip under the text box with **View**, **Edit** and **Remove**, and a character count beside the hint. Sending is off while the text and the details together are over `textMaxLength`. |
 | Send | A round button, `onSubmit(draft, images)`, once. While it runs the form is disabled. The hint "Ctrl+Enter to send" is not shown on a narrow screen. |
 | After sending | "Thank you, we got it", the title, whatever `renderSentExtra` returns (nothing by default), and "Send another". |
 
@@ -155,11 +156,18 @@ const draw: FeedbackAttachmentAction = {
 <FeedbackLauncher attachmentTools={[snip]} attachmentActions={[draw]} … />;
 ```
 
-- **`attachmentTools`**: toolbar buttons that create files. `run(context)` resolves a `File`, a `File[]` or `null`.
+- **`attachmentTools`**: toolbar buttons that create files or text. `run(context)` resolves a `File`, a `File[]`, a
+  `{ files?, details? }` or `null`. A result that has `files` or `details` is read as a result; anything else is a file
+  when it has the shape of one (`name`, `size`, `type`), so a `File` made in another window works too. `{}` is nothing.
 - **`attachmentActions`**: a button on each thumbnail. `run(file, context)` resolves the edited `File`, or `null` to leave it.
-- **`context`** is `{ files, hidePanel(), showPanel() }`: `files` is the images in the strip; `hidePanel()` takes the
-  button and the panel off the screen so a screen capture does not show them, with the draft kept. The launcher brings
-  them back when `run` settles, even if it never calls `showPanel()` or it throws.
+- **`context`** is `{ files, filesLeft, hidePanel(), showPanel(), details, textBudget }`: `files` is the images in the
+  strip and `filesLeft` how many more it takes;
+  `hidePanel()` takes the button and the panel off the screen so a screen capture does not show them, with the draft
+  kept. The launcher brings them back when `run` settles, even if it never calls `showPanel()` or it throws. `details`
+  and `textBudget` are described below.
+- **A full strip** turns the tool buttons off, like "Add image", because a tool that makes files has nothing to add.
+  Set `needsFileRoom: false` on a tool that makes text, or files only when asked, and its button stays on; it reads
+  `context.filesLeft` to know whether it may make a file.
 - **Same checks for every source.** Whatever a tool returns, and whatever an action replaces a file with, goes through
   the same type, size and count checks as a picked, pasted or dropped file (`validateAttachments`, exported from
   `@ayasofyazilim-clomerce/ui/lib/validate-attachments`). A replacement does not count toward `maxImages`, but it must
@@ -168,6 +176,44 @@ const draw: FeedbackAttachmentAction = {
   "{label} did not work. Try again." and the panel comes back.
 - `maxVisibleTools` (default 3, "Add image" included) says how many buttons show; the rest go in a "more" menu. It is a
   count, not a measured width, so the toolbar is the same on the server and the client.
+
+### Tools that add text
+
+A tool can add a block of text to the item, besides files: notes, a summary of the page, a log. It resolves
+`{ details: [{ id, label, text, data? }] }`:
+
+```tsx
+const notes: FeedbackAttachmentTool = {
+  id: "notes",
+  label: "Notes",
+  run: async ({ details, textBudget }) => {
+    const mine = await collectNotes({ before: details, maxCharacters: textBudget });
+    return { details: [{ id: "notes", label: `${mine.length} notes`, text: formatNotes(mine), data: mine }] };
+  },
+};
+```
+
+- The launcher shows each detail as a chip under the text box, with **View** (the exact text, unrendered), **Edit**
+  (runs the tool that made it again, which receives its earlier details in `context.details` and replaces them) and
+  **Remove**. The person always sees what will be sent.
+- **A tool's details replace its earlier ones.** The same `id` is replaced in place, an `id` it no longer returns is
+  removed, and `details: []` removes them all. Leave `details` out (resolve only `files`) to keep what it added before.
+  An `id` belongs to its tool, so two tools may both use `"summary"`; one result that repeats an `id` keeps the last. A
+  detail whose `text` is only white space is dropped: it would show a chip and send nothing.
+- **Details share the text limit.** `textMaxLength` covers the person's words (trimmed, as they are sent) and every
+  detail together, a blank line (2 characters) apart. `context.textBudget` is how many characters one detail of this
+  tool may have: what is left, less the 2 that separate it from the text (its own earlier details count as free, since
+  its result replaces them; each further detail costs 2 more). A detail of exactly `textBudget` fits. Details that would
+  not fit are refused with a notice, and what was there stays. Sending is off while the total is over the limit, and a
+  message (`labels.overLimit`, `{0}` is how many characters too many) says so and is linked to the Send button.
+- **Focus.** Removing a chip moves focus to the chip that takes its place, or to the text box after the last one.
+- **The text stays required.** Details alone do not enable Send; the person says what is wrong in their own words.
+- **`draft.details`** is always an array. **Send `composeFeedbackText(draft)`** (from
+  `@ayasofyazilim-clomerce/ui/lib/feedback-compose`) as the item's text, not `draft.text`, or the details are left out:
+  it is the person's words, then each detail's text, a blank line apart. `detailsLength(draft.details)` is how many
+  characters the details add; the launcher counts with the same function, so what is shown and what is sent agree.
+- `data` is the same thing as data, kept for your app (to send as a file or as structured fields later). The launcher
+  never reads it.
 
 ### Ready-made image tools
 
@@ -179,7 +225,7 @@ The library ships the two tools a feedback form usually wants: a **Snip** tool t
 
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `onSubmit` | `(draft, images) => Promise<{ ref?, failed? } \| void>` | required | See above. `draft` is `{ title, text, visibility }`, trimmed; the title comes from the first line of the text. |
+| `onSubmit` | `(draft, images) => Promise<{ ref?, failed? } \| void>` | required | See above. `draft` is `{ title, text, visibility, details }`, trimmed; the title comes from the first line of the text, and `details` is `[]` without tools that add text. |
 | `onRetry` | `(ref, images) => Promise<{ ref?, failed? } \| void>` | | Uploads the failed images to the saved item. |
 | `labels` | `Partial<FeedbackLauncherLabels>` | English | Every text; see below. |
 | `context` | `ReactNode` | | The page chip's value, already written. |
@@ -211,7 +257,10 @@ comment names (`imageCount`: images in the strip and the most allowed; `rejected
 `sizeUnits` names the units used in that size. The text box has no visible label, so `textField` is its accessible name
 and `textPlaceholder` is what it shows while empty; an empty `sendHint` leaves the keyboard hint out. A text that ends a line before a value carries its own punctuation
 (`page` is `"Page:"`, read before the page chip), and `actionOnFile` is the template of a thumbnail action's accessible name (`"{0}: {1}"`: the
-action's label, then the file name).
+action's label, then the file name). The chip of a detail has `detailsGroup` (the list's name), `detailView`, `detailEdit`
+and `detailRemove` (the buttons) and `detailAction` (`"{0}: {1}"`, the button's text then the detail's label, for screen
+readers); `characterCount` is the counter (`"{0}/{1}"`), `overLimit` the message while over the limit (`{0}` is how many characters
+too many) and `detailsTooLong` the notice when a tool's details do not fit (`{0}` is the tool's label).
 
 ```tsx
 <FeedbackLauncher
