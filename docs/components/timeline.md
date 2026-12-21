@@ -34,9 +34,9 @@ import {
 </Timeline>;
 ```
 
-An item's separator turns primary once the item right after it is completed. Each item reads the step of the item
-right after it, so the steps need not be consecutive (`1, 3, 5`). The items find each other after they mount and the
-item marks itself with `data-next-completed`; on a server-rendered page that colour appears when the page hydrates.
+An item's separator turns primary once the item right after it is completed, so the steps need not be consecutive
+(`1, 3, 5`). The `Timeline` reads that from the page when it mounts and whenever its items move, come, go or complete,
+and marks the item with `data-next-completed`; on a server-rendered page that colour appears when the page hydrates.
 
 ## A feed with tones and groups
 
@@ -77,8 +77,8 @@ import {
 | `Timeline` | `value`, `defaultValue`, `onValueChange` | `number` | `defaultValue = 1` | The active step. |
 | `Timeline` | `orientation` | `"vertical" \| "horizontal"` | `"vertical"` | |
 | `Timeline` | `indicatorSize` | `"sm" \| "lg"` | `"sm"` | `sm`: a 16px ring. `lg`: a 24px circle with room for a 14px icon. Items, indicators and separators all follow it. |
+| `Timeline` | `ref` | `Ref<HTMLDivElement>` | none | The timeline's element. |
 | `TimelineItem` | `step` | `number` | none | Completed once the active step reaches it. Leave it out for a feed with no steps. |
-| `TimelineItem` | `ref` | `Ref<HTMLDivElement>` | none | The item's element. |
 | `TimelineIndicator` | `tone` | `"primary" \| "success" \| "info" \| "warning" \| "destructive" \| "muted"` | none | Fills the indicator with that theme colour and its `-foreground` for the icon, whatever the step. Without it, a ring that turns solid when the item is completed. |
 | `TimelineIndicator` | `children` | `ReactNode` | none | An icon (an `svg` is sized for you). |
 | `TimelineGroup` | | `section` attributes | | A run of items under one heading. |

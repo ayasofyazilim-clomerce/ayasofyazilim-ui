@@ -9,30 +9,7 @@ import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 type TimelineContextValue = {
   activeStep: number;
   setActiveStep: (step: number) => void;
-  /** The step of the item right after each item, keyed by the item's id. */
-  nextSteps: ReadonlyMap<string, number>;
-  /** An item reports its element and step; the result unregisters it. */
-  registerItem: (
-    id: string,
-    node: Element,
-    step: number | undefined,
-  ) => () => void;
-  /** Reads the items' order from the page again. */
-  syncItems: () => void;
 };
-
-const EMPTY_NEXT_STEPS: ReadonlyMap<string, number> = new Map();
-
-function sameSteps(
-  a: ReadonlyMap<string, number>,
-  b: ReadonlyMap<string, number>,
-) {
-  if (a.size !== b.size) return false;
-  for (const [id, step] of a) {
-    if (b.get(id) !== step) return false;
-  }
-  return true;
-}
 
 // Context
 const TimelineContext = React.createContext<TimelineContextValue | undefined>(
@@ -47,6 +24,52 @@ const useTimeline = () => {
   return context;
 };
 
+/*
+ * An item's separator turns primary once the element right after the item is
+ * completed. That used to be a `:has()` selector in the item's classes, and it
+ * made Chrome restyle whole unrelated subtrees on DOM changes in every app
+ * that compiles ui's classes (see no-costly-has-selector.test.ts). The
+ * Timeline now marks such items with `data-next-completed` itself, reading
+ * the same thing from the page: the item's next sibling and its
+ * `data-completed`.
+ */
+const timelineRoots = new WeakSet<Element>();
+
+function markNextCompleted(root: Element) {
+  if (!root.querySelector("[data-completed], [data-next-completed]")) return;
+  for (const item of root.querySelectorAll('[data-slot="timeline-item"]')) {
+    let owner = item.parentElement;
+    while (owner && !timelineRoots.has(owner)) owner = owner.parentElement;
+    if (owner !== root) continue; // an item of a nested Timeline
+    item.toggleAttribute(
+      "data-next-completed",
+      item.nextElementSibling?.hasAttribute("data-completed") ?? false,
+    );
+  }
+}
+
+/** Points the caller's ref and ours at the same element. */
+function useMergedRef<T>(
+  own: React.RefObject<T | null>,
+  ref: React.Ref<T> | undefined,
+) {
+  return React.useCallback(
+    (node: T | null) => {
+      own.current = node;
+      let cleanup: void | (() => void) = undefined;
+      if (typeof ref === "function") cleanup = ref(node);
+      else if (ref) ref.current = node;
+      return () => {
+        own.current = null;
+        if (typeof cleanup === "function") cleanup();
+        else if (typeof ref === "function") ref(null);
+        else if (ref) ref.current = null;
+      };
+    },
+    [own, ref],
+  );
+}
+
 // Components
 interface TimelineProps extends React.HTMLAttributes<HTMLDivElement> {
   defaultValue?: number;
@@ -58,6 +81,7 @@ interface TimelineProps extends React.HTMLAttributes<HTMLDivElement> {
    * icon. The items, indicators and separators all follow it.
    */
   indicatorSize?: "sm" | "lg";
+  ref?: React.Ref<HTMLDivElement>;
 }
 
 function Timeline({
@@ -67,9 +91,33 @@ function Timeline({
   orientation = "vertical",
   indicatorSize = "sm",
   className,
+  ref,
   ...props
 }: TimelineProps) {
   const [activeStep, setInternalStep] = React.useState(defaultValue);
+  const root = React.useRef<HTMLDivElement>(null);
+  const setRoot = useMergedRef(root, ref);
+
+  // Marks the items now and whenever they move, come, go or complete. The
+  // observer's callback runs before the next paint.
+  React.useLayoutEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    timelineRoots.add(node);
+    const mark = () => markNextCompleted(node);
+    mark();
+    const observer = new MutationObserver(mark);
+    observer.observe(node, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-completed"],
+    });
+    return () => {
+      observer.disconnect();
+      timelineRoots.delete(node);
+    };
+  }, []);
 
   const setActiveStep = React.useCallback(
     (step: number) => {
@@ -83,56 +131,12 @@ function Timeline({
 
   const currentStep = value ?? activeStep;
 
-  // Each item's separator turns primary once the item right after it is
-  // completed. The item used to find that out with a `:has()` selector, which
-  // made Chrome restyle whole unrelated subtrees on DOM changes in every app
-  // that compiles ui's classes (see no-costly-has-selector.test.ts); so the
-  // items register here instead, and each one learns the step of its next
-  // sibling.
-  const items = React.useRef(
-    new Map<Element, { id: string; step: number | undefined }>(),
-  );
-  const [nextSteps, setNextSteps] = React.useState(EMPTY_NEXT_STEPS);
-  const lastNextSteps = React.useRef(EMPTY_NEXT_STEPS);
-
-  const syncItems = React.useCallback(() => {
-    const next = new Map<string, number>();
-    for (const [node, { id }] of items.current) {
-      const sibling = node.nextElementSibling;
-      const step = sibling ? items.current.get(sibling)?.step : undefined;
-      if (step !== undefined) next.set(id, step);
-    }
-    if (sameSteps(next, lastNextSteps.current)) return;
-    lastNextSteps.current = next;
-    setNextSteps(next);
-  }, []);
-
-  const registerItem = React.useCallback(
-    (id: string, node: Element, step: number | undefined) => {
-      items.current.set(node, { id, step });
-      syncItems();
-      return () => {
-        items.current.delete(node);
-        syncItems();
-      };
-    },
-    [syncItems],
-  );
-
-  const context = React.useMemo(
-    () => ({
-      activeStep: currentStep,
-      setActiveStep,
-      nextSteps,
-      registerItem,
-      syncItems,
-    }),
-    [currentStep, setActiveStep, nextSteps, registerItem, syncItems],
-  );
-
   return (
-    <TimelineContext.Provider value={context}>
+    <TimelineContext.Provider
+      value={{ activeStep: currentStep, setActiveStep }}
+    >
       <div
+        ref={setRoot}
         data-slot="timeline"
         className={cn(
           "group/timeline flex data-[orientation=horizontal]:w-full data-[orientation=horizontal]:flex-row data-[orientation=vertical]:flex-col",
@@ -308,45 +312,19 @@ interface TimelineItemProps extends React.HTMLAttributes<HTMLDivElement> {
    * reaches it. Leave it out for a list with no steps, such as a change log.
    */
   step?: number;
-  ref?: React.Ref<HTMLDivElement>;
 }
 
-function TimelineItem({ step, className, ref, ...props }: TimelineItemProps) {
-  const { activeStep, nextSteps, registerItem, syncItems } = useTimeline();
-  const id = React.useId();
-  const node = React.useRef<HTMLDivElement | null>(null);
-  const setRef = React.useCallback(
-    (element: HTMLDivElement | null) => {
-      node.current = element;
-      if (typeof ref === "function") ref(element);
-      else if (ref) ref.current = element;
-    },
-    [ref],
-  );
-
-  React.useLayoutEffect(
-    () => (node.current ? registerItem(id, node.current, step) : undefined),
-    [registerItem, id, step],
-  );
-  // After every render: a keyed list may have moved this item.
-  React.useLayoutEffect(() => {
-    syncItems();
-  });
-
-  const nextStep = nextSteps.get(id);
+function TimelineItem({ step, className, ...props }: TimelineItemProps) {
+  const { activeStep } = useTimeline();
 
   return (
     <div
-      ref={setRef}
       data-slot="timeline-item"
       className={cn(
         "group/timeline-item relative flex flex-1 flex-col gap-0.5 group-data-[orientation=horizontal]/timeline:mt-8 group-data-[orientation=horizontal]/timeline:not-last:pe-8 group-data-[orientation=vertical]/timeline:ms-8 group-data-[orientation=vertical]/timeline:not-last:pb-12 data-next-completed:**:data-[slot=timeline-separator]:bg-primary group-data-[orientation=horizontal]/timeline:group-data-[indicator-size=lg]/timeline:mt-10 group-data-[orientation=vertical]/timeline:group-data-[indicator-size=lg]/timeline:ms-10",
         className,
       )}
       data-completed={(step !== undefined && step <= activeStep) || undefined}
-      data-next-completed={
-        (nextStep !== undefined && nextStep <= activeStep) || undefined
-      }
       {...props}
     />
   );

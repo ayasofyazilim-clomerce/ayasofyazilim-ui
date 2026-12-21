@@ -1,4 +1,5 @@
-import { render } from "@testing-library/react";
+import * as React from "react";
+import { act, render } from "@testing-library/react";
 import {
   Timeline,
   TimelineIndicator,
@@ -8,16 +9,23 @@ import {
 } from "@ayasofyazilim-clomerce/ui/custom/timeline";
 
 /*
- * An item's separator turns primary once the item after it is completed. The
- * item used to find that out with `:has(+ [data-completed])`, which made every
- * app that compiles ui's classes restyle whole subtrees on unrelated DOM
- * changes. The item now marks itself with `data-next-completed`.
+ * An item's separator turns primary once the element right after the item is
+ * completed. The item used to find that out with a `:has()` selector, which
+ * made every app that compiles ui's classes restyle whole subtrees on
+ * unrelated DOM changes. The Timeline now marks the item with
+ * `data-next-completed`, read from the page as the selector did. Changes after
+ * the first render reach the page through a MutationObserver (a microtask,
+ * before the next paint), so the tests update inside an async `act`.
  */
 
 const items = (container: HTMLElement) =>
   Array.from(container.querySelectorAll('[data-slot="timeline-item"]'));
 const marked = (container: HTMLElement) =>
   items(container).map((el) => el.hasAttribute("data-next-completed"));
+const update = (fn: () => void) =>
+  act(async () => {
+    fn();
+  });
 
 function Steps({ value, steps }: { value: number; steps: number[] }) {
   return (
@@ -39,13 +47,13 @@ describe("Timeline separator colour without :has()", () => {
     expect(marked(container)).toEqual([true, false, false]);
   });
 
-  it("reads the next item's step instead of guessing step + 1", () => {
+  it("reads the next item's step instead of guessing step + 1", async () => {
     // At step 2, step 3 is not completed, so step 1's separator stays muted.
     const { container, rerender } = render(
       <Steps value={2} steps={[1, 3, 5]} />,
     );
     expect(marked(container)).toEqual([false, false, false]);
-    rerender(<Steps value={3} steps={[1, 3, 5]} />);
+    await update(() => rerender(<Steps value={3} steps={[1, 3, 5]} />));
     expect(marked(container)).toEqual([true, false, false]);
   });
 
@@ -54,25 +62,96 @@ describe("Timeline separator colour without :has()", () => {
     expect(marked(container)).toEqual([true, true, false]);
   });
 
-  it("moves with the active step", () => {
+  it("moves with the active step", async () => {
     const { container, rerender } = render(
       <Steps value={1} steps={[1, 2, 3]} />,
     );
     expect(marked(container)).toEqual([false, false, false]);
-    rerender(<Steps value={3} steps={[1, 2, 3]} />);
+    await update(() => rerender(<Steps value={3} steps={[1, 2, 3]} />));
     expect(marked(container)).toEqual([true, true, false]);
+    await update(() => rerender(<Steps value={1} steps={[1, 2, 3]} />));
+    expect(marked(container)).toEqual([false, false, false]);
   });
 
-  it("follows items that are reordered, removed or added", () => {
+  it("follows items that are reordered, removed or added", async () => {
     const { container, rerender } = render(
       <Steps value={2} steps={[1, 2, 3]} />,
     );
-    rerender(<Steps value={2} steps={[2, 1, 3]} />);
+    await update(() => rerender(<Steps value={2} steps={[2, 1, 3]} />));
     expect(marked(container)).toEqual([true, false, false]);
-    rerender(<Steps value={2} steps={[1, 3]} />);
+    await update(() => rerender(<Steps value={2} steps={[1, 3]} />));
     expect(marked(container)).toEqual([false, false]);
-    rerender(<Steps value={2} steps={[1, 4, 2]} />);
+    await update(() => rerender(<Steps value={2} steps={[1, 4, 2]} />));
     expect(marked(container)).toEqual([false, true, false]);
+  });
+
+  it("follows memoised items that move without rendering again", async () => {
+    const Item = React.memo(function Item({ step }: { step: number }) {
+      return (
+        <TimelineItem step={step}>
+          <TimelineSeparator />
+        </TimelineItem>
+      );
+    });
+    const { container, rerender } = render(
+      <Timeline value={2}>
+        {[1, 2, 3].map((s) => (
+          <Item key={s} step={s} />
+        ))}
+      </Timeline>,
+    );
+    expect(marked(container)).toEqual([true, false, false]);
+    await update(() =>
+      rerender(
+        <Timeline value={2}>
+          {[2, 1, 3].map((s) => (
+            <Item key={s} step={s} />
+          ))}
+        </Timeline>,
+      ),
+    );
+    expect(marked(container)).toEqual([true, false, false]);
+  });
+
+  it("follows a wrapper that reorders the items it was given", async () => {
+    let reverse: () => void = () => {};
+    function Reversible({ children }: { children: React.ReactElement[] }) {
+      const [reversed, setReversed] = React.useState(false);
+      reverse = () => setReversed(true);
+      return <>{reversed ? [...children].reverse() : children}</>;
+    }
+    const { container } = render(
+      <Timeline value={2}>
+        <Reversible>
+          {[1, 2, 3].map((s) => (
+            <TimelineItem key={s} step={s} />
+          ))}
+        </Reversible>
+      </Timeline>,
+    );
+    expect(marked(container)).toEqual([true, false, false]);
+    await update(() => reverse());
+    // Page order is now 3, 2, 1.
+    expect(marked(container)).toEqual([true, true, false]);
+  });
+
+  it("follows an element that puts itself between two items", async () => {
+    let show: () => void = () => {};
+    function Divider() {
+      const [shown, setShown] = React.useState(false);
+      show = () => setShown(true);
+      return shown ? <div /> : null;
+    }
+    const { container } = render(
+      <Timeline value={2}>
+        <TimelineItem step={1} />
+        <Divider />
+        <TimelineItem step={2} />
+      </Timeline>,
+    );
+    expect(marked(container)).toEqual([true, false]);
+    await update(() => show());
+    expect(marked(container)).toEqual([false, false]);
   });
 
   it("finds items that the caller's own components render", () => {
@@ -102,6 +181,16 @@ describe("Timeline separator colour without :has()", () => {
       </Timeline>,
     );
     expect(marked(container)).toEqual([false, true, false]);
+  });
+
+  it("honours a data-completed the caller sets, as the selector did", () => {
+    const { container } = render(
+      <Timeline value={1}>
+        <TimelineItem step={1} />
+        <TimelineItem step={2} data-completed="true" />
+      </Timeline>,
+    );
+    expect(marked(container)).toEqual([true, false]);
   });
 
   it("leaves a feed without steps unmarked", () => {
@@ -141,25 +230,40 @@ describe("Timeline separator colour without :has()", () => {
   });
 });
 
-describe("TimelineItem ref", () => {
-  it("hands the item's element to an object ref and a callback ref", () => {
-    const objectRef = { current: null as HTMLDivElement | null };
-    let fromCallback: HTMLDivElement | null = null;
+describe("Timeline ref", () => {
+  it("hands the timeline's element to an object ref", () => {
+    const ref = React.createRef<HTMLDivElement>();
     const { container } = render(
-      <Timeline value={2}>
-        <TimelineItem ref={objectRef} step={1} />
-        <TimelineItem
-          ref={(el) => {
-            fromCallback = el;
-          }}
-          step={2}
-        />
+      <Timeline ref={ref} value={2}>
+        <TimelineItem step={1} />
+        <TimelineItem step={2} />
       </Timeline>,
     );
-    const [first, second] = items(container);
-    expect(objectRef.current).toBe(first);
-    expect(fromCallback).toBe(second);
-    // The item still finds its own element to register.
+    expect(ref.current).toBe(container.querySelector('[data-slot="timeline"]'));
+    // The Timeline still finds its own element.
     expect(marked(container)).toEqual([true, false]);
+  });
+
+  it("calls a callback ref with the element, then with null", () => {
+    const calls: (HTMLDivElement | null)[] = [];
+    const { unmount } = render(<Timeline ref={(el) => void calls.push(el)} />);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toHaveAttribute("data-slot", "timeline");
+    unmount();
+    expect(calls).toEqual([expect.any(HTMLDivElement), null]);
+  });
+
+  it("runs a callback ref's cleanup instead of calling it with null", () => {
+    const calls: string[] = [];
+    const { unmount } = render(
+      <Timeline
+        ref={(el) => {
+          calls.push(el ? "attach" : "null");
+          return () => void calls.push("cleanup");
+        }}
+      />,
+    );
+    unmount();
+    expect(calls).toEqual(["attach", "cleanup"]);
   });
 });
