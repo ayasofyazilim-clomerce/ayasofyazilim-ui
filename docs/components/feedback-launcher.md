@@ -126,10 +126,12 @@ Layers it knows: the library's `Dialog`, `AlertDialog`, `Sheet` and `Drawer`, a 
 `findTopModalLayer` and `shieldFromModalLayer` (`lib/modal-layer`) and
 `useTopModalLayer` (`hooks/use-top-modal-layer`) are what it is made of, for a tool of your own.
 
-**Placement.** Inside a dialog that is centred with a transform, the button sits in the dialog's bottom-right corner and
-can cover content there, such as a right-aligned footer button. That is why `modalLayers` is not on by default: turn it
-on where that corner is free, or where the layer is a drawer (a drawer is not transformed, so the button keeps the corner
-of the window).
+**Placement.** The button is `fixed` at the bottom right, and in a layer that is the corner of the layer's box (a dialog, an
+alert dialog and a drawer are all positioned with a transform, so `fixed` is measured from the box and not from the
+window; a sheet at rest is not, but its footer is in that corner too). There it can cover the layer's own content: a
+right-aligned footer button of a dialog, the Save button of a sheet or a drawer. That is why `modalLayers` is not on by
+default. **Do not turn it on where a dialog, a sheet or a drawer has footer actions**; turn it on only where that corner
+is free. A placement that never covers the layer's content is planned.
 
 **Not covered:** a layer from another library that does neither of the above (a React Aria modal hides and traps with
 its own code), a layer that is not put on `body`, and two copies of Radix in one app (the layers of the two do not know
@@ -341,7 +343,7 @@ The library ships the two tools a feedback form usually wants: a **Snip** tool t
 | `className` | `string` | | Merged into the round button, for example to make room for other floating buttons. |
 | `breakpoint` | `number` | `768` | Narrower than this many pixels the panel is a bottom sheet. |
 | `closeOnOutsideInteraction` | `boolean` | `false` | |
-| `modalLayers` | `boolean` | `false` | Keep the button and the panel usable above a dialog or a drawer, instead of leaving them behind it. See "Above a dialog or a drawer". |
+| `modalLayers` | `boolean` | `false` | Keep the button and the panel usable above a dialog or a drawer, instead of leaving them behind it. Not where a dialog, a sheet or a drawer has footer actions: the corner button can cover them. See "Above a dialog or a drawer". |
 | `open`, `defaultOpen`, `onOpenChange` | | closed | Control the panel from outside. |
 
 ## Texts

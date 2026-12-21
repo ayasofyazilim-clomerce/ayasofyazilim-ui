@@ -450,8 +450,9 @@ export interface FeedbackLauncherProps {
    * while such a layer is open, the round button is put inside it (a `trigger` of your own, behind the layer, is not
    * usable, so the round button takes its place) and the panel opens above it. Layers of the library's `Dialog`,
    * `AlertDialog`, `Sheet` and `Drawer`, a native modal `<dialog>` and anything with `aria-modal="true"` count. Nothing
-   * changes while no such layer is open. In a dialog the button sits in the dialog's bottom-right corner, where it can
-   * cover content such as a right-aligned footer button. See `lib/modal-layer`.
+   * changes while no such layer is open. The button sits in the bottom-right corner of the layer, where it can cover the
+   * layer's own content, such as the footer buttons of a dialog, a sheet or a drawer: do not turn this on where a
+   * layer has footer actions. See `lib/modal-layer`.
    */
   modalLayers?: boolean;
   open?: boolean;
