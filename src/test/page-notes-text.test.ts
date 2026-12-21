@@ -629,7 +629,49 @@ describe("parsePageNotesText: text that somebody wrote to break a reader", () =>
     });
   });
 
-  describe("words that end in a backslash, which the formatter does not escape", () => {
+  describe("words with backslashes, which the formatter escapes as two", () => {
+    const one = (head: string) =>
+      parsePageNotesText(
+        `Notes (1) · T · /p · 800x600\n\n${head}\n   - area 3x4 at 1,2`,
+      );
+
+    it("reads two backslashes as one, and a quote after an odd number of them as part of the words", () => {
+      // The words `C:\data\x now` are written with each backslash doubled.
+      expect(one('1. "C:\\\\data\\\\x now" [text 1,2 3x4]')?.notes[0]).toMatchObject({
+        words: "C:\\data\\x now",
+        kind: "text",
+      });
+      // `a\"b` (a, backslash, quote, b) is written `a\\\"b`: three backslashes before the quote.
+      expect(one('1. "a\\\\\\"b" [text 1,2 3x4]')?.notes[0]).toMatchObject({
+        words: 'a\\"b',
+      });
+    });
+
+    it("finds the closing quote after words that end in a backslash, at the shortest level too", () => {
+      expect(one('1. "the folder is C:\\\\data\\\\" [text 1,2 3x4]')?.notes[0]).toMatchObject({
+        words: "the folder is C:\\data\\",
+        kind: "text",
+        box: { x: 1, y: 2, w: 3, h: 4 },
+      });
+      // Words that end in a backslash and hold a quote followed by what looks like the rest of the line.
+      expect(
+        one('1. "x\\" · y\\\\" [element 1,2 3x4] — the text "q"')?.notes[0],
+      ).toMatchObject({
+        words: 'x" · y\\',
+        path: null,
+        kind: "element",
+        lines: ['the text "q"', "area 3x4 at 1,2"],
+      });
+    });
+
+    it("leaves a backslash that does not stand before a backslash or a quote as it is", () => {
+      expect(one('1. "C:\\Users\\bob \\n" [text 1,2 3x4]')?.notes[0]?.words).toBe(
+        "C:\\Users\\bob \\n",
+      );
+    });
+  });
+
+  describe("words that end in a backslash, which an older formatter did not escape", () => {
     const one = (head: string) =>
       parsePageNotesText(
         `Notes (1) · T · /p · 800x600\n\n${head}\n   - area 3x4 at 1,2`,

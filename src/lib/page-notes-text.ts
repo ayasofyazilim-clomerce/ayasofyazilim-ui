@@ -244,14 +244,15 @@ function parseTail(tail: string): Tail | null {
 
 /**
  * The first line of a note: its number, its words in double quotes, and what follows them. The words can hold quotes
- * (written `\"`), brackets and even something that looks like the token, so the closing quote is looked for first among
- * the quotes that are not written `\"`; the first of them that is followed by a tail this module knows is the one.
+ * (written `\"`), backslashes (written `\\`), brackets and even something that looks like the token, so the closing
+ * quote is looked for first among the quotes that are not escaped, that is, not after an odd number of backslashes; the
+ * first of them that is followed by a tail this module knows is the one. In the words, `\\` reads as one backslash and
+ * `\"` as a quote; any other backslash stays as it is.
  *
- * The sender's tool does not escape a backslash, so a note whose words end in one has its closing quote written like an
- * escaped one. Only if no other quote fits are such quotes tried, and then the last that fits is the closing one: the
- * quotes in the words come before it. A backslash in the words can still make this read the wrong quote (for words that
- * hold a quote followed by something that looks like the rest of the line, and end in a backslash); the fix for that is
- * in the writer, which should escape the backslash, not here.
+ * A sender's tool that did not yet escape a backslash (an item sent before that) wrote a note whose words end in one with
+ * its closing quote like an escaped one. Only if no other quote fits are such quotes tried, and then the last that fits
+ * is the closing one: the quotes in the words come before it. Such an old item can still be misread (for words that hold
+ * a quote followed by something that looks like the rest of the line, and end in a backslash); a new one cannot.
  */
 function parseNoteHead(line: string): ParsedPageNote | null {
   const start = NOTE_START.exec(line);
@@ -263,7 +264,12 @@ function parseNoteHead(line: string): ParsedPageNote | null {
     if (quotes.length >= MAX_QUOTES_PER_LINE) return null;
     quotes.push(at);
   }
-  const escaped = (at: number) => at > 0 && body[at - 1] === "\\";
+  // A quote is escaped when an odd number of backslashes come right before it.
+  const escaped = (at: number) => {
+    let backslashes = 0;
+    for (let before = at - 1; before >= 0 && body[before] === "\\"; before--) backslashes++;
+    return backslashes % 2 === 1;
+  };
 
   let found: { at: number; tail: Tail } | null = null;
   for (const at of quotes) {
@@ -290,7 +296,7 @@ function parseNoteHead(line: string): ParsedPageNote | null {
   const { at, tail } = found;
   return {
     n: Number(start[1]),
-    words: body.slice(0, at).replace(/\\"/g, '"'),
+    words: body.slice(0, at).replace(/\\([\\"])/g, "$1"),
     kind: tail.kind,
     path: tail.path,
     box: tail.box,

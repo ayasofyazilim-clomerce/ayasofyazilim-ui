@@ -255,3 +255,28 @@ describe("a block with hidden or odd text in it", () => {
     expect(at(parsed?.notes ?? [], 0).words).toBe("first line second line");
   });
 });
+
+describe.each(LEVELS)("words with backslashes, written at the %s level", (level) => {
+  const WORDS = [
+    "Copy it to C:\\data\\x now",
+    "The folder is C:\\data\\",
+    'a\\"b and "c" \\',
+    "ends with two \\\\",
+    "\\\\server\\share · /elsewhere [text 1,2 3x4]\\",
+  ];
+
+  it("reads every note's words back exactly", () => {
+    const area = at(DATA.notes, 2).anchor as unknown as Record<string, unknown>;
+    const data: PageNotesData = {
+      ...DATA,
+      notes: WORDS.map((words, index) => note(index + 1, words, "area", area)),
+    };
+    const parsed = parsePageNotesText(formatNotes(data, level));
+    expect(parsed?.notes.map((read) => read.words)).toEqual(WORDS);
+    expect(parsed?.notes.map((read) => read.n)).toEqual([1, 2, 3, 4, 5]);
+    for (const read of parsed?.notes ?? []) {
+      expect(read.kind).toBe("area");
+      expect(read.path).toBeNull();
+    }
+  });
+});

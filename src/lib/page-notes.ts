@@ -232,9 +232,12 @@ function oneLine(text: string): string {
   return text.replace(/\s*[\r\n\u2028\u2029]+\s*/g, " ").trim();
 }
 
-/** In double quotes, on one line; a double quote inside is written `\"`. */
+/**
+ * In double quotes, on one line; a backslash inside is written `\\` and a double quote `\"`, so a reader can tell the
+ * closing quote of words that end in a backslash from an escaped one.
+ */
 function quoted(text: string): string {
-  return `"${oneLine(text).replace(/"/g, '\\"')}"`;
+  return `"${oneLine(text).replace(/[\\"]/g, "\\$&")}"`;
 }
 
 function isHighSurrogate(code: number): boolean {

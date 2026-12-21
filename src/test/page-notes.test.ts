@@ -793,6 +793,39 @@ describe("a quote inside a quote", () => {
     expect(lines[3]).toBe('   - the text "He said \\"go\\" twice"');
     expect(formatNotes(data, "short")).toContain('1. "Say \\"go\\" again" [text 20,380 140x20] — the text "He said \\"go\\" twice"');
   });
+
+  it("escapes a backslash too, so words that end in one do not write a closing quote like an escaped one", () => {
+    const anchor: TextAnchor = { ...TEXT, quote: "the folder C:\\data\\", prefix: "", suffix: "" };
+    const data: PageNotesData = {
+      ...DATA,
+      notes: [note({ n: 1, kind: "text", note: "Copy it to C:\\data\\", anchor })],
+    };
+    for (const level of ["short", "standard", "detailed"] as const) {
+      const first = formatNotes(data, level)
+        .split("\n")
+        .find((line) => line.startsWith("1. "));
+      // Every backslash is doubled, so the quote after the last one is the closing quote and no `\"` is left over.
+      expect(first?.startsWith('1. "Copy it to C:\\\\data\\\\" [text 20,380 140x20]')).toBe(true);
+    }
+    expect(formatNotes(data, "standard")).toContain('the text "the folder C:\\\\data\\\\"');
+  });
+
+  it("escapes a backslash once in the covering clause, not twice", () => {
+    const covers = ['button "C:\\data\\"', 'card "a\\b"'];
+    const area = formatNotes(
+      { ...DATA, notes: [note({ n: 1, kind: "area", note: "x", anchor: { ...AREA, covers } })] },
+      "detailed"
+    );
+    expect(area).toContain('the button "C:\\\\data\\\\"');
+    expect(area).toContain('the card "a\\\\b"');
+    expect(area).not.toContain("\\\\\\\\");
+  });
+
+  it("escapes a backslash before a quote with both marks, so `\\\"` in the words reads back as a backslash and a quote", () => {
+    const anchor: TextAnchor = { ...TEXT, quote: "x", prefix: "", suffix: "" };
+    const data: PageNotesData = { ...DATA, notes: [note({ n: 1, kind: "text", note: 'a\\"b', anchor })] };
+    expect(formatNotes(data, "standard")).toContain('1. "a\\\\\\"b" [text 20,380 140x20]');
+  });
 });
 
 describe("the id line", () => {

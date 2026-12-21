@@ -576,7 +576,7 @@ Written after the plan was approved, so a reader of the plan meets what the code
   A text node is read to 10,000 characters, and a selection reaching past that is refused. Direction-override controls
   are stripped; right-to-left text stays. A cut in a prefix, suffix or neighbour never splits a surrogate pair; a programmatic range that starts or ends inside
   a pair is moved to the pair's edge, and a selection that ends inside a pair at the 10,000 limit is refused.
-- **`quoted()`** escapes an inner double quote as `\"`.
+- **`quoted()`** escapes an inner double quote as `\"` and, since PR 2 merged, an inner backslash as `\\` (found by the reader's author: words that end in a backslash wrote a closing quote that looked escaped). A reader unescapes `\\` and `\"` only.
 - **Dark or light.** `describePage` reads a `dark`/`light` class or `data-theme`/`data-mode` on the root or body, then
   the declared `color-scheme`; a page themed only by a `prefers-color-scheme` rule is reported as light.
 
@@ -634,18 +634,57 @@ treat every string as text (never HTML), run a stored selector inside `try`/`cat
 draw nothing but boxes, and start the replay only on the address the item was sent from (same origin, path checked by
 the app, not taken from the notes).
 
-**Open.** The hand-off: a query parameter on the page (visible, simple, survives reload) or a value in the tab's session
-storage (invisible, needs the new tab to be opened by the app). The app decides; the library only exports the replay.
+**Decided (the product owner, 2026-12-21).**
+
+- **The hand-off is in the address.** The link carries only the item's id (for example `?feedback=<id>`) and nothing
+  from the notes. The opened page fetches the notes itself, with the reader's own permission, so the link survives a
+  reload and a colleague who holds the same right can open it. The library exports the replay; the app reads the id,
+  fetches the notes, checks the item's sent-from address (same origin; the path is checked by the app and never taken
+  from the notes) and starts the replay. Session storage was the other choice and is not used.
+- **Two details of the replay's bar that the board leaves open** (for the wireframe owner, when the replay is built;
+  it is parked until feedback collection is live): the bar also shows the sender's words for the current note, as plain
+  text, because the person is on the target page and the item's cards are not on screen; and when the current mark
+  would sit under the bar, the bar moves to the bottom of the window. Marks follow the agreed board: the numbered marks
+  of the notes found, one note at a time, read only.
+- **A reader from another tenant gets the map only.** On another tenant's items a host reader sees the cards and the
+  page map but no "Show on page" link (the app does not pass `onShow`, or `canShow` gives `false`). Their own
+  tenant's items work as for anyone.
 
 **Dependencies.** A and B read the text, so they work for every item sent from this change on. C needs the exact data
 (`.json`). The backend routes for it (add, link, text, delete, and `attachments` in the item) merged on 2026-12-21 and are not on the dev gateway until it is deployed; the permissions to send and to read the file are granted by default to tenant users and the office roles. Until the routes are live in an app's backend, C is not offered, because a block read back cannot
 be turned into an anchor reliably (it is in the sender's words and at a level the sender's room allowed). The item
 page layout is an agreed screen: a wireframe decision, and an owner for the wiring, are needed before any app change.
 
+## Changed while building PR 3 (by the reader's author, #1299)
+
+Facts about the reader a later piece (the replay, the app) relies on:
+
+- `parsePageNotesText` also returns `before` (the sender's words above the block) and `block`. Note numbers must rise,
+  so two cards never share a number. The caps are 50 notes (`MAX_PARSED_NOTES`) and 60,000 characters of text
+  (`MAX_PARSED_TEXT_LENGTH`); a line over 2,000 characters makes the block unreadable and the answer is `null`.
+- `FeedbackNotesView` has `canShow(note)`, so the app, not the view, decides which cards get "Show on page ›": only the
+  app knows the address the item was sent from. "Text as sent" belongs to the app, not the view.
+- The token `[kind x,y wxh]` may hold negative and decimal numbers; a non-finite or absurd number gives no box and the
+  card stays.
+- **Backslash.** `quoted()` escaped a double quote but not a backslash, so words that ended in one wrote a closing quote
+  that looked escaped; the reader coped at the standard and detailed levels and could end the words early at the short
+  one. The writer now escapes a backslash as `\\` and the reader unescapes `\\` and `\"`, counting a quote as escaped only
+  after an odd number of backslashes (the same change). Items sent before keep the old behaviour.
+
 ## Delivery
 
 Each is its own pull request, one after the other (never stacked). PR 1 is not merged until it is settled which
-release it joins, so a contract change does not ship alone in a release:
+release it joins, so a contract change does not ship alone in a release.
+
+**Where it stands (2026-12-21, after the owner's "all of feedback finishes today").** PR 1 (#1290), PR 2 (#1303) and
+the reading side, PR 3 (#1299, built by another session against the documented token), are merged. "Attach a file" in the
+launcher (#1296, another session) is merged and goes into 0.16.0. Left in this library: a small PR that escapes a
+backslash in the notes' words, PR 4 (replay) and PR 5 (modal layers), each from a fresh `main`, never stacked, since
+PR 4 builds on PR 2's `findAnchor` and PR 5 on the overlay. The wiring in the app (client, file list, upload, item
+page with the notes view, the select tool, later Show on page) is a different session's, in the app's repository. One
+writer per file: the overlay, the tool, `page-anchors`, `page-picker`, `region-capture` and `page-notes` are this
+plan's; `feedback-notes-view` and `page-notes-text` are the reading side's. A release is a separate PR and waits for
+the owner's yes. The list below is the order as designed:
 
 1. **Notes library and launcher contract.** `lib/page-notes` (types, describe, format, fit, accessible name),
    `lib/feedback-compose`, and the launcher's `details`, `textBudget`, chips, View and the counter, with tests and
@@ -661,8 +700,9 @@ release it joins, so a contract change does not ship alone in a release:
    - PR 5 is the modal layers (the feedback button usable above a dialog or drawer; advisor on focus and `aria-hidden`
      first).
    Then the consuming app's wiring: the item page, "Show on page", texts, the `.json` file once the attachment routes are live on the app's backend.
-   - **PR 6 and after, files on feedback (added 2026-12-21, after the replay; do not start before PR 4 merges):** see
-     "Files on feedback" below. Its own pull request or requests, never stacked.
+   - **Files on feedback (added 2026-12-21):** see "Files on feedback" below. It was to follow the replay; the owner's
+     "everything today" of the same day overtook that, and its library part ("Attach a file") is already merged (#1296),
+     built by another session in parallel with the replay.
 4. A release is a separate `chore(release)` PR with the owner's yes. Then the consuming app's wiring (a library bump is
    its own change), its texts in English and Turkish, and its docs page, each as that repository's rules say.
 
@@ -681,7 +721,8 @@ Safari, and touch devices.
 
 ## Files on feedback (added 2026-12-21)
 
-Decided by the owner on 2026-12-21: this follows the replay. The backend is ready: the feedback service on the dev
+Decided by the owner on 2026-12-21 to follow the replay, then overtaken the same day by "all of feedback finishes
+today": it runs in parallel, in other sessions. The backend is ready: the feedback service on the dev
 gateway has the attachment routes (add, link, text, delete, under the item's own path) and lists `attachments` in the
 item; `.pdf .md .json .txt .log .csv`, at most 10 MB each and 10 files per item; four permissions (add, view link, view
 text, delete). The same routes carry the replay's `.json`, so the replay wiring and this piece share one client
