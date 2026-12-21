@@ -168,6 +168,13 @@ describe("the keyboard walk", () => {
     expect(focusablesOf().map((element) => element.id)).toEqual(["a", "i", "c"]);
   });
 
+  it("leaves out what is hidden from assistive technology, as the page behind a dialog is", () => {
+    page(
+      `<div aria-hidden="true"><button id="behind">behind</button></div><div role="dialog"><button id="in">in</button></div>`
+    );
+    expect(focusablesOf().map((element) => element.id)).toEqual(["in"]);
+  });
+
   it("goes one step, and does not wrap", () => {
     page(`<a href="#" id="a">a</a><a href="#" id="b">b</a><a href="#" id="c">c</a>`);
     const list = focusablesOf();
