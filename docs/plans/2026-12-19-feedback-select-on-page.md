@@ -641,6 +641,11 @@ the app, not taken from the notes).
   reload and a colleague who holds the same right can open it. The library exports the replay; the app reads the id,
   fetches the notes, checks the item's sent-from address (same origin; the path is checked by the app and never taken
   from the notes) and starts the replay. Session storage was the other choice and is not used.
+- **Two details of the replay's bar that the board leaves open** (for the wireframe owner, when the replay is built;
+  it is parked until feedback collection is live): the bar also shows the sender's words for the current note, as plain
+  text, because the person is on the target page and the item's cards are not on screen; and when the current mark
+  would sit under the bar, the bar moves to the bottom of the window. Marks follow the agreed board: the numbered marks
+  of the notes found, one note at a time, read only.
 - **A reader from another tenant gets the map only.** On another tenant's items a host reader sees the cards and the
   page map but no "Show on page" link (the app does not pass `onShow`, or `canShow` gives `false`). Their own
   tenant's items work as for anyone.
@@ -663,8 +668,8 @@ Facts about the reader a later piece (the replay, the app) relies on:
   card stays.
 - **Backslash.** `quoted()` escaped a double quote but not a backslash, so words that ended in one wrote a closing quote
   that looked escaped; the reader coped at the standard and detailed levels and could end the words early at the short
-  one. The writer now escapes a backslash as `\\` and the reader is to unescape `\\` and `\"` in a change of its own. Items
-  sent before keep the old behaviour.
+  one. The writer now escapes a backslash as `\\` and the reader unescapes `\\` and `\"`, counting a quote as escaped only
+  after an odd number of backslashes (the same change). Items sent before keep the old behaviour.
 
 ## Delivery
 

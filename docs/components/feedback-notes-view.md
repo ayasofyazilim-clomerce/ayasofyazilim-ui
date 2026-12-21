@@ -140,13 +140,12 @@ What it reads, and what it leaves alone:
   Show such text as it is rather than fewer notes than the sender made.
 - A **window** with a side over 100,000 px, or one more than 20 times the other, reads as `window: null`: the notes still
   read. A **box** with a number over 100,000 px reads as `box: null`.
-- **Backslashes.** The block does not escape a backslash, so words that hold one can be read wrongly: a note whose words
-  end in a backslash has its closing quote written like an escaped quote (`C:\Users\"`). It is read right when nothing
-  else on the line looks like a closing quote; the parser takes the last quote that fits when every quote is written like an
-  escaped one, and the first quote that is not when there is one. Words that hold a quote followed by what looks like the
-  rest of the line, or that end in a backslash at the shortest level (where text after the token holds quotes of its own),
-  can still be misread: the words, the address or the token come out wrong. The fix is in the writer, which should escape
-  a backslash; this reader cannot tell the two apart.
+- **Backslashes.** The words are written with a double quote as `\"` and a backslash as `\\`; a quote counts as escaped
+  only after an odd number of backslashes, and `\\` reads back as one backslash (any other backslash stays as it is).
+  An item sent before the writer escaped a backslash holds a raw one: it reads as before, with its closing quote found at
+  the last quote that fits when words end in a backslash, and a `\\` in such an item reads as a single backslash. Words
+  that end in a backslash and hold a quote followed by what looks like the rest of the line can still be misread in an old
+  item; a new one cannot.
 
 ## Untrusted data
 
