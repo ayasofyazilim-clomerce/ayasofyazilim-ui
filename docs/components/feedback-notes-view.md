@@ -33,7 +33,7 @@ const pictures = React.useMemo(
     new Map(
       item.files
         .filter((file) => file.type.startsWith("image/"))
-        .map((file) => [file.name, { thumbnailUrl: file.thumbnailUrl ?? file.url, href: file.url }]),
+        .map((file) => [file.name, { thumbnailUrl: file.thumbnailUrl ?? file.url, href: file.url }] as const),
     ),
   [item.files],
 );
