@@ -6,6 +6,7 @@ import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import { Controllers } from "../controllers";
 import { applyPdfWorkerSrc, usePdfWorkerSrc } from "../pdf-worker";
+import { useLoadError } from "../load-error";
 import { ReachEndMarker, useReachEnd } from "../reach-end";
 import {
   ReadProgressObserver,
@@ -50,12 +51,21 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
   // search draw a page again.
   const reportReachEnd = useReachEnd();
   const reportReadProgress = useReadProgress();
-  const watching = Boolean(reportReachEnd || reportReadProgress);
+  const reportLoadError = useLoadError();
+  const watching = Boolean(
+    reportReachEnd || reportReadProgress || reportLoadError
+  );
   const pagesColumn = useRef<HTMLDivElement>(null);
   const [renderedPages, setRenderedPages] = useState<ReadonlySet<number>>(
     () => new Set()
   );
   const [failed, setFailed] = useState(false);
+  // A PDF that cannot be shown is never read to its end: tell the app, so it
+  // does not wait for an end that will not come.
+  const fail = useCallback(() => {
+    setFailed(true);
+    reportLoadError?.();
+  }, [reportLoadError]);
   // react-pdf shows the pages of a new file before it calls `onLoadSuccess`, so
   // until then the pages drawn so far, and the count, belong to the file before.
   const [loadedUri, setLoadedUri] = useState<string>();
@@ -100,8 +110,8 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
         setLoadedUri(currentDocument.uri);
         reportedPage.current = 0;
       }}
-      onLoadError={watching ? () => setFailed(true) : undefined}
-      onSourceError={watching ? () => setFailed(true) : undefined}
+      onLoadError={watching ? fail : undefined}
+      onSourceError={watching ? fail : undefined}
     >
       <Controllers
         documentUri={currentDocument.uri}
@@ -151,7 +161,7 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
                   ? ({ pageNumber }) => markRendered(pageNumber)
                   : undefined
               }
-              onRenderError={watching ? () => setFailed(true) : undefined}
+              onRenderError={watching ? fail : undefined}
             />
           ))}
           {reportReachEnd && pageCount > 0 ? (

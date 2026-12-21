@@ -10,6 +10,7 @@ import {
 import CustomImageRenderer from "./renderers/image";
 import { PdfWorkerSrcProvider } from "./pdf-worker";
 import { ReachEndProvider } from "./reach-end";
+import { LoadErrorProvider } from "./load-error";
 import { ReadProgressProvider } from "./read-progress";
 import CustomPDFRenderer from "./renderers/pdf";
 
@@ -29,6 +30,7 @@ export {
 } from "./pdf-worker";
 export { ReachEndProvider, useReachEnd } from "./reach-end";
 export type { ReportReachEnd } from "./reach-end";
+export { LoadErrorProvider, useLoadError } from "./load-error";
 export { ReadProgressProvider, useReadProgress } from "./read-progress";
 export type { ReportReadProgress } from "./read-progress";
 
@@ -75,6 +77,7 @@ export default function DocumentViewer({
   labels,
   onReachEnd,
   onReadProgress,
+  onLoadError,
 }: {
   document: DocumentType;
   className?: string;
@@ -126,6 +129,19 @@ export default function DocumentViewer({
    * - Left out, nothing is watched.
    */
   onReadProgress?: (progress: ReadProgress) => void;
+  /**
+   * Called when a PDF could not be shown: it failed to load (a damaged,
+   * password-protected or unreachable file) or a page failed to draw. Use it
+   * where a person must read a PDF: `onReachEnd` and `onReadProgress` never
+   * fire for such a file, so an app that waits for them would wait for good.
+   *
+   * - It gets the `document` that failed, and is called once for each `uri`
+   *   while the viewer stays mounted.
+   * - **PDFs only**, like `onReachEnd`: Word and picture renderers never call it.
+   * - Left out, the failure is not reported (the viewer still shows its own
+   *   error where it has one).
+   */
+  onLoadError?: (document: DocumentType) => void;
 }) {
   const { uri, fileType, fileName, fileData } = document;
   // One object, and one array, for as long as the file is the same: the app
@@ -152,10 +168,18 @@ export default function DocumentViewer({
   const [reported] = useState(() => new Set<string>());
   const latest = useRef(onReachEnd);
   const latestProgress = useRef(onReadProgress);
+  const latestError = useRef(onLoadError);
   useEffect(() => {
     latest.current = onReachEnd;
     latestProgress.current = onReadProgress;
+    latestError.current = onLoadError;
   });
+  const [failedUris] = useState(() => new Set<string>());
+  const reportLoadError = useCallback(() => {
+    if (failedUris.has(current.uri)) return;
+    failedUris.add(current.uri);
+    latestError.current?.(current);
+  }, [current, failedUris]);
   const reportReachEnd = useCallback(() => {
     if (reported.has(current.uri)) return;
     reported.add(current.uri);
@@ -198,7 +222,9 @@ export default function DocumentViewer({
           <ReadProgressProvider
             value={onReadProgress ? reportReadProgress : undefined}
           >
-            {viewer}
+            <LoadErrorProvider value={onLoadError ? reportLoadError : undefined}>
+              {viewer}
+            </LoadErrorProvider>
           </ReadProgressProvider>
         </ReachEndProvider>
       </DocumentViewerLabelsProvider>

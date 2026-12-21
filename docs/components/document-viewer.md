@@ -33,6 +33,7 @@ export function Preview({ url }: { url: string }) {
 | `labels`       | `DocumentViewerLabels` | English                | Names of the toolbar buttons and the search field. Each key is optional; see below. |
 | `onReachEnd`   | `(document: DocumentType) => void` | none        | Called once when the person has scrolled to the end of a PDF. **PDFs only.** See "Reading to the end". |
 | `onReadProgress` | `(progress: ReadProgress) => void` | none | Called as a PDF is read, with the furthest page that has been on screen and the page count. **PDFs only.** See "Reading progress". |
+| `onLoadError`  | `(document: DocumentType) => void` | none        | Called once when a PDF could not be shown (it failed to load, or a page failed to draw). **PDFs only.** See "When a PDF cannot be shown". |
 
 Also exported from the same path:
 
@@ -41,6 +42,7 @@ Also exported from the same path:
 - `PdfWorkerSrcProvider` / `usePdfWorkerSrc()`: the context `DocumentViewer` uses to hand `pdfWorkerSrc` to the PDF renderer. Use the provider directly if you render the PDF renderer yourself.
 - `ReachEndProvider` / `useReachEnd()`: the context `DocumentViewer` uses to hand `onReachEnd` to the PDF renderer. Use the provider directly if you render the PDF renderer yourself; its `value` is the function the renderer calls, and without one the renderer watches nothing.
 - `ReachEndMarker` (from `@ayasofyazilim-clomerce/ui/custom/document-viewer/reach-end`): the 1px marker the PDF renderer puts after its last page. A renderer of your own can use it: render it at the end of the scrolling content with `armed` set once the content has its real size, and it calls `onReach` once when it has been in view.
+- `LoadErrorProvider` / `useLoadError()`: the same for `onLoadError`; its `value` is a function with no arguments that the renderer calls when its document could not be shown.
 - `ReadProgressProvider` / `useReadProgress()`: the same for `onReadProgress`; its `value` is a function that takes the furthest page and the page count. `ReadProgressObserver` and `showsPage` (from `@ayasofyazilim-clomerce/ui/custom/document-viewer/read-progress`) are what the PDF renderer uses to watch its pages.
 
 ## Reading to the end
@@ -70,6 +72,26 @@ What counts as the end:
 Without `IntersectionObserver` the end cannot be seen, so a PDF is reported as soon as every page has been drawn: the check fails open, not closed.
 
 The callback may be an inline function; the latest one is always called.
+
+## When a PDF cannot be shown
+
+`onReachEnd` and `onReadProgress` never fire for a PDF that fails to load (a damaged, password-protected or unreachable file) or that has a page that fails to draw. An app that makes a person read a PDF before they can go on would wait for an end that never comes. `onLoadError` tells it:
+
+```tsx
+<DocumentViewer
+  document={{ uri: termsUrl, fileType: "pdf" }}
+  onReachEnd={() => setRead(true)}
+  onLoadError={() => setCannotShow(true)}
+/>
+```
+
+- It gets the `document` that failed, and is called once for each `document.uri` while the viewer stays mounted. Zooming, searching, mounting the renderer again and re-rendering the app report nothing more. Show another `uri` and it starts again.
+- A load error, a source error and a page that fails to draw all count. After it, `onReachEnd` and `onReadProgress` stay silent for that file.
+- **PDFs only**, like the other two. Word and picture renderers never call it.
+- It does not change what the viewer shows: the viewer keeps its own error text where it has one.
+- Leave it out and a failure is not reported.
+
+What the app does then is its own: for example it can treat the file like one the viewer cannot show, and ask the person to open it instead.
 
 ## Reading progress
 
