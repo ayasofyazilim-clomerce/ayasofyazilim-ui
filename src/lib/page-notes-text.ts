@@ -9,8 +9,8 @@
  * were written. Nothing here knows the words of the block ("Notes", "covering" …), so an app may translate them.
  *
  * **The text is untrusted.** Anyone who can send feedback wrote it. This module only splits it into strings: it makes no
- * address, no selector and no HTML out of them, it never throws, every pattern is anchored and linear, and it refuses
- * text and lines of a size no real block has.
+ * address, no selector and no HTML out of them, it never throws, every pattern is anchored, and its work is bounded by the
+ * limits below: it refuses text, lines, quotes and notes of a size no real block has.
  */
 
 export type ParsedNoteKind = "element" | "text" | "area";
@@ -50,7 +50,10 @@ export interface ParsedPageNotes {
   title: string;
   /** The address of the first note's page, as written in the header; may be empty. */
   path: string;
-  /** The size of the sender's window when the notes were sent; `null` when the header gives no size. */
+  /**
+   * The size of the sender's window when the notes were sent; `null` when the header gives no size, or one no window has
+   * (a side over 100,000 pixels, or one more than 20 times the other).
+   */
   window: { w: number; h: number } | null;
   /** The theme of the sender's page, which only the most detailed level writes. */
   scheme: "light" | "dark" | null;
@@ -75,6 +78,18 @@ const MAX_HEADER_WORD = 40;
 
 /** A coordinate or a size larger than this is not a place in a window. */
 const MAX_PIXELS = 100_000;
+
+/** A window wider than this many times its height, or the other way round, is not one a person had: no window is drawn. */
+const MAX_WINDOW_RATIO = 20;
+
+/**
+ * A note's first line with more quotes than this is not one the sender's tool wrote (the words are at most 500 characters
+ * and a real note has a handful of quotes). It keeps the closing quote's search short.
+ */
+const MAX_QUOTES_PER_LINE = 100;
+
+/** A note with more lines under it than this is not one the sender's tool wrote; the most detailed level writes a few. */
+const MAX_LINES_PER_NOTE = 30;
 
 const MIDDLE_DOT = "\u00b7";
 const EM_DASH = "\u2014";
@@ -131,11 +146,18 @@ function parseHeader(line: string): Header | null {
 
   const w = Number(size[1]);
   const h = Number(size[2]);
+  const real =
+    w > 0 &&
+    h > 0 &&
+    w <= MAX_PIXELS &&
+    h <= MAX_PIXELS &&
+    w / h <= MAX_WINDOW_RATIO &&
+    h / w <= MAX_WINDOW_RATIO;
   return {
     count: Number(counted[1]),
     title: parts.join(SEPARATOR),
     path,
-    window: w > 0 && h > 0 && w <= MAX_PIXELS && h <= MAX_PIXELS ? { w, h } : null,
+    window: real ? { w, h } : null,
     scheme,
   };
 }
@@ -153,7 +175,8 @@ const DASH_LINE = /^[ \t]+- ([\s\S]*)$/;
 /** `[element 89,241 118x19]`, `[text …]`, `[area …]`, or the kind alone. What is inside the brackets is read apart. */
 const TOKEN = /^ \[(element|text|area)(?: ([^\]]*))?\]/;
 
-const BOX = /^(-?\d{1,7}(?:\.\d{1,6})?),(-?\d{1,7}(?:\.\d{1,6})?) (\d{1,7}(?:\.\d{1,6})?)x(\d{1,7}(?:\.\d{1,6})?)$/;
+const BOX =
+  /^(-?\d{1,7}(?:\.\d{1,6})?),(-?\d{1,7}(?:\.\d{1,6})?) (\d{1,7}(?:\.\d{1,6})?)x(\d{1,7}(?:\.\d{1,6})?)$/;
 
 const TOKEN_STARTS = [" [element", " [text", " [area"] as const;
 
@@ -167,7 +190,9 @@ function readBox(inner: string | undefined): ParsedNoteBox | null {
     y === undefined ||
     w === undefined ||
     h === undefined ||
-    ![x, y, w, h].every((value) => Number.isFinite(value) && Math.abs(value) <= MAX_PIXELS)
+    ![x, y, w, h].every(
+      (value) => Number.isFinite(value) && Math.abs(value) <= MAX_PIXELS,
+    )
   ) {
     return null;
   }
@@ -220,9 +245,13 @@ function parseTail(tail: string): Tail | null {
 /**
  * The first line of a note: its number, its words in double quotes, and what follows them. The words can hold quotes
  * (written `\"`), brackets and even something that looks like the token, so the closing quote is looked for first among
- * the quotes that are not written `\"`; the first of them that is followed by a tail this module knows is the one. A
- * note whose words end in a backslash has its closing quote written like an escaped one: only if no other quote fits is
- * such a quote tried.
+ * the quotes that are not written `\"`; the first of them that is followed by a tail this module knows is the one.
+ *
+ * The sender's tool does not escape a backslash, so a note whose words end in one has its closing quote written like an
+ * escaped one. Only if no other quote fits are such quotes tried, and then the last that fits is the closing one: the
+ * quotes in the words come before it. A backslash in the words can still make this read the wrong quote (for words that
+ * hold a quote followed by something that looks like the rest of the line, and end in a backslash); the fix for that is
+ * in the writer, which should escape the backslash, not here.
  */
 function parseNoteHead(line: string): ParsedPageNote | null {
   const start = NOTE_START.exec(line);
@@ -231,26 +260,42 @@ function parseNoteHead(line: string): ParsedPageNote | null {
 
   const quotes: number[] = [];
   for (let at = body.indexOf('"'); at !== -1; at = body.indexOf('"', at + 1)) {
+    if (quotes.length >= MAX_QUOTES_PER_LINE) return null;
     quotes.push(at);
   }
   const escaped = (at: number) => at > 0 && body[at - 1] === "\\";
 
-  for (const wantEscaped of [false, true]) {
-    for (const at of quotes) {
-      if (escaped(at) !== wantEscaped) continue;
-      const tail = parseTail(body.slice(at + 1));
-      if (!tail) continue;
-      return {
-        n: Number(start[1]),
-        words: body.slice(0, at).replace(/\\"/g, '"'),
-        kind: tail.kind,
-        path: tail.path,
-        box: tail.box,
-        lines: tail.what === null ? [] : [tail.what],
-      };
+  let found: { at: number; tail: Tail } | null = null;
+  for (const at of quotes) {
+    if (escaped(at)) continue;
+    const tail = parseTail(body.slice(at + 1));
+    if (tail) {
+      found = { at, tail };
+      break;
     }
   }
-  return null;
+  if (!found) {
+    for (let index = quotes.length - 1; index >= 0; index--) {
+      const at = quotes[index] ?? 0;
+      if (!escaped(at)) continue;
+      const tail = parseTail(body.slice(at + 1));
+      if (tail) {
+        found = { at, tail };
+        break;
+      }
+    }
+  }
+  if (!found) return null;
+
+  const { at, tail } = found;
+  return {
+    n: Number(start[1]),
+    words: body.slice(0, at).replace(/\\"/g, '"'),
+    kind: tail.kind,
+    path: tail.path,
+    box: tail.box,
+    lines: tail.what === null ? [] : [tail.what],
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -293,6 +338,7 @@ function readBlock(text: string): ParsedPageNotes | null {
       const dash = DASH_LINE.exec(line);
       const current = notes[notes.length - 1];
       if (dash && current) {
+        if (current.lines.length >= MAX_LINES_PER_NOTE) return null;
         current.lines.push(dash[1] ?? "");
         continue;
       }
@@ -326,8 +372,9 @@ function readBlock(text: string): ParsedPageNotes | null {
  * - The text before the block is returned as `before`: the sender's own words.
  *
  * It never throws. It returns `null` for text that holds no block, for a block it does not understand (a header that
- * says another number than the notes found, note numbers that do not rise, a line of a size no block has, a note whose
- * first line does not read) and for text over `MAX_PARSED_TEXT_LENGTH` characters. Show such text as it is.
+ * says another number than the notes found, note numbers that do not rise, a line of a size no block has, a note with
+ * more quotes or more lines under it than a block has, a note whose first line does not read) and for text over
+ * `MAX_PARSED_TEXT_LENGTH` characters. Show such text as it is.
  */
 export function parsePageNotesText(text: string): ParsedPageNotes | null {
   try {

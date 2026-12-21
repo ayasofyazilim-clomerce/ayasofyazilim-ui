@@ -218,6 +218,18 @@ describe("a block as the launcher fits it to its room", () => {
       expect(parsed?.window).toEqual({ w: 1440, h: 900 });
     }
   });
+
+  it("reads each of the three levels when the room is exactly what that level needs", () => {
+    // A room as long as a level's text gives that level (the longer ones do not fit), so this reaches the shortest one
+    // whatever the words of the notes are.
+    for (const level of LEVELS) {
+      const fitted = fitNotes(DATA, formatNotes(DATA, level).length);
+      expect(fitted?.level).toBe(level);
+      const parsed = parsePageNotesText(fitted?.text ?? "");
+      expect(parsed?.notes).toHaveLength(3);
+      expect(parsed?.notes.map((read) => read.words)).toEqual(DATA.notes.map((source) => source.note));
+    }
+  });
 });
 
 describe("a block with hidden or odd text in it", () => {

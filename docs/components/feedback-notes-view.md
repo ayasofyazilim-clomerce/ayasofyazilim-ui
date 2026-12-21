@@ -54,25 +54,32 @@ const notes = parsePageNotesText(item.text); // once: the app also needs `notes.
 | `canShow` | `(note: ParsedPageNote) => boolean` | notes with no `path` | Which cards get the link. The app knows the address the item was sent from; the view does not: `(note) => (note.path ?? notes.path) === sentFrom`. |
 | `className` | `string` | | |
 
-Labels (`DEFAULT_FEEDBACK_NOTES_VIEW_LABELS`): `notes`, `mapCaption` (`{0}` × `{1}`: the window), `noMap`, `otherPages`
-and `notOnMap` (`{0}`: the numbers), `note` (`{0}`: the number, for screen readers), `page`, `howToFind`, `showOnPage`, and
-`kinds` (`element`, `text`, `area`). The kind of a note is the only word of a card that is not the sender's: everything else
-under a note is the block's own lines, word for word, in the sender's language.
+Labels (`DEFAULT_FEEDBACK_NOTES_VIEW_LABELS`), the ones with a `{0}` are templates: `notes` (names the list), `mapCaption`
+(`{0}` × `{1}`: the window), `page` (`{0}`: the address of the first note's page, beside the caption), `noMap`,
+`otherPages` and `notOnMap` (`{0}`: the numbers), `note` (`{0}`: the number, for screen readers, before the words and on the
+"Show on page" link), `otherPage` (`{0}`: the address, on the card of a note made elsewhere), `howToFind` (`{0}`: how many
+lines are folded), `showOnPage`, and `kinds` (`element`, `text`, `area`). The kind of a note is the only word of a card that
+is not the sender's: everything else under a note is the block's own lines, word for word, in the sender's language. The
+heading of the column ("Notes on the page · 6") is the app's: `notes.notes.length` is the count.
 
 ## What it draws
 
 - **Nothing** for a text that holds no block of notes: show that text as it is. (No notes, no section, and the item looks as
   it did before.)
-- **Cards.** One per note, in an ordered list: its number, the sender's words, its kind, the line that says what it points
-  at, and the other lines (where it is and how to find it) folded under "How to find it". A note of the shortest level has
-  one line and nothing to fold. A note made on another page shows its address as text, never as a link. A card is a button:
-  pressing it selects the note.
-- **The map.** A frame with the shape of the sender's window, at most 240 px tall, and a numbered box for each note,
-  solid for an element or a text and dashed for an area. A box that is partly outside the frame is cut at its edge, and
-  larger boxes are drawn under smaller ones. It is drawn from the stored boxes only: no picture of the page, nothing of its
+- **Cards.** One per note, in an ordered list: its number and the sender's words (a button: pressing it selects the note),
+  then a line with its kind (a coloured badge) and the line that says what it points at, and the other lines (where it is
+  and how to find it) folded under "How to find it (n)". A note of the shortest level has one line and nothing to fold. A note
+  made on another page shows its address as text ("Made on another page: …"), never as a link. "Show on page ›" is at the
+  top right of the card, when the app gives `onShow`.
+- **The map.** Above it, a caption with the size of the window and, at the right, the page the notes were made on. Then a
+  frame with the shape of the sender's window, at most 240 px tall, and a numbered box for each note, solid for an element
+  or a text and dashed for an area. A window that is not one (a side over 100,000 px, or one more than 20 times the other)
+  is not drawn: the cards are all there is, and the notes are said to be "not on the map". A box that is partly outside the
+  frame is cut at its edge, and larger boxes are drawn under smaller ones. It is drawn from the stored boxes only: no picture of the page, nothing of its
   content. Notes made after scrolling share the frame, so two boxes may overlap although their things were far apart.
 - **Hover and focus follow each other.** Pointing at a card, or moving focus into it, lights up its box, and pointing at a
-  box lights up its card. The selected note stays lit.
+  box lights up its card. The selected note stays lit. The view's own selection belongs to the item's text: another text
+  starts with none.
 - **Notes that are not on the map**, each said in a line of its own: those with no place (the token had no numbers, or the
   box is outside the window) and those made on another page.
 - **An item sent before notes kept their place** (no note has a kind): cards without a kind, no map, and one line that says
@@ -80,8 +87,9 @@ under a note is the block's own lines, word for word, in the sender's language.
 
 ## Keyboard and screen readers
 
-The cards are the tab stops: one button each, named "Note 2: <words>" (`labels.note`), `aria-pressed` for the selected one,
-and the "How to find it" summary and the "Show on page" link after it. The map is a sketch of what the cards already say,
+The cards are the tab stops: one button each, named "Note 2 <words>" (`labels.note`, then the words), `aria-pressed` for the
+selected one, and the "How to find it" summary and the "Show on page" link, whose name ends with the note's label ("Show on
+page › Note 2") so a list of links says which is which. The map is a sketch of what the cards already say,
 so it is `aria-hidden` and its boxes are pointer-only (`tabIndex={-1}`): they light up their card, and moving focus to a
 card lights up its box. It is not a second list of notes to tab through.
 
@@ -126,11 +134,19 @@ What it reads, and what it leaves alone:
   change with the translation and with the level.
 - An item sent **before the token** still reads: its notes have `kind: null` and `box: null`.
 - It **never throws** and returns `null` for text that holds no block and for a block it does not understand: a header that
-  counts other notes than there are, numbers that do not rise, a first line that does not read, a line longer than 2000 characters, more than 50
-  notes (`MAX_PARSED_NOTES`; the tool makes 10), or text over 60,000 characters (`MAX_PARSED_TEXT_LENGTH`). Show such text
-  as it is rather than fewer notes than the sender made.
-- A note whose words end in a backslash is read, except at the shortest level, where the line after the token can end the
-  words wrongly; this is a known limit of a block that does not escape a backslash.
+  counts other notes than there are, numbers that do not rise, a first line that does not read, a line longer than 2000
+  characters, a header word longer than 40, a note line with more than 100 quotes, a note with more than 30 lines under
+  it, more than 50 notes (`MAX_PARSED_NOTES`; the tool makes 10), or text over 60,000 characters (`MAX_PARSED_TEXT_LENGTH`).
+  Show such text as it is rather than fewer notes than the sender made.
+- A **window** with a side over 100,000 px, or one more than 20 times the other, reads as `window: null`: the notes still
+  read. A **box** with a number over 100,000 px reads as `box: null`.
+- **Backslashes.** The block does not escape a backslash, so words that hold one can be read wrongly: a note whose words
+  end in a backslash has its closing quote written like an escaped quote (`C:\Users\"`). It is read right when nothing
+  else on the line looks like a closing quote; the parser takes the last quote that fits when every quote is written like an
+  escaped one, and the first quote that is not when there is one. Words that hold a quote followed by what looks like the
+  rest of the line, or that end in a backslash at the shortest level (where text after the token holds quotes of its own),
+  can still be misread: the words, the address or the token come out wrong. The fix is in the writer, which should escape
+  a backslash; this reader cannot tell the two apart.
 
 ## Untrusted data
 
@@ -139,7 +155,9 @@ The text of an item was written by whoever could send feedback, and a block can 
 - every string is drawn as a React text child: no `dangerouslySetInnerHTML`, no link made of an address or a selector;
 - the numbers of a box are read with a strict pattern, must be finite and at most 100,000, and a box that is not a place is
   left out; the numbers go into `style` only after that;
-- every pattern is anchored and linear, the lines read are bounded, and the reader does not run what it reads.
+- every pattern is anchored, and the work is bounded by limits (text, line, quotes per line, notes, lines per note: the
+  longest search is the closing quote of a note's first line, which tries at most 100 quotes over at most 2000
+  characters); the reader does not run what it reads.
 
 `selector` lines, addresses and test ids stay text. Whoever acts on them (the app's "Show on page") must check them
 against the live page and the item's own address, not take them from the text.

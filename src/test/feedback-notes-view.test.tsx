@@ -31,11 +31,11 @@ const TEXT = [
 
 const cardOf = (container: HTMLElement, n: number) =>
   container.querySelector<HTMLElement>(
-    `[data-slot="feedback-notes-view-card"][data-note="${n}"]`
+    `[data-slot="feedback-notes-view-card"][data-note="${n}"]`,
   ) as HTMLElement;
 const boxOf = (container: HTMLElement, n: number) =>
   container.querySelector<HTMLElement>(
-    `[data-slot="feedback-notes-view-box"][data-note="${n}"]`
+    `[data-slot="feedback-notes-view-box"][data-note="${n}"]`,
   ) as HTMLElement;
 
 describe("FeedbackNotesView: the cards", () => {
@@ -43,14 +43,20 @@ describe("FeedbackNotesView: the cards", () => {
     const { container } = render(<FeedbackNotesView text={TEXT} />);
     const list = screen.getByRole("list", { name: "Notes on the page" });
     // The lines under "How to find it" are a list inside a card, so ask for the cards by what they are.
-    const cards = Array.from(list.querySelectorAll<HTMLElement>('[data-slot="feedback-notes-view-card"]'));
+    const cards = Array.from(
+      list.querySelectorAll<HTMLElement>(
+        '[data-slot="feedback-notes-view-card"]',
+      ),
+    );
     expect(cards).toHaveLength(3);
 
     const first = at(cards, 0);
     expect(within(first).getByText("Date looks wrong")).toBeInTheDocument();
     expect(within(first).getByText("Element")).toBeInTheDocument();
     expect(
-      within(first).getByText('cell "29 Dec 2026", column "Due date", in the table "Orders"')
+      within(first).getByText(
+        'cell "29 Dec 2026", column "Due date", in the table "Orders"',
+      ),
     ).toBeInTheDocument();
     expect(within(at(cards, 1)).getByText("Text")).toBeInTheDocument();
     expect(within(at(cards, 2)).getByText("Area")).toBeInTheDocument();
@@ -63,15 +69,19 @@ describe("FeedbackNotesView: the cards", () => {
     const details = first.querySelector("details");
     expect(details).not.toBeNull();
     expect(details).not.toHaveAttribute("open");
-    expect(within(first).getByText("How to find it")).toBeInTheDocument();
-    expect(within(first).getByText('[data-testid="order-due-date"]')).toBeInTheDocument();
+    expect(within(first).getByText("How to find it (1)")).toBeInTheDocument();
+    expect(
+      within(first).getByText('[data-testid="order-due-date"]'),
+    ).toBeInTheDocument();
     expect(cardOf(container, 2).querySelector("details")).toBeNull();
     expect(cardOf(container, 3).querySelector("details")).toBeNull();
   });
 
   it("names a note for a screen reader before its words", () => {
     render(<FeedbackNotesView text={TEXT} />);
-    expect(screen.getByRole("button", { name: /^Note 2:\s*Typo in the name\?/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Note 2\s+Typo in the name\?/ }),
+    ).toBeInTheDocument();
   });
 
   it("reads the notes it was given instead of the text, when both are", () => {
@@ -83,7 +93,9 @@ describe("FeedbackNotesView: the cards", () => {
   });
 
   it("draws nothing for a text with no notes, and for no text", () => {
-    const { container, rerender } = render(<FeedbackNotesView text="Just words." />);
+    const { container, rerender } = render(
+      <FeedbackNotesView text="Just words." />,
+    );
     expect(container).toBeEmptyDOMElement();
     rerender(<FeedbackNotesView />);
     expect(container).toBeEmptyDOMElement();
@@ -97,31 +109,44 @@ describe("FeedbackNotesView: the cards", () => {
         labels={{
           notes: "Notlar",
           note: "Not {0}",
-          howToFind: "Nasıl bulunur",
+          howToFind: "Nasıl bulunur ({0})",
           kinds: { element: "Öğe" },
           mapCaption: "Pencere {0} × {1}",
+          page: "Sayfa: {0}",
         }}
         text={TEXT}
-      />
+      />,
     );
     expect(screen.getByRole("list", { name: "Notlar" })).toBeInTheDocument();
     expect(screen.getByText("Öğe")).toBeInTheDocument();
     expect(screen.getByText("Text")).toBeInTheDocument();
-    expect(screen.getByText("Nasıl bulunur")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Not 1:/ })).toBeInTheDocument();
+    expect(screen.getByText("Nasıl bulunur (1)")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Not 1\s/ }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Pencere 1440 × 900")).toBeInTheDocument();
-    expect(container.querySelector('[data-slot="feedback-notes-view-map"]')).not.toBeNull();
+    expect(screen.getByText("Sayfa: /en/orders")).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-slot="feedback-notes-view-map"]'),
+    ).not.toBeNull();
   });
 });
 
 describe("FeedbackNotesView: the map", () => {
   it("sketches the sender's window to scale with a numbered box for each note, solid or dashed by kind", () => {
     const { container } = render(<FeedbackNotesView text={TEXT} />);
-    const frame = container.querySelector<HTMLElement>('[data-slot="feedback-notes-view-frame"]');
+    const frame = container.querySelector<HTMLElement>(
+      '[data-slot="feedback-notes-view-frame"]',
+    );
     expect(frame).not.toBeNull();
     expect(frame?.style.aspectRatio).toBe("1440 / 900");
+    // At most 240px tall, so 1440x900 is at most 384px wide, and never wider than its column.
+    expect(frame?.style.width).toBe("min(100%, 384px)");
     expect(frame).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByText("The sender's window, 1440 × 900")).toBeInTheDocument();
+    expect(
+      screen.getByText("Where each note was in the window, 1440 × 900"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Page: /en/orders")).toBeInTheDocument();
 
     const first = boxOf(container, 1);
     expect(first.style.left).toBe(`${(612 / 1440) * 100}%`);
@@ -132,6 +157,43 @@ describe("FeedbackNotesView: the map", () => {
     expect(first.className).toContain("border-solid");
     expect(boxOf(container, 2).className).toContain("border-solid");
     expect(boxOf(container, 3).className).toContain("border-dashed");
+    expect(first.style.zIndex).toBe("1");
+  });
+
+  it("names the page of the first note beside the map, and leaves the line out when the header has no address", () => {
+    const { container, rerender } = render(<FeedbackNotesView text={TEXT} />);
+    const page = container.querySelector(
+      '[data-slot="feedback-notes-view-page"]',
+    );
+    expect(page).toHaveTextContent("Page: /en/orders");
+
+    rerender(
+      <FeedbackNotesView
+        text={'Notes (1) · T ·  · 800x600\n\n1. "x" [area 1,2 30x40]'}
+      />,
+    );
+    expect(
+      container.querySelector('[data-slot="feedback-notes-view-page"]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('[data-slot="feedback-notes-view-frame"]'),
+    ).not.toBeNull();
+  });
+
+  it("says the page even when no note can be placed, and draws no frame for a window no note fits in", () => {
+    const { container } = render(
+      <FeedbackNotesView
+        text={
+          'Notes (1) · T · /en/orders · 1x100000\n\n1. "x" [area 1,2 30x40]'
+        }
+      />,
+    );
+    // A window that is not one (here 1 by 100,000 pixels) is not drawn: the cards are all there is.
+    expect(
+      container.querySelector('[data-slot="feedback-notes-view-frame"]'),
+    ).toBeNull();
+    expect(screen.getByText("Page: /en/orders")).toBeInTheDocument();
+    expect(screen.getByText("Not on the map: 1")).toBeInTheDocument();
   });
 
   it("clips a box that is partly outside the window, and leaves out one that is wholly outside", () => {
@@ -144,7 +206,7 @@ describe("FeedbackNotesView: the map", () => {
           '2. "b" [area 200,200 10x10]',
           '3. "c" [element 90,90 40x40]',
         ].join("\n")}
-      />
+      />,
     );
     const partly = boxOf(container, 1);
     expect(partly.style.left).toBe("0%");
@@ -166,22 +228,32 @@ describe("FeedbackNotesView: the map", () => {
           '2. "No place" [text]',
           '3. "Elsewhere" · /en/customers [area 10,10 100x100]',
         ].join("\n")}
-      />
+      />,
     );
     expect(boxOf(container, 1)).not.toBeNull();
     expect(boxOf(container, 2)).toBeNull();
     expect(boxOf(container, 3)).toBeNull();
     expect(screen.getByText("Not on the map: 2")).toBeInTheDocument();
-    expect(screen.getByText("Made on other pages, so not on the map: 3")).toBeInTheDocument();
-    expect(within(cardOf(container, 3)).getByText("Page: /en/customers")).toBeInTheDocument();
+    expect(
+      screen.getByText("Made on other pages, so not on the map: 3"),
+    ).toBeInTheDocument();
+    expect(
+      within(cardOf(container, 3)).getByText(
+        "Made on another page: /en/customers",
+      ),
+    ).toBeInTheDocument();
     expect(within(cardOf(container, 2)).getByText("Text")).toBeInTheDocument();
   });
 
   it("draws no frame when no note can be placed, but still says why", () => {
     const { container } = render(
-      <FeedbackNotesView text={'Notes (1) · T · /p · 800x600\n\n1. "x" [element]'} />
+      <FeedbackNotesView
+        text={'Notes (1) · T · /p · 800x600\n\n1. "x" [element]'}
+      />,
     );
-    expect(container.querySelector('[data-slot="feedback-notes-view-frame"]')).toBeNull();
+    expect(
+      container.querySelector('[data-slot="feedback-notes-view-frame"]'),
+    ).toBeNull();
     expect(screen.getByText("Not on the map: 1")).toBeInTheDocument();
   });
 
@@ -196,13 +268,19 @@ describe("FeedbackNotesView: the map", () => {
           '2. "Typo"',
           '   - the text "Delivery address"',
         ].join("\n")}
-      />
+      />,
     );
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
-    expect(container.querySelector('[data-slot="feedback-notes-view-frame"]')).toBeNull();
-    expect(container.querySelector('[data-slot="feedback-notes-view-box"]')).toBeNull();
     expect(
-      screen.getByText("No page map: this item was sent before notes kept their place in the window.")
+      container.querySelector('[data-slot="feedback-notes-view-frame"]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('[data-slot="feedback-notes-view-box"]'),
+    ).toBeNull();
+    expect(
+      screen.getByText(
+        "No page map: this item was sent before notes kept their place in the window.",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText("Element")).toBeNull();
     expect(screen.queryByText("Text")).toBeNull();
@@ -218,10 +296,10 @@ describe("FeedbackNotesView: the map", () => {
           '1. "small" [element 10,10 5x5]',
           '2. "large" [area 0,0 100x100]',
         ].join("\n")}
-      />
+      />,
     );
     const boxes = Array.from(
-      container.querySelectorAll('[data-slot="feedback-notes-view-box"]')
+      container.querySelectorAll('[data-slot="feedback-notes-view-box"]'),
     ).map((box) => box.getAttribute("data-note"));
     expect(boxes).toEqual(["2", "1"]);
   });
@@ -247,26 +325,43 @@ describe("FeedbackNotesView: a card and its box follow each other", () => {
     expect(cardOf(container, 3)).not.toHaveAttribute("data-active");
   });
 
-  it("does the same when focus moves to a card or to a box, and back when it leaves", () => {
+  it("lights the box when focus moves to a card, and puts it out when focus leaves", () => {
     const { container } = render(<FeedbackNotesView text={TEXT} />);
-    const button = within(cardOf(container, 1)).getByRole("button", { name: /Date looks wrong/ });
+    const button = within(cardOf(container, 1)).getByRole("button", {
+      name: /Date looks wrong/,
+    });
     fireEvent.focus(button);
     expect(boxOf(container, 1)).toHaveAttribute("data-active", "true");
     fireEvent.blur(button);
     expect(boxOf(container, 1)).not.toHaveAttribute("data-active");
+  });
 
+  it("lifts the lit box above the others, so it can be seen where boxes overlap", () => {
+    const { container } = render(<FeedbackNotesView text={TEXT} />);
+    fireEvent.mouseEnter(cardOf(container, 2));
+    expect(boxOf(container, 2).style.zIndex).toBe("2");
+    expect(boxOf(container, 1).style.zIndex).toBe("1");
+  });
+
+  it("keeps the boxes out of the tab order and leaves their focus alone: the sketch is for pointers", () => {
+    const { container } = render(<FeedbackNotesView text={TEXT} />);
+    for (const n of [1, 2, 3]) {
+      expect(boxOf(container, n)).toHaveAttribute("tabindex", "-1");
+    }
     fireEvent.focus(boxOf(container, 2));
-    expect(cardOf(container, 2)).toHaveAttribute("data-active", "true");
-    fireEvent.blur(boxOf(container, 2));
     expect(cardOf(container, 2)).not.toHaveAttribute("data-active");
   });
 
   it("keeps a card lit while focus moves between the controls inside it", () => {
     const onShow = jest.fn();
-    const { container } = render(<FeedbackNotesView onShow={onShow} text={TEXT} />);
+    const { container } = render(
+      <FeedbackNotesView onShow={onShow} text={TEXT} />,
+    );
     const card = cardOf(container, 1);
-    const select = within(card).getByRole("button", { name: /Date looks wrong/ });
-    const show = within(card).getByRole("button", { name: "Show on page ›" });
+    const select = within(card).getByRole("button", {
+      name: /Date looks wrong/,
+    });
+    const show = within(card).getByRole("button", { name: /^Show on page ›/ });
     fireEvent.focus(select);
     fireEvent.blur(select, { relatedTarget: show });
     expect(card).toHaveAttribute("data-active", "true");
@@ -276,9 +371,13 @@ describe("FeedbackNotesView: a card and its box follow each other", () => {
 
   it("selects a note when its card or its box is pressed, and unselects it when it is pressed again", () => {
     const onSelect = jest.fn();
-    const { container } = render(<FeedbackNotesView onSelect={onSelect} text={TEXT} />);
+    const { container } = render(
+      <FeedbackNotesView onSelect={onSelect} text={TEXT} />,
+    );
     const select = (n: number) =>
-      within(cardOf(container, n)).getByRole("button", { name: new RegExp(`^Note ${n}:`) });
+      within(cardOf(container, n)).getByRole("button", {
+        name: new RegExp(`^Note ${n}\\s`),
+      });
 
     fireEvent.click(select(2));
     expect(onSelect).toHaveBeenLastCalledWith(2);
@@ -300,19 +399,34 @@ describe("FeedbackNotesView: a card and its box follow each other", () => {
   it("does not let focus into the sketch when a box is pressed, which a screen reader cannot reach", () => {
     const { container } = render(<FeedbackNotesView text={TEXT} />);
     const box = boxOf(container, 2);
-    // A click on a button focuses it unless its mouse down is cancelled; the view cancels it.
+    // A click on a button focuses it unless its mouse down is cancelled; the view cancels it (fireEvent says so by
+    // returning false). jsdom does not move focus on a click, so this is the only part of it a test can see.
     expect(fireEvent.mouseDown(box)).toBe(false);
     fireEvent.click(box);
-    expect(container.querySelector('[data-slot="feedback-notes-view-frame"]')).not.toContainElement(
-      document.activeElement as HTMLElement
-    );
     expect(cardOf(container, 2)).toHaveAttribute("data-active", "true");
+  });
+
+  it("forgets its own selection when the text is another item's, and keeps it for the same text", () => {
+    const { container, rerender } = render(<FeedbackNotesView text={TEXT} />);
+    fireEvent.click(boxOf(container, 2));
+    expect(boxOf(container, 2)).toHaveAttribute("data-active", "true");
+
+    rerender(<FeedbackNotesView text={`${TEXT}`} />);
+    expect(boxOf(container, 2)).toHaveAttribute("data-active", "true");
+
+    rerender(
+      <FeedbackNotesView
+        text={TEXT.replace("Typo in the name?", "Another item's note")}
+      />,
+    );
+    expect(container.querySelector('[data-active="true"]')).toBeNull();
+    expect(screen.getByText("Another item's note")).toBeInTheDocument();
   });
 
   it("follows `selected` when the app controls it, and only asks for a change", () => {
     const onSelect = jest.fn();
     const { container, rerender } = render(
-      <FeedbackNotesView onSelect={onSelect} selected={1} text={TEXT} />
+      <FeedbackNotesView onSelect={onSelect} selected={1} text={TEXT} />,
     );
     expect(boxOf(container, 1)).toHaveAttribute("data-active", "true");
     fireEvent.click(boxOf(container, 2));
@@ -321,15 +435,21 @@ describe("FeedbackNotesView: a card and its box follow each other", () => {
     expect(boxOf(container, 1)).toHaveAttribute("data-active", "true");
     expect(boxOf(container, 2)).not.toHaveAttribute("data-active");
 
-    rerender(<FeedbackNotesView onSelect={onSelect} selected={2} text={TEXT} />);
+    rerender(
+      <FeedbackNotesView onSelect={onSelect} selected={2} text={TEXT} />,
+    );
     expect(boxOf(container, 2)).toHaveAttribute("data-active", "true");
     expect(boxOf(container, 1)).not.toHaveAttribute("data-active");
-    rerender(<FeedbackNotesView onSelect={onSelect} selected={null} text={TEXT} />);
+    rerender(
+      <FeedbackNotesView onSelect={onSelect} selected={null} text={TEXT} />,
+    );
     expect(boxOf(container, 2)).not.toHaveAttribute("data-active");
   });
 
   it("ignores a selected number that no note has", () => {
-    const { container } = render(<FeedbackNotesView selected={9} text={TEXT} />);
+    const { container } = render(
+      <FeedbackNotesView selected={9} text={TEXT} />,
+    );
     expect(container.querySelector('[data-active="true"]')).toBeNull();
   });
 });
@@ -352,20 +472,38 @@ describe("FeedbackNotesView: Show on page", () => {
           '2. "There" · /en/customers [area 10,10 100x100]',
           '3. "Also here" [element 5,5 10x10]',
         ].join("\n")}
-      />
+      />,
     );
-    const links = screen.getAllByRole("button", { name: "Show on page ›" });
+    const links = screen.getAllByRole("button", { name: /^Show on page ›/ });
     expect(links).toHaveLength(2);
     fireEvent.click(at(links, 1));
     expect(onShow).toHaveBeenCalledTimes(1);
-    expect(onShow).toHaveBeenCalledWith(expect.objectContaining({ n: 3, words: "Also here", kind: "element" }));
+    expect(onShow).toHaveBeenCalledWith(
+      expect.objectContaining({ n: 3, words: "Also here", kind: "element" }),
+    );
   });
 
   it("does not select the note when its link is pressed", () => {
     const onSelect = jest.fn();
-    render(<FeedbackNotesView onSelect={onSelect} onShow={jest.fn()} text={TEXT} />);
-    fireEvent.click(at(screen.getAllByRole("button", { name: "Show on page ›" }), 0));
+    render(
+      <FeedbackNotesView onSelect={onSelect} onShow={jest.fn()} text={TEXT} />,
+    );
+    fireEvent.click(
+      at(screen.getAllByRole("button", { name: /^Show on page ›/ }), 0),
+    );
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("gives each link a name of its own, so a list of links says which note each one is for", () => {
+    render(<FeedbackNotesView onShow={jest.fn()} text={TEXT} />);
+    const names = screen
+      .getAllByRole("button", { name: /^Show on page ›/ })
+      .map((link) => link.textContent);
+    expect(names).toEqual([
+      "Show on page › Note 1",
+      "Show on page › Note 2",
+      "Show on page › Note 3",
+    ]);
   });
 
   it("leaves it to the app which cards get the link, when it gives canShow", () => {
@@ -384,9 +522,9 @@ describe("FeedbackNotesView: Show on page", () => {
         canShow={(note) => (note.path ?? notes?.path) === "/en/customers"}
         notes={notes}
         onShow={onShow}
-      />
+      />,
     );
-    const links = screen.getAllByRole("button", { name: "Show on page ›" });
+    const links = screen.getAllByRole("button", { name: /^Show on page ›/ });
     expect(links).toHaveLength(2);
     fireEvent.click(at(links, 0));
     expect(onShow).toHaveBeenCalledWith(expect.objectContaining({ n: 2 }));
@@ -398,8 +536,16 @@ describe("FeedbackNotesView: Show on page", () => {
   });
 
   it("takes the link's words from the labels", () => {
-    render(<FeedbackNotesView labels={{ showOnPage: "Sayfada göster" }} onShow={jest.fn()} text={TEXT} />);
-    expect(screen.getAllByRole("button", { name: "Sayfada göster" })).toHaveLength(3);
+    render(
+      <FeedbackNotesView
+        labels={{ showOnPage: "Sayfada göster" }}
+        onShow={jest.fn()}
+        text={TEXT}
+      />,
+    );
+    expect(
+      screen.getAllByRole("button", { name: /^Sayfada göster/ }),
+    ).toHaveLength(3);
   });
 });
 
@@ -415,19 +561,31 @@ describe("FeedbackNotesView: text that somebody wrote to break it", () => {
   ].join("\n");
 
   it("draws every string as text: no element, link, script or handler comes out of it", () => {
-    const { container } = render(<FeedbackNotesView onShow={jest.fn()} text={HOSTILE} />);
+    const { container } = render(
+      <FeedbackNotesView onShow={jest.fn()} text={HOSTILE} />,
+    );
     for (const tag of ["img", "script", "a", "iframe", "b"]) {
       expect(container.querySelector(tag)).toBeNull();
     }
     expect(container.querySelector("[onerror]")).toBeNull();
-    expect((window as unknown as { __pwned?: boolean }).__pwned).toBeUndefined();
 
-    expect(screen.getByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
-    expect(screen.getByText("<script>window.__pwned = true</script>")).toBeInTheDocument();
-    expect(screen.getByText('<a href="javascript:alert(2)">click</a>')).toBeInTheDocument();
+    expect(
+      screen.getByText("<img src=x onerror=alert(1)>"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("<script>window.__pwned = true</script>"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('<a href="javascript:alert(2)">click</a>'),
+    ).toBeInTheDocument();
     expect(screen.getByText("<b>bold</b>")).toBeInTheDocument();
-    expect(screen.getByText("Page: javascript:alert(3)")).toBeInTheDocument();
-    expect(screen.getByText('<iframe src="javascript:alert(4)"></iframe>')).toBeInTheDocument();
+    expect(
+      screen.getByText("Made on another page: javascript:alert(3)"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Page: javascript:alert(1)")).toBeInTheDocument();
+    expect(
+      screen.getByText('<iframe src="javascript:alert(4)"></iframe>'),
+    ).toBeInTheDocument();
     expect(screen.getByText("[area 1,1 1x1] — x")).toBeInTheDocument();
   });
 
@@ -441,10 +599,14 @@ describe("FeedbackNotesView: text that somebody wrote to break it", () => {
   it("does not trust a box that is not a place: no box, and no style made of it", () => {
     const { container } = render(
       <FeedbackNotesView
-        text={'Notes (2) · T · /p · 100x100\n\n1. "a" [area 1;display:none 2x2]\n2. "b" [area NaN,0 5x5]'}
-      />
+        text={
+          'Notes (2) · T · /p · 100x100\n\n1. "a" [area 1;display:none 2x2]\n2. "b" [area NaN,0 5x5]'
+        }
+      />,
     );
-    expect(container.querySelector('[data-slot="feedback-notes-view-box"]')).toBeNull();
+    expect(
+      container.querySelector('[data-slot="feedback-notes-view-box"]'),
+    ).toBeNull();
     expect(container.querySelector("[style*='display']")).toBeNull();
     expect(screen.getByText("Not on the map: 1, 2")).toBeInTheDocument();
   });
