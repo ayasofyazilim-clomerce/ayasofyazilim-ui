@@ -84,10 +84,11 @@ function Timeline({
   const currentStep = value ?? activeStep;
 
   // Each item's separator turns primary once the item right after it is
-  // completed. A selector that asked the next sibling (`:has()`) made Chrome
-  // restyle whole unrelated subtrees on every DOM change, in every app that
-  // compiles ui's classes; so the items register here instead, and each one
-  // learns the step of its next sibling.
+  // completed. The item used to find that out with a `:has()` selector, which
+  // made Chrome restyle whole unrelated subtrees on DOM changes in every app
+  // that compiles ui's classes (see no-costly-has-selector.test.ts); so the
+  // items register here instead, and each one learns the step of its next
+  // sibling.
   const items = React.useRef(
     new Map<Element, { id: string; step: number | undefined }>(),
   );
