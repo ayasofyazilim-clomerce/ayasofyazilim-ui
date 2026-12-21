@@ -1,0 +1,155 @@
+# FeedbackNotesView
+
+`FeedbackNotesView` from `@ayasofyazilim-clomerce/ui/custom/feedback-notes-view` shows the notes that were sent with a
+feedback item by [Select on page](feedback-select-tool.md): a card for each note, and a to-scale sketch of the sender's
+window with each note's box, numbered like the cards. `parsePageNotesText` from
+`@ayasofyazilim-clomerce/ui/lib/page-notes-text` is the reader under it. Together they are the reading side of an item: the
+block of notes in the item's text is hard to read as it is, and this turns it into "where was the feedback given, and what
+is it about".
+
+Both take the item's text (or the notes already read) and their labels as props. They fetch nothing, know no backend and
+make no link, selector or HTML out of what they read.
+
+## When to use
+
+- The detail of a feedback item, in a drawer or on a page, beside the conversation: the sender's words in the thread, the
+  notes in a column of their own.
+- Not for making notes (that is [Select on page](feedback-select-tool.md)) and not for opening the page a note was made on
+  (the app does that; the view only offers the link).
+
+## Example
+
+```tsx
+import { FeedbackNotesView } from "@ayasofyazilim-clomerce/ui/custom/feedback-notes-view";
+import { parsePageNotesText } from "@ayasofyazilim-clomerce/ui/lib/page-notes-text";
+
+const notes = parsePageNotesText(item.text); // once: the app also needs `notes.before` and to know that there are notes
+
+<FeedbackThread message={{ ...message, text: notes ? notes.before : item.text }} entries={entries} />;
+{notes ? (
+  <aside>
+    <FeedbackNotesView
+      notes={notes}
+      labels={t.notes}
+      selected={selected}
+      onSelect={setSelected}
+      onShow={canShow ? (note) => openOnPage(note.n) : undefined}
+    />
+    {/* "Text as sent", folded, with Copy: the app's, it shows `item.text` */}
+  </aside>
+) : null}
+```
+
+## `FeedbackNotesView` props
+
+| Prop | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `text` | `string` | none | The item's text as sent. The view reads its last block of notes. Ignored when `notes` is given. |
+| `notes` | `ParsedPageNotes \| null` | none | Notes already read. Give them when the app has parsed the text, so it is parsed once. |
+| `labels` | `Partial<FeedbackNotesViewLabels>` | English | See below. `kinds` can be given in part. |
+| `selected` | `number \| null` | the view's own | The number of the selected note. Give it to control the selection. |
+| `onSelect` | `(n: number \| null) => void` | none | A card or a box was pressed: the note's number, or `null` when the selected one was pressed again. |
+| `onShow` | `(note: ParsedPageNote) => void` | none | The "Show on page ›" link shows on a card only when this is given, and only on a note made on the page of the block's first note. The view opens nothing. |
+| `className` | `string` | | |
+
+Labels (`DEFAULT_FEEDBACK_NOTES_VIEW_LABELS`): `notes`, `mapCaption` (`{0}` × `{1}`: the window), `noMap`, `otherPages`
+and `notOnMap` (`{0}`: the numbers), `note` (`{0}`: the number, for screen readers), `page`, `howToFind`, `showOnPage`, and
+`kinds` (`element`, `text`, `area`). The kind of a note is the only word of a card that is not the sender's: everything else
+under a note is the block's own lines, word for word, in the sender's language.
+
+## What it draws
+
+- **Nothing** for a text that holds no block of notes: show that text as it is. (No notes, no section, and the item looks as
+  it did before.)
+- **Cards.** One per note, in an ordered list: its number, the sender's words, its kind, the line that says what it points
+  at, and the other lines (where it is and how to find it) folded under "How to find it". A note of the shortest level has
+  one line and nothing to fold. A note made on another page shows its address as text, never as a link. A card is a button:
+  pressing it selects the note.
+- **The map.** A frame with the shape of the sender's window, at most 240 px tall, and a numbered box for each note,
+  solid for an element or a text and dashed for an area. A box that is partly outside the frame is cut at its edge, and
+  larger boxes are drawn under smaller ones. It is drawn from the stored boxes only: no picture of the page, nothing of its
+  content. Notes made after scrolling share the frame, so two boxes may overlap although their things were far apart.
+- **Hover and focus follow each other.** Pointing at a card, or moving focus into it, lights up its box, and pointing at a
+  box lights up its card. The selected note stays lit.
+- **Notes that are not on the map**, each said in a line of its own: those with no place (the token had no numbers, or the
+  box is outside the window) and those made on another page.
+- **An item sent before notes kept their place** (no note has a kind): cards without a kind, no map, and one line that says
+  so (`noMap`).
+
+## Keyboard and screen readers
+
+The cards are the tab stops: one button each, named "Note 2: <words>" (`labels.note`), `aria-pressed` for the selected one,
+and the "How to find it" summary and the "Show on page" link after it. The map is a sketch of what the cards already say,
+so it is `aria-hidden` and its boxes are pointer-only (`tabIndex={-1}`): they light up their card, and moving focus to a
+card lights up its box. It is not a second list of notes to tab through.
+
+## `parsePageNotesText(text)`
+
+Reads the last block of notes out of an item's text and returns `ParsedPageNotes`, or `null`.
+
+```ts
+interface ParsedPageNotes {
+  title: string; // the page title in the header
+  path: string; // the address of the first note's page
+  window: { w: number; h: number } | null; // the sender's window when the notes were sent
+  scheme: "light" | "dark" | null; // only the most detailed level writes it
+  notes: ParsedPageNote[];
+  before: string; // the sender's own words above the block
+  block: string; // the block as sent
+}
+
+interface ParsedPageNote {
+  n: number; // the number on the mark
+  words: string; // the sender's words
+  kind: "element" | "text" | "area" | null; // from the token; null for an item sent before it
+  path: string | null; // the address, when it is not the first note's page
+  box: { x: number; y: number; w: number; h: number } | null; // where it was in the window
+  lines: string[]; // the block's lines for this note, verbatim: what it points at, then how to find it
+}
+```
+
+What it reads, and what it leaves alone:
+
+- The **block** is the last header (`Notes (3) · Orders · /en/orders · 1440x900`) that starts the text or follows a blank
+  line and is followed by a line that starts `1. "`. It ends at the first line that is neither a note's first line nor a
+  line under one. The first word of the header is the sender's translation and is not read.
+- The **header** is read from its right side: the theme (`light` or `dark`, the most detailed level only), the size of the
+  window, the address, and what is left is the title (it may hold ` · `).
+- Each **note's first line** is its number, its words in double quotes (a quote inside is `\"`), the address when it differs
+  (` · /other`), and the token ` [element 612,340 118x19]` (`element`, `text` or `area`, then x,y and width x height in the
+  sender's window; `[kind]` alone when the note had no place). The words come first because they can hold brackets, quotes
+  and even something that looks like a token. At the shortest level ` — what it points at` follows the token on the same
+  line and becomes the note's only line.
+- The **lines under a note** (`   - …`) are kept word for word, in the sender's language. They are never parsed: they
+  change with the translation and with the level.
+- An item sent **before the token** still reads: its notes have `kind: null` and `box: null`.
+- It **never throws** and returns `null` for text that holds no block and for a block it does not understand: a header that
+  counts other notes than there are, a first line that does not read, a line longer than 2000 characters, more than 50
+  notes (`MAX_PARSED_NOTES`; the tool makes 10), or text over 60,000 characters (`MAX_PARSED_TEXT_LENGTH`). Show such text
+  as it is rather than fewer notes than the sender made.
+- A note whose words end in a backslash is read, except at the shortest level, where the line after the token can end the
+  words wrongly; this is a known limit of a block that does not escape a backslash.
+
+## Untrusted data
+
+The text of an item was written by whoever could send feedback, and a block can be written by hand. So:
+
+- every string is drawn as a React text child: no `dangerouslySetInnerHTML`, no link made of an address or a selector;
+- the numbers of a box are read with a strict pattern, must be finite and at most 100,000, and a box that is not a place is
+  left out; the numbers go into `style` only after that;
+- every pattern is anchored and linear, the lines read are bounded, and the reader does not run what it reads.
+
+`selector` lines, addresses and test ids stay text. Whoever acts on them (the app's "Show on page") must check them
+against the live page and the item's own address, not take them from the text.
+
+## Look
+
+Theme tokens only (`bg-card`, `border-primary`, `text-muted-foreground`, the `Badge` and `Button` of the library), so light
+and dark both work. It adds no stylesheet; the app's Tailwind must scan the library like for any other component.
+
+## Common mistakes
+
+- Parsing the text in the view and again in the app. Parse once with `parsePageNotesText` and pass `notes`.
+- Showing the whole text as the sender's message as well as the notes. The words above the block are `notes.before`.
+- Making `onShow` always available. Give it only when the item's notes can be shown: the view cannot know.
+- Turning a `path` or a line into a link. They are the sender's text.
