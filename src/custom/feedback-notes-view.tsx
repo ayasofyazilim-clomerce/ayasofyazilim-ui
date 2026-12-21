@@ -53,8 +53,8 @@ const DEFAULT_LABELS: FeedbackNotesViewLabels = {
 };
 
 /** A badge's colour tells the kind of a note apart at a glance; the word is in the badge too. */
-const KIND_BADGE: Record<ParsedNoteKind, "blue" | "success" | "warning"> = {
-  element: "blue",
+const KIND_BADGE: Record<ParsedNoteKind, "info" | "success" | "warning"> = {
+  element: "info",
   text: "success",
   area: "warning",
 };
