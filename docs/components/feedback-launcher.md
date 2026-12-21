@@ -111,11 +111,14 @@ With `modalLayers` set, while a modal layer is open the launcher does three thin
 it (the default) the button stays on the page, behind the layer, and so does the select-on-page tool: both are unusable
 while a layer is open, as before.
 
-- **The button is rendered inside the layer.** Tab reaches it after the layer's own controls, a screen reader finds it,
-  and a press on it does not count as a press outside, so the layer stays open. A `trigger` of your own is behind the
-  layer and cannot be used, so the round button stands in for it until the layer closes. The button keeps its
-  `placement` and `className`; inside a dialog that is centred with a transform, `fixed` is measured from the dialog and
-  not from the window, so it sits in the dialog's corner.
+- **The button is rendered inside the layer, as its last row.** Tab reaches it after the layer's own controls, a screen
+  reader finds it, and a press on it does not count as a press outside, so the layer stays open. A `trigger` of your own
+  is behind the layer and cannot be used, so the round button stands in for it until the layer closes. It is not
+  `fixed`: a dialog or a drawer is positioned with a transform, so `fixed` would be measured from its box and land on
+  its footer. It is an ordinary item of the layer, so it has a place of its own and covers nothing. A right placement
+  aligns it to the right, a left one to the left (with auto margins), and every placement puts it last (also
+  `top-*`), after what the layer holds when the button is put in; `className` is not applied. While a tool hides the
+  panel (a screen capture) the button stays, invisible and out of the tab order, so the layer keeps its size.
 - **The panel opens above the layer** (one `z-index` higher) and keeps focus. `Esc` closes the panel first and the layer
   with the next press. On a narrow screen the panel is a sheet that opens above the layer, as any dialog opened from a
   dialog does.
@@ -126,13 +129,17 @@ Layers it knows: the library's `Dialog`, `AlertDialog`, `Sheet` and `Drawer`, a 
 `findTopModalLayer` and `shieldFromModalLayer` (`lib/modal-layer`) and
 `useTopModalLayer` (`hooks/use-top-modal-layer`) are what it is made of, for a tool of your own.
 
-**Placement.** Inside a dialog that is centred with a transform, the button sits in the dialog's bottom-right corner and
-can cover content there, such as a right-aligned footer button. That is why `modalLayers` is not on by default: turn it
-on where that corner is free, or where the layer is a drawer (a drawer is not transformed, so the button keeps the corner
-of the window).
+**Placement.** The row makes the layer taller by about 50 to 65 px (the button, a margin and the layer's own gap, so it
+depends on the layer) when the button is put in, and shorter when it goes; a dialog that is centred moves by half of
+that. In a layer that scrolls (an `overflow` on its content) the row is at the end of the scroll: Tab scrolls it into view, and a pointer needs the person to scroll
+to it. Measured in Chromium with the library's `Dialog`, `AlertDialog`, `Sheet` and `Drawer` (opening from the right)
+with footer buttons, a long title, no close button and a tall layer that scrolls, at 1024 and 375 px: the button overlaps
+nothing in any of them. A drawer that opens from the bottom was not measured. A button that floats over the layer, at a
+corner or beside the close button, covers footer buttons or the title.
 
-**Not covered:** a layer from another library that does neither of the above (a React Aria modal hides and traps with
-its own code), a layer that is not put on `body`, and two copies of Radix in one app (the layers of the two do not know
+**Not covered:** a layer whose content is laid out in columns (`grid-cols-*`) or as a row (`flex-row`), where the
+button, as the last child, is in the next cell and not on a row of its own; a layer from another library that none of
+the layers listed above covers (a React Aria modal hides and traps with its own code), a layer that is not put on `body`, and two copies of Radix in one app (the layers of the two do not know
 each other, so `Esc` can close both). One effect on the page: when focus moves from the layer into the panel or into a
 tool's overlay, the layer's own `focusout` handlers (React's `onBlur`) do not run for that one move.
 
@@ -338,7 +345,7 @@ The library ships the two tools a feedback form usually wants: a **Snip** tool t
 | `trigger` | `ReactElement` | round button | Your own button. |
 | `panelSide`, `panelAlign` | `"top" \| "bottom" \| "left" \| "right"`, `"start" \| "center" \| "end"` | from `placement` | Where the panel opens. |
 | `icon` | `ReactNode` | speech bubble | The icon in the round button. |
-| `className` | `string` | | Merged into the round button, for example to make room for other floating buttons. |
+| `className` | `string` | | Merged into the round button, for example to make room for other floating buttons. Not applied in a modal layer. |
 | `breakpoint` | `number` | `768` | Narrower than this many pixels the panel is a bottom sheet. |
 | `closeOnOutsideInteraction` | `boolean` | `false` | |
 | `modalLayers` | `boolean` | `false` | Keep the button and the panel usable above a dialog or a drawer, instead of leaving them behind it. See "Above a dialog or a drawer". |
