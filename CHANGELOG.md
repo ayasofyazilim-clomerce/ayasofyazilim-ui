@@ -1,12 +1,12 @@
 # Changelog
 
-## 0.17.1 (2026-12-21)
+## 0.17.1 (2026-12-22)
 
 A patch release. `FeedbackLauncher` can stay usable above a dialog or a drawer when an app turns it on, a backslash in the quoted text of notes is written and read back safely, and `MasterDataGrid` can write a CSV file for a spreadsheet that uses a decimal comma. With the defaults, nothing an app sees changes except the two fixes under Fixed. No new dependencies.
 
 ### Added
 
-- `FeedbackLauncher`: `modalLayers` (default `false`). When it is on and a dialog or a drawer is open, the launcher's button moves inside that layer, its panel opens one step above it, and Esc closes the panel before the layer. A custom `trigger`, or an `inline` button, is replaced by the round button while a layer is open. With `modalLayers`, `createSelectOnPageTool` can be started from inside a library dialog or drawer; without it, the tool stays unavailable while a modal layer is open, as in 0.17.0. In a library `DialogContent` the round button sits in a corner of the dialog (bottom right by default) and can cover a right-aligned button there, so turn `modalLayers` on where that corner is free, or for drawers. (#1306, #1308)
+- `FeedbackLauncher`: `modalLayers` (default `false`). When it is on and a dialog or a drawer is open, the launcher's button moves inside that layer, its panel opens one step above it, and Esc closes the panel before the layer. A custom `trigger`, or an `inline` button, is replaced by the round button while a layer is open. With `modalLayers`, `createSelectOnPageTool` can be started from inside a library dialog or drawer; without it, the tool stays unavailable while a modal layer is open, as in 0.17.0. In the layer, the button is the layer's last row, not `fixed`, on the right or the left by `placement`, so it covers nothing: the layer grows by that row (about 50 to 65 px), a layer that scrolls has it at the end of the scroll, and `className` is not applied there. (#1306, #1308, #1310, #1311)
 - `lib/modal-layer` (`findModalLayers`, `findTopModalLayer`, `layerZIndex`, `shieldFromModalLayer`, `MODAL_LAYER_SELECTOR`) and `hooks/use-top-modal-layer` (`useTopModalLayer`). `mountOverlay` (`lib/mount-overlay`) takes an optional second argument, `{ shield: true }`: while a dialog or a drawer is open, it keeps that layer from treating the overlay as outside of itself (the page's own `onBlur` does not run when focus moves from the layer into the overlay), and with none open it changes nothing. (#1306, #1308)
 - `MasterDataGrid`: `export.delimiter` (`","` or `";"`) and `export.decimalSeparator` (`"."` or `","`) for the CSV export, so a spreadsheet in a decimal-comma region, such as Excel in Turkish, opens the file as columns and reads its numbers. Only number cells get the decimal comma; text and dates stay as they are, and the formula rule holds for both delimiters. The defaults keep today's file. `exportToCSV` takes the same two options. (#1307)
 
