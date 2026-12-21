@@ -12,58 +12,16 @@ import {
   TimelineIndicator,
   TimelineItem,
   TimelineSeparator,
-  type TimelineTone,
 } from "@ayasofyazilim-clomerce/ui/custom/timeline";
+import {
+  groupChangesByDay,
+  type ChangeListDatedEntry,
+  type ChangeListDay,
+  type ChangeListEntry,
+  type ChangeListField,
+  type ChangeListFirstValue,
+} from "@ayasofyazilim-clomerce/ui/lib/change-list-days";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
-
-/** One field an entry changed: its old and new value, already written for the reader. */
-export interface ChangeListField {
-  label: string;
-  /** The value before. `null`: the field was empty. */
-  from: string | null;
-  /** The value after. `null`: the field was cleared. */
-  to: string | null;
-}
-
-/** A value an entry that creates a record started with. It has no old value. */
-export interface ChangeListFirstValue {
-  label: string;
-  value: string | null;
-}
-
-export interface ChangeListEntry {
-  /** Unique in the list. */
-  id: string;
-  /** The user's name, or a word such as "System" when there is none. */
-  who: string;
-  /** What they did, after their name: "changed 2 fields", "added a file". */
-  action: string;
-  /** The time of day, as the reader should see it. */
-  time: string;
-  /** A machine-readable time (`2026-03-01T14:12:00Z`) for the `time` element. */
-  dateTime?: string;
-  /** The indicator's colour. Say what the tone means in `action` too. */
-  tone?: TimelineTone;
-  /** What changed, old value first. */
-  fields?: ChangeListField[];
-  /** One line under the fields, such as a file's name and size. */
-  detail?: string;
-  /** Shown next to the fold toggle, such as "with 9 fields filled". */
-  summary?: string;
-  /** The first values of a new record. They are folded behind a toggle. */
-  firstValues?: ChangeListFirstValue[];
-}
-
-/** The entries of one day, under a heading. */
-export interface ChangeListDay {
-  /** Unique in the list. */
-  id: string;
-  /** The heading, as the reader should see it ("16 Dec 2026"). */
-  heading: string;
-  /** A machine-readable day (`2026-12-16`) for the heading's `time` element. */
-  dateTime?: string;
-  entries: ChangeListEntry[];
-}
 
 export interface ChangeListTexts {
   /** Shown when there are no entries. */
@@ -320,4 +278,12 @@ function ChangeList({
   );
 }
 
-export { ChangeList };
+export { ChangeList, groupChangesByDay };
+export type {
+  ChangeListDatedEntry,
+  ChangeListDay,
+  ChangeListEntry,
+  ChangeListField,
+  ChangeListFirstValue,
+};
+export type { GroupChangesByDayOptions } from "@ayasofyazilim-clomerce/ui/lib/change-list-days";

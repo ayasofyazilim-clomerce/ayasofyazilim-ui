@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import {
   ChangeList,
+  groupChangesByDay,
   type ChangeListDay,
 } from "@ayasofyazilim-clomerce/ui/custom/change-list";
+import { groupChangesByDay as groupChangesByDayOnServer } from "@ayasofyazilim-clomerce/ui/lib/change-list-days";
 
 /** An item that must exist: the tests index lists the render has just made. */
 function at<T>(items: readonly T[], index: number): T {
@@ -238,6 +240,10 @@ describe("ChangeList", () => {
       ...container.querySelectorAll('[data-slot="timeline-indicator"]'),
     ].map((el) => el.getAttribute("data-tone"));
     expect(tones).toEqual(["primary", "success", null]);
+  });
+
+  it("re-exports the server-safe groupChangesByDay by name", () => {
+    expect(groupChangesByDay).toBe(groupChangesByDayOnServer);
   });
 
   it("gives every entry a gap tighter than a step feed's", () => {
