@@ -14,6 +14,7 @@ import {
   type FeedbackAttachmentTool,
 } from "@ayasofyazilim-clomerce/ui/custom/feedback-launcher";
 import { createSelectOnPageTool } from "@ayasofyazilim-clomerce/ui/custom/feedback-select-tool";
+import { findTopModalLayer } from "@ayasofyazilim-clomerce/ui/lib/modal-layer";
 import { mountOverlay } from "@ayasofyazilim-clomerce/ui/lib/mount-overlay";
 
 /**
@@ -77,7 +78,7 @@ function Page({
       <main>
         <button type="button">On the page</button>
       </main>
-      <FeedbackLauncher onSubmit={jest.fn().mockResolvedValue(undefined)} {...launcher} />
+      <FeedbackLauncher onSubmit={jest.fn().mockResolvedValue(undefined)} modalLayers {...launcher} />
       <Record open={open} onOpenChange={onOpenChange} style={style} />
     </>
   );
@@ -202,8 +203,9 @@ describe("FeedbackLauncher above a modal layer", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
-  it("stays on the page, as before, when `modalLayers` is off", async () => {
-    const { container } = render(<Page launcher={{ modalLayers: false }} />);
+  it("stays on the page, as before, unless `modalLayers` is on", async () => {
+    // The default, which the other tests in this file switch on: the button stays on the page, behind the layer.
+    const { container } = render(<Page launcher={{ modalLayers: undefined }} />);
     expect(document.querySelector("[data-slot='feedback-launcher-layer']")).toBeNull();
     expect(container.querySelector("button[aria-label='Send feedback']")).not.toBeNull();
     expect(layerOf().querySelector("button[aria-label='Send feedback']")).toBeNull();
@@ -265,6 +267,22 @@ describe("a tool's overlay above a modal layer", () => {
     await result;
   });
 
+  it("leaves the page as it is while no layer is open: its blur handlers run when focus moves into the overlay", async () => {
+    const blurred = jest.fn();
+    render(<input aria-label="Page field" onBlur={blurred} />);
+    let result!: Promise<string>;
+    act(() => {
+      result = mountOverlay<string>((done) => <Overlay done={done} />, { shield: true });
+    });
+    const note = await screen.findByLabelText("Note");
+    const u = user();
+    await u.click(screen.getByLabelText("Page field"));
+    await u.click(note);
+    expect(blurred).toHaveBeenCalledTimes(1);
+    await u.click(screen.getByRole("button", { name: "Finish" }));
+    await expect(result).resolves.toBe("done");
+  });
+
   it("takes its shield away with it", async () => {
     const onOpenChange = jest.fn();
     render(<Page onOpenChange={onOpenChange} />);
@@ -278,6 +296,33 @@ describe("a tool's overlay above a modal layer", () => {
     });
     await result;
     expect(document.querySelector("[data-slot='mounted-overlay']")).toBeNull();
+  });
+});
+
+describe("select on page with no modal layer", () => {
+  it("is not a modal layer itself, so its shield stays off and the page is as without it", async () => {
+    render(<input aria-label="Page field" />);
+    const tool = createSelectOnPageTool({ offerPicture: false });
+    const context: FeedbackAttachmentContext = {
+      files: [],
+      hidePanel: jest.fn(),
+      showPanel: jest.fn(),
+      filesLeft: 5,
+      details: [],
+      textBudget: 4000,
+    };
+    let result!: ReturnType<FeedbackAttachmentTool["run"]>;
+    await act(async () => {
+      result = tool.run(context);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    await waitFor(() => expect(document.querySelector("[data-page-notes-overlay]")).not.toBeNull());
+    // Nothing the real overlay renders is a layer that makes the page inert.
+    expect(findTopModalLayer(document)).toBeNull();
+    await user().keyboard("{Escape}");
+    await act(async () => {
+      await result;
+    });
   });
 });
 

@@ -446,10 +446,12 @@ export interface FeedbackLauncherProps {
   closeOnOutsideInteraction?: boolean;
   /**
    * Whether the button and the panel stay usable above a dialog or a drawer that makes the rest of the page inert.
-   * Default `true`. While such a layer is open, the round button is put inside it (a `trigger` of your own, behind the
-   * layer, is not usable, so the round button takes its place) and the panel opens above it. Layers of the library's
-   * `Dialog`, `AlertDialog`, `Sheet` and `Drawer`, a native modal `<dialog>` and anything with `aria-modal="true"` count.
-   * Nothing changes while no such layer is open. See `lib/modal-layer`.
+   * Default `false`: the button stays on the page, behind such a layer, and so does the select-on-page tool. With `true`,
+   * while such a layer is open, the round button is put inside it (a `trigger` of your own, behind the layer, is not
+   * usable, so the round button takes its place) and the panel opens above it. Layers of the library's `Dialog`,
+   * `AlertDialog`, `Sheet` and `Drawer`, a native modal `<dialog>` and anything with `aria-modal="true"` count. Nothing
+   * changes while no such layer is open. In a dialog the button sits in the dialog's bottom-right corner, where it can
+   * cover content such as a right-aligned footer button. See `lib/modal-layer`.
    */
   modalLayers?: boolean;
   open?: boolean;
@@ -631,7 +633,7 @@ export function FeedbackLauncher({
   className,
   breakpoint,
   closeOnOutsideInteraction = false,
-  modalLayers = true,
+  modalLayers = false,
   open: openProp,
   defaultOpen = false,
   onOpenChange,

@@ -65,8 +65,8 @@ export function Feedback() {
 ```
 
 Mount it once, in the layout. By default the round button is `fixed` at the bottom right, at `z-40`: above page
-content, below dialogs. While a dialog or a drawer is open it is put inside that layer (see "Above a dialog or a
-drawer").
+content, below dialogs. A dialog or a drawer that is open hides it, unless `modalLayers` is set (see "Above a dialog
+or a drawer").
 
 ## Where the button goes
 
@@ -107,7 +107,9 @@ A dialog or a drawer that is modal makes the rest of the page inert: the page be
 screen readers, cannot take focus, and a press outside closes the layer. The launcher sits in the page, so without help
 its button would be unusable exactly where people want to point: in a record's drawer.
 
-So while a modal layer is open the launcher does three things, by default, and nothing while none is open:
+With `modalLayers` set, while a modal layer is open the launcher does three things, and nothing while none is open. Without
+it (the default) the button stays on the page, behind the layer, and so does the select-on-page tool: both are unusable
+while a layer is open, as before.
 
 - **The button is rendered inside the layer.** Tab reaches it after the layer's own controls, a screen reader finds it,
   and a press on it does not count as a press outside, so the layer stays open. A `trigger` of your own is behind the
@@ -121,13 +123,18 @@ So while a modal layer is open the launcher does three things, by default, and n
 
 Layers it knows: the library's `Dialog`, `AlertDialog`, `Sheet` and `Drawer`, a native `<dialog>` opened with
 `showModal()`, and anything with `aria-modal="true"`, found when it is put on `body` (where those put their layers).
-`modalLayers={false}` turns this off. `findTopModalLayer` and `shieldFromModalLayer` (`lib/modal-layer`) and
+`findTopModalLayer` and `shieldFromModalLayer` (`lib/modal-layer`) and
 `useTopModalLayer` (`hooks/use-top-modal-layer`) are what it is made of, for a tool of your own.
+
+**Placement.** Inside a dialog that is centred with a transform, the button sits in the dialog's bottom-right corner and
+can cover content there, such as a right-aligned footer button. That is why `modalLayers` is not on by default: turn it
+on where that corner is free, or where the layer is a drawer (a drawer is not transformed, so the button keeps the corner
+of the window).
 
 **Not covered:** a layer from another library that does neither of the above (a React Aria modal hides and traps with
 its own code), a layer that is not put on `body`, and two copies of Radix in one app (the layers of the two do not know
 each other, so `Esc` can close both). One effect on the page: when focus moves from the layer into the panel or into a
-tool's overlay, the layer's own `blur` handlers do not run for that one move.
+tool's overlay, the layer's own `focusout` handlers (React's `onBlur`) do not run for that one move.
 
 ## What the panel does
 
@@ -334,7 +341,7 @@ The library ships the two tools a feedback form usually wants: a **Snip** tool t
 | `className` | `string` | | Merged into the round button, for example to make room for other floating buttons. |
 | `breakpoint` | `number` | `768` | Narrower than this many pixels the panel is a bottom sheet. |
 | `closeOnOutsideInteraction` | `boolean` | `false` | |
-| `modalLayers` | `boolean` | `true` | Keep the button and the panel usable above a dialog or a drawer. See "Above a dialog or a drawer". |
+| `modalLayers` | `boolean` | `false` | Keep the button and the panel usable above a dialog or a drawer, instead of leaving them behind it. See "Above a dialog or a drawer". |
 | `open`, `defaultOpen`, `onOpenChange` | | closed | Control the panel from outside. |
 
 ## Texts

@@ -10,8 +10,9 @@ export interface MountOverlayOptions {
   /**
    * Keep a modal layer that is open (a dialog, a drawer) from treating the overlay as outside of itself: pressing the
    * overlay does not close the layer, the layer's focus trap does not pull focus away from it, and its scroll lock does
-   * not cancel the wheel in it. Off by default, for an overlay that is a layer of its own. See `shieldFromModalLayer` in
-   * `lib/modal-layer`: the page's own `blur` handlers do not run when focus moves from the layer into the overlay.
+   * not cancel the wheel in it. It acts only while such a layer is open; with none, the overlay behaves as without the
+   * option. Off by default, for an overlay that is a layer of its own. See `shieldFromModalLayer` in `lib/modal-layer`:
+   * the page's own `focusout` handlers (React's `onBlur`) do not run when focus moves from the layer into the overlay.
    */
   shield?: boolean;
 }
@@ -42,7 +43,7 @@ export function mountOverlay<T>(
     container.dataset.slot = "mounted-overlay";
     document.body.appendChild(container);
     // React listens for the overlay's events on this container, so the shield is on it too, after React's own.
-    const unshield = options.shield ? shieldFromModalLayer(container) : null;
+    const unshield = options.shield ? shieldFromModalLayer(container, { whileLayerOpen: true }) : null;
     let finished = false;
     // The promise settles once the overlay is gone, not when it finishes: a caller that frees what the overlay drew
     // from (a canvas) or brings its own dialog back must not do it while the overlay can still render.

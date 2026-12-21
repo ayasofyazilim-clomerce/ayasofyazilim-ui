@@ -91,6 +91,11 @@ export interface ShieldOptions {
    * Default `node`, for a node that is the root React renders into.
    */
   host?: Element;
+  /**
+   * Act only while a modal layer is open: with none open, the events pass as if there were no shield, so a page without
+   * a layer behaves as it does without one. Default `false`, for a node that is put inside a layer on purpose.
+   */
+  whileLayerOpen?: boolean;
 }
 
 /**
@@ -100,17 +105,21 @@ export interface ShieldOptions {
  * - `pointerdown`, `focusin`, `focusout`, `wheel` and `touchmove` that are aimed at `node` stop at `host` (the layer
  *   listens for them on the document). The handlers of the tool's own components have run by then.
  * - A `focusout` that moves focus from outside `node` into it is stopped before anything else sees it (the event is
- *   aimed at the layer, so `host` is not on its path), so **the page's own `blur` handlers do not run** for that one
- *   move. Focus that moves within `node`, or out of it, reaches the tool's own handlers as usual.
+ *   aimed at the layer, so `host` is not on its path), so **the page's own `focusout` handlers (React's `onBlur`) do not run**
+ *   for that one move. Focus that moves within `node`, or out of it, reaches the tool's own handlers as usual.
  *
  * Returns the function that takes the shield away.
  */
 export function shieldFromModalLayer(
   node: Element,
-  { host = node }: ShieldOptions = {}
+  { host = node, whileLayerOpen = false }: ShieldOptions = {}
 ): () => void {
+  // The node is not a layer of its own, whatever it renders: only a layer put in the page counts.
+  const active = () =>
+    !whileLayerOpen ||
+    findTopModalLayer(node.ownerDocument, (layer) => node.contains(layer)) !== null;
   const stop = (event: Event) => {
-    if (event.target instanceof Node && node.contains(event.target)) {
+    if (event.target instanceof Node && node.contains(event.target) && active()) {
       event.stopPropagation();
     }
   };
@@ -124,7 +133,8 @@ export function shieldFromModalLayer(
     if (
       to instanceof Node &&
       node.contains(to) &&
-      !(from instanceof Node && node.contains(from))
+      !(from instanceof Node && node.contains(from)) &&
+      active()
     ) {
       event.stopPropagation();
     }
