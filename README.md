@@ -137,7 +137,7 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 ### Component docs
 
 - [SchemaForm](docs/components/schema-form.md)
-- [SchemaForm for React Native](docs/components/schema-form-native.md) (`@ayasofyazilim-clomerce/ui-native`)
+- [SchemaForm for React Native](docs/components/schema-form-native.md) (`@ayasofyazilim-clomerce/ui-native`, not yet published)
 - [MasterDataGrid](docs/components/master-data-grid.md)
 - [DocumentViewer](docs/components/document-viewer.md)
 - [Primitive labels](docs/components/primitive-labels.md)
@@ -164,7 +164,15 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 
 ## Using the source in a monorepo
 
-The repository's top-level `exports` point at `src`, so a pnpm workspace can consume it without a build step:
+The repository's top-level `exports` point at `src`, so a pnpm workspace can consume it without a build step. The library depends on `@ayasofyazilim-clomerce/schema-form-core`, which lives in this repository's `packages/schema-form-core` and also exports `src`: add the repository's `packages/*` to the app's workspace, and both packages to Next's `transpilePackages`.
+
+```yaml
+# pnpm-workspace.yaml (this repository as a submodule in packages/ayasofyazilim-ui)
+packages:
+  - apps/*
+  - packages/*
+  - packages/ayasofyazilim-ui/packages/*
+```
 
 ```jsonc
 // apps/web/package.json
@@ -173,7 +181,9 @@ The repository's top-level `exports` point at `src`, so a pnpm workspace can con
 
 ```js
 // apps/web/next.config.mjs
-export default { transpilePackages: ["@ayasofyazilim-clomerce/ui"] };
+export default {
+  transpilePackages: ["@ayasofyazilim-clomerce/ui", "@ayasofyazilim-clomerce/schema-form-core"],
+};
 ```
 
 The CSS setup is the same as above. When the package is packed or published, pnpm replaces `exports` with `publishConfig.exports`, which point at `dist`.

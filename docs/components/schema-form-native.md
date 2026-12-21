@@ -16,8 +16,10 @@ Release notes: [CHANGELOG](../../packages/ui-native/CHANGELOG.md).
 
 ## Install
 
-Published to GitHub Packages. The `@ayasofyazilim-clomerce` scope needs a token with `read:packages`, even to install a
-public package. Put the scope line in the app's `.npmrc` and keep the token in an environment variable:
+**Not yet published.** Version 0.1.0 is ready in the repository but not in GitHub Packages yet; until it is, install the
+packed tarball as the package's [`example/`](../../packages/ui-native/example) app does. Once published, it comes from
+GitHub Packages. The `@ayasofyazilim-clomerce` scope needs a token with `read:packages`, even to install a public
+package. Put the scope line in the app's `.npmrc` and keep the token in an environment variable:
 
 ```ini
 # .npmrc
