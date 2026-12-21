@@ -149,6 +149,11 @@ export type AppShellProps = {
   headerStart?: React.ReactNode;
   /** Rendered in the header right after the breadcrumb, filling the space before `headerActions`. */
   headerContent?: React.ReactNode;
+  /**
+   * Rendered on the right of the header, before the search button. The group
+   * shrinks only once the breadcrumb is cut to nothing, so a control here can
+   * cut its own label (`min-w-0 shrink` on it, `truncate` on the label).
+   */
   headerActions?: React.ReactNode;
   commands?: AppShellCommand[];
   defaultOpen?: boolean;
