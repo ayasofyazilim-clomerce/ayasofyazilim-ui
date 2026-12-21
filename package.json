@@ -1560,6 +1560,10 @@
         "types": "./dist/custom/webcam.d.ts",
         "default": "./dist/custom/webcam.js"
       },
+      "./custom/whats-new": {
+        "types": "./dist/custom/whats-new.d.ts",
+        "default": "./dist/custom/whats-new.js"
+      },
       "./hooks/use-callback-ref": {
         "types": "./dist/hooks/use-callback-ref.d.ts",
         "default": "./dist/hooks/use-callback-ref.js"
@@ -2049,6 +2053,7 @@
     "./custom/tscanify/tscanify-browser": "./src/custom/tscanify/tscanify-browser.ts",
     "./custom/tscanify/types": "./src/custom/tscanify/types.ts",
     "./custom/webcam": "./src/custom/webcam.tsx",
+    "./custom/whats-new": "./src/custom/whats-new.tsx",
     "./hooks/use-callback-ref": "./src/hooks/use-callback-ref.ts",
     "./hooks/use-controllable-state": "./src/hooks/use-controllable-state.ts",
     "./hooks/use-copy-to-clipboard": "./src/hooks/use-copy-to-clipboard.ts",
