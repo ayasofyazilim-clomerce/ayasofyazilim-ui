@@ -14,8 +14,15 @@
  * the role. An id or a test id that looks like personal data (an address with an `@`, a run of seven digits, written
  * with separators or not) or that looks generated is not written down anywhere either, and neither is an id that was on
  * more than one element, since it says nothing about which one.
+ *
+ * `findAnchor` turns an anchor back into the element, the range or the box on the same page, or on the page after a
+ * change, or says it cannot (`null`). **It answers only when it is sure, and `null` costs nothing.** One rule for every
+ * path: take the candidates that the stored evidence allows, remove those that a veto refuses, and answer only if exactly
+ * one is left. The place (container, landmark, column, heading, the words around a quote) may veto a candidate; it never
+ * picks one. There is no scoring and no tie-break: two candidates, or none, is `null`.
  */
 import {
+  HIDDEN_TEXT,
   VALUE_HOLDER_SELECTOR,
   accessibleName,
   computedStyleOf,
@@ -74,10 +81,25 @@ export interface ElementAnchor {
   id: string | null;
   /** A selector of at most four hops that matches only this element, never made of utility classes; `null` if none. */
   selector: string | null;
+  /**
+   * Nothing else had its role and name (and its text, for a name with no name part) when it was described: in the one
+   * element that carries its ancestor's test id when that was on one element (`testId.inside` and `testId.unique`), else
+   * on the whole page. Only then is it found again by its role and name, and then only in the place that was stored. Never
+   * set for a control that a `label` names (a clone put in front of it takes the name), for an element inside another with the
+   * same role (the outer name may be made of this one's text), for a name that holds
+   * `[hidden]`, for an id that is on another element too, or for what is private or inside a field. A missing field counts
+   * as not unique.
+   */
+  nameUnique?: true;
   /** Its visible text, at most 120 characters. */
   text: string;
   /** Where it was, relative to the content of `scroller`. */
   box: Box;
+  /**
+   * Where it was in the window when it was described, for a sketch of the page. Missing in data made before it was added,
+   * so a reader must cope without it.
+   */
+  windowBox?: Box;
   /**
    * The nearest scrolling ancestor: a selector or `role "name"` that names it, or `"window"`. One that is not drawn is its
    * role or its tag alone.
@@ -97,7 +119,22 @@ export interface TextAnchor {
   suffix: string;
   /** The nearest block element around it: a selector, or `null` when none matches only that element. */
   block: string | null;
+  /**
+   * The place was **alone on the page** when it was described: no other place with the same words agreed with the words
+   * around it on either side. Only then is the quote found outside its block, and only when its block selector matches
+   * nothing now (or the anchor has none) and exactly one place agrees on a side now, and it agrees on both. A missing field
+   * counts as not alone.
+   */
+  unique?: true;
+  /**
+   * The place was alone in its own block (`block`) when it was described, in the same sense. Only then is the quote found in
+   * the block again, and then only where it is alone in the block now. A block with a second place for the same words, or
+   * one that agrees on a side, gives no answer: after an edit the other place would be the only one left.
+   */
+  uniqueInBlock?: true;
   box: Box;
+  /** Where the text was in the window when it was described. Missing in older data: see `ElementAnchor.windowBox`. */
+  windowBox?: Box;
   scroller: string;
 }
 
@@ -137,6 +174,11 @@ const MAX_QUOTE = 300;
 const MAX_NEIGHBOUR = 32;
 const MAX_COVERS = 5;
 const COVER_SHARE = 0.6;
+/**
+ * More than this many elements of one role are too many to read the names of: the name is not taken as unique (describe
+ * side), and a search by role and name gives up with `null` (find side). Reading a name is the costly step.
+ */
+const MAX_SAME_ROLE = 5000;
 
 function round(value: number): number {
   return Math.round(value) || 0;
@@ -224,6 +266,16 @@ function boxOfRect(rect: Rectish): Rectish {
     top: rect.top,
     width: rect.width,
     height: rect.height,
+  };
+}
+
+/** A rectangle in the window (what `getBoundingClientRect` gives) as a whole-number box. */
+function toWindowRect(rect: Rectish): Box {
+  return {
+    x: round(rect.left),
+    y: round(rect.top),
+    w: round(rect.width),
+    h: round(rect.height),
   };
 }
 
@@ -599,7 +651,49 @@ function describeScroller(
   if (isHiddenElement(scroller, { aria: false })) {
     return roleOf(scroller) ?? scroller.localName;
   }
-  return uniqueSelector(scroller, scope, testId) ?? labelOf(scroller);
+  const selector = uniqueSelector(scroller, scope, testId);
+  if (selector) return selector;
+  const label = labelOf(scroller);
+  if (!partsOfName(label).named) return label;
+  // `role "name"` is written only when no other element at all has it: a twin that does not scroll today may scroll tomorrow,
+  // and with this one gone the box would be measured against it. Without a name part, the role or the tag alone cannot be
+  // found again.
+  const twins = sameNamed(scope, { name: label, text: "" }, (element) => element !== scroller);
+  return twins !== null && twins.length === 0 ? label : (roleOf(scroller) ?? scroller.localName);
+}
+
+function scrollingElements(scope: Document | Element): Element[] {
+  return queryAll(scope, "*").filter((element) => {
+    const axes = overflowAxes(element);
+    return SCROLLING.has(axes.x) || SCROLLING.has(axes.y);
+  });
+}
+
+/**
+ * The scroller an anchor was relative to, only when exactly one element is it: `"window"`; a selector that names it (a
+ * test id, an id, a name or an aria-label) and matches one element; a selector of tags only (it says where, not which), only
+ * when it matches one element that is drawn and scrolls now; or `role "name"` with exactly one scrolling element that has it.
+ * `undefined` for anything else, so that the box is not measured against another element.
+ */
+function resolveScroller(
+  description: string,
+  scope: Document | Element,
+  testId: string
+): Element | "window" | undefined {
+  if (description === "window") return "window";
+  const found = queryAll(scope, description);
+  const [only] = found;
+  if (found.length === 1 && only) {
+    if (!isWeakSelector(description, testId)) return only;
+    const axes = overflowAxes(only);
+    const scrolls = SCROLLING.has(axes.x) || SCROLLING.has(axes.y);
+    return scrolls && !isHiddenElement(only, { aria: false }) ? only : undefined;
+  }
+  if (found.length > 1 || !partsOfName(description).named) return undefined;
+  const named = scrollingElements(scope).filter(
+    (element) => labelOf(element) === description && !isHiddenElement(element, { aria: false })
+  );
+  return named.length === 1 ? named[0] : undefined;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -879,7 +973,7 @@ function testIdOf(
   attributeName: string,
   scope: Document | Element,
   skip?: (element: Element) => boolean
-): { id: string; inside: boolean; unique: boolean } | null {
+): { id: string; inside: boolean; unique: boolean; holder: Element } | null {
   let current: Element | null = element;
   for (let level = 0; level <= 3 && current; level++) {
     const value = level > 0 && notDrawn(current) ? null : current.getAttribute(attributeName);
@@ -887,11 +981,103 @@ function testIdOf(
       const holders = queryAll(scope, attribute(attributeName, value)).filter(
         (holder) => !skip?.(holder)
       );
-      return { id: value, inside: level > 0, unique: holders.length === 1 };
+      return { id: value, inside: level > 0, unique: holders.length === 1, holder: current };
     }
     current = current.parentElement;
   }
   return null;
+}
+
+/** The role (or tag) in a stored name, and whether the name has a name part: `button "Save"` or `button`. */
+function partsOfName(name: string): { role: string; named: boolean } {
+  const at = name.indexOf(' "');
+  return at === -1
+    ? { role: name, named: false }
+    : { role: name.slice(0, at), named: true };
+}
+
+function sameRole(element: Element, role: string): boolean {
+  return (roleOf(element) ?? element.localName) === role;
+}
+
+/** The id of the element is on another element of the same tree too (a `label for` or an `aria-labelledby` may reach it). */
+function hasRepeatedId(element: Element): boolean {
+  const id = element.getAttribute("id");
+  if (!id) return false;
+  const root = element.getRootNode() as Document | Element;
+  return typeof root.querySelectorAll === "function" && queryAll(root, idSelector(id)).length > 1;
+}
+
+/**
+ * A control that a `label` names (around it, or `for` its id) and that has no aria name of its own. A label names the first
+ * control that it reaches, so a clone put in front of it (or a second element with the same id) takes the name and the
+ * original loses it: such a name says nothing about which control it was.
+ */
+function namedByLabel(element: Element): boolean {
+  if (element.hasAttribute("aria-label") || element.hasAttribute("aria-labelledby")) return false;
+  const labels = (element as HTMLInputElement).labels;
+  return labels ? labels.length > 0 : false;
+}
+
+/** An ancestor with the same role: its name may be made of the text of this element, and take that name when it goes. */
+function insideSameRole(element: Element, role: string): boolean {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    if (sameRole(parent, role)) return true;
+  }
+  return false;
+}
+
+/** A name that holds the `[hidden]` marker, or one with no name part and no text, says nothing about which element it was. */
+function saysNothing(anchor: Pick<ElementAnchor, "name" | "text">): boolean {
+  return (
+    anchor.name.includes(HIDDEN_TEXT) ||
+    (!partsOfName(anchor.name).named && anchor.text === "")
+  );
+}
+
+/**
+ * The elements under `root` that have the stored role and name (and the stored text, when the name has no name part), in
+ * `root`'s order. `null` when there are too many of the role to read their names.
+ */
+function sameNamed(
+  root: Document | Element,
+  anchor: Pick<ElementAnchor, "name" | "text">,
+  allowed: (element: Element) => boolean
+): Element[] | null {
+  const { role, named } = partsOfName(anchor.name);
+  const ofRole = queryAll(root, "*").filter(
+    (element) => sameRole(element, role) && allowed(element)
+  );
+  if (ofRole.length > MAX_SAME_ROLE) return null;
+  return ofRole.filter(
+    (element) =>
+      labelOf(element) === anchor.name &&
+      (named || visibleText(element, { maxLength: MAX_TEXT }) === anchor.text)
+  );
+}
+
+/**
+ * Whether the described element was the only one with its role and name where the anchor will look for it again (the one
+ * element that carries its ancestor's test id, when that was on one element, else the whole page). The same `sameNamed` that
+ * finds it again is run on the page as it is now, so "alone when described" and "alone later" agree.
+ */
+function isNameUnique(
+  element: Element,
+  anchor: Pick<ElementAnchor, "name" | "text">,
+  holder: Element | null,
+  scope: Document | Element,
+  skip?: (element: Element) => boolean
+): boolean {
+  if (
+    saysNothing(anchor) ||
+    hasRepeatedId(element) ||
+    namedByLabel(element) ||
+    insideSameRole(element, partsOfName(anchor.name).role)
+  ) {
+    return false;
+  }
+  const same = sameNamed(holder ?? scope, anchor, (candidate) => !skip?.(candidate));
+  return same !== null && same.length === 1 && same[0] === element;
 }
 
 /** Makes the anchor for an element the person pointed at. */
@@ -913,20 +1099,25 @@ function describeElementOf(
   // Of what is private, and of what is inside a field, no attribute is read: only the role.
   const bare = isPrivate(element) || isInsideValueHolder(element);
   const found = bare ? null : testIdOf(element, testId, scope, options.skip);
-  return {
+  const rect = boxOfRect(element.getBoundingClientRect());
+  const anchor: ElementAnchor = {
     name: labelOf(element),
     testId: found && { id: found.id, inside: found.inside, unique: found.unique },
     id: isInShadowTree(element) ? null : stableId(element, bare, scope),
     selector: uniqueSelector(element, scope, testId),
     text: visibleText(element, { maxLength: MAX_TEXT }),
-    box: toScrollerBox(
-      boxOfRect(element.getBoundingClientRect()),
-      scroller,
-      doc
-    ),
+    box: toScrollerBox(rect, scroller, doc),
+    windowBox: toWindowRect(rect),
     scroller: describeScroller(scroller, scope, testId),
     context: contextOf(element),
   };
+  if (!bare) {
+    // What the search by structure will need to know: whether nothing else shared its role and name, in the place the anchor
+    // says to look (the one element that carries its ancestor's test id when that was on one element).
+    const holder = found && found.inside && found.unique ? found.holder : null;
+    if (isNameUnique(element, anchor, holder, scope, options.skip)) anchor.nameUnique = true;
+  }
+  return anchor;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1306,16 +1497,35 @@ function describeRangeOf(
     own === doc.body || own === doc.documentElement
       ? null
       : uniqueSelector(own, scope, testId);
+  const where = rangeBox(range, own);
   const anchor: TextAnchor = {
     quote: model.text.slice(start, end),
     prefix,
     suffix,
     // A selector with no identifier in it (`p`, `main > p`) says where, not which: it is not kept.
     block: selector && !isWeakSelector(selector, testId) ? selector : null,
-    box: toScrollerBox(rangeBox(range, own), scroller, doc),
+    box: toScrollerBox(where, scroller, doc),
+    windowBox: toWindowRect(where),
     scroller: describeScroller(scroller, scope, testId),
   };
   if (truncated) anchor.truncated = true;
+  // A quote is found again only if its place is the one place that agrees with it on a side (what `findQuote` asks, now, with
+  // this very text), in its block, and outside it too: say so now, while the rest of the page can be looked at.
+  const alone = (where: TextModel): boolean => {
+    const near = nearHits(where, anchor);
+    const [only] = near;
+    return (
+      near.length === 1 &&
+      only !== undefined &&
+      where.nodes[only] === model.nodes[start] &&
+      where.offsets[only] === model.offsets[start]
+    );
+  };
+  if (anchor.block && (own === block ? alone(model) : alone(buildModel(own, options.skip)))) {
+    anchor.uniqueInBlock = true;
+  }
+  const root = scope.nodeType === 9 ? (doc.body ?? doc.documentElement) : (scope as Element);
+  if (alone(buildModel(root, options.skip))) anchor.unique = true;
   return anchor;
 }
 
@@ -1450,4 +1660,439 @@ function isWeakSelector(selector: string, testIdAttribute: string): boolean {
     `\\[(?:${testIdAttribute.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}|id|name|aria-label)=`
   );
   return !bare.includes("#") && !named.test(bare);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Finding an anchor again
+// ---------------------------------------------------------------------------------------------------------------------
+
+function commonSuffixLength(a: string, b: string): number {
+  let length = 0;
+  while (
+    length < a.length &&
+    length < b.length &&
+    a[a.length - 1 - length] === b[b.length - 1 - length]
+  ) {
+    length++;
+  }
+  return length;
+}
+
+function commonPrefixLength(a: string, b: string): number {
+  let length = 0;
+  while (length < a.length && length < b.length && a[length] === b[length]) {
+    length++;
+  }
+  return length;
+}
+
+/** How many characters of a side that was cut at the limit must still be the stored ones. */
+const NEIGHBOUR_AGREEMENT = 8;
+
+/**
+ * Whether the words on one side of a quote are the stored ones. A side stored empty means the quote was at the edge of its
+ * block, so the candidate must be at that edge too. A side stored shorter than the limit means the block ended there, so the
+ * candidate's side must be exactly that text. A side that was cut at the limit needs its nearest characters to agree.
+ */
+function sideAgrees(stored: string, candidate: string, fromEnd: boolean): boolean {
+  if (stored === "") return candidate === "";
+  if (stored.length < MAX_NEIGHBOUR - 1) return candidate === stored;
+  const common = fromEnd
+    ? commonSuffixLength(candidate, stored)
+    : commonPrefixLength(candidate, stored);
+  return common >= NEIGHBOUR_AGREEMENT;
+}
+
+/**
+ * Whether the quote at `at` is the place the anchor describes: **both** sides agree. One side is not enough: the same
+ * words in another sentence of the same block, with the same words before them and other words after them, are another piece
+ * of text.
+ */
+function fits(
+  model: TextModel,
+  at: number,
+  anchor: Pick<TextAnchor, "quote" | "prefix" | "suffix">
+): boolean {
+  const around = neighbours(model, at, at + anchor.quote.length);
+  return (
+    sideAgrees(anchor.prefix, around.prefix, true) &&
+    sideAgrees(anchor.suffix, around.suffix, false)
+  );
+}
+
+/** Whether the quote at `at` has the stored words on at least one side. */
+function agreesOnASide(
+  model: TextModel,
+  at: number,
+  anchor: Pick<TextAnchor, "quote" | "prefix" | "suffix">
+): boolean {
+  const around = neighbours(model, at, at + anchor.quote.length);
+  return (
+    sideAgrees(anchor.prefix, around.prefix, true) ||
+    sideAgrees(anchor.suffix, around.suffix, false)
+  );
+}
+
+function hitsOf(model: TextModel, quote: string): number[] {
+  const hits: number[] = [];
+  for (
+    let at = model.text.indexOf(quote);
+    at !== -1;
+    at = model.text.indexOf(quote, at + 1)
+  ) {
+    hits.push(at);
+  }
+  return hits;
+}
+
+/**
+ * Where in the text the quote is, in a place that agrees with the anchor on at least one side. One function for both
+ * `describeRange` and `findQuote`: a place that agrees on one side only is a lookalike (or the place itself, with the words
+ * on its other side changed), and it must not leave another place as the only one.
+ */
+function nearHits(
+  model: TextModel,
+  anchor: Pick<TextAnchor, "quote" | "prefix" | "suffix">
+): number[] {
+  if (!anchor.quote) return [];
+  return hitsOf(model, anchor.quote).filter((at) => agreesOnASide(model, at, anchor));
+}
+
+/**
+ * The one place in `scope` that agrees with the anchor on a side, when it agrees on both, as a range. Two such places, a
+ * second one that agrees on a side only, or none, is `null`: nothing is scored or compared. What is not drawn, private or a
+ * field now is not found, and neither is a range with such content between its ends.
+ */
+function findQuote(
+  anchor: TextAnchor,
+  scope: Element,
+  skip: ((element: Element) => boolean) | undefined
+): Range | null {
+  if (
+    skip?.(scope) ||
+    isPrivate(scope) ||
+    isInValueHolder(scope) ||
+    isHiddenElement(scope, { aria: false })
+  ) {
+    return null;
+  }
+  const model = buildModel(scope, skip);
+  const hits = nearHits(model, anchor);
+  const [chosen] = hits;
+  if (hits.length !== 1 || chosen === undefined || !fits(model, chosen, anchor)) return null;
+  const last = chosen + anchor.quote.length - 1;
+  const startNode = model.nodes[chosen];
+  const startOffset = model.offsets[chosen];
+  const endNode = model.nodes[last];
+  const endOffset = model.offsets[last];
+  if (!startNode || !endNode || startOffset === undefined || endOffset === undefined) {
+    return null;
+  }
+  const range = scope.ownerDocument.createRange();
+  range.setStart(startNode, startOffset);
+  range.setEnd(endNode, endOffset + 1);
+  // The model reads across what it skips (a private region, a field), so the words may have been matched over one that was put
+  // between them: such a range holds what the describe side never reads.
+  return rangeRefusal(range) ? null : range;
+}
+
+/**
+ * The block of the anchor is found by its selector. When it matches exactly one element the answer is in that block or
+ * nowhere: the quote is found only if its place was alone in it when it was described (`uniqueInBlock`) and is alone in it
+ * now. Otherwise (the block is gone, or the anchor has none) a quote is found on the page only when its place was alone on
+ * the page when it was described (`unique`) and is alone now. A block that is hidden or private, or a quote repeated, is
+ * `null`.
+ */
+function findText(
+  anchor: TextAnchor,
+  scope: Document | Element,
+  options: DescribeOptions
+): Range | null {
+  const doc = documentOf(scope);
+  const root = scope.nodeType === 9 ? (doc.body ?? doc.documentElement) : (scope as Element);
+  if (anchor.block) {
+    const blocks = queryAll(scope, anchor.block).filter((block) => !options.skip?.(block));
+    const [block] = blocks;
+    // A block that is still there is where the words are or are not: another copy of them elsewhere is not the place.
+    if (blocks.length === 1 && block) {
+      return anchor.uniqueInBlock === true ? findQuote(anchor, block, options.skip) : null;
+    }
+  }
+  if (anchor.unique !== true) return null;
+  return findQuote(anchor, root, options.skip);
+}
+
+/** The test id that the element itself had when it was described, `null` when it had none or it came from an ancestor. */
+function ownTestIdOf(anchor: ElementAnchor): string | null {
+  return anchor.testId && !anchor.testId.inside ? anchor.testId.id : null;
+}
+
+/**
+ * The last hop of a selector (after the last space, `>`, `+` or `~` outside quotes and brackets): the compound that is
+ * the target itself. A selector names the target only when this hop does (a test id, an id, `name` or `aria-label`): in
+ * `section[aria-label="Filters"] > div` the label names the section, and the `div` is anything.
+ */
+function lastHopOf(selector: string): string {
+  let hop = "";
+  let last = "";
+  let quote = "";
+  let depth = 0;
+  for (let index = 0; index < selector.length; index++) {
+    const char = selector.charAt(index);
+    if (quote) {
+      hop += char;
+      if (char === "\\" && index + 1 < selector.length) hop += selector.charAt(++index);
+      else if (char === quote) quote = "";
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      hop += char;
+      continue;
+    }
+    if (char === "[") depth++;
+    else if (char === "]") depth = Math.max(0, depth - 1);
+    if (depth === 0 && /[\s>+~]/.test(char)) {
+      if (hop) {
+        last = hop;
+        hop = "";
+      }
+      continue;
+    }
+    hop += char;
+  }
+  return hop || last;
+}
+
+function selectorNamesTarget(selector: string, testIdAttribute: string): boolean {
+  return !isWeakSelector(lastHopOf(selector), testIdAttribute);
+}
+
+/** The element has a test id of its own and the described element had another one of its own: it is another element. */
+function hasOtherTestId(
+  element: Element,
+  anchor: ElementAnchor,
+  testIdAttribute: string
+): boolean {
+  const own = ownTestIdOf(anchor);
+  const now = element.getAttribute(testIdAttribute);
+  return own !== null && now !== null && now !== "" && now !== own;
+}
+
+/** The container and the landmark are the stored ones, **a stored `null` included**: an element that was in none is not in one now. */
+function containersHold(element: Element, anchor: ElementAnchor): boolean {
+  const now = contextOf(element);
+  return now.landmark === anchor.context.landmark && now.within === anchor.context.within;
+}
+
+/**
+ * Whether an element is in the place that was described. The place only vetoes: the container and the landmark are the stored
+ * ones, and the column and the heading are the stored ones when the anchor stored them (none stored is no claim).
+ */
+function placeHolds(element: Element, anchor: ElementAnchor): boolean {
+  const now = contextOf(element);
+  const was = anchor.context;
+  return (
+    now.landmark === was.landmark &&
+    now.within === was.within &&
+    (was.column === null || now.column === was.column) &&
+    (was.heading === null || now.heading === was.heading)
+  );
+}
+
+/**
+ * Whether an element is still what the anchor described, for a candidate that an identifier or a unique name led to: the
+ * stored role and name (with no name part, the stored text), no test id of its own that is another one, and the place.
+ */
+function stillIs(
+  element: Element,
+  anchor: ElementAnchor,
+  testIdAttribute: string
+): boolean {
+  if (labelOf(element) !== anchor.name) return false;
+  if (
+    !partsOfName(anchor.name).named &&
+    visibleText(element, { maxLength: MAX_TEXT }) !== anchor.text
+  ) {
+    return false;
+  }
+  return !hasOtherTestId(element, anchor, testIdAttribute) && placeHolds(element, anchor);
+}
+
+/**
+ * The search by structure: the name that was unique when the element was described (`nameUnique`) is the only evidence, and
+ * the place only vetoes. There must be exactly one element with that role and name now (in the one element that carries the
+ * ancestor's test id, when that is where the name was unique); two or more is `null`, whatever tells them apart.
+ */
+function findByStructure(
+  anchor: ElementAnchor,
+  scope: Document | Element,
+  allowed: (element: Element) => boolean,
+  testIdAttribute: string
+): Element | null {
+  if (!anchor.nameUnique || saysNothing(anchor)) return null;
+  let root: Document | Element = scope;
+  if (anchor.testId?.inside && anchor.testId.unique) {
+    const holders = queryAll(scope, attribute(testIdAttribute, anchor.testId.id)).filter(allowed);
+    const [holder] = holders;
+    if (holders.length !== 1 || !holder) return null;
+    root = holder;
+  }
+  const same = sameNamed(root, anchor, allowed);
+  const [only] = same ?? [];
+  if (!same || same.length !== 1 || !only) return null;
+  return stillIs(only, anchor, testIdAttribute) ? only : null;
+}
+
+function findElementIn(
+  anchor: ElementAnchor,
+  scope: Document | Element,
+  options: DescribeOptions
+): Element | null {
+  const testId = options.testIdAttribute ?? DEFAULT_TEST_ID;
+  const allowed = (element: Element) => !options.skip?.(element);
+  const { role } = partsOfName(anchor.name);
+
+  // An identifier says which element it is, so it may have moved; each needs exactly one element, and that one is then
+  // checked: two or more are not told apart, and one that fails the check is not the element. None goes on to the next.
+  const own = ownTestIdOf(anchor);
+  if (own !== null && anchor.testId?.unique) {
+    const holders = queryAll(scope, attribute(testId, own)).filter(allowed);
+    const [only] = holders;
+    // On one element now too: it is the element, even when what it says has changed (a status cell, a toggle, a counter).
+    // The name is not checked (documented); the kind of element and the container must still be the stored ones.
+    if (holders.length === 1 && only) {
+      return sameRole(only, role) && containersHold(only, anchor) ? only : null;
+    }
+  }
+  if (anchor.id) {
+    const found = queryAll(scope, idSelector(anchor.id)).filter(allowed);
+    const [only] = found;
+    if (found.length === 1 && only) return stillIs(only, anchor, testId) ? only : null;
+  }
+  // A selector says which element it is only when its last hop names it; one of tags and attributes of containers says where.
+  if (anchor.selector && selectorNamesTarget(anchor.selector, testId)) {
+    const found = queryAll(scope, anchor.selector).filter(allowed);
+    const [only] = found;
+    if (found.length === 1 && only) return stillIs(only, anchor, testId) ? only : null;
+  }
+  return findByStructure(anchor, scope, allowed, testId);
+}
+
+function findElement(
+  anchor: ElementAnchor,
+  scope: Document | Element,
+  options: DescribeOptions
+): Element | null {
+  const found = findElementIn(anchor, scope, options);
+  // Whatever found it, it is what is drawn now: not hidden by anything above it, and not in a private region.
+  return found && !isHiddenElement(found, { aria: false }) && !isPrivate(found)
+    ? found
+    : null;
+}
+
+function findArea(
+  anchor: AreaAnchor,
+  scope: Document | Element,
+  options: DescribeOptions
+): { box: Box; scroller: Element | null } | null {
+  const resolved = resolveScroller(
+    anchor.scroller,
+    scope,
+    options.testIdAttribute ?? DEFAULT_TEST_ID
+  );
+  if (resolved === undefined) return null;
+  const scroller = resolved === "window" ? null : resolved;
+  return { box: toWindowBox(anchor.box, scroller, documentOf(scope)), scroller };
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+const isString = (value: unknown): value is string => typeof value === "string";
+const isStringOrNull = (value: unknown): boolean => value === null || isString(value);
+const isBoxLike = (value: unknown): boolean =>
+  isObject(value) &&
+  [value.x, value.y, value.w, value.h].every(
+    (part) => typeof part === "number" && Number.isFinite(part)
+  );
+
+/**
+ * Whether stored data has the shape of an anchor of its kind: the strings, the boxes and the context that `findAnchor` reads.
+ * It checks types, not meaning; what the strings say is checked by what the search does with them.
+ */
+function isWellFormed(anchor: unknown): anchor is PageAnchor {
+  if (!isObject(anchor)) return false;
+  if ("covers" in anchor) return isString(anchor.scroller) && isBoxLike(anchor.box);
+  if ("quote" in anchor) {
+    return (
+      isString(anchor.quote) &&
+      isString(anchor.prefix) &&
+      isString(anchor.suffix) &&
+      isStringOrNull(anchor.block) &&
+      isString(anchor.scroller) &&
+      isBoxLike(anchor.box)
+    );
+  }
+  const { context, testId } = anchor;
+  return (
+    isString(anchor.name) &&
+    isString(anchor.text) &&
+    isStringOrNull(anchor.id) &&
+    isStringOrNull(anchor.selector) &&
+    isObject(context) &&
+    isStringOrNull(context.heading) &&
+    isStringOrNull(context.landmark) &&
+    isStringOrNull(context.within) &&
+    isStringOrNull(context.column) &&
+    (testId === null || testId === undefined || (isObject(testId) && isString(testId.id)))
+  );
+}
+
+/**
+ * Finds what an anchor pointed at on a page, which may have changed since. **It answers only when it is sure; `null` is the
+ * answer to doubt**, and for every path exactly one candidate must be left after the checks:
+ *
+ * - an element anchor gives the element: by its test id when that was on this one element (its role and container must still
+ *   be the stored ones, what it says may have changed), by an id that was on one element, by a selector whose last hop names
+ *   the element, or by its role and name when nothing else had them (`nameUnique`). The last three need the stored role and
+ *   name, the stored place and no test id of its own that is another one;
+ * - a text anchor gives a `Range`: the quote in its block (found by its selector, which must match one element) when the
+ *   words on **both** sides of it still agree, else only as the one place on the page that fits it when it was that when it
+ *   was described (`unique`);
+ * - an area anchor gives `{ box, scroller }`: the area in the window as it is now, worked out from where its scroller is, and
+ *   that scroller (`null` for the window); `null` when the scroller is not exactly one element.
+ */
+export function findAnchor(
+  anchor: ElementAnchor,
+  root: Document | Element,
+  options?: DescribeOptions
+): Element | null;
+export function findAnchor(
+  anchor: TextAnchor,
+  root: Document | Element,
+  options?: DescribeOptions
+): Range | null;
+export function findAnchor(
+  anchor: AreaAnchor,
+  root: Document | Element,
+  options?: DescribeOptions
+): { box: Box; scroller: Element | null } | null;
+export function findAnchor(
+  anchor: PageAnchor,
+  root: Document | Element,
+  options?: DescribeOptions
+): Element | Range | { box: Box; scroller: Element | null } | null;
+export function findAnchor(
+  anchor: PageAnchor,
+  root: Document | Element,
+  options: DescribeOptions = {}
+): Element | Range | { box: Box; scroller: Element | null } | null {
+  // An anchor is data that came from outside (a stored note): one that is not well formed is not found, it does not throw.
+  // Nothing below is wrapped in a `try`: a bug in the search is a throw, and is seen.
+  if (!isWellFormed(anchor)) return null;
+  return reading(() => {
+    if (isAreaAnchor(anchor)) return findArea(anchor, root, options);
+    if (isTextAnchor(anchor)) return findText(anchor, root, options);
+    return findElement(anchor, root, options);
+  });
 }
