@@ -195,7 +195,8 @@ describe("exportToCSV", () => {
       `"'\tx"`,
       `"'\rx"`,
       `"'-12.5"`,
-      "-12.5",
+      // A negative number that starts a row is written as text (see below).
+      `"'-12.5"`,
       "3",
       `"line one`,
       `line two"`,
@@ -212,6 +213,118 @@ describe("exportToCSV", () => {
       "a=b",
       "plain",
     ]);
+  });
+
+  it("keeps a formula after a separator inside a value from starting a cell", async () => {
+    const cells: Array<{ id: string; value: string }> = [
+      { id: "a", value: "x;=1+2" },
+      { id: "a", value: "x,=1+2" },
+      { id: "a", value: "x\t=1+2" },
+      { id: "a", value: "x\t@SUM(A1)" },
+      { id: "a", value: "x\n=1+2" },
+      { id: "a", value: "x\r\n-1+2" },
+      { id: "a", value: "x\r=1+2" },
+      { id: "a", value: 'x;"=1+2' },
+      { id: "a", value: 'x";+1' },
+      { id: "a", value: "x;\uFF1D1+2" },
+      { id: "a", value: "x;\uFF0B1" },
+      { id: "a", value: "x;\uFF0D1" },
+      { id: "a", value: "x;\uFF201" },
+      { id: "a", value: "a;b" },
+      { id: "a", value: "a=b" },
+      { id: "a", value: "x; =1+2" },
+    ];
+    const table = renderHook(() =>
+      useReactTable({
+        data: cells,
+        columns: [
+          { accessorKey: "id", header: "Id" },
+          { accessorKey: "value", header: "Value;=1" },
+        ],
+        getCoreRowModel: getCoreRowModel(),
+        getFilteredRowModel: getFilteredRowModel(),
+      })
+    ).result.current;
+    const { parts } = captureBlob();
+    await exportToCSV(table, { filename: "f" });
+    const csv = (parts[0] as string).replace(/^\uFEFF/, "");
+
+    expect(csv.split("\n")).toEqual([
+      "Id,Value;'=1",
+      "a,x;'=1+2",
+      `a,"x,'=1+2"`,
+      "a,x\t'=1+2",
+      "a,x\t'@SUM(A1)",
+      `a,"x`,
+      `'=1+2"`,
+      `a,"x\r`,
+      `'-1+2"`,
+      `a,"x\r'=1+2"`,
+      `a,"x;""'=1+2"`,
+      `a,"x"";'+1"`,
+      "a,x;'\uFF1D1+2",
+      "a,x;'\uFF0B1",
+      "a,x;'\uFF0D1",
+      "a,x;'\uFF201",
+      "a,a;b",
+      "a,a=b",
+      "a,x; =1+2",
+    ]);
+
+    // Excel splits a comma-separated file on its region's list separator
+    // (";" in Turkish) and reads a quote as a quote only right after a
+    // separator. Split the file on every separator and line break, ignoring
+    // quotes: no piece may start with a formula character.
+    const pieces = csv
+      .split(/[,;\t\r\n]/)
+      .map((piece) => piece.replace(/^"+/, ""));
+    expect(
+      pieces.filter((piece) => /^[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(piece))
+    ).toEqual([]);
+  });
+
+  it("writes a negative number that starts a row as text", async () => {
+    const cells: Array<{ n: number; value: string | number }> = [
+      { n: -12, value: "5+cmd|' /C calc'!A0" },
+      { n: 7, value: "x" },
+      { n: 1, value: -Infinity },
+      { n: 2, value: -3.5 },
+    ];
+    const table = renderHook(() =>
+      useReactTable({
+        data: cells,
+        columns: [
+          { accessorKey: "n", header: "N" },
+          { accessorKey: "value", header: "Value" },
+        ],
+        getCoreRowModel: getCoreRowModel(),
+        getFilteredRowModel: getFilteredRowModel(),
+      })
+    ).result.current;
+    const { parts } = captureBlob();
+    await exportToCSV(table, { filename: "f" });
+    const lines = (parts[0] as string).replace(/^\uFEFF/, "").split("\n");
+
+    expect(lines).toEqual([
+      "N,Value",
+      `"'-12",5+cmd|' /C calc'!A0`,
+      "7,x",
+      // A number a spreadsheet can't read as one is written as text.
+      `1,"'-Infinity"`,
+      // Elsewhere a finite number stays a number: the cell holds only it.
+      "2,-3.5",
+    ]);
+
+    // Split on ";" (Excel in Turkish) or on tabs, a whole row up to the first
+    // separator is one cell, so the row's start must not be a formula.
+    for (const separator of [";", "\t"]) {
+      const starts = lines
+        .flatMap((line) => line.split(separator))
+        .map((cell) => cell.replace(/^"+/, ""));
+      expect(
+        starts.filter((cell) => /^[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(cell))
+      ).toEqual([]);
+    }
   });
 });
 
