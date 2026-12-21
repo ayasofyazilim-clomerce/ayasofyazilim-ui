@@ -33,6 +33,10 @@ export interface FeedbackNotesViewLabels {
   howToFind: string;
   /** The link on a card, shown when the app gives `onShow`. */
   showOnPage: string;
+  /** The text of a note's picture (its `alt`), and the start of its link's name; `{0}` is the note's number. */
+  picture: string;
+  /** Said after `picture` in the link's name: where the link goes. */
+  openPicture: string;
   /** The kind of a note, from the token: the only word of a card that is not the sender's. */
   kinds: Record<ParsedNoteKind, string>;
 }
@@ -49,6 +53,8 @@ const DEFAULT_LABELS: FeedbackNotesViewLabels = {
   otherPage: "Made on another page: {0}",
   howToFind: "How to find it ({0})",
   showOnPage: "Show on page ›",
+  picture: "The picture sent with note {0}",
+  openPicture: "Opens larger in a new tab",
   kinds: { element: "Element", text: "Text", area: "Area" },
 };
 
@@ -62,6 +68,14 @@ const KIND_BADGE: Record<ParsedNoteKind, "info" | "success" | "warning"> = {
 export type FeedbackNotesViewLabelsInput = Partial<
   Omit<FeedbackNotesViewLabels, "kinds">
 > & { kinds?: Partial<FeedbackNotesViewLabels["kinds"]> };
+
+/** A picture the app has for a note, from `resolvePicture`. Both addresses are the app's; the view fetches neither. */
+export interface FeedbackNotesViewPicture {
+  /** What the thumbnail shows: the `src` of its `<img>`. An `http(s):`, `blob:`, `data:` or relative address. */
+  thumbnailUrl: string;
+  /** Where the thumbnail's link goes, in a new tab: the full picture. An `http(s):`, `blob:` or relative address. */
+  href: string;
+}
 
 export interface FeedbackNotesViewProps {
   /**
@@ -91,11 +105,94 @@ export interface FeedbackNotesViewProps {
    * block's first note (the ones with no `path` of their own).
    */
   canShow?: (note: ParsedPageNote) => boolean;
+  /**
+   * Finds the picture a note names among the files sent with the item, so the card shows it as a thumbnail that links to
+   * the full picture. It is given the name as the note's last line has it (`picture: screenshot-20261219-101540.png`
+   * gives `screenshot-20261219-101540.png`) and returns the picture's addresses, or `null` when the item has no such
+   * file: the line then stays text. The name is the sender's text: look it up (in a `Map`), never make an address of it.
+   * It is called while the view renders, so it must be quick and must not throw. An address with another scheme than the
+   * ones `FeedbackNotesViewPicture` names is not used: the line stays text.
+   */
+  resolvePicture?: (name: string) => FeedbackNotesViewPicture | null;
   className?: string;
 }
 
 /** The map is at most this tall, in pixels; a narrow window is drawn narrower, not taller. */
 const MAP_MAX_HEIGHT = 240;
+
+/** Between the parts of a line: the shortest level puts ` · picture: <name>` at the end of a note's only line. */
+const PART_SEPARATOR = " \u00b7 ";
+/** Between the word for "picture" (the sender's translation, so it is not read) and the name. */
+const NAME_SEPARATOR = ": ";
+
+/** The schemes a picture's link may have. A relative address reads as the page's own scheme. */
+const LINK_SCHEMES: ReadonlySet<string> = new Set(["http:", "https:", "blob:"]);
+/** The schemes a thumbnail may have: also `data:`, because an `<img>` runs nothing. */
+const IMAGE_SCHEMES: ReadonlySet<string> = new Set([...LINK_SCHEMES, "data:"]);
+/** Only for reading the scheme of a relative address: it is never fetched. */
+const RELATIVE_BASE = "https://relative.invalid/";
+
+/**
+ * Whether an address has one of the schemes, read the way the browser reads it (`URL` takes out the tabs, line breaks
+ * and leading spaces that would hide a `javascript:`). An empty address would be the page itself, so it is none.
+ */
+function hasScheme(url: unknown, schemes: ReadonlySet<string>): url is string {
+  if (typeof url !== "string" || url.trim() === "") return false;
+  try {
+    return schemes.has(new URL(url, RELATIVE_BASE).protocol);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Where a picture's name may be in a note's last line, last first: after the line's last ` · ` (the shortest level),
+ * then the whole line (a line of its own at the other levels). The word before `: ` is the sender's translation of
+ * "picture" and is not read; it only must not hold ` · `. Two places at most, so a long line costs two lookups.
+ */
+function pictureParts(line: string): { start: number; name: string }[] {
+  const dot = line.lastIndexOf(PART_SEPARATOR);
+  const starts = dot === -1 ? [0] : [dot + PART_SEPARATOR.length, 0];
+  const parts: { start: number; name: string }[] = [];
+  for (const start of starts) {
+    const colon = line.indexOf(NAME_SEPARATOR, start);
+    if (colon <= start) continue;
+    if (line.slice(start, colon).includes(PART_SEPARATOR)) continue;
+    const name = line.slice(colon + NAME_SEPARATOR.length);
+    if (name !== "") parts.push({ start, name });
+  }
+  return parts;
+}
+
+/**
+ * The picture a note names, when the app has it, and the note's lines without the part that named it. The writer puts a
+ * note's picture last, so only its last line is looked at. `null` (the lines stay as they are) when there is no
+ * `resolvePicture`, it finds nothing, or what it gives has an address the view does not use.
+ */
+function pictureOf(
+  lines: readonly string[],
+  resolve: ((name: string) => FeedbackNotesViewPicture | null) | undefined,
+): { lines: string[]; picture: FeedbackNotesViewPicture } | null {
+  const last = lines[lines.length - 1];
+  if (!resolve || last === undefined) return null;
+  for (const { start, name } of pictureParts(last)) {
+    const found = resolve(name);
+    if (
+      !found ||
+      !hasScheme(found.thumbnailUrl, IMAGE_SCHEMES) ||
+      !hasScheme(found.href, LINK_SCHEMES)
+    ) {
+      continue;
+    }
+    const kept = lines.slice(0, -1);
+    if (start > 0) kept.push(last.slice(0, start - PART_SEPARATOR.length));
+    return {
+      lines: kept,
+      picture: { thumbnailUrl: found.thumbnailUrl, href: found.href },
+    };
+  }
+  return null;
+}
 
 interface Placed {
   index: number;
@@ -155,7 +252,8 @@ function NumberBadge({ n, className }: { n: number; className?: string }) {
  *
  * It takes the text (or the notes `parsePageNotesText` read) and its labels as props, fetches nothing and knows no
  * backend. Every string in it was written by whoever sent the feedback, so every string is drawn as text: no HTML, and no
- * link made of anything the sender wrote. It draws nothing for a text that holds no notes: show that text as it is.
+ * link made of anything the sender wrote. A note's picture is shown only when the app's `resolvePicture` finds it among
+ * the item's files: the addresses are the app's. It draws nothing for a text that holds no notes: show that text as it is.
  */
 function FeedbackNotesView({
   text,
@@ -165,6 +263,7 @@ function FeedbackNotesView({
   onSelect,
   onShow,
   canShow,
+  resolvePicture,
   className,
 }: FeedbackNotesViewProps) {
   const labels: FeedbackNotesViewLabels = {
@@ -351,7 +450,10 @@ function FeedbackNotesView({
       >
         {parsed.notes.map((note, index) => {
           const on = lit(index);
-          const [what, ...how] = note.lines;
+          // A picture the app has comes out of the lines and onto the card, where it is seen without opening the fold.
+          const found = pictureOf(note.lines, resolvePicture);
+          const [what, ...how] = found ? found.lines : note.lines;
+          const pictureText = fillTemplate(labels.picture, note.n);
           return (
             <li
               className={cn(
@@ -410,6 +512,24 @@ function FeedbackNotesView({
                 <p className="text-muted-foreground m-0 text-xs break-all">
                   {fillTemplate(labels.otherPage, note.path)}
                 </p>
+              ) : null}
+              {found ? (
+                <a
+                  aria-label={`${pictureText}. ${labels.openPicture}`}
+                  className="focus-visible:ring-ring/50 bg-muted/40 block w-fit max-w-full overflow-hidden rounded-md border outline-none focus-visible:ring-[3px]"
+                  data-slot="feedback-notes-view-picture"
+                  href={found.picture.href}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  {/* A fixed height, so the card does not grow when the picture arrives; the alt shows if it does not. */}
+                  <img
+                    alt={pictureText}
+                    className="block h-24 w-auto max-w-full object-contain"
+                    loading="lazy"
+                    src={found.picture.thumbnailUrl}
+                  />
+                </a>
               ) : null}
               {how.length > 0 ? (
                 <details
