@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.17.1 (2026-12-21)
+
+A patch release. `FeedbackLauncher` can stay usable above a dialog or a drawer when an app turns it on, a backslash in a note's words is written and read back safely, and `MasterDataGrid` can write a CSV file for a spreadsheet that uses a decimal comma. With the defaults, nothing an app sees changes except the backslash fix. No new dependencies.
+
+### Added
+
+- `FeedbackLauncher`: `modalLayers` (default `false`). When it is on and a dialog or a drawer is open, the launcher's button moves inside that layer, its panel opens one step above it, and Esc closes the panel before the layer. A custom `trigger` is replaced by the default round button while a layer is open. With `modalLayers`, `createSelectOnPageTool` can be started from inside a library dialog or drawer; without it, the tool stays unavailable while a modal layer is open, as in 0.17.0. In a library `DialogContent` the round button sits in the dialog's bottom-right corner and can cover a right-aligned button there; a later release places it. (#1306, #1308)
+- `lib/modal-layer` (`findModalLayers`, `findTopModalLayer`, `layerZIndex`, `shieldFromModalLayer`, `MODAL_LAYER_SELECTOR`) and `hooks/use-top-modal-layer` (`useTopModalLayer`). `mountOverlay` (`lib/mount-overlay`) takes an optional second argument, `{ shield: true }`: while a dialog or a drawer is open, it keeps that layer from treating the overlay as outside of itself, and with none open it changes nothing. (#1306, #1308)
+- `MasterDataGrid`: `export.delimiter` (`","` or `";"`) and `export.decimalSeparator` (`"."` or `","`) for the CSV export, so a spreadsheet in a decimal-comma region, such as Excel in Turkish, opens the file as columns and reads its numbers. Only number cells get the decimal comma; text and dates stay as they are, and the formula rule holds for both delimiters. The defaults keep today's file. (#1307)
+
+### Fixed
+
+- `lib/page-notes` and `lib/page-notes-text`: a backslash in a note's words is now written as `\\`, and the reader reads `\\` back as one backslash and `\"` as a quote. Words that ended in a backslash, such as a folder path `C:\data\`, used to end early when read back. Items sent before this still read as they did. Only the text written for words that hold a backslash changes; the data and the `.json` do not. (#1305)
+- `focusablesOf` (`lib/page-picker`) no longer steps into parts of the page hidden with `aria-hidden`. (#1306)
+
 ## 0.17.0 (2026-12-21)
 
 A minor release: **Select on page** for `FeedbackLauncher`, and a view that reads its notes back. A person points at an element, a piece of text or an area of the live page and writes a note on each. The notes travel in the item's text, and `FeedbackNotesView` shows them later as cards beside a to-scale map of the page. Everything is new modules, except that the text `lib/page-notes` writes now has a token on each note's first line, and what `lib/page-anchors` returns has new fields and names a scroller differently (see Changed). No new dependencies.
