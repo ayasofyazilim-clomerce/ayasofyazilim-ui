@@ -27,7 +27,15 @@ import {
 
 export { DocumentPager } from "./document-pager";
 export { markStrokeWidth, rotateRect, toPageFraction } from "./geometry";
-export * from "./types";
+export { DEFAULT_ANNOTATED_DOCUMENT_VIEWER_LABELS } from "./types";
+export type {
+  AnnotatedDocumentViewerLabels,
+  AnnotatedDocumentViewerProps,
+  AnnotatedPage,
+  AnnotationBox,
+  AnnotationRect,
+  DocumentPagerProps,
+} from "./types";
 
 /** Button step, an absolute scale increment: one click from 100% lands on 140%. */
 const ZOOM_STEP = 0.4;
