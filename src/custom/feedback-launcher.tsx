@@ -424,7 +424,8 @@ export interface FeedbackLauncherProps {
   /**
    * Where the button sits. Default `"bottom-right"`, or `"inline"` when `trigger` is passed. A corner is fixed to the
    * screen (`z-40`: above page content, below dialogs); `"inline"` renders the button where the launcher is, so it can
-   * go in a header or a toolbar. On a narrow screen the panel is a bottom sheet whatever the placement.
+   * go in a header or a toolbar. On a narrow screen the panel is a bottom sheet whatever the placement. In a modal layer
+   * (`modalLayers`) the button is the last row of the layer, and only the side of the placement (left or right) counts.
    */
   placement?: FeedbackLauncherPlacement;
   /**
@@ -438,7 +439,10 @@ export interface FeedbackLauncherProps {
   panelAlign?: "start" | "center" | "end";
   /** The icon in the round button. Default: a speech bubble. Not used with `trigger`. */
   icon?: React.ReactNode;
-  /** Merged into the round button's classes, to move it or make room for other floating buttons. Not used with `trigger`. */
+  /**
+   * Merged into the round button's classes, to move it or make room for other floating buttons. Not used with `trigger`,
+   * nor inside a modal layer.
+   */
   className?: string;
   /** Narrower than this many pixels the panel is a bottom sheet. Default `768`. */
   breakpoint?: number;
@@ -450,9 +454,9 @@ export interface FeedbackLauncherProps {
    * while such a layer is open, the round button is put inside it (a `trigger` of your own, behind the layer, is not
    * usable, so the round button takes its place) and the panel opens above it. Layers of the library's `Dialog`,
    * `AlertDialog`, `Sheet` and `Drawer`, a native modal `<dialog>` and anything with `aria-modal="true"` count. Nothing
-   * changes while no such layer is open. The button sits in the bottom-right corner of the layer, where it can cover the
-   * layer's own content, such as the footer buttons of a dialog, a sheet or a drawer: do not turn this on where a
-   * layer has footer actions. See `lib/modal-layer`.
+   * changes while no such layer is open. The button is the last row of the layer, not `fixed`, so it covers nothing; a
+   * right placement aligns it to the right, a left one to the left, and `className` is not applied. While a tool hides
+   * the panel it stays, invisible. See `lib/modal-layer`.
    */
   modalLayers?: boolean;
   open?: boolean;
@@ -1041,9 +1045,29 @@ export function FeedbackLauncher({
   const floating = placement !== "inline";
   const ownTrigger = customTrigger && !layered ? customTrigger : undefined;
 
+  // In a modal layer the button is not `fixed`: the layer is a transformed box in a dialog and a drawer, and a fixed
+  // button there is measured from the box and lands on its footer. It is the last row of the layer instead, so it has
+  // a place of its own and cannot cover anything. `ml-auto` / `mr-auto` align it in a grid, a flex column or a block.
+  const layerEdge = placement.endsWith("left") ? "mr-auto ml-2" : "ml-auto mr-2";
+
   const trigger =
     ownTrigger ??
-    (floating ? (
+    (layered ? (
+      <Button
+        type="button"
+        size="icon-lg"
+        aria-label={labels.open}
+        aria-hidden={panelHidden || undefined}
+        tabIndex={panelHidden ? -1 : undefined}
+        className={cn(
+          "mb-2 flex size-10 shrink-0 rounded-full shadow-md",
+          layerEdge,
+          panelHidden && "invisible"
+        )}
+      >
+        {icon ?? <MessageCircleIcon className="size-5" aria-hidden />}
+      </Button>
+    ) : floating ? (
       <Button
         type="button"
         size="icon-lg"
@@ -1068,13 +1092,34 @@ export function FeedbackLauncher({
       </Button>
     ));
 
+  // In a modal layer the button is rendered inside it: the layer's focus trap reaches it with Tab, and it is not among
+  // what the layer hides from screen readers. The `span` takes no room of its own and holds the shield.
+  const inLayer = (button: React.ReactNode) =>
+    layer
+      ? createPortal(
+          <span
+            data-slot="feedback-launcher-layer"
+            ref={anchorRef}
+            className="contents"
+          >
+            {button}
+          </span>,
+          layer.element
+        )
+      : button;
+
   // A floating button leaves the screen with the panel, so a capture shows neither. An inline one stays where the app
-  // put it, so the page around it does not shift.
-  if (panelHidden) return floating ? null : trigger;
+  // put it, so the page around it does not shift. In a layer the button stays too, invisible, so that the layer does
+  // not change size.
+  if (panelHidden) return layered ? inLayer(trigger) : floating ? null : trigger;
 
   const side =
     panelSide ??
-    (placement === "inline" || placement.startsWith("top") ? "bottom" : "top");
+    (layered
+      ? "top"
+      : placement === "inline" || placement.startsWith("top")
+        ? "bottom"
+        : "top");
   const align =
     panelAlign ?? (placement.endsWith("left") ? "start" : "end");
 
@@ -1123,21 +1168,6 @@ export function FeedbackLauncher({
     ? {}
     : { onInteractOutside: (event: Event) => event.preventDefault() };
 
-  // In a modal layer the button is rendered inside it: the layer's focus trap reaches it with Tab, and it is not among
-  // what the layer hides from screen readers. The `span` takes no room of its own and holds the shield.
-  const inLayer = (button: React.ReactNode) =>
-    layer
-      ? createPortal(
-          <span
-            data-slot="feedback-launcher-layer"
-            ref={anchorRef}
-            className="contents"
-          >
-            {button}
-          </span>,
-          layer.element
-        )
-      : button;
   // The panel opens above the layer. A layer that was opened after the panel is not below it: it starts afresh (`key`),
   // so that it is put on the page after the layer, as a layer opened from inside the layer would be.
   const above = layer ? { zIndex: layer.zIndex + 1 } : undefined;
