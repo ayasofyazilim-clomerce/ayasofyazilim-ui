@@ -800,6 +800,10 @@
         "types": "./dist/custom/feedback-launcher.d.ts",
         "default": "./dist/custom/feedback-launcher.js"
       },
+      "./custom/feedback-notes-view": {
+        "types": "./dist/custom/feedback-notes-view.d.ts",
+        "default": "./dist/custom/feedback-notes-view.js"
+      },
       "./custom/feedback-thread": {
         "types": "./dist/custom/feedback-thread.d.ts",
         "default": "./dist/custom/feedback-thread.js"
@@ -1636,6 +1640,10 @@
         "types": "./dist/lib/page-notes.d.ts",
         "default": "./dist/lib/page-notes.js"
       },
+      "./lib/page-notes-text": {
+        "types": "./dist/lib/page-notes-text.d.ts",
+        "default": "./dist/lib/page-notes-text.js"
+      },
       "./lib/screen-capture": {
         "types": "./dist/lib/screen-capture.d.ts",
         "default": "./dist/lib/screen-capture.js"
@@ -1823,6 +1831,7 @@
     "./custom/email-input/types": "./src/custom/email-input/types.ts",
     "./custom/feedback-image-tools": "./src/custom/feedback-image-tools.tsx",
     "./custom/feedback-launcher": "./src/custom/feedback-launcher.tsx",
+    "./custom/feedback-notes-view": "./src/custom/feedback-notes-view.tsx",
     "./custom/feedback-thread": "./src/custom/feedback-thread.tsx",
     "./custom/file-uploader": "./src/custom/file-uploader.tsx",
     "./custom/filter-component": "./src/custom/filter-component/index.tsx",
@@ -2032,6 +2041,7 @@
     "./lib/mount-overlay": "./src/lib/mount-overlay.tsx",
     "./lib/page-anchors": "./src/lib/page-anchors.ts",
     "./lib/page-notes": "./src/lib/page-notes.ts",
+    "./lib/page-notes-text": "./src/lib/page-notes-text.ts",
     "./lib/screen-capture": "./src/lib/screen-capture.ts",
     "./lib/snip-selection": "./src/lib/snip-selection.ts",
     "./lib/theme": "./src/lib/theme.ts",
