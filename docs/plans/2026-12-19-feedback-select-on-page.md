@@ -689,11 +689,11 @@ Facts about the reader a later piece (the replay, the app) relies on:
   in another language gets every note as "made on another page" or "not on the page now" unless the app opens the address in
   the sender's language, with no redirect. It is in the doc the wiring reads.
 - **`start` is the note number a card shows** (the note's `n`). `n` is untrusted: it is used only when every note has a
-  different whole number above zero; otherwise the notes are numbered by their place.
+  different whole number from 1 to 999; otherwise the notes are numbered by their place.
 - **Three states for a note, kept apart:** found (a mark), not on the page now (searching for `searchFor`, 10 s by default,
   then it says so and points at the map; the stored box is never drawn in its place), and made on another page (it says
   so and has no mark). Stepping reaches all of them, and "Note 3 of 5" counts every note of the item, so the numbers are the
-  cards' (the owner is asked about these details, below).
+  cards' (these details are decided, below).
 - **Looking again.** The shown note is looked for first, the others one for each animation frame; again when the page changes
   (at most twice a second; the replay's own changes do not count) and when a found target leaves the page. A note is never
   called missing before it has been looked for once.
@@ -701,9 +701,14 @@ Facts about the reader a later piece (the replay, the app) relies on:
 - **Modal layers.** Mounted with `{ shield: true }`, so a dialog or a drawer of the page that is open does not take the bar
   for something outside of it, and Escape ends the replay before it reaches the layer.
 - **It closes when the path changes**, not when the query does: the app can remove `?feedback=<id>` with `router.replace`.
-- **The two details of the bar the board leaves open are built as proposed** (the sender's words in the bar, and the bar
-  at the bottom while the mark would sit under it), with two more: stepping reaches a note made on another page (it says so),
-  and the count is every note. They were put to the owner on 2026-12-22 and are changed if the answer differs.
+- **Four details of the bar are not drawn on the board; decided 2026-12-22 as the generic option (Web Manager).**
+  1. The sender's words show in the bar as plain text, never as markup (cut at 500 characters).
+  2. The bar moves to the bottom of the window while the current mark would sit under it.
+  3. A note made on another page is not skipped: stepping reaches it, it reads "Made on another page" and has no mark.
+  4. "Note n of N" counts every note of the item, so the numbers are the cards'.
+- **Held up by the replay itself (found while building and in the review):** a piece of text whose words change under its
+  mark loses the mark and is looked for again; two calls of `showPageNotes` in the same tick show one replay; focus goes
+  back to what had it before, also when React runs the effect twice.
 
 ## Delivery
 
@@ -714,7 +719,7 @@ release it joins, so a contract change does not ship alone in a release.
 the reading side, PR 3 (#1299, built by another session against the documented token), are merged. "Attach a file" in the
 launcher (#1296, another session) is merged and goes into 0.16.0. Left in this library (updated 2026-12-22): the small PR that escapes a
 backslash in the notes' words (#1305) and PR 5, the modal layers (#1306 and its follow-ups), are merged; PR 4 (replay;
-parked on 2026-12-21, resumed on 2026-12-22) was built from a fresh `main`, never stacked, since it builds on PR 2's
+parked on 2026-12-21, resumed on 2026-12-22 when sending went live on dev) was built from a fresh `main`, never stacked, since it builds on PR 2's
 `findAnchor`. The wiring in the app (client, file list, upload, item
 page with the notes view, the select tool, later Show on page) is a different session's, in the app's repository. One
 writer per file: the overlay, the tool, `page-anchors`, `page-picker`, `region-capture` and `page-notes` are this
