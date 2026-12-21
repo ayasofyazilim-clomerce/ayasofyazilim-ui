@@ -32,6 +32,7 @@ export function Preview({ url }: { url: string }) {
 | `pdfWorkerSrc` | `string`        | `DEFAULT_PDF_WORKER_SRC` (CDN) | URL of the pdf.js worker file. Applied when the PDF renderer renders, not at import. |
 | `labels`       | `DocumentViewerLabels` | English                | Names of the toolbar buttons and the search field. Each key is optional; see below. |
 | `onReachEnd`   | `(document: DocumentType) => void` | none        | Called once when the person has scrolled to the end of a PDF. **PDFs only.** See "Reading to the end". |
+| `onReadProgress` | `(progress: ReadProgress) => void` | none | Called as a PDF is read, with the furthest page that has been on screen and the page count. **PDFs only.** See "Reading progress". |
 
 Also exported from the same path:
 
@@ -40,6 +41,7 @@ Also exported from the same path:
 - `PdfWorkerSrcProvider` / `usePdfWorkerSrc()`: the context `DocumentViewer` uses to hand `pdfWorkerSrc` to the PDF renderer. Use the provider directly if you render the PDF renderer yourself.
 - `ReachEndProvider` / `useReachEnd()`: the context `DocumentViewer` uses to hand `onReachEnd` to the PDF renderer. Use the provider directly if you render the PDF renderer yourself; its `value` is the function the renderer calls, and without one the renderer watches nothing.
 - `ReachEndMarker` (from `@ayasofyazilim-clomerce/ui/custom/document-viewer/reach-end`): the 1px marker the PDF renderer puts after its last page. A renderer of your own can use it: render it at the end of the scrolling content with `armed` set once the content has its real size, and it calls `onReach` once when it has been in view.
+- `ReadProgressProvider` / `useReadProgress()`: the same for `onReadProgress`; its `value` is a function that takes the furthest page and the page count. `ReadProgressObserver` and `showsPage` (from `@ayasofyazilim-clomerce/ui/custom/document-viewer/read-progress`) are what the PDF renderer uses to watch its pages.
 
 ## Reading to the end
 
@@ -68,6 +70,37 @@ What counts as the end:
 Without `IntersectionObserver` the end cannot be seen, so a PDF is reported as soon as every page has been drawn: the check fails open, not closed.
 
 The callback may be an inline function; the latest one is always called.
+
+## Reading progress
+
+`onReadProgress` tells the app how far a PDF has been read, for example to show "Page 2 of 5" next to each file of a record while the end is still to come:
+
+```tsx
+const [progress, setProgress] = useState<ReadProgress>();
+
+<DocumentViewer
+  document={{ uri: termsUrl, fileType: "pdf" }}
+  onReadProgress={setProgress}
+  onReachEnd={() => setRead(true)}
+/>
+<span>{progress ? `Page ${progress.furthestPage} of ${progress.pageCount}` : "Not opened"}</span>
+```
+
+`progress` is `{ document, furthestPage, pageCount }`. What counts:
+
+- **A page is on screen** once at least half of it shows, or at least half of the viewer. The second rule is for a page taller than the viewer (at high zoom it can never show half of itself). A page that only touches the edge of the viewer does not count. So a viewer that shows page 1 in full and the top of page 2 reports page 1, not page 2.
+- **What shows is what a person can see:** the browser clips the pages by the viewer, by every scroller around it and by the browser window, the same way as for `onReachEnd`. So a viewer without a fixed height inside a scrolling page counts only the part of it that is on screen, and a viewer that is scrolled out of sight reports nothing until it is scrolled into view. The viewer's height is the smaller of the browser window and every box that clips the pages (the viewer's own scroll box, and any scroller around it), so it does not change as the page scrolls: a viewer that is half out of the window is still the whole viewer, and a thin slice of the next page does not count when the page scrolls past.
+- **Pages are looked at only after every page has been drawn**, for the same reason as the end: a page that is still loading is almost empty.
+- **It is called when the first page is on screen** (usually page 1), and after that only when the furthest page moves on. Scrolling back up, zooming and searching report nothing, and for a `uri` the furthest page never goes back while the viewer stays mounted.
+- **With `onReachEnd`:** when the end of the last page is seen, the last page is reported first, so `furthestPage` reaches `pageCount` before the end event or with it. It can also reach `pageCount` earlier, while the end of the last page is still below.
+- It is never called for a PDF that fails to load or to draw, and **only for PDFs**, like `onReachEnd`.
+- Without `IntersectionObserver` the pages cannot be seen, so the last page is reported once the PDF is drawn.
+- A page is handed over once: the PDF renderer drops a page that is not further than the last it handed over (the end of the last page and the page observer can both report the last page). For a document it starts again at page 1.
+- Leave `onReadProgress` out and nothing is watched.
+
+The callback may be an inline function; the latest one is always called.
+
+**A window resize loads the PDF again.** `react-doc-viewer` re-renders on every resize and mounts its page again, so the PDF reloads and shows page 1. `DocumentViewer` keeps what it reported for each `uri`, so neither `onReadProgress` nor `onReachEnd` repeats or goes back when that happens.
 
 ## Toolbar labels
 
