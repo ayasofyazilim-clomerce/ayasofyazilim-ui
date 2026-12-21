@@ -1192,6 +1192,10 @@
         "types": "./dist/custom/navigation-guard.d.ts",
         "default": "./dist/custom/navigation-guard.js"
       },
+      "./custom/not-found-component": {
+        "types": "./dist/custom/not-found-component.d.ts",
+        "default": "./dist/custom/not-found-component.js"
+      },
       "./custom/page-notes-overlay": {
         "types": "./dist/custom/page-notes-overlay.d.ts",
         "default": "./dist/custom/page-notes-overlay.js"
@@ -1957,6 +1961,7 @@
     "./custom/mrz-camera-scanner/ocr": "./src/custom/mrz-camera-scanner/ocr.ts",
     "./custom/multi-select": "./src/custom/multi-select.tsx",
     "./custom/navigation-guard": "./src/custom/navigation-guard.tsx",
+    "./custom/not-found-component": "./src/custom/not-found-component.tsx",
     "./custom/page-notes-overlay": "./src/custom/page-notes-overlay.tsx",
     "./custom/password-input": "./src/custom/password-input.tsx",
     "./custom/phone-input": "./src/custom/phone-input.tsx",
