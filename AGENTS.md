@@ -51,6 +51,7 @@ Every non-trivial task runs **Research → Plan → Implement → Verify → Exp
 - **Public repository.** No customer or person names, hosts, IPs or real data in code, tests, docs, commits or PRs.
 - **Nothing leaves the machine unasked.** No issue, comment, message or report to anyone outside without a person's
   OK of the exact text.
+- **Change both together:** `formatToLocalizedDate` in `src/lib/format-date.ts` and web-utils `app-config/localization.ts`, with their shared test cases.
 
 ## Commands
 
