@@ -251,6 +251,24 @@ describe("where the button sits in a layer", () => {
     }
   );
 
+  it("puts the round button in for an `inline` one, on the right as the last row, and gives the inline one back after", async () => {
+    const { container, rerender } = render(<Page launcher={{ placement: "inline" }} />);
+    await screen.findByRole("button", { name: "Send feedback" });
+    // Not the inline button, which is a ghost one: the round one, as for "bottom-right".
+    expect(buttonIn().dataset.variant).toBe("default");
+    expect(buttonIn().className).toMatch(/(^|\s)rounded-full(\s|$)/);
+    expect(buttonIn().className).toMatch(/(^|\s)ml-auto(\s|$)/);
+    expect((layerOf().lastElementChild as HTMLElement).dataset.slot).toBe("feedback-launcher-layer");
+    // Where the app rendered it, there is no button while the layer is open.
+    expect(container.querySelector("button[aria-label='Send feedback']")).toBeNull();
+
+    rerender(<Page open={false} launcher={{ placement: "inline" }} />);
+    await waitFor(() => expect(document.querySelector("[data-slot='dialog-content']")).toBeNull());
+    const inline = container.querySelector("button[aria-label='Send feedback']") as HTMLElement;
+    expect(inline).not.toBeNull();
+    expect(inline.dataset.variant).toBe("ghost");
+  });
+
   it("lets `panelSide` decide where the panel opens, as outside a layer", async () => {
     render(<Page launcher={{ panelSide: "bottom" }} />);
     await settle();
