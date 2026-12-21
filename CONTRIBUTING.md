@@ -36,6 +36,7 @@ numbers. A release goes like this:
 1. A `chore(release): x.y.z` PR bumps `version` in `package.json` and adds the `CHANGELOG.md` entry.
 2. After it is merged, an owner pushes the tag `ui-v<version>` on the merge commit.
 3. The `Publish` workflow checks the tag against `package.json`, runs the checks and publishes to GitHub Packages.
+   Then it creates the tag's GitHub Release, with the version's `CHANGELOG.md` section as its notes.
 
 Never publish from a laptop, and never with the npm CLI: pnpm applies `publishConfig.exports`, npm would publish the
 `src` entry points.
