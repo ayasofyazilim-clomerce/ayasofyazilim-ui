@@ -16,6 +16,7 @@ import {
   type FeedbackAttachmentTool,
   type FeedbackDetail,
   type FeedbackLauncherProps,
+  type FeedbackSubmitResult,
 } from "../custom/feedback-launcher";
 import { composeFeedbackText } from "@ayasofyazilim-clomerce/ui/lib/feedback-compose";
 
@@ -2371,6 +2372,176 @@ describe("FeedbackLauncher: files that fail to upload", () => {
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(fileList()).not.toBeInTheDocument();
     expect(screen.getByLabelText("What happened?")).toHaveValue("");
+  });
+});
+
+describe("FeedbackLauncher: images and files that were refused", () => {
+  const REFUSED = "Refused, so trying again will not help.";
+
+  /** What the refused lists hold, in order: an image by its alt text, a file by its name. */
+  function refusedNames(name = REFUSED) {
+    return screen
+      .queryAllByRole("list", { name })
+      .flatMap((list) => within(list).queryAllByRole("listitem"))
+      .map(
+        (row) =>
+          row.querySelector("img")?.getAttribute("alt") ??
+          row.querySelector("span")?.textContent
+      );
+  }
+
+  async function sendWith(
+    props: Partial<FeedbackLauncherProps>,
+    failed: (all: {
+      image: File;
+      pdf: File;
+      log: File;
+    }) => FeedbackSubmitResult["failed"]
+  ) {
+    const all = {
+      image: image("shot.png"),
+      pdf: doc("report.pdf", 100, "application/pdf"),
+      log: doc("run.log"),
+    };
+    const onSubmit = jest
+      .fn()
+      .mockResolvedValue({ ref: { itemId: 9 }, failed: failed(all) });
+    const view = setup({
+      onSubmit,
+      acceptedFileTypes: FILE_TYPES,
+      ...props,
+    });
+    await openPanel(view.user);
+    await fillIn(view.user);
+    await addByPicker(view.user, all.image);
+    await attachByPicker(view.user, all.pdf, all.log);
+    await view.user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText(
+      "Your feedback was saved, but some images or files could not be uploaded."
+    );
+    return { ...view, ...all, onSubmit };
+  }
+
+  it("shows the refused apart with their own text, and retries only the failed ones", async () => {
+    const onRetry = jest.fn().mockResolvedValue(undefined);
+    const { user, onSubmit, image: shot, log } = await sendWith(
+      { onRetry },
+      ({ image: i, pdf, log: l }) => [
+        { file: i, reason: "failed" },
+        { file: pdf, reason: "refused" },
+        l,
+      ]
+    );
+    await waitFor(() =>
+      expect(thumbnails().map((img) => img.getAttribute("alt"))).toEqual([
+        "shot.png",
+      ])
+    );
+    expect(fileNames()).toEqual(["run.log"]);
+    expect(screen.getByText(REFUSED)).toBeInTheDocument();
+    expect(refusedNames()).toEqual(["report.pdf"]);
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    // The refused file is not given again, and the item is not saved again.
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onRetry).toHaveBeenCalledWith({ itemId: 9 }, [shot], [log]);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    // What was refused stays on screen, with no Retry for it and no "try again".
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Retry" })
+      ).not.toBeInTheDocument()
+    );
+    expect(screen.queryByText("Thank you, we got it")).not.toBeInTheDocument();
+    expect(strip()).not.toBeInTheDocument();
+    expect(fileList()).not.toBeInTheDocument();
+    expect(refusedNames()).toEqual(["report.pdf"]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // The Retry button had focus and is gone: the text that says why takes it.
+    expect(screen.getByText(REFUSED)).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
+  });
+
+  it("has no Retry when everything that did not upload was refused, and Done starts a clean draft", async () => {
+    const onRetry = jest.fn();
+    const { user } = await sendWith({ onRetry }, ({ image: i, pdf }) => [
+      { file: i, reason: "refused" },
+      { file: pdf, reason: "refused" },
+    ]);
+    await waitFor(() =>
+      expect(refusedNames()).toEqual(["shot.png", "report.pdf"])
+    );
+    expect(screen.getByText(REFUSED)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Retry" })
+    ).not.toBeInTheDocument();
+    expect(strip()).not.toBeInTheDocument();
+    expect(fileList()).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(onRetry).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("What happened?")).toHaveValue("");
+  });
+
+  it("still retries a plain File, and keeps one that a retry refuses out of the next retry", async () => {
+    const onRetry = jest.fn();
+    const { user, onSubmit, pdf, log } = await sendWith(
+      { onRetry },
+      ({ pdf: p, log: l }) => [p, l]
+    );
+    expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
+    onRetry.mockResolvedValueOnce({
+      failed: [{ file: log, reason: "refused" }, pdf],
+    });
+    onRetry.mockResolvedValueOnce({});
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The images or files could not be uploaded. Try again."
+    );
+    expect(fileNames()).toEqual(["report.pdf"]);
+    expect(refusedNames()).toEqual(["run.log"]);
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Retry" })
+      ).not.toBeInTheDocument()
+    );
+    expect(onRetry).toHaveBeenNthCalledWith(1, { itemId: 9 }, [], [pdf, log]);
+    expect(onRetry).toHaveBeenNthCalledWith(2, { itemId: 9 }, [], [pdf]);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(fileList()).not.toBeInTheDocument();
+    expect(refusedNames()).toEqual(["run.log"]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("uses the refused text that is passed, also where an app sends only images", async () => {
+    const shot = image("shot.png");
+    const onSubmit = jest
+      .fn()
+      .mockResolvedValue({ ref: 1, failed: [{ file: shot, reason: "refused" }] });
+    const custom = "Reddedildi; yeniden denemek işe yaramaz.";
+    const { user } = setup({
+      onSubmit,
+      onRetry: jest.fn(),
+      labels: { refused: custom },
+    });
+    await openPanel(user);
+    await fillIn(user);
+    await addByPicker(user, shot);
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    // Only an image did not upload, so the heading keeps the image text.
+    await screen.findByText(
+      "Your feedback was saved, but some images could not be uploaded."
+    );
+    expect(screen.getByText(custom)).toBeInTheDocument();
+    expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
+    await waitFor(() => expect(refusedNames(custom)).toEqual(["shot.png"]));
+    expect(
+      screen.queryByRole("button", { name: "Retry" })
+    ).not.toBeInTheDocument();
   });
 });
 

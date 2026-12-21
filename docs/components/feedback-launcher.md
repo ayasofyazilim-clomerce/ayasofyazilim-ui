@@ -186,6 +186,49 @@ saved twice. `onRetry` answers the same way: `{ failed }` with what still failed
 
 An app that does not use files can keep `(draft, images)` and `(ref, images)`: the extra argument is an empty array.
 
+### Refused, not failed
+
+An entry of `failed` is a `File` or a `{ file, reason }`, and the two can be mixed in one list. `reason` is `"failed"`
+(the same as a plain `File`) or `"refused"`:
+
+| Entry | Means | The panel |
+| --- | --- | --- |
+| A `File`, or `{ file, reason: "failed" }` | It may go through another time: the network, a timeout, a server error. | In the failed thumbnails or rows, offered again by **Retry**. |
+| `{ file, reason: "refused" }` | It was turned away and would be again: a firewall in front of the API that answers 403 with a page of its own, a type or a size the server does not take. | Under `labels.refused` ("Refused, so trying again will not help."), as thumbnails and rows of their own. **Retry** never offers it again. |
+
+- **Retry stays while one thing has `"failed"`.** When all that is left was refused, there is no Retry: only **Done**.
+- `onRetry` gets only the failed ones, and may answer refused entries too: they move under the refused text, and a
+  retry that leaves only refused things shows no "try again" error. Focus, which was on Retry, goes to the refused
+  text.
+- The heading stays `partlyFailed`, or `partlyFailedFiles` when a file is among what did not upload, failed or refused.
+- Which answers count as refused is the app's call; the launcher never sees the response. Mark only an answer that a
+  second try cannot change.
+
+```tsx
+import type { FeedbackFailedUpload } from "@ayasofyazilim-clomerce/ui/custom/feedback-launcher";
+
+/** `null` when it uploaded; what to put in `failed` when it did not. */
+async function upload(itemId: string, file: File): Promise<File | FeedbackFailedUpload | null> {
+  let response: Response;
+  try {
+    response = await postFile(itemId, file); // your own fetch
+  } catch {
+    return file; // the network: another try may work
+  }
+  if (response.ok) return null;
+  // A 403 that is not the API's own JSON comes from something in front of it, which will refuse the file again.
+  const isJson = response.headers.get("content-type")?.includes("json");
+  if (response.status === 403 && !isJson) return { file, reason: "refused" };
+  return file;
+}
+
+// In onSubmit and onRetry: collect what did not upload.
+const failed = (await Promise.all([...images, ...files].map((file) => upload(itemId, file)))).filter(
+  (entry) => entry !== null
+);
+return { ref: itemId, failed };
+```
+
 ## Attaching files
 
 Files are the other things people send with feedback besides pictures: a PDF, a log, a CSV, a note in Markdown. The
@@ -215,7 +258,7 @@ launcher only collects them; the app uploads them after the item exists, as it d
   a picture goes to the strip, a file of an accepted type goes to the list, anything else is refused with the reason.
   Dropping a PDF on a panel without `acceptedFileTypes` is refused as before.
 - **Names are the person's own.** A row shows the file's name from the person's computer, before it is sent. After the
-  item is saved the launcher shows a name only in the failed rows of the Retry view. If your service keeps no names, do not
+  item is saved the launcher shows a name only in the rows of what did not upload (failed or refused). If your service keeps no names, do not
   show one in a list of files after the upload either.
 - **Keyboard and screen readers.** The button is a real button named "Attach a file" with a tooltip; Enter and Space open
   the picker. The list has a name, each row has a remove button named after its file, and after a removal focus moves to
@@ -323,8 +366,8 @@ The library ships the two tools a feedback form usually wants: a **Snip** tool t
 
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `onSubmit` | `(draft, images, files) => Promise<{ ref?, failed? } \| void>` | required | See above. `draft` is `{ title, text, visibility, details }`, trimmed; the title comes from the first line of the text, and `details` is `[]` without tools that add text. `files` is `[]` without `acceptedFileTypes`. |
-| `onRetry` | `(ref, images, files) => Promise<{ ref?, failed? } \| void>` | | Uploads the failed images and files to the saved item. |
+| `onSubmit` | `(draft, images, files) => Promise<{ ref?, failed? } \| void>` | required | See above. `draft` is `{ title, text, visibility, details }`, trimmed; the title comes from the first line of the text, and `details` is `[]` without tools that add text. `files` is `[]` without `acceptedFileTypes`. Each entry of `failed` is a `File` or a `{ file, reason: "failed" \| "refused" }`. |
+| `onRetry` | `(ref, images, files) => Promise<{ ref?, failed? } \| void>` | | Uploads the failed images and files to the saved item; never the refused ones. |
 | `labels` | `Partial<FeedbackLauncherLabels>` | English | Every text; see below. |
 | `context` | `ReactNode` | | The page chip's value, already written. |
 | `visibilityOptions` | `{ value, label, description?, icon? }[]` | | Two or more to show the chip. |
@@ -360,7 +403,8 @@ comment names (`imageCount`: images in the strip and the most allowed; `rejected
 `attachFile` (the button), `filesList` (the list's name), `fileCount` (`"{0}/{1} files"`), `removeFile` (`"Remove {0}"`),
 `rejectedFileType` (file name, then the accepted types), `rejectedFileSize` (file name, then the largest size),
 `tooManyFiles`, `dropHintFiles`, and two that replace the image-only texts when a file is among those that failed:
-`partlyFailedFiles` and `retryFailedFiles`. The image texts keep their words. The text box has no visible label, so `textField` is its accessible name
+`partlyFailedFiles` and `retryFailedFiles`. The image texts keep their words. `refused` is the text above what was
+refused, and names those lists (see "Refused, not failed"). The text box has no visible label, so `textField` is its accessible name
 and `textPlaceholder` is what it shows while empty; an empty `sendHint` leaves the keyboard hint out. A text that ends a line before a value carries its own punctuation
 (`page` is `"Page:"`, read before the page chip), and `actionOnFile` is the template of a thumbnail action's accessible name (`"{0}: {1}"`: the
 action's label, then the file name). The chip of a detail has `detailsGroup` (the list's name), `detailView`, `detailEdit`
@@ -395,6 +439,8 @@ component.
 - Calling `onSubmit` again from `onRetry`. Retry must only upload; the item is saved.
 - Resolving `failed` with copies of the files. Pass back the `File` objects you were given; a copy of a file is taken
   for an image.
+- Returning a file the server refused as a plain `File`. The person gets a Retry that is refused again; return
+  `{ file, reason: "refused" }`.
 - Uploading `files` through the image route (or the other way round). They are two lists with two limits: send each to
   the endpoint that takes it.
 - Passing `acceptedFileTypes` to a person who may not attach files, or to an app whose `onSubmit` ignores `files`: the
