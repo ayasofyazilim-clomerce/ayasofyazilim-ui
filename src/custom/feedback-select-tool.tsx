@@ -92,34 +92,38 @@ export function createSelectOnPageTool(
       // Editing from the chip: the notes made before are in the draft, and are shown again.
       const earlier = context.details.find((detail) => detail.id === detailId)?.data;
       const initial = notes.isPageNotesData(earlier) ? earlier : null;
+      // `shield`: when the person is in a dialog or a drawer, the layer does not take the tool for something outside it.
       const made = await mountOverlay<{
         data: PageNotesData;
         pictures: File[];
-      } | null>((done) => (
-        <PageNotesOverlay
-          initial={initial}
-          textBudget={context.textBudget}
-          maxNotes={options.maxNotes}
-          noteMaxLength={options.noteMaxLength}
-          testIdAttribute={options.testIdAttribute}
-          words={words}
-          labels={options.labels}
-          picture={
-            options.offerPicture === false
-              ? undefined
-              : {
-                  room: context.filesLeft,
-                  types: options.types,
-                  maxBytes: options.maxBytes,
-                  fileNamePrefix: options.fileNamePrefix,
-                  frame: options.frame,
-                }
-          }
-          onDone={(data, pictures = []) =>
-            done(data ? { data, pictures } : null)
-          }
-        />
-      ));
+      } | null>(
+        (done) => (
+          <PageNotesOverlay
+            initial={initial}
+            textBudget={context.textBudget}
+            maxNotes={options.maxNotes}
+            noteMaxLength={options.noteMaxLength}
+            testIdAttribute={options.testIdAttribute}
+            words={words}
+            labels={options.labels}
+            picture={
+              options.offerPicture === false
+                ? undefined
+                : {
+                    room: context.filesLeft,
+                    types: options.types,
+                    maxBytes: options.maxBytes,
+                    fileNamePrefix: options.fileNamePrefix,
+                    frame: options.frame,
+                  }
+            }
+            onDone={(data, pictures = []) =>
+              done(data ? { data, pictures } : null)
+            }
+          />
+        ),
+        { shield: true }
+      );
       if (!made) return null;
       const result = made.data;
       // No notes left: the chip goes.

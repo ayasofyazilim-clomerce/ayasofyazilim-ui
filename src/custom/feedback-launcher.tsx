@@ -15,6 +15,7 @@ import {
   XIcon,
 } from "lucide-react";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { useDropzone } from "react-dropzone";
 import { Button } from "@ayasofyazilim-clomerce/ui/components/button";
 import {
@@ -42,10 +43,12 @@ import {
   useResponsiveSheetSide,
 } from "@ayasofyazilim-clomerce/ui/custom/responsive-sheet";
 import { useControllableState } from "@ayasofyazilim-clomerce/ui/hooks/use-controllable-state";
+import { useTopModalLayer } from "@ayasofyazilim-clomerce/ui/hooks/use-top-modal-layer";
 import {
   DETAIL_SEPARATOR,
   detailsLength,
 } from "@ayasofyazilim-clomerce/ui/lib/feedback-compose";
+import { shieldFromModalLayer } from "@ayasofyazilim-clomerce/ui/lib/modal-layer";
 import { cn, formatBytes } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import {
   matchesAcceptedFile,
@@ -441,9 +444,33 @@ export interface FeedbackLauncherProps {
   breakpoint?: number;
   /** Whether a click or focus outside the panel closes it. Default `false`: like a chat window, it stays until closed. */
   closeOnOutsideInteraction?: boolean;
+  /**
+   * Whether the button and the panel stay usable above a dialog or a drawer that makes the rest of the page inert.
+   * Default `true`. While such a layer is open, the round button is put inside it (a `trigger` of your own, behind the
+   * layer, is not usable, so the round button takes its place) and the panel opens above it. Layers of the library's
+   * `Dialog`, `AlertDialog`, `Sheet` and `Drawer`, a native modal `<dialog>` and anything with `aria-modal="true"` count.
+   * Nothing changes while no such layer is open. See `lib/modal-layer`.
+   */
+  modalLayers?: boolean;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
+}
+
+/** The launcher's own panel is a layer when it is a sheet; it must not take itself for the layer to join. */
+const PANEL_SELECTOR = "[data-slot='feedback-launcher-panel']";
+function isOwnPanel(layer: HTMLElement): boolean {
+  return layer.querySelector(PANEL_SELECTOR) !== null || layer.closest(PANEL_SELECTOR) !== null;
+}
+
+/** Shields `node` from the open modal layer while `active` (see `shieldFromModalLayer`); gives the ref to put on `node`. */
+function useLayerShield(active: boolean, host: Element | null) {
+  const [node, setNode] = React.useState<HTMLElement | null>(null);
+  React.useEffect(() => {
+    if (!active || !node || !host) return undefined;
+    return shieldFromModalLayer(node, { host });
+  }, [active, node, host]);
+  return setNode;
 }
 
 type Status =
@@ -604,6 +631,7 @@ export function FeedbackLauncher({
   className,
   breakpoint,
   closeOnOutsideInteraction = false,
+  modalLayers = true,
   open: openProp,
   defaultOpen = false,
   onOpenChange,
@@ -615,6 +643,13 @@ export function FeedbackLauncher({
   const initialVisibility = defaultVisibility ?? visibilityOptions?.[0]?.value ?? "";
   const narrow = useResponsiveSheetSide({ breakpoint }) === "bottom";
   const headingId = React.useId();
+  // The dialog or drawer the person is in, if any: it makes the page behind it inert, the button included.
+  const layer = useTopModalLayer(modalLayers, isOwnPanel);
+  const layered = layer !== null;
+  const body = typeof document === "undefined" ? null : document.body;
+  // A popover is put on `body`, a button put inside the layer is rendered into it: React listens there for each.
+  const anchorRef = useLayerShield(layered, layer?.element ?? null);
+  const panelRef = useLayerShield(layered, body);
 
   // All of the draft lives here, above the popover or the sheet, which unmount their content when closed.
   const [open = false, setOpen] = useControllableState<boolean>({
@@ -995,12 +1030,16 @@ export function FeedbackLauncher({
     }
   }
 
-  const placement: FeedbackLauncherPlacement =
+  const chosenPlacement: FeedbackLauncherPlacement =
     placementProp ?? (customTrigger ? "inline" : "bottom-right");
+  // The app's own button is behind the layer and cannot be used, so the round button stands in for it in the layer.
+  const placement: FeedbackLauncherPlacement =
+    layered && chosenPlacement === "inline" ? "bottom-right" : chosenPlacement;
   const floating = placement !== "inline";
+  const ownTrigger = customTrigger && !layered ? customTrigger : undefined;
 
   const trigger =
-    customTrigger ??
+    ownTrigger ??
     (floating ? (
       <Button
         type="button"
@@ -1009,7 +1048,7 @@ export function FeedbackLauncher({
         className={cn(
           "fixed z-40 size-12 rounded-full shadow-lg",
           PLACEMENT_CLASSES[placement],
-          className
+          !customTrigger && className
         )}
       >
         {icon ?? <MessageCircleIcon className="size-5" aria-hidden />}
@@ -1081,15 +1120,35 @@ export function FeedbackLauncher({
     ? {}
     : { onInteractOutside: (event: Event) => event.preventDefault() };
 
+  // In a modal layer the button is rendered inside it: the layer's focus trap reaches it with Tab, and it is not among
+  // what the layer hides from screen readers. The `span` takes no room of its own and holds the shield.
+  const inLayer = (button: React.ReactNode) =>
+    layer
+      ? createPortal(
+          <span
+            data-slot="feedback-launcher-layer"
+            ref={anchorRef}
+            className="contents"
+          >
+            {button}
+          </span>,
+          layer.element
+        )
+      : button;
+  // The panel opens above the layer. A layer that was opened after the panel is not below it: it starts afresh (`key`),
+  // so that it is put on the page after the layer, as a layer opened from inside the layer would be.
+  const above = layer ? { zIndex: layer.zIndex + 1 } : undefined;
+
   if (narrow) {
     return (
-      <Sheet open={open} onOpenChange={changeOpen}>
-        <SheetTrigger asChild>{trigger}</SheetTrigger>
+      <Sheet key={layer?.key ?? 0} open={open} onOpenChange={changeOpen}>
+        {inLayer(<SheetTrigger asChild>{trigger}</SheetTrigger>)}
         <ResponsiveSheetContent
           breakpoint={breakpoint}
           closeLabel={labels.close}
           aria-describedby={undefined}
           className="gap-0"
+          style={above}
           onOpenAutoFocus={focusTextField}
         >
           {panel}
@@ -1099,14 +1158,16 @@ export function FeedbackLauncher({
   }
 
   return (
-    <Popover open={open} onOpenChange={changeOpen}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+    <Popover key={layer?.key ?? 0} open={open} onOpenChange={changeOpen}>
+      {inLayer(<PopoverTrigger asChild>{trigger}</PopoverTrigger>)}
       <PopoverContent
+        ref={panelRef}
         side={side}
         align={align}
         sideOffset={12}
         aria-labelledby={headingId}
         className="z-40 max-h-[min(42rem,calc(100dvh-6rem))] w-96 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto p-0"
+        style={above}
         onOpenAutoFocus={focusTextField}
         {...outsideProps}
       >

@@ -1604,6 +1604,10 @@
         "types": "./dist/hooks/use-scroll.d.ts",
         "default": "./dist/hooks/use-scroll.js"
       },
+      "./hooks/use-top-modal-layer": {
+        "types": "./dist/hooks/use-top-modal-layer.d.ts",
+        "default": "./dist/hooks/use-top-modal-layer.js"
+      },
       "./lib/accessible-name": {
         "types": "./dist/lib/accessible-name.d.ts",
         "default": "./dist/lib/accessible-name.js"
@@ -1635,6 +1639,10 @@
       "./lib/load-image": {
         "types": "./dist/lib/load-image.d.ts",
         "default": "./dist/lib/load-image.js"
+      },
+      "./lib/modal-layer": {
+        "types": "./dist/lib/modal-layer.d.ts",
+        "default": "./dist/lib/modal-layer.js"
       },
       "./lib/mount-overlay": {
         "types": "./dist/lib/mount-overlay.d.ts",
@@ -2048,6 +2056,7 @@
     "./hooks/use-on-window-resize": "./src/hooks/use-on-window-resize.ts",
     "./hooks/use-screen-capture-supported": "./src/hooks/use-screen-capture-supported.ts",
     "./hooks/use-scroll": "./src/hooks/use-scroll.tsx",
+    "./hooks/use-top-modal-layer": "./src/hooks/use-top-modal-layer.ts",
     "./lib/accessible-name": "./src/lib/accessible-name.ts",
     "./lib/chart-series-color": "./src/lib/chart-series-color.ts",
     "./lib/encode-image": "./src/lib/encode-image.ts",
@@ -2056,6 +2065,7 @@
     "./lib/format-date": "./src/lib/format-date.ts",
     "./lib/image-markup": "./src/lib/image-markup.ts",
     "./lib/load-image": "./src/lib/load-image.ts",
+    "./lib/modal-layer": "./src/lib/modal-layer.ts",
     "./lib/mount-overlay": "./src/lib/mount-overlay.tsx",
     "./lib/page-anchors": "./src/lib/page-anchors.ts",
     "./lib/page-notes": "./src/lib/page-notes.ts",

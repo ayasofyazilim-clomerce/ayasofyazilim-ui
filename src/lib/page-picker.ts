@@ -199,12 +199,17 @@ const FOCUSABLE_SELECTOR = [
 
 /**
  * The elements a person would step through with Tab, in document order: drawn, with a box, not the tool's own
- * interface. A disabled control is included: it is still on the screen, and "this button is disabled" is a fair note.
+ * interface, and not in a part of the page that is hidden from assistive technology (`aria-hidden`: what a dialog or a
+ * drawer hides while it is open, so the keyboard walk stays in the layer the person is in). A disabled control is
+ * included: it is still on the screen, and "this button is disabled" is a fair note.
  */
 export function focusablesOf(doc: Document = document): Element[] {
   return Array.from(doc.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
     (element) =>
-      !isInOverlay(element) && isDrawn(element) && hasBox(element)
+      !isInOverlay(element) &&
+      element.closest('[aria-hidden="true"]') === null &&
+      isDrawn(element) &&
+      hasBox(element)
   );
 }
 

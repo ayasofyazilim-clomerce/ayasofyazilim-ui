@@ -99,7 +99,7 @@ The notes as data in the draft (`PageNotesData`) and as text in three levels of 
 
 ## Known limits
 
-- **Not while a modal layer is open.** A dialog or a drawer from a library that makes the rest of the page inert also makes the feedback button unusable, so the tool cannot be started from there. Planned as its own change.
+- **Modal layers.** In a dialog or a drawer of the library (or any `aria-modal` layer put on `body`) the launcher puts its button inside the layer, so the tool can be started from there; see the [launcher](feedback-launcher.md). The overlay stays on `body`, over the layer, and is shielded from it: a press on the bar or the note box does not close the layer, the layer's focus trap does not pull focus out of the note box, and `Esc` ends the tool before it reaches the layer. In Element mode the pointer and the keyboard picker find what is in the layer and not the page behind it (the page behind is `aria-hidden`, and the keyboard walk leaves out what is). Not checked: layers of other libraries, a backdrop as the thing pointed at, and touch.
 - **Editing the chip gives the earlier notes their marks back where they can be found with certainty.** Each note made on this page (same path) is looked for with `findAnchor` when the overlay opens; a note that is found gets its mark, and one that is not (the element is gone, two elements could be it, the page is another one) is listed with "no mark on the page yet". A wrong mark is worse than none, so nothing is guessed.
 - **Table rows.** A cell in a table of repeated rows is described by its text, its column and its table; nothing names the row.
 - **Touch.** The overlay is built for a pointer and a keyboard. Dragging an area with a finger and selecting text on a phone are not checked.
