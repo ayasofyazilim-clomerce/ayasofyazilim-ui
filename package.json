@@ -1696,6 +1696,10 @@
         "types": "./dist/lib/validate-attachments.d.ts",
         "default": "./dist/lib/validate-attachments.js"
       },
+      "./lib/whats-new": {
+        "types": "./dist/lib/whats-new.d.ts",
+        "default": "./dist/lib/whats-new.js"
+      },
       "./lib/zod": {
         "types": "./dist/lib/zod.d.ts",
         "default": "./dist/lib/zod.js"
@@ -2079,6 +2083,7 @@
     "./lib/theme-palettes": "./src/lib/theme-palettes.ts",
     "./lib/utils": "./src/lib/utils.ts",
     "./lib/validate-attachments": "./src/lib/validate-attachments.ts",
+    "./lib/whats-new": "./src/lib/whats-new.ts",
     "./lib/zod": "./src/lib/zod.ts"
   }
 }
