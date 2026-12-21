@@ -79,26 +79,29 @@ function download(blob: Blob, fileName: string): void {
   URL.revokeObjectURL(url);
 }
 
-export function exportToCSV<TData>(
+// Numbers keep their type, so papaparse writes them as they are (-12.5 stays
+// -12.5). Everything else is written as text, as before.
+const toCSVValue = (value: unknown) =>
+  typeof value === "number" ? value : String(value ?? "");
+
+export async function exportToCSV<TData>(
   table: Table<TData>,
   options: ExportOptions = {}
-): void {
+): Promise<void> {
   const { filename = "export" } = options;
   const { headers, rows } = buildExportTable(table, { headers: "legacy" });
 
-  const csv = [
-    headers.join(","),
-    ...rows.map((row) =>
-      row
-        .map((value) => {
-          const strValue = String(value ?? "");
-          return strValue.includes(",") || strValue.includes('"')
-            ? `"${strValue.replace(/"/g, '""')}"`
-            : strValue;
-        })
-        .join(",")
-    ),
-  ].join("\n");
+  // papaparse is CommonJS: an import() gives its exports as `default`.
+  const { unparse } = (await import("papaparse")).default;
+
+  // escapeFormulae puts a ' before text that starts with =, +, -, @, a tab or
+  // a carriage return, so a spreadsheet shows it as text instead of running
+  // it as a formula (CSV injection). Cells with a comma, a quote or a line
+  // break are quoted.
+  const csv = unparse(
+    { fields: headers, data: rows.map((row) => row.map(toCSVValue)) },
+    { escapeFormulae: true, newline: "\n" }
+  );
 
   const csvWithBOM = "\uFEFF" + csv;
   const blob = new Blob([csvWithBOM], {

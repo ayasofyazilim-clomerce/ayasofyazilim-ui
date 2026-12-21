@@ -118,9 +118,9 @@ describe("translated export headers fall back like the screen header", () => {
     expect(sheet[0]?.map((cell) => cell.value)).toEqual(["Created by", "Note"]);
   });
 
-  it("keeps CSV's legacy headers (the column id)", () => {
+  it("keeps CSV's legacy headers (the column id)", async () => {
     const parts = captureBlob();
-    exportToCSV(schemaTable(), { filename: "f", t });
+    await exportToCSV(schemaTable(), { filename: "f", t });
     expect(parts[0]?.split("\n")[0]).toBe(
       `${String.fromCharCode(0xfeff)}createdBy,note`
     );
