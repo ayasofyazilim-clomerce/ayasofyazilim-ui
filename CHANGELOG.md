@@ -2,7 +2,7 @@
 
 ## 0.17.0 (2026-12-21)
 
-A minor release: **Select on page** for `FeedbackLauncher`, and a view that reads its notes back. A person points at an element, a piece of text or an area of the live page and writes a note on each. The notes travel in the item's text, and `FeedbackNotesView` shows them later as cards beside a to-scale map of the page. Everything is new modules, except that the text `lib/page-notes` writes now has a token on each note's first line, and `lib/page-anchors` names a scroller differently (see Changed). No new dependencies.
+A minor release: **Select on page** for `FeedbackLauncher`, and a view that reads its notes back. A person points at an element, a piece of text or an area of the live page and writes a note on each. The notes travel in the item's text, and `FeedbackNotesView` shows them later as cards beside a to-scale map of the page. Everything is new modules, except that the text `lib/page-notes` writes now has a token on each note's first line, and what `lib/page-anchors` returns has new fields and names a scroller differently (see Changed). No new dependencies.
 
 ### Added
 
@@ -14,8 +14,8 @@ A minor release: **Select on page** for `FeedbackLauncher`, and a view that read
 
 ### Changed
 
-- `lib/page-notes`: the first line of each note in the text it writes ends with a token that no translation changes. It holds the note's kind and, where known, its place: `[element 300,76 120x24]`, or `[area]` alone. A reader can then draw the note on a map. Code that compares the written text exactly needs the token added. (#1303)
-- `lib/page-anchors`: `describeScroller` writes a scroller as `role "name"` only when no other element has that name. (#1303)
+- `lib/page-notes`: in the text it writes, each note's words (and its address, when it has one) are followed by a token that no translation changes. It holds the note's kind and, where known, its place in the window: `[element 300,76 120x24]`, or `[element]` alone for a note made before 0.17.0. At the short level, ` — ` and what the note points at still follow on the same line. A reader can then draw the note on a map. Code that compares the written text exactly needs the token added. Each note's first line is longer by the token (about 25 characters), so `fitNotes` may pick a shorter level, or return `null`, for a budget that fitted before. (#1303)
+- `lib/page-anchors`: `describeElement` now returns `nameUnique` and `windowBox`, and `describeRange` returns `unique`, `uniqueInBlock` and `windowBox`, where they apply. A snapshot or a `toEqual` on what they return needs the new fields. The `scroller` field of every anchor is written as `role "name"` only when no other element has that name; otherwise it is the role or the tag alone. (#1303)
 
 ## 0.16.1 (2026-12-21)
 
