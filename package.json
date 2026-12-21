@@ -740,6 +740,10 @@
         "types": "./dist/custom/document-viewer/controllers.d.ts",
         "default": "./dist/custom/document-viewer/controllers.js"
       },
+      "./custom/document-viewer/load-error": {
+        "types": "./dist/custom/document-viewer/load-error.d.ts",
+        "default": "./dist/custom/document-viewer/load-error.js"
+      },
       "./custom/document-viewer/pdf-worker": {
         "types": "./dist/custom/document-viewer/pdf-worker.d.ts",
         "default": "./dist/custom/document-viewer/pdf-worker.js"
@@ -1804,6 +1808,7 @@
     "./custom/document-scanner/utils/perspective-correction": "./src/custom/document-scanner/utils/perspective-correction.ts",
     "./custom/document-viewer": "./src/custom/document-viewer/index.tsx",
     "./custom/document-viewer/controllers": "./src/custom/document-viewer/controllers.tsx",
+    "./custom/document-viewer/load-error": "./src/custom/document-viewer/load-error.tsx",
     "./custom/document-viewer/pdf-worker": "./src/custom/document-viewer/pdf-worker.tsx",
     "./custom/document-viewer/reach-end": "./src/custom/document-viewer/reach-end.tsx",
     "./custom/document-viewer/read-progress": "./src/custom/document-viewer/read-progress.tsx",
