@@ -1,7 +1,7 @@
 # FeedbackNotesView
 
 `FeedbackNotesView` from `@ayasofyazilim-clomerce/ui/custom/feedback-notes-view` shows the notes that were sent with a
-feedback item by [Select on page](feedback-select-tool.md): a card for each note, and a to-scale sketch of the sender's
+feedback item by Select on page (`custom/feedback-select-tool`, written by `lib/page-notes`; see [Page notes](page-notes.md)): a card for each note, and a to-scale sketch of the sender's
 window with each note's box, numbered like the cards. `parsePageNotesText` from
 `@ayasofyazilim-clomerce/ui/lib/page-notes-text` is the reader under it. Together they are the reading side of an item: the
 block of notes in the item's text is hard to read as it is, and this turns it into "where was the feedback given, and what
@@ -14,7 +14,7 @@ make no link, selector or HTML out of what they read.
 
 - The detail of a feedback item, in a drawer or on a page, beside the conversation: the sender's words in the thread, the
   notes in a column of their own.
-- Not for making notes (that is [Select on page](feedback-select-tool.md)) and not for opening the page a note was made on
+- Not for making notes (that is Select on page, `custom/feedback-select-tool`) and not for opening the page a note was made on
   (the app does that; the view only offers the link).
 
 ## Example
