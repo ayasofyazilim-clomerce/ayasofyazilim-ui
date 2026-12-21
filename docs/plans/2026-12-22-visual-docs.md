@@ -38,8 +38,8 @@ Read on `main` at `133a12be`.
     own and tsup leaves it out (`tsup.config.ts:32`), so the built `index.js` imports a `./demo` that is not in `dist`:
     an existing bug (a local build has `dist/custom/draw-pad/index.js:574` and `demo.d.ts`, but no `demo.js`).
   - Moving the two demos into `examples/` means removing those exports, which is breaking, so it goes through the
-    deprecation step (`docs/plans/2026-12-22-deprecation-step.md`). The broken import is a separate, non-breaking fix,
-    already queued in a small-fixes PR: build `demo.tsx` so `dist` has `demo.js`, while keeping it out of the exports
+    deprecation step (`docs/plans/2026-12-22-deprecation-step.md`). The broken import gets its own non-breaking fix:
+    build `demo.tsx` so `dist` has `demo.js`, while keeping it out of the exports
     map.
 - **Files under `src/{aria,components,custom,hooks,lib}` become exports.** `scripts/exports.mjs:27,48` turns every
   `.ts`/`.tsx` file there into a subpath unless it is a test, a `.d.ts` or a `demo.tsx`. So example or story files

@@ -219,7 +219,7 @@ Existing deprecations move to this step:
 7. A test finds every exported type whose name ends in `Labels`, `Translations`, `Words`, `Resources`, `Texts` or
    `Messages` by scanning `src`, as `src/test/theme-fixed-colours.test.ts` does, and fails when one is missing from its
    list. Each listed type goes through a recursive type that checks `{}` is assignable to it and to every object-typed
-   member at any depth, so a new required key, nested or not, fails `pnpm type-check`. Assigning `{}` alone would miss
+   member that is not a function or an array, at any depth, so a new required key, nested or not, fails `pnpm type-check`. Assigning `{}` alone would miss
    `RelationCanvasLabels`' nested groups. Resolved internal types such as `ResolvedLabels` are named exceptions.
 8. The docs say how an app can have the compiler tell it about every new text:
    `satisfies Required<ThemeConfiguratorLabels>`. That check grows in any release, by design.
