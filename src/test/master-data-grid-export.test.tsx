@@ -167,6 +167,14 @@ describe("exportToCSV", () => {
       { value: -12.5 },
       { value: 3 },
       { value: "line one\nline two" },
+      { value: "=1+2\nx" },
+      { value: "\nx" },
+      { value: "\uFF1D1+2" },
+      { value: "\uFF0Bx" },
+      { value: "\uFF0Dx" },
+      { value: "\uFF20x" },
+      { value: " =1+2" },
+      { value: "a=b" },
       { value: "plain" },
     ];
     const table = renderHook(() =>
@@ -191,6 +199,17 @@ describe("exportToCSV", () => {
       "3",
       `"line one`,
       `line two"`,
+      `"'=1+2`,
+      `x"`,
+      `"'`,
+      `x"`,
+      `"'\uFF1D1+2"`,
+      `"'\uFF0Bx"`,
+      `"'\uFF0Dx"`,
+      `"'\uFF20x"`,
+      // OWASP lists no leading space; papaparse quotes it as before.
+      `" =1+2"`,
+      "a=b",
       "plain",
     ]);
   });

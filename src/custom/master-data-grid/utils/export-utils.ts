@@ -84,6 +84,13 @@ function download(blob: Blob, fileName: string): void {
 const toCSVValue = (value: unknown) =>
   typeof value === "number" ? value : String(value ?? "");
 
+// The first characters that make a spreadsheet run a cell as a formula, as
+// OWASP lists them (https://owasp.org/www-community/attacks/CSV_Injection):
+// = + - @, tab, carriage return, line feed, and the full-width ＝ ＋ － ＠.
+// papaparse's own rule for `escapeFormulae: true` (/^[=+\-@\t\r].*$/) misses
+// text with a line break in it, such as "=1+2\nx".
+const FORMULA_START = /^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/;
+
 export async function exportToCSV<TData>(
   table: Table<TData>,
   options: ExportOptions = {}
@@ -94,13 +101,13 @@ export async function exportToCSV<TData>(
   // papaparse is CommonJS: an import() gives its exports as `default`.
   const { unparse } = (await import("papaparse")).default;
 
-  // escapeFormulae puts a ' before text that starts with =, +, -, @, a tab or
-  // a carriage return, so a spreadsheet shows it as text instead of running
-  // it as a formula (CSV injection). Cells with a comma, a quote or a line
-  // break are quoted.
+  // escapeFormulae puts a ' before text that starts with one of those
+  // characters and quotes it, so a spreadsheet shows it as text instead of
+  // running it as a formula (CSV injection). Cells with a comma, a quote or a
+  // line break are quoted.
   const csv = unparse(
     { fields: headers, data: rows.map((row) => row.map(toCSVValue)) },
-    { escapeFormulae: true, newline: "\n" }
+    { escapeFormulae: FORMULA_START, newline: "\n" }
   );
 
   const csvWithBOM = "\uFEFF" + csv;
