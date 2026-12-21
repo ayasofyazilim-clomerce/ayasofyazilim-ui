@@ -836,6 +836,10 @@
         "types": "./dist/custom/filter-component/fields/multi-select.d.ts",
         "default": "./dist/custom/filter-component/fields/multi-select.js"
       },
+      "./custom/form-ready": {
+        "types": "./dist/custom/form-ready.d.ts",
+        "default": "./dist/custom/form-ready.js"
+      },
       "./custom/html-content": {
         "types": "./dist/custom/html-content.d.ts",
         "default": "./dist/custom/html-content.js"
@@ -1872,6 +1876,7 @@
     "./custom/filter-component/fields/async-select": "./src/custom/filter-component/fields/async-select.tsx",
     "./custom/filter-component/fields/date": "./src/custom/filter-component/fields/date.tsx",
     "./custom/filter-component/fields/multi-select": "./src/custom/filter-component/fields/multi-select.tsx",
+    "./custom/form-ready": "./src/custom/form-ready.tsx",
     "./custom/html-content": "./src/custom/html-content.tsx",
     "./custom/icons": "./src/custom/icons/index.tsx",
     "./custom/icons/ai-providers": "./src/custom/icons/ai-providers.tsx",

@@ -165,6 +165,7 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [FileUploader](docs/components/file-uploader.md)
 - [ErrorComponent](docs/components/error-component.md) (a page area that could not load, and the session-expired view)
 - [NotFoundComponent](docs/components/not-found-component.md) (a record that does not exist, inside the app's frame)
+- [FormReadyComponent](docs/components/form-ready.md) (a form covered by a message while something it needs is missing)
 
 ## Using the source in a monorepo
 
