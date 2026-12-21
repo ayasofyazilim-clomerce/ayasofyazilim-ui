@@ -455,7 +455,8 @@ export interface FeedbackLauncherProps {
    * usable, so the round button takes its place) and the panel opens above it. Layers of the library's `Dialog`,
    * `AlertDialog`, `Sheet` and `Drawer`, a native modal `<dialog>` and anything with `aria-modal="true"` count. Nothing
    * changes while no such layer is open. The button is the last row of the layer, not `fixed`, so it covers nothing; a
-   * right placement aligns it to the end, a left one to the start, and `className` is not applied. See `lib/modal-layer`.
+   * right placement aligns it to the right, a left one to the left, and `className` is not applied. While a tool hides
+   * the panel it stays, invisible. See `lib/modal-layer`.
    */
   modalLayers?: boolean;
   open?: boolean;

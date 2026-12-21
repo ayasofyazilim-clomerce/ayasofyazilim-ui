@@ -240,12 +240,23 @@ describe("where the button sits in a layer", () => {
     expect(buttonIn().className).not.toMatch(/(^|\s)mr-auto(\s|$)/);
   });
 
-  it("maps a left placement to the start, and every placement goes last", async () => {
-    render(<Page launcher={{ placement: "top-left" }} />);
-    await screen.findByRole("button", { name: "Send feedback" });
-    expect(buttonIn().className).toMatch(/(^|\s)mr-auto(\s|$)/);
-    expect(buttonIn().className).not.toMatch(/(^|\s)ml-auto(\s|$)/);
-    expect((layerOf().lastElementChild as HTMLElement).dataset.slot).toBe("feedback-launcher-layer");
+  it.each(["top-left", "bottom-left"] as const)(
+    "maps the left placement %s to the left, and every placement goes last",
+    async (placement) => {
+      render(<Page launcher={{ placement }} />);
+      await screen.findByRole("button", { name: "Send feedback" });
+      expect(buttonIn().className).toMatch(/(^|\s)mr-auto(\s|$)/);
+      expect(buttonIn().className).not.toMatch(/(^|\s)ml-auto(\s|$)/);
+      expect((layerOf().lastElementChild as HTMLElement).dataset.slot).toBe("feedback-launcher-layer");
+    }
+  );
+
+  it("lets `panelSide` decide where the panel opens, as outside a layer", async () => {
+    render(<Page launcher={{ panelSide: "bottom" }} />);
+    await settle();
+    await user().click(await screen.findByRole("button", { name: "Send feedback" }));
+    await screen.findByLabelText("What happened?");
+    expect(document.querySelector("[data-slot='popover-content']")).toHaveAttribute("data-side", "bottom");
   });
 
   it("leaves out the app's `className`, which was written for a button fixed to the screen", async () => {
@@ -283,6 +294,7 @@ describe("where the button sits in a layer", () => {
     await act(async () => finish(null));
     await waitFor(() => expect(buttonIn().className).not.toMatch(/(^|\s)invisible(\s|$)/));
     expect(buttonIn()).not.toHaveAttribute("aria-hidden");
+    expect(buttonIn()).not.toHaveAttribute("tabindex");
   });
 });
 
