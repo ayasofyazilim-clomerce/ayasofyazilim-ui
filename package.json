@@ -792,6 +792,10 @@
         "types": "./dist/custom/email-input/types.d.ts",
         "default": "./dist/custom/email-input/types.js"
       },
+      "./custom/error-component": {
+        "types": "./dist/custom/error-component.d.ts",
+        "default": "./dist/custom/error-component.js"
+      },
       "./custom/feedback-image-tools": {
         "types": "./dist/custom/feedback-image-tools.d.ts",
         "default": "./dist/custom/feedback-image-tools.js"
@@ -1853,6 +1857,7 @@
     "./custom/email-input": "./src/custom/email-input/index.tsx",
     "./custom/email-input/email": "./src/custom/email-input/email.tsx",
     "./custom/email-input/types": "./src/custom/email-input/types.ts",
+    "./custom/error-component": "./src/custom/error-component.tsx",
     "./custom/feedback-image-tools": "./src/custom/feedback-image-tools.tsx",
     "./custom/feedback-launcher": "./src/custom/feedback-launcher.tsx",
     "./custom/feedback-notes-view": "./src/custom/feedback-notes-view.tsx",

@@ -163,6 +163,7 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [HtmlContent](docs/components/html-content.md)
 - [RichTextEditor](docs/components/rich-text-editor.md)
 - [FileUploader](docs/components/file-uploader.md)
+- [ErrorComponent](docs/components/error-component.md) (a page area that could not load, and the session-expired view)
 
 ## Using the source in a monorepo
 
