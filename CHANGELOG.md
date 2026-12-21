@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.17.0 (2026-12-21)
+
+A minor release: **Select on page** for `FeedbackLauncher`, and a view that reads its notes back. A person points at an element, a piece of text or an area of the live page and writes a note on each. The notes travel in the item's text, and `FeedbackNotesView` shows them later as cards beside a to-scale map of the page. Everything is new modules, except that the text `lib/page-notes` writes now has a token on each note's first line, and `lib/page-anchors` names a scroller differently (see Changed). No new dependencies.
+
+### Added
+
+- `createSelectOnPageTool` (`@ayasofyazilim-clomerce/ui/custom/feedback-select-tool`): a launcher tool for `attachmentTools`. It opens `PageNotesOverlay` (`custom/page-notes-overlay`), a bar with Element, Text and Area modes, a keyboard picker, a note box and numbered marks, while the page stays live. A person adds up to 10 notes of up to 500 characters. The tool returns them as a detail (a chip with View, Edit and Remove). Where the browser can crop a screen capture (Chromium) and the image strip has room, a note can also add a picture of the selected part to the strip, as an ordinary image. Editing the chip brings back the marks that `findAnchor` is sure of; the others say there is no mark on the page yet. The tool loads the rest of its code the first time it is pressed. It is not available while a modal layer is open. Texts are props with English defaults (`labels`, and `words` for the fixed words of the sent text). (#1303)
+  - **To wire it:** add the tool to `attachmentTools`, and send `composeFeedbackText(draft)` instead of `draft.text`, or the notes are left out. Pass the launcher's image limits to the tool (`types: acceptedImageTypes`, `maxBytes: maxImageBytes`), so a picture made by the tool is never refused by the launcher. The pictures reach `onSubmit` with the other images, so no new upload code is needed. To read the notes back, put `FeedbackNotesView` on the item screen with the item's text. See `docs/components/feedback-select-tool.md` and `docs/components/feedback-notes-view.md`.
+- `FeedbackNotesView` (`custom/feedback-notes-view`) and `parsePageNotesText` (`lib/page-notes-text`). `parsePageNotesText(text)` reads the block of notes out of an item's text, along with the sender's own words above it. It never throws, and returns `null` for text it doesn't understand. `FeedbackNotesView` shows a card per note and a to-scale map of the sender's window, with a numbered box per note. Pointing at or focusing a card lights up its box, and the other way round. It takes props only: the text or the parsed notes, labels with English defaults, `selected` and `onSelect`, and an optional `onShow(note)` and `canShow(note)`. It fetches nothing and draws every string as text, and limits bound the work on untrusted text. (#1299)
+- `findAnchor` (`lib/page-anchors`) finds a described element, piece of text or area again. It returns `null` when it is not sure, and never picks between two candidates. Anchors get the optional fields `nameUnique`, `unique`, `uniqueInBlock` and `windowBox`; anchors made before read as before. (#1303)
+- `isPageNotesData` (`lib/page-notes`), plus `lib/page-picker` and `lib/region-capture`, the parts under the overlay. (#1303)
+
+### Changed
+
+- `lib/page-notes`: the first line of each note in the text it writes ends with a token that no translation changes. It holds the note's kind and, where known, its place: `[element 300,76 120x24]`, or `[area]` alone. A reader can then draw the note on a map. Code that compares the written text exactly needs the token added. (#1303)
+- `lib/page-anchors`: `describeScroller` writes a scroller as `role "name"` only when no other element has that name. (#1303)
+
 ## 0.16.1 (2026-12-21)
 
 A patch release: `DocumentViewer` tells an app when a PDF cannot be shown. Nothing existing changes, and there are no new dependencies.
