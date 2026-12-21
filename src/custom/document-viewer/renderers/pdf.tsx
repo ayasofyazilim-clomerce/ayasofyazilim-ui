@@ -6,6 +6,7 @@ import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import { Controllers } from "../controllers";
 import { applyPdfWorkerSrc, usePdfWorkerSrc } from "../pdf-worker";
+import { ReachEndMarker, useReachEnd } from "../reach-end";
 
 type CustomDocRendererProps = {} & DocRendererProps;
 
@@ -38,6 +39,22 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
   const [pageCount, setPageCount] = useState(0);
   const [activePage, setActivePage] = useState(1);
   const [searchValue, setSearchValue] = useState<string>();
+  // The end of the document is reported only once every page has been drawn:
+  // a page that is still loading is nearly empty, and the end of it would be
+  // in view at once. A set of page numbers, not a count: zoom and search draw a
+  // page again.
+  const reportReachEnd = useReachEnd();
+  const [renderedPages, setRenderedPages] = useState<ReadonlySet<number>>(
+    () => new Set()
+  );
+  const [failed, setFailed] = useState(false);
+  // react-pdf shows the pages of a new file before it calls `onLoadSuccess`, so
+  // until then the pages drawn so far, and the count, belong to the file before.
+  const [loadedUri, setLoadedUri] = useState<string>();
+  const markRendered = (pageNumber: number) =>
+    setRenderedPages((pages) =>
+      pages.has(pageNumber) ? pages : new Set(pages).add(pageNumber)
+    );
 
   if (!currentDocument) return null;
   applyPdfWorkerSrc(pdfWorkerSrc);
@@ -48,7 +65,13 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
       renderMode="canvas"
       onLoadSuccess={({ numPages }) => {
         setPageCount(numPages);
+        // Every load starts again: the pages of the last one say nothing about this one.
+        setRenderedPages((pages) => (pages.size === 0 ? pages : new Set()));
+        setFailed(false);
+        setLoadedUri(currentDocument.uri);
       }}
+      onLoadError={reportReachEnd ? () => setFailed(true) : undefined}
+      onSourceError={reportReachEnd ? () => setFailed(true) : undefined}
     >
       <Controllers
         documentUri={currentDocument.uri}
@@ -90,8 +113,26 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
               key={`page_${index + 1}`}
               pageNumber={index + 1}
               scale={zoom}
+              onRenderSuccess={
+                reportReachEnd
+                  ? ({ pageNumber }) => markRendered(pageNumber)
+                  : undefined
+              }
+              onRenderError={
+                reportReachEnd ? () => setFailed(true) : undefined
+              }
             />
           ))}
+          {reportReachEnd && pageCount > 0 ? (
+            <ReachEndMarker
+              armed={
+                loadedUri === currentDocument.uri &&
+                !failed &&
+                renderedPages.size >= pageCount
+              }
+              onReach={reportReachEnd}
+            />
+          ) : null}
         </div>
       </div>
     </Document>

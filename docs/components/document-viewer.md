@@ -31,12 +31,43 @@ export function Preview({ url }: { url: string }) {
 | `renderers`    | `DocRenderer[]` | `[]`                          | Extra `react-doc-viewer` renderers, appended after the built-in ones.         |
 | `pdfWorkerSrc` | `string`        | `DEFAULT_PDF_WORKER_SRC` (CDN) | URL of the pdf.js worker file. Applied when the PDF renderer renders, not at import. |
 | `labels`       | `DocumentViewerLabels` | English                | Names of the toolbar buttons and the search field. Each key is optional; see below. |
+| `onReachEnd`   | `(document: DocumentType) => void` | none        | Called once when the person has scrolled to the end of a PDF. **PDFs only.** See "Reading to the end". |
 
 Also exported from the same path:
 
 - `DEFAULT_PDF_WORKER_SRC`: `https://cdn.jsdelivr.net/npm/pdfjs-dist@<pdfjs.version>/build/pdf.worker.min.mjs`.
 - `applyPdfWorkerSrc(src?)`: sets `pdfjs.GlobalWorkerOptions.workerSrc` to `src ?? DEFAULT_PDF_WORKER_SRC` and returns the value it set.
 - `PdfWorkerSrcProvider` / `usePdfWorkerSrc()`: the context `DocumentViewer` uses to hand `pdfWorkerSrc` to the PDF renderer. Use the provider directly if you render the PDF renderer yourself.
+- `ReachEndProvider` / `useReachEnd()`: the context `DocumentViewer` uses to hand `onReachEnd` to the PDF renderer. Use the provider directly if you render the PDF renderer yourself; its `value` is the function the renderer calls, and without one the renderer watches nothing.
+- `ReachEndMarker` (from `@ayasofyazilim-clomerce/ui/custom/document-viewer/reach-end`): the 1px marker the PDF renderer puts after its last page. A renderer of your own can use it: render it at the end of the scrolling content with `armed` set once the content has its real size, and it calls `onReach` once when it has been in view.
+
+## Reading to the end
+
+`onReachEnd` tells the app that the person has scrolled to the end of a PDF. Use it where a person must read a document before they can go on, for example to unlock an "Accept" button under a terms PDF:
+
+```tsx
+const [read, setRead] = useState(false);
+
+<DocumentViewer
+  document={{ uri: termsUrl, fileType: "pdf" }}
+  onReachEnd={() => setRead(true)}
+/>
+<Button disabled={!read}>Accept</Button>
+```
+
+What counts as the end:
+
+- The bottom of the last page has been visible inside the viewer's scroll area, **after every page has been drawn**. A page that is still loading is almost empty, so the end is not looked for until all pages are on screen.
+- A PDF that fits the viewer is reported as soon as it is drawn, without a scroll.
+- It is called once for each `document.uri` while the viewer stays mounted, with that `document`. Scrolling back and forth, zooming, searching and re-rendering the app (for example setting state inside `onReachEnd`) report nothing more. Show another `uri` and it starts again.
+- It is never called for a PDF that fails to load, or for one with a page that fails to draw.
+- Leave `onReachEnd` out and nothing is watched: no marker is added and no observer is made.
+
+**PDFs only.** Images, Word and other Office files never call `onReachEnd`. If a document can be one of those, do not wait for the event alone: decide in your app what counts for them (for example "opened").
+
+Without `IntersectionObserver` the end cannot be seen, so a PDF is reported as soon as every page has been drawn: the check fails open, not closed.
+
+The callback may be an inline function; the latest one is always called.
 
 ## Toolbar labels
 
