@@ -23,12 +23,10 @@ import {
   describeArea,
   describeElement,
   describeRange,
-  findAnchor,
   isAreaAnchor,
   isTextAnchor,
   rangeRefusal,
   scrollContainerOf,
-  toWindowBox,
   type Box,
   type DescribeOptions,
   type PageAnchor,
@@ -83,6 +81,14 @@ import {
   type FrameOptions,
 } from "@ayasofyazilim-clomerce/ui/lib/screen-capture";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
+
+import {
+  PageNotesMark,
+  liveOfNote,
+  textRectsOf,
+  windowRectOf,
+  type LiveTarget,
+} from "@ayasofyazilim-clomerce/ui/custom/page-notes-marks";
 
 /** What a person can select. */
 export type PageNotesMode = "element" | "text" | "area";
@@ -288,11 +294,6 @@ export interface PageNotesOverlayProps {
   onDone: (result: PageNotesData | null, pictures?: File[]) => void;
 }
 
-type LiveTarget =
-  | { kind: "element"; element: Element }
-  | { kind: "text"; range: Range }
-  | { kind: "area"; scroller: Element | null; box: Box };
-
 interface HeldNote {
   note: PageNote;
   /** Where it is on the page now; `null` for a note from an earlier visit. */
@@ -338,45 +339,6 @@ const BLOCKED_EVENTS = [
 
 const BOX_WIDTH = 340;
 const NARROW = 640;
-
-/** The same one rectangle as the page shows it now, or `null` when the target is gone or has no size. */
-/**
- * Where a note from an earlier visit is on this page now, or `null` when it is not on this page or cannot be found with
- * certainty: it then has no mark until the person points at it again. Nothing is guessed (see `findAnchor`).
- */
-function liveOfNote(note: PageNote, options: DescribeOptions): LiveTarget | null {
-  if (typeof window === "undefined" || note.url !== pathOf(window.location.href)) {
-    return null;
-  }
-  const { anchor } = note;
-  if (isAreaAnchor(anchor)) {
-    const found = findAnchor(anchor, document, options);
-    return found ? { kind: "area", scroller: found.scroller, box: anchor.box } : null;
-  }
-  if (isTextAnchor(anchor)) {
-    const range = findAnchor(anchor, document, options);
-    return range ? { kind: "text", range } : null;
-  }
-  const element = findAnchor(anchor, document, options);
-  return element ? { kind: "element", element } : null;
-}
-
-function windowRectOf(live: LiveTarget): Rect | null {
-  if (live.kind === "element") {
-    if (!live.element.isConnected) return null;
-    const rect = live.element.getBoundingClientRect();
-    return rect.width > 0 || rect.height > 0
-      ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
-      : null;
-  }
-  if (live.kind === "text") {
-    if (!live.range.startContainer.isConnected) return null;
-    return unionRect(rangeRects(live.range));
-  }
-  if (live.scroller && !live.scroller.isConnected) return null;
-  const box = toWindowBox(live.box, live.scroller);
-  return { left: box.x, top: box.y, width: box.w, height: box.h };
-}
 
 interface PictureOffer {
   /** The part of the selection that is inside the window, in window coordinates. */
@@ -427,10 +389,6 @@ function paint(): Promise<void> {
   return new Promise((resolve) => {
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
   });
-}
-
-function textRectsOf(live: LiveTarget): Rect[] {
-  return live.kind === "text" ? rangeRects(live.range) : [];
 }
 
 function headingOf(
@@ -1193,7 +1151,7 @@ export function PageNotesOverlay({
           const rect = held.live ? windowRectOf(held.live) : null;
           if (!held.live || !rect) return null;
           return (
-            <Mark
+            <PageNotesMark
               key={held.note.at + held.note.n}
               number={held.note.n}
               rect={rect}
@@ -1526,53 +1484,6 @@ function Frame({
           {label}
         </div>
       ) : null}
-    </>
-  );
-}
-
-function Mark({
-  number,
-  rect,
-  rects,
-  kind,
-}: {
-  number: number;
-  rect: Rect;
-  rects: Rect[];
-  kind: PageNote["kind"];
-}) {
-  return (
-    <>
-      {kind === "text" ? (
-        rects.map((part, index) => (
-          <div
-            key={index}
-            className="bg-primary/15 absolute rounded-sm"
-            style={{
-              left: part.left,
-              top: part.top,
-              width: part.width,
-              height: part.height,
-            }}
-          />
-        ))
-      ) : (
-        <div
-          className="border-primary/70 absolute rounded-sm border"
-          style={{
-            left: rect.left,
-            top: rect.top,
-            width: rect.width,
-            height: rect.height,
-          }}
-        />
-      )}
-      <div
-        className="bg-primary text-primary-foreground absolute inline-flex size-5 items-center justify-center rounded-full text-[11px] font-medium shadow"
-        style={{ left: rect.left - 10, top: rect.top - 10 }}
-      >
-        {number}
-      </div>
     </>
   );
 }
