@@ -192,7 +192,8 @@ function Entry({
   );
 }
 
-export interface WhatsNewProps extends React.ComponentProps<"section"> {
+export interface WhatsNewProps
+  extends Omit<React.ComponentProps<"section">, "children"> {
   /** The entries, newest first, with their words written for the reader. */
   entries: readonly WhatsNewEntry[];
   /** The released versions, newest first. An entry's `version` names one, or is `WHATS_NEW_NEXT`. */
