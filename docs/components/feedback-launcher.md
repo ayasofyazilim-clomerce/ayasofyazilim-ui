@@ -100,6 +100,8 @@ The app decides where the button sits; the panel follows it.
   bottom sheet whatever the placement.
 - A fixed button disappears with the panel while an attachment tool hides it for a capture. An inline button stays, so the
   header does not shift.
+- With `modalLayers`, while a dialog or a drawer is open, every placement, `"inline"` and `trigger` included, is the round
+  button at the end of that layer; see "Above a dialog or a drawer".
 
 ## Above a dialog or a drawer
 
@@ -112,13 +114,16 @@ it (the default) the button stays on the page, behind the layer, and so does the
 while a layer is open, as before.
 
 - **The button is rendered inside the layer, as its last row.** Tab reaches it after the layer's own controls, a screen
-  reader finds it, and a press on it does not count as a press outside, so the layer stays open. A `trigger` of your own
-  is behind the layer and cannot be used, so the round button stands in for it until the layer closes. It is not
+  reader finds it, and a press on it does not count as a press outside, so the layer stays open. It is not
   `fixed`: a dialog or a drawer is positioned with a transform, so `fixed` would be measured from its box and land on
   its footer. It is an ordinary item of the layer, so it has a place of its own and covers nothing. A right placement
   aligns it to the right, a left one to the left (with auto margins), and every placement puts it last (also
   `top-*`), after what the layer holds when the button is put in; `className` is not applied. While a tool hides the
   panel (a screen capture) the button stays, invisible and out of the tab order, so the layer keeps its size.
+- **An `"inline"` button, or a `trigger` of your own, does not keep its place.** It is behind the layer and cannot be
+  used, so while the layer is open it leaves the page (the header or toolbar it sat in is one button shorter) and the
+  round button stands in for it as the layer's last row, on the right, as for `"bottom-right"`. It comes back where you
+  rendered it when the layer closes.
 - **The panel opens above the layer** (one `z-index` higher) and keeps focus. `Esc` closes the panel first and the layer
   with the next press. On a narrow screen the panel is a sheet that opens above the layer, as any dialog opened from a
   dialog does.
@@ -385,7 +390,7 @@ The library ships the two tools a feedback form usually wants: a **Snip** tool t
 | `attachmentActions` | `FeedbackAttachmentAction[]` | | |
 | `maxVisibleTools` | `number` | `3` | "Add image" counts; "Attach a file" does not. |
 | `placement` | `"bottom-right" \| "bottom-left" \| "top-right" \| "top-left" \| "inline"` | `"bottom-right"` (`"inline"` with `trigger`) | See above. |
-| `trigger` | `ReactElement` | round button | Your own button. |
+| `trigger` | `ReactElement` | round button | Your own button. With `modalLayers`, the round button takes its place while a modal layer is open. |
 | `panelSide`, `panelAlign` | `"top" \| "bottom" \| "left" \| "right"`, `"start" \| "center" \| "end"` | from `placement` | Where the panel opens. |
 | `icon` | `ReactNode` | speech bubble | The icon in the round button. |
 | `className` | `string` | | Merged into the round button, for example to make room for other floating buttons. Not applied in a modal layer. |
