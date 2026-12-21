@@ -150,6 +150,7 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [MonthCalendar](docs/components/month-calendar.md)
 - [Timeline](docs/components/timeline.md)
 - [ChangeList](docs/components/change-list.md)
+- [WhatsNew](docs/components/whats-new.md) (what changed in each version for an app's users, with optional read state)
 - [FeedbackLauncher](docs/components/feedback-launcher.md)
 - [FeedbackThread](docs/components/feedback-thread.md)
 - [FeedbackNotesView](docs/components/feedback-notes-view.md) (the notes sent with an item, as cards and a page map, and the reader of their text)
