@@ -195,7 +195,8 @@ describe("exportToCSV", () => {
       `"'\tx"`,
       `"'\rx"`,
       `"'-12.5"`,
-      "-12.5",
+      // A negative number that starts a row is written as text (see below).
+      `"'-12.5"`,
       "3",
       `"line one`,
       `line two"`,
@@ -272,6 +273,42 @@ describe("exportToCSV", () => {
     expect(
       pieces.filter((piece) => /^[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(piece))
     ).toEqual([]);
+  });
+
+  it("writes a negative number that starts a row as text", async () => {
+    const cells: Array<{ n: number; value: string }> = [
+      { n: -12, value: "5+cmd|' /C calc'!A0" },
+      { n: 7, value: "x" },
+    ];
+    const table = renderHook(() =>
+      useReactTable({
+        data: cells,
+        columns: [
+          { accessorKey: "n", header: "N" },
+          { accessorKey: "value", header: "Value" },
+        ],
+        getCoreRowModel: getCoreRowModel(),
+        getFilteredRowModel: getFilteredRowModel(),
+      })
+    ).result.current;
+    const { parts } = captureBlob();
+    await exportToCSV(table, { filename: "f" });
+    const lines = (parts[0] as string).replace(/^\uFEFF/, "").split("\n");
+
+    expect(lines).toEqual([
+      "N,Value",
+      `"'-12",5+cmd|' /C calc'!A0`,
+      "7,x",
+    ]);
+
+    // Split on ";" (Excel in Turkish) or on tabs, a whole row up to the first
+    // separator is one cell, so the row's start must not be a formula.
+    for (const separator of [";", "\t"]) {
+      const starts = lines
+        .flatMap((line) => line.split(separator))
+        .map((cell) => cell.replace(/^"+/, ""));
+      expect(starts.filter((cell) => /^[=+\-@]/.test(cell))).toEqual([]);
+    }
   });
 });
 

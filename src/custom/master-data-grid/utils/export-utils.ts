@@ -101,9 +101,14 @@ const toCSVText = (text: string) =>
   text.replace(FORMULA_AFTER_SEPARATOR, "$1$2'$3");
 
 // Numbers keep their type, so papaparse writes them as they are (-12.5 stays
-// -12.5). Everything else is written as text.
-const toCSVValue = (value: unknown) =>
-  typeof value === "number" ? value : toCSVText(String(value ?? ""));
+// -12.5). Everything else is written as text. One exception: split on ";", a
+// whole row up to its first ";" is one cell, so a row starting with a negative
+// number would run as a formula with the rest of the row in it. A negative
+// number in the first column is written as text, which escapeFormulae marks.
+const toCSVValue = (value: unknown, column: number) =>
+  typeof value === "number" && !(column === 0 && value < 0)
+    ? value
+    : toCSVText(String(value ?? ""));
 
 export async function exportToCSV<TData>(
   table: Table<TData>,
@@ -122,7 +127,9 @@ export async function exportToCSV<TData>(
   const csv = unparse(
     {
       fields: headers.map(toCSVText),
-      data: rows.map((row) => row.map(toCSVValue)),
+      data: rows.map((row) =>
+        row.map((value, column) => toCSVValue(value, column))
+      ),
     },
     { escapeFormulae: FORMULA_START, newline: "\n" }
   );
