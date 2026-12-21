@@ -283,6 +283,10 @@ function readBlock(text: string): ParsedPageNotes | null {
       if (NOTE_START.test(line)) {
         const note = parseNoteHead(line);
         if (!note || notes.length >= MAX_PARSED_NOTES) return null;
+        // The tool numbers its notes 1, 2, 3 …; a number that does not rise is not a block it wrote, and would make two
+        // cards answer to one number.
+        const previous = notes[notes.length - 1];
+        if (previous && note.n <= previous.n) return null;
         notes.push(note);
         continue;
       }
@@ -322,8 +326,8 @@ function readBlock(text: string): ParsedPageNotes | null {
  * - The text before the block is returned as `before`: the sender's own words.
  *
  * It never throws. It returns `null` for text that holds no block, for a block it does not understand (a header that
- * says another number than the notes found, a line of a size no block has, a note whose first line does not read) and for
- * text over `MAX_PARSED_TEXT_LENGTH` characters. Show such text as it is.
+ * says another number than the notes found, note numbers that do not rise, a line of a size no block has, a note whose
+ * first line does not read) and for text over `MAX_PARSED_TEXT_LENGTH` characters. Show such text as it is.
  */
 export function parsePageNotesText(text: string): ParsedPageNotes | null {
   try {

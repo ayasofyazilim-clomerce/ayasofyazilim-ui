@@ -306,6 +306,8 @@ describe("parsePageNotesText: text that is not a block", () => {
     ["an indented header", '  Notes (1) · T · /p · 800x600\n\n1. "x" [area 1,2 3x4]'],
     ["a header that does not follow a blank line", 'Words\nNotes (1) · T · /p · 800x600\n\n1. "x" [area 1,2 3x4]'],
     ["a block that starts at note 2", 'Notes (1) · T · /p · 800x600\n\n2. "x" [area 1,2 3x4]'],
+    ["note numbers that repeat", 'Notes (2) · T · /p · 800x600\n\n1. "x" [area 1,2 3x4]\n1. "y" [area 1,2 3x4]'],
+    ["note numbers that fall", 'Notes (2) · T · /p · 800x600\n\n1. "x" [area 1,2 3x4]\n3. "y"\n2. "z"'],
     ["a count of zero", 'Notes (0) · T · /p · 800x600\n\n1. "x" [area 1,2 3x4]'],
     ["a header that counts more notes than there are", 'Notes (2) · T · /p · 800x600\n\n1. "x" [area 1,2 3x4]'],
     ["a header that counts fewer notes than there are", 'Notes (1) · T · /p · 800x600\n\n1. "x"\n2. "y"'],

@@ -33,7 +33,8 @@ const notes = parsePageNotesText(item.text); // once: the app also needs `notes.
       labels={t.notes}
       selected={selected}
       onSelect={setSelected}
-      onShow={canShow ? (note) => openOnPage(note.n) : undefined}
+      onShow={canOpenPages ? (note) => openOnPage(note.n) : undefined}
+      canShow={(note) => (note.path ?? notes.path) === item.sentFrom}
     />
     {/* "Text as sent", folded, with Copy: the app's, it shows `item.text` */}
   </aside>
@@ -49,7 +50,8 @@ const notes = parsePageNotesText(item.text); // once: the app also needs `notes.
 | `labels` | `Partial<FeedbackNotesViewLabels>` | English | See below. `kinds` can be given in part. |
 | `selected` | `number \| null` | the view's own | The number of the selected note. Give it to control the selection. |
 | `onSelect` | `(n: number \| null) => void` | none | A card or a box was pressed: the note's number, or `null` when the selected one was pressed again. |
-| `onShow` | `(note: ParsedPageNote) => void` | none | The "Show on page ›" link shows on a card only when this is given, and only on a note made on the page of the block's first note. The view opens nothing. |
+| `onShow` | `(note: ParsedPageNote) => void` | none | The "Show on page ›" link shows on a card only when this is given. The view opens nothing. |
+| `canShow` | `(note: ParsedPageNote) => boolean` | notes with no `path` | Which cards get the link. The app knows the address the item was sent from; the view does not: `(note) => (note.path ?? notes.path) === sentFrom`. |
 | `className` | `string` | | |
 
 Labels (`DEFAULT_FEEDBACK_NOTES_VIEW_LABELS`): `notes`, `mapCaption` (`{0}` × `{1}`: the window), `noMap`, `otherPages`
@@ -124,7 +126,7 @@ What it reads, and what it leaves alone:
   change with the translation and with the level.
 - An item sent **before the token** still reads: its notes have `kind: null` and `box: null`.
 - It **never throws** and returns `null` for text that holds no block and for a block it does not understand: a header that
-  counts other notes than there are, a first line that does not read, a line longer than 2000 characters, more than 50
+  counts other notes than there are, numbers that do not rise, a first line that does not read, a line longer than 2000 characters, more than 50
   notes (`MAX_PARSED_NOTES`; the tool makes 10), or text over 60,000 characters (`MAX_PARSED_TEXT_LENGTH`). Show such text
   as it is rather than fewer notes than the sender made.
 - A note whose words end in a backslash is read, except at the shortest level, where the line after the token can end the

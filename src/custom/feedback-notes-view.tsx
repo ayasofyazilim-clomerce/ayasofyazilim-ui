@@ -71,10 +71,16 @@ export interface FeedbackNotesViewProps {
   /** A card or a box was pressed: the note's number, or `null` when the selected one was pressed again. */
   onSelect?: (n: number | null) => void;
   /**
-   * Shows a "Show on page" link on the cards of notes made on the page of the block's first note. The view does not
-   * open anything: the app decides whether the note can be shown and how.
+   * Shows a "Show on page" link on the cards (see `canShow` for which). The view does not open anything: the app decides
+   * whether the note can be shown and how.
    */
   onShow?: (note: ParsedPageNote) => void;
+  /**
+   * Which cards get the "Show on page" link, when `onShow` is given. The view cannot know the address the item was sent
+   * from, the app can: `(note) => (note.path ?? notes.path) === sentFrom`. Default: the notes made on the page of the
+   * block's first note (the ones with no `path` of their own).
+   */
+  canShow?: (note: ParsedPageNote) => boolean;
   className?: string;
 }
 
@@ -148,6 +154,7 @@ function FeedbackNotesView({
   selected: selectedProp,
   onSelect,
   onShow,
+  canShow,
   className,
 }: FeedbackNotesViewProps) {
   const labels: FeedbackNotesViewLabels = {
@@ -240,6 +247,8 @@ function FeedbackNotesView({
                       data-slot="feedback-notes-view-box"
                       key={item.index}
                       onClick={() => press(note.n)}
+                      // The sketch is hidden from screen readers, so focus must never land in it: a click selects only.
+                      onMouseDown={(event) => event.preventDefault()}
                       style={{
                         left: `${item.left}%`,
                         top: `${item.top}%`,
@@ -360,7 +369,7 @@ function FeedbackNotesView({
                   </ul>
                 </details>
               ) : null}
-              {onShow && note.path === null ? (
+              {onShow && (canShow ? canShow(note) : note.path === null) ? (
                 <Button
                   className="h-auto self-start p-0 text-xs"
                   onClick={() => onShow(note)}

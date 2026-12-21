@@ -297,6 +297,18 @@ describe("FeedbackNotesView: a card and its box follow each other", () => {
     expect(select(3)).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("does not let focus into the sketch when a box is pressed, which a screen reader cannot reach", () => {
+    const { container } = render(<FeedbackNotesView text={TEXT} />);
+    const box = boxOf(container, 2);
+    // A click on a button focuses it unless its mouse down is cancelled; the view cancels it.
+    expect(fireEvent.mouseDown(box)).toBe(false);
+    fireEvent.click(box);
+    expect(container.querySelector('[data-slot="feedback-notes-view-frame"]')).not.toContainElement(
+      document.activeElement as HTMLElement
+    );
+    expect(cardOf(container, 2)).toHaveAttribute("data-active", "true");
+  });
+
   it("follows `selected` when the app controls it, and only asks for a change", () => {
     const onSelect = jest.fn();
     const { container, rerender } = render(
@@ -354,6 +366,35 @@ describe("FeedbackNotesView: Show on page", () => {
     render(<FeedbackNotesView onSelect={onSelect} onShow={jest.fn()} text={TEXT} />);
     fireEvent.click(at(screen.getAllByRole("button", { name: "Show on page ›" }), 0));
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("leaves it to the app which cards get the link, when it gives canShow", () => {
+    const onShow = jest.fn();
+    const text = [
+      "Notes (3) · Orders · /en/orders · 800x600",
+      "",
+      '1. "On the first page" [area 10,10 100x100]',
+      '2. "On the second page" · /en/customers [area 10,10 100x100]',
+      '3. "Also the second" · /en/customers [element 5,5 10x10]',
+    ].join("\n");
+    const notes = parsePageNotesText(text);
+    // The item was sent from the second page: the notes made there can be shown, the first one cannot.
+    render(
+      <FeedbackNotesView
+        canShow={(note) => (note.path ?? notes?.path) === "/en/customers"}
+        notes={notes}
+        onShow={onShow}
+      />
+    );
+    const links = screen.getAllByRole("button", { name: "Show on page ›" });
+    expect(links).toHaveLength(2);
+    fireEvent.click(at(links, 0));
+    expect(onShow).toHaveBeenCalledWith(expect.objectContaining({ n: 2 }));
+  });
+
+  it("shows no link when canShow is given and onShow is not", () => {
+    render(<FeedbackNotesView canShow={() => true} text={TEXT} />);
+    expect(screen.queryByRole("button", { name: /Show on page/ })).toBeNull();
   });
 
   it("takes the link's words from the labels", () => {
