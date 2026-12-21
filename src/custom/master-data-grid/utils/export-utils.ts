@@ -6,10 +6,17 @@ import type {
 } from "../types";
 import { getColumnName } from "./translation-utils";
 
+export type CSVDelimiter = "," | ";";
+export type CSVDecimalSeparator = "." | ",";
+
 export interface ExportOptions {
   filename?: string;
   /** Translations used for Excel and JSON headers. CSV keeps its legacy headers. */
   t?: MasterDataGridResources;
+  /** CSV only: the character between cells. Default `","`. */
+  delimiter?: CSVDelimiter;
+  /** CSV only: the decimal mark of number cells. Default `"."`. */
+  decimalSeparator?: CSVDecimalSeparator;
 }
 
 export interface BuildExportTableOptions {
@@ -99,45 +106,90 @@ const FORMULA_START = /^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/;
 const FORMULA_AFTER_SEPARATOR =
   /([,;\t\r\n])("*)([=+\-@\uFF1D\uFF0B\uFF0D\uFF20])/g;
 
-const toCSVText = (text: string) =>
-  text.replace(FORMULA_AFTER_SEPARATOR, "$1$2'$3");
+// Text that toCSVText gave a ' at its start. papaparse writes it with
+// toString() and quotes it (the quotes callback below), as escapeFormulae
+// does and OWASP recommends. Text that already started with a ' stays as it
+// was, unquoted.
+class MarkedText {
+  constructor(private readonly text: string) {}
 
-// Finite numbers keep their type, so papaparse writes them as they are (-12.5
-// stays -12.5, a cell a spreadsheet reads as a number). Everything else is
-// written as text, so -Infinity becomes '-Infinity. One more exception: split
-// on ";", a whole row up to its first ";" is one cell, so a row starting with
-// a negative number would run as a formula with the rest of the row in it. A
-// negative number in the first column is written as text, which
-// escapeFormulae marks.
-const toCSVValue = (value: unknown, column: number) =>
-  typeof value === "number" &&
-  Number.isFinite(value) &&
-  !(column === 0 && value < 0)
-    ? value
-    : toCSVText(String(value ?? ""));
+  toString() {
+    return this.text;
+  }
+}
+
+// Puts a ' before such a character at the start of the text, as papaparse's
+// escapeFormulae does, and after a separator inside it. This code does it
+// instead of escapeFormulae because escapeFormulae marks every value that
+// isn't a number primitive, and a number written with a decimal comma
+// ("-1,5") is a string.
+const toCSVText = (text: string): string | MarkedText => {
+  const marked = text.replace(FORMULA_AFTER_SEPARATOR, "$1$2'$3");
+  return FORMULA_START.test(marked) ? new MarkedText(`'${marked}`) : marked;
+};
+
+// No thousands separator, and the exponent stays as it is (1,5e-7).
+const formatNumber = (value: number, decimalSeparator: CSVDecimalSeparator) =>
+  decimalSeparator === "," ? String(value).replace(".", ",") : String(value);
+
+// Finite numbers are written as numbers (-12.5, or -12,5 with a decimal
+// comma): a cell that holds only a number is read as one, so it gets no '.
+// Everything else is written as text, so -Infinity becomes '-Infinity. One
+// more exception: split on another separator than the file's, a whole row up
+// to its first such separator is one cell ("-12;5+cmd" read by a comma
+// reader), so a row starting with a negative number would run as a formula
+// with the rest of the row in it. A negative number in the first column is
+// written as text with a '.
+const toCSVValue = (
+  value: unknown,
+  column: number,
+  decimalSeparator: CSVDecimalSeparator
+) => {
+  if (typeof value !== "number") return toCSVText(String(value ?? ""));
+  if (!Number.isFinite(value) || (column === 0 && value < 0)) {
+    return toCSVText(formatNumber(value, decimalSeparator));
+  }
+  return decimalSeparator === "," ? formatNumber(value, ",") : value;
+};
+
+const DELIMITERS: readonly string[] = [",", ";"];
 
 export async function exportToCSV<TData>(
   table: Table<TData>,
   options: ExportOptions = {}
 ): Promise<void> {
   const { filename = "export" } = options;
+  // A comma or a semicolon, also for a caller without types. Not a tab: a
+  // reader that splits on another separator keeps the tab at a cell's start,
+  // and a negative number after it would read as a formula.
+  const delimiter = DELIMITERS.includes(options.delimiter ?? "")
+    ? (options.delimiter as CSVDelimiter)
+    : ",";
+  const decimalSeparator = options.decimalSeparator === "," ? "," : ".";
   const { headers, rows } = buildExportTable(table, { headers: "legacy" });
 
   // papaparse is CommonJS: an import() gives its exports as `default`.
   const { unparse } = (await import("papaparse")).default;
 
-  // escapeFormulae puts a ' before text that starts with one of those
-  // characters and quotes it, so a spreadsheet shows it as text instead of
-  // running it as a formula (CSV injection). Cells with a comma, a quote or a
-  // line break are quoted.
+  // Text that starts with one of those characters gets a ' and is quoted, so a
+  // spreadsheet shows it as text instead of running it as a formula (CSV
+  // injection). Cells with the delimiter, a quote or a line break are quoted.
+  // papaparse types `fields` as strings, but writes every field through the
+  // same code as a cell, so a marked header (a MarkedText) is quoted too.
   const csv = unparse(
     {
-      fields: headers.map(toCSVText),
+      fields: headers.map(toCSVText) as unknown as string[],
       data: rows.map((row) =>
-        row.map((value, column) => toCSVValue(value, column))
+        row.map((value, column) =>
+          toCSVValue(value, column, decimalSeparator)
+        )
       ),
     },
-    { escapeFormulae: FORMULA_START, newline: "\n" }
+    {
+      delimiter,
+      quotes: (value: unknown) => value instanceof MarkedText,
+      newline: "\n",
+    }
   );
 
   const csvWithBOM = "\uFEFF" + csv;
