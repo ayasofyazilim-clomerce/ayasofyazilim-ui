@@ -62,8 +62,8 @@ export interface ChangeListDay {
 export interface ChangeListDatedEntry extends Omit<ChangeListEntry, "time" | "dateTime"> {
   /**
    * When it happened: an ISO 8601 date-time (`2026-12-16T14:12:00Z`) or a `Date`. Give a string its offset or `Z`:
-   * `Date` reads one without as the runtime's local time. A date-only string (`2026-12-16`) is a day, not a moment, and
-   * is refused.
+   * `Date` reads one without as the runtime's local time. A date-only string (`2026-12-16`, `2026-12`) is a day, not a
+   * moment, and throws.
    */
   dateTime: string | Date;
   /** The time of day as the reader should see it. Default: the moment's time in `timeZone`, written with `timeFormat`. */
@@ -93,8 +93,8 @@ export interface GroupChangesByDayOptions {
 const DEFAULT_HEADING_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 const DEFAULT_TIME_FORMAT: Intl.DateTimeFormatOptions = { timeStyle: "short" };
 
-// `new Date("2026-12-16")` is UTC midnight: the evening before in every zone behind UTC.
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+// `new Date("2026-12-16")` is UTC midnight: the evening before in every zone behind UTC. So are `2026-12` and `2026`.
+const DATE_ONLY = /^\d{4}(?:-\d{2}){0,2}$/;
 
 function readMoment(entry: ChangeListDatedEntry): Date {
   const { dateTime } = entry;

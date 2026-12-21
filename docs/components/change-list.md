@@ -148,8 +148,8 @@ not match on hydration.
 
 **A moment that is not a valid date-time throws** a `RangeError` that names the entry's `id`. An entry that cannot be
 placed on a day is a bug in the data, and leaving it out would hide a change from the history. A date-only string
-(`2026-12-16`) counts as not valid: it is a day, not a moment, and `Date` would read it as UTC midnight, the day before
-in every zone behind UTC. Give a date-time string its offset or `Z`: `Date` reads one without as the runtime's local
+(`2026-12-16`, `2026-12`) counts as not valid: it is a day, not a moment, and `Date` would read it as UTC midnight, the
+day before in every zone behind UTC. Give a date-time string its offset or `Z`: `Date` reads one without as the runtime's local
 time.
 
 ## Props

@@ -220,6 +220,8 @@ describe("groupChangesByDay", () => {
       "2026-13-45T10:00:00Z",
       // A day, not a moment: `Date` would read it as UTC midnight, the day before behind UTC.
       "2026-12-16",
+      "2026-12",
+      "2026",
       new Date(Number.NaN),
     ]) {
       expect(() =>
