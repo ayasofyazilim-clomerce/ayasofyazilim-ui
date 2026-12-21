@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Slot } from "radix-ui";
+import { useComposedRefs } from "radix-ui/internal";
 import { cva } from "class-variance-authority";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
@@ -34,10 +35,11 @@ const useTimeline = () => {
  * `data-completed`.
  */
 const timelineRoots = new WeakSet<Element>();
+const ITEM = '[data-slot="timeline-item"]';
 
 function markNextCompleted(root: Element) {
   if (!root.querySelector("[data-completed], [data-next-completed]")) return;
-  for (const item of root.querySelectorAll('[data-slot="timeline-item"]')) {
+  for (const item of root.querySelectorAll(ITEM)) {
     let owner = item.parentElement;
     while (owner && !timelineRoots.has(owner)) owner = owner.parentElement;
     if (owner !== root) continue; // an item of a nested Timeline
@@ -48,25 +50,21 @@ function markNextCompleted(root: Element) {
   }
 }
 
-/** Points the caller's ref and ours at the same element. */
-function useMergedRef<T>(
-  own: React.RefObject<T | null>,
-  ref: React.Ref<T> | undefined,
-) {
-  return React.useCallback(
-    (node: T | null) => {
-      own.current = node;
-      let cleanup: void | (() => void) = undefined;
-      if (typeof ref === "function") cleanup = ref(node);
-      else if (ref) ref.current = node;
-      return () => {
-        own.current = null;
-        if (typeof cleanup === "function") cleanup();
-        else if (typeof ref === "function") ref(null);
-        else if (ref) ref.current = null;
-      };
-    },
-    [own, ref],
+/**
+ * Whether a batch of changes can move, add or remove an item, or change what
+ * comes right after one. Changes inside an item's own content cannot, so a
+ * Timeline with live content does not read all its items on each of them.
+ */
+function movesItems(records: MutationRecord[]) {
+  return records.some(
+    (record) =>
+      record.type === "attributes" ||
+      (record.target as Element).querySelector?.(`:scope > ${ITEM}`) ||
+      [...record.addedNodes, ...record.removedNodes].some(
+        (node) =>
+          node instanceof Element &&
+          (node.matches(ITEM) || node.querySelector(ITEM) !== null),
+      ),
   );
 }
 
@@ -96,7 +94,7 @@ function Timeline({
 }: TimelineProps) {
   const [activeStep, setInternalStep] = React.useState(defaultValue);
   const root = React.useRef<HTMLDivElement>(null);
-  const setRoot = useMergedRef(root, ref);
+  const setRoot = useComposedRefs(root, ref);
 
   // Marks the items now and whenever they move, come, go or complete. The
   // observer's callback runs before the next paint.
@@ -104,9 +102,10 @@ function Timeline({
     const node = root.current;
     if (!node) return;
     timelineRoots.add(node);
-    const mark = () => markNextCompleted(node);
-    mark();
-    const observer = new MutationObserver(mark);
+    markNextCompleted(node);
+    const observer = new MutationObserver((records) => {
+      if (movesItems(records)) markNextCompleted(node);
+    });
     observer.observe(node, {
       subtree: true,
       childList: true,

@@ -219,10 +219,61 @@ describe("Timeline separator colour without :has()", () => {
     expect(marked(container)).toEqual([false, true, false, false]);
   });
 
+  it("reads the items again only when they can have moved", async () => {
+    let add: () => void = () => {};
+    function LiveContent() {
+      const [lines, setLines] = React.useState<number[]>([]);
+      add = () => setLines((l) => [...l, l.length]);
+      return (
+        <div>
+          {lines.map((l) => (
+            <span key={l}>{l}</span>
+          ))}
+        </div>
+      );
+    }
+    const { container, rerender } = render(
+      <Timeline value={2}>
+        <TimelineItem key={1} step={1}>
+          <LiveContent />
+        </TimelineItem>
+        <TimelineItem key={2} step={2} />
+      </Timeline>,
+    );
+    const reads = jest.spyOn(Element.prototype, "querySelectorAll");
+    const itemReads = () =>
+      reads.mock.calls.filter(([s]) => String(s).includes("timeline-item"))
+        .length;
+    for (let i = 0; i < 20; i++) await update(() => add());
+    expect(itemReads()).toBe(0);
+    await update(() =>
+      rerender(
+        <Timeline value={2}>
+          <TimelineItem key={2} step={2} />
+          <TimelineItem key={1} step={1}>
+            <LiveContent />
+          </TimelineItem>
+        </Timeline>,
+      ),
+    );
+    expect(itemReads()).toBeGreaterThan(0);
+    reads.mockRestore();
+    // Step 2 now comes first, and step 1 after it is completed.
+    expect(marked(container)).toEqual([true, false]);
+  });
+
   it("colours the separator from the item's own attribute, with no :has()", () => {
     const { container } = render(<Steps value={2} steps={[1, 2]} />);
+    // Built here rather than written out: globals.css's `@source` scans the
+    // tests too, and the guard checks that timeline.tsx itself compiles to it.
+    const separatorClass = [
+      "data-next-completed",
+      "**",
+      "data-[slot=timeline-separator]",
+      "bg-primary",
+    ].join(":");
     expect(items(container)[0]?.getAttribute("class")).toContain(
-      "data-next-completed:**:data-[slot=timeline-separator]:bg-primary",
+      separatorClass,
     );
     for (const el of Array.from(container.querySelectorAll("[class]"))) {
       expect(el.getAttribute("class")).not.toMatch(/has-\[/);
