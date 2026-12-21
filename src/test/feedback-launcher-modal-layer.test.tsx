@@ -219,6 +219,73 @@ describe("FeedbackLauncher above a modal layer", () => {
   });
 });
 
+describe("where the button sits in a layer", () => {
+  const buttonIn = () => layerOf().querySelector("button[aria-label='Send feedback']") as HTMLElement;
+
+  it("is the last row of the layer, and not `fixed`, so it has a place of its own and covers nothing", async () => {
+    render(<Page />);
+    await screen.findByRole("button", { name: "Send feedback" });
+    const wrapper = layerOf().lastElementChild as HTMLElement;
+    expect(wrapper.dataset.slot).toBe("feedback-launcher-layer");
+    expect(wrapper.contains(buttonIn())).toBe(true);
+    // Not taken out of the layer's flow: that is what covered the layer's own buttons.
+    expect(buttonIn().className).not.toMatch(/(^|\s)(fixed|absolute|sticky)(\s|$)/);
+    expect(buttonIn().className).not.toMatch(/(^|\s)(top|right|bottom|left)-/);
+  });
+
+  it("is aligned to the end with an auto margin, which holds in a grid, a flex column and a block", async () => {
+    render(<Page />);
+    await screen.findByRole("button", { name: "Send feedback" });
+    expect(buttonIn().className).toMatch(/(^|\s)ml-auto(\s|$)/);
+    expect(buttonIn().className).not.toMatch(/(^|\s)mr-auto(\s|$)/);
+  });
+
+  it("maps a left placement to the start, and every placement goes last", async () => {
+    render(<Page launcher={{ placement: "top-left" }} />);
+    await screen.findByRole("button", { name: "Send feedback" });
+    expect(buttonIn().className).toMatch(/(^|\s)mr-auto(\s|$)/);
+    expect(buttonIn().className).not.toMatch(/(^|\s)ml-auto(\s|$)/);
+    expect((layerOf().lastElementChild as HTMLElement).dataset.slot).toBe("feedback-launcher-layer");
+  });
+
+  it("leaves out the app's `className`, which was written for a button fixed to the screen", async () => {
+    render(<Page launcher={{ className: "app-fixed-corner" }} />);
+    await screen.findByRole("button", { name: "Send feedback" });
+    expect(buttonIn().className).not.toContain("app-fixed-corner");
+  });
+
+  it("opens the panel above the button, whatever the placement, as the button is at the end of the layer", async () => {
+    render(<Page launcher={{ placement: "top-right" }} />);
+    await settle();
+    await user().click(await screen.findByRole("button", { name: "Send feedback" }));
+    await screen.findByLabelText("What happened?");
+    expect(document.querySelector("[data-slot='popover-content']")).toHaveAttribute("data-side", "top");
+  });
+
+  it("stays in the layer, invisible and out of the tab order, while a tool hides the panel, so the layer keeps its size", async () => {
+    let finish: (file: File | null) => void = () => {};
+    const run: FeedbackAttachmentTool["run"] = (context) => {
+      context.hidePanel();
+      return new Promise((resolve) => (finish = resolve));
+    };
+    render(
+      <Page
+        launcher={{ attachmentTools: [{ id: "snip", label: "Tool snip", run }] }}
+      />
+    );
+    await settle();
+    const u = user();
+    await u.click(await screen.findByRole("button", { name: "Send feedback" }));
+    await u.click(await screen.findByRole("button", { name: "Tool snip" }));
+    await waitFor(() => expect(buttonIn().className).toMatch(/(^|\s)invisible(\s|$)/));
+    expect(buttonIn()).toHaveAttribute("aria-hidden", "true");
+    expect(buttonIn()).toHaveAttribute("tabindex", "-1");
+    await act(async () => finish(null));
+    await waitFor(() => expect(buttonIn().className).not.toMatch(/(^|\s)invisible(\s|$)/));
+    expect(buttonIn()).not.toHaveAttribute("aria-hidden");
+  });
+});
+
 describe("a tool's overlay above a modal layer", () => {
   function Overlay({ done }: { done: (value: string) => void }) {
     return (
