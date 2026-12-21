@@ -223,9 +223,13 @@ describe("exportToCSV", () => {
       { id: "a", value: "x\t@SUM(A1)" },
       { id: "a", value: "x\n=1+2" },
       { id: "a", value: "x\r\n-1+2" },
+      { id: "a", value: "x\r=1+2" },
       { id: "a", value: 'x;"=1+2' },
       { id: "a", value: 'x";+1' },
       { id: "a", value: "x;\uFF1D1+2" },
+      { id: "a", value: "x;\uFF0B1" },
+      { id: "a", value: "x;\uFF0D1" },
+      { id: "a", value: "x;\uFF201" },
       { id: "a", value: "a;b" },
       { id: "a", value: "a=b" },
       { id: "a", value: "x; =1+2" },
@@ -255,9 +259,13 @@ describe("exportToCSV", () => {
       `'=1+2"`,
       `a,"x\r`,
       `'-1+2"`,
+      `a,"x\r'=1+2"`,
       `a,"x;""'=1+2"`,
       `a,"x"";'+1"`,
       "a,x;'\uFF1D1+2",
+      "a,x;'\uFF0B1",
+      "a,x;'\uFF0D1",
+      "a,x;'\uFF201",
       "a,a;b",
       "a,a=b",
       "a,x; =1+2",
@@ -276,9 +284,11 @@ describe("exportToCSV", () => {
   });
 
   it("writes a negative number that starts a row as text", async () => {
-    const cells: Array<{ n: number; value: string }> = [
+    const cells: Array<{ n: number; value: string | number }> = [
       { n: -12, value: "5+cmd|' /C calc'!A0" },
       { n: 7, value: "x" },
+      { n: 1, value: -Infinity },
+      { n: 2, value: -3.5 },
     ];
     const table = renderHook(() =>
       useReactTable({
@@ -299,6 +309,10 @@ describe("exportToCSV", () => {
       "N,Value",
       `"'-12",5+cmd|' /C calc'!A0`,
       "7,x",
+      // A number a spreadsheet can't read as one is written as text.
+      `1,"'-Infinity"`,
+      // Elsewhere a finite number stays a number: the cell holds only it.
+      "2,-3.5",
     ]);
 
     // Split on ";" (Excel in Turkish) or on tabs, a whole row up to the first
@@ -307,7 +321,9 @@ describe("exportToCSV", () => {
       const starts = lines
         .flatMap((line) => line.split(separator))
         .map((cell) => cell.replace(/^"+/, ""));
-      expect(starts.filter((cell) => /^[=+\-@]/.test(cell))).toEqual([]);
+      expect(
+        starts.filter((cell) => /^[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(cell))
+      ).toEqual([]);
     }
   });
 });

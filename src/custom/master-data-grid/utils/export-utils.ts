@@ -88,25 +88,31 @@ const FORMULA_START = /^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/;
 
 // A spreadsheet may split this comma-separated file on another character:
 // Excel uses the list separator of the computer's region, which is ";" in
-// Turkish and in other regions with a decimal comma. A cell then also starts
-// after a ";", a "," or a tab inside a value, and a row after a line break.
-// Quoting the value doesn't help there, because a quote marks a quoted field
-// only right after a separator. So a formula character that follows one of
-// these characters (and any quotes after it) gets a ' before it too, as
-// escapeFormulae does at the start of the value.
+// Turkish and in other regions with a decimal comma. It also reads a quote as
+// a quote only at the start of a field, so quoting a value doesn't keep it
+// whole. Depending on the separator, a cell then starts after a ";", a "," or
+// a tab inside a value (a "," too when a reader keeps the BOM as text, which
+// moves the first quote off the start), and a row after a line break. So a
+// formula character that follows one of these characters (and any quotes
+// after it) gets a ' before it too, as escapeFormulae does at the start of the
+// value.
 const FORMULA_AFTER_SEPARATOR =
   /([,;\t\r\n])("*)([=+\-@\uFF1D\uFF0B\uFF0D\uFF20])/g;
 
 const toCSVText = (text: string) =>
   text.replace(FORMULA_AFTER_SEPARATOR, "$1$2'$3");
 
-// Numbers keep their type, so papaparse writes them as they are (-12.5 stays
-// -12.5). Everything else is written as text. One exception: split on ";", a
-// whole row up to its first ";" is one cell, so a row starting with a negative
-// number would run as a formula with the rest of the row in it. A negative
-// number in the first column is written as text, which escapeFormulae marks.
+// Finite numbers keep their type, so papaparse writes them as they are (-12.5
+// stays -12.5, a cell a spreadsheet reads as a number). Everything else is
+// written as text, so -Infinity becomes '-Infinity. One more exception: split
+// on ";", a whole row up to its first ";" is one cell, so a row starting with
+// a negative number would run as a formula with the rest of the row in it. A
+// negative number in the first column is written as text, which
+// escapeFormulae marks.
 const toCSVValue = (value: unknown, column: number) =>
-  typeof value === "number" && !(column === 0 && value < 0)
+  typeof value === "number" &&
+  Number.isFinite(value) &&
+  !(column === 0 && value < 0)
     ? value
     : toCSVText(String(value ?? ""));
 
