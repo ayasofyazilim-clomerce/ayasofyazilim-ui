@@ -3,6 +3,18 @@
 # type-check (which also fails when the exports maps don't match src), test and
 # build. A PR that passes here is one Publish can release.
 #
+# Docs-only changes skip those steps. "lint, type-check, test, build" is a
+# required check, so the workflow always runs and the job always reports; a
+# `paths` filter would leave the check pending. The first step lists the
+# changed files, and the heavy steps run unless every one of them is docs: a
+# `.md` file anywhere, or a file under `docs/` that is not code (tsconfig and
+# ESLint would pick up `.ts` and `.js` files there). A docs-only change still
+# gets `scripts/exports.mjs --check`, the part of type-check that reads docs:
+# every `@ayasofyazilim-clomerce/ui/...` path in docs/ and README.md must be an
+# export. It needs no install. When the changed files can't be listed for sure
+# (a manual run, a new branch, a force push, several commits pushed at once),
+# everything runs.
+#
 # GitHub-hosted runners: the repository is public, so they cost nothing. No
 # secrets and no registry token: the library installs only public packages.
 name: CI
@@ -27,19 +39,98 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # Depth 2 brings the parents of the checked-out commit, which is all the
+      # diff below needs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # Sets docs_only=true only when every changed file is docs. Anything else
+      # leaves it unset, and every check runs.
+      - name: List the changed files
+        id: changes
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base=""
+          if [ "$EVENT" = pull_request ]; then
+            # A pull request checks out GitHub's test merge commit: first parent
+            # the base branch, second parent the PR head. Its diff against the
+            # first parent is what merging the PR changes.
+            if [ "$(git rev-parse -q --verify 'HEAD^2' || true)" = "$PR_HEAD_SHA" ]; then
+              base="$(git rev-parse 'HEAD^1')"
+            fi
+          elif [ "$EVENT" = push ]; then
+            # One commit on top of the previous main, as a merged PR is. A new
+            # branch (before is all zeros), a force push or several commits
+            # pushed at once don't match, and everything runs.
+            if [ "$(git rev-parse -q --verify 'HEAD^1' || true)" = "$PUSH_BEFORE" ]; then
+              base="$PUSH_BEFORE"
+            fi
+          fi
+          if [ -z "$base" ]; then
+            echo "Can't list the changed files for this ${EVENT} run: running every check."
+            exit 0
+          fi
 
+          # --no-renames lists a moved file under both names, so moving code
+          # into docs/ still counts as a code change.
+          changed="$RUNNER_TEMP/changed-files"
+          if ! git diff --no-renames --name-only -z "$base" HEAD > "$changed"; then
+            echo "git diff failed: running every check."
+            exit 0
+          fi
+
+          count=0
+          code=""
+          while IFS= read -r -d '' file; do
+            count=$((count + 1))
+            case "$file" in
+              docs/*.ts | docs/*.tsx | docs/*.mts | docs/*.cts | \
+              docs/*.js | docs/*.jsx | docs/*.mjs | docs/*.cjs) code="$file" ;;
+              *.md | docs/*) ;;
+              *) code="$file" ;;
+            esac
+            printf '  %s\n' "$file"
+          done < "$changed"
+
+          if [ "$count" -eq 0 ]; then
+            echo "No changed files found: running every check."
+          elif [ -n "$code" ]; then
+            echo "${count} changed files, not only docs (${code} is not): running every check."
+          else
+            echo "${count} changed files, all docs: skipping install, lint, type-check, test and build."
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "Only docs changed (${count} files): install, lint, type-check, test and build were skipped."
+              echo "The import paths in docs/ and README.md were checked against the exports maps."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.changes.outputs.docs_only != 'true'
+
+      # A docs-only run needs neither pnpm nor the dependency cache.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: pnpm
+          cache: ${{ steps.changes.outputs.docs_only != 'true' && 'pnpm' || '' }}
 
       - run: pnpm install --frozen-lockfile
+        if: steps.changes.outputs.docs_only != 'true'
       - run: pnpm lint
+        if: steps.changes.outputs.docs_only != 'true'
       - run: pnpm type-check
+        if: steps.changes.outputs.docs_only != 'true'
       - run: pnpm test
+        if: steps.changes.outputs.docs_only != 'true'
       - run: pnpm build
+        if: steps.changes.outputs.docs_only != 'true'
+
+      - name: Check the docs' import paths against the exports maps
+        if: steps.changes.outputs.docs_only == 'true'
+        run: node scripts/exports.mjs --check
