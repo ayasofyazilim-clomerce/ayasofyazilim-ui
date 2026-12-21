@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import {
   ChangeList,
   groupChangesByDay,
+  type ChangeListDatedEntry,
   type ChangeListDay,
 } from "@ayasofyazilim-clomerce/ui/custom/change-list";
 import { groupChangesByDay as groupChangesByDayOnServer } from "@ayasofyazilim-clomerce/ui/lib/change-list-days";
@@ -242,8 +243,93 @@ describe("ChangeList", () => {
     expect(tones).toEqual(["primary", "success", null]);
   });
 
-  it("re-exports the server-safe groupChangesByDay by name", () => {
-    expect(groupChangesByDay).toBe(groupChangesByDayOnServer);
+  describe("from entries", () => {
+    // In random order, as an app may get them; 22:30 UTC is already the 17th in Istanbul.
+    const entries: ChangeListDatedEntry[] = [
+      { id: "nov", who: "System", action: "created the record", dateTime: "2026-11-14T10:57:00Z" },
+      { id: "dec-morning", who: "sam", action: "added a file", dateTime: "2026-12-16T09:31:00Z" },
+      { id: "late", who: "sam", action: "changed 1 field", dateTime: "2026-12-16T22:30:00Z" },
+      { id: "dec-afternoon", who: "sam", action: "changed 2 fields", dateTime: "2026-12-16T14:12:00Z" },
+    ];
+
+    function rendered() {
+      return {
+        headings: screen.getAllByRole("heading", { level: 3 }).map((h) => ({
+          text: h.textContent,
+          dateTime: h.querySelector("time")?.getAttribute("datetime"),
+        })),
+        days: screen.getAllByRole("list").map((list) =>
+          within(list)
+            .getAllByRole("listitem")
+            .map((item) => item.querySelector("time")?.textContent),
+        ),
+      };
+    }
+
+    it("groups them by day in the time zone, newest first, in the locale", () => {
+      render(<ChangeList entries={entries} locale="tr-TR" timeZone="Europe/Istanbul" />);
+      expect(rendered()).toEqual({
+        headings: [
+          { text: "17 Ara 2026", dateTime: "2026-12-17" },
+          { text: "16 Ara 2026", dateTime: "2026-12-16" },
+          { text: "14 Kas 2026", dateTime: "2026-11-14" },
+        ],
+        days: [["01:30"], ["17:12", "12:31"], ["13:57"]],
+      });
+      const late = at(screen.getAllByRole("listitem"), 0);
+      expect(late).toHaveTextContent("sam changed 1 field");
+      expect(late.querySelector("time")).toHaveAttribute(
+        "datetime",
+        "2026-12-16T22:30:00Z",
+      );
+    });
+
+    it("puts the same entries on other days in another zone and locale", () => {
+      render(<ChangeList entries={entries} locale="en-GB" timeZone="America/New_York" />);
+      expect(rendered()).toEqual({
+        headings: [
+          { text: "16 Dec 2026", dateTime: "2026-12-16" },
+          { text: "14 Nov 2026", dateTime: "2026-11-14" },
+        ],
+        days: [["17:30", "09:12", "04:31"], ["05:57"]],
+      });
+    });
+
+    it("lists what groupChangesByDay gives, which a server page can call", () => {
+      // The re-export from the client module is the same function as the one in the server-safe module.
+      expect(groupChangesByDay).toBe(groupChangesByDayOnServer);
+      const { container: fromEntries } = render(
+        <ChangeList entries={entries} locale="en-GB" timeZone="UTC" />,
+      );
+      const { container: fromDays } = render(
+        <ChangeList
+          days={groupChangesByDayOnServer(entries, { locale: "en-GB", timeZone: "UTC" })}
+        />,
+      );
+      expect(fromEntries.innerHTML).toBe(fromDays.innerHTML);
+    });
+
+    it("shows days, not entries, when both are given", () => {
+      render(<ChangeList days={days} entries={entries} timeZone="UTC" />);
+      expect(
+        screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
+      ).toEqual(["16 Dec 2026", "14 Nov 2026"]);
+      expect(screen.getAllByRole("listitem")).toHaveLength(3);
+      expect(screen.queryByText("changed 1 field")).toBeNull();
+    });
+
+    it("shows days even when they are empty and entries are not", () => {
+      render(<ChangeList days={[]} entries={entries} timeZone="UTC" />);
+      expect(screen.getByText("No changes yet.")).toBeInTheDocument();
+    });
+
+    it("shows the empty text for no entries, and for neither prop", () => {
+      const { unmount } = render(<ChangeList entries={[]} timeZone="UTC" />);
+      expect(screen.getByText("No changes yet.")).toBeInTheDocument();
+      unmount();
+      render(<ChangeList />);
+      expect(screen.getByText("No changes yet.")).toBeInTheDocument();
+    });
   });
 
   it("gives every entry a gap tighter than a step feed's", () => {

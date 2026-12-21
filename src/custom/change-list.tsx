@@ -197,8 +197,21 @@ function EntryBody({
 }
 
 export interface ChangeListProps extends React.HTMLAttributes<HTMLDivElement> {
-  /** The days to list, in the order to show them (newest first, say). */
-  days: ChangeListDay[];
+  /**
+   * The days to list, in the order to show them (newest first, say). When given, even empty, it is what the list shows
+   * and `entries` is ignored.
+   */
+  days?: ChangeListDay[];
+  /**
+   * The entries not yet under days, each with the moment it happened in `dateTime`. The list puts them under a heading
+   * per calendar day in `timeZone`, newest first, with `groupChangesByDay`. For other heading or time formats, call
+   * `groupChangesByDay` yourself and pass `days`.
+   */
+  entries?: ChangeListDatedEntry[];
+  /** For `entries`: the IANA zone whose days they go under (`Europe/Istanbul`). Default: the runtime's own. */
+  timeZone?: string;
+  /** For `entries`: the locale the headings and times are written for (`tr-TR`). Default: the runtime's own. */
+  locale?: string;
   /** Replaces the English defaults, one text at a time. */
   texts?: Partial<ChangeListTexts>;
   /** The heading level of a day's heading. Default 3. */
@@ -211,10 +224,14 @@ export interface ChangeListProps extends React.HTMLAttributes<HTMLDivElement> {
  * A change history: who changed what and when, one entry per save under a
  * heading per day, the old value struck through next to the new one. It knows
  * nothing about where the entries come from; pass them already written for the
- * reader, with the texts. Built on the `Timeline` parts.
+ * reader, with the texts: grouped as `days`, or as `entries` with their moments,
+ * which it groups by day in `timeZone`. Built on the `Timeline` parts.
  */
 function ChangeList({
-  days,
+  days: daysProp,
+  entries,
+  timeZone,
+  locale,
   texts: textOverrides,
   headingLevel = 3,
   footer,
@@ -223,6 +240,10 @@ function ChangeList({
 }: ChangeListProps) {
   const texts = { ...DEFAULT_TEXTS, ...textOverrides };
   const Heading = `h${headingLevel}` as const;
+  const days = React.useMemo(
+    () => daysProp ?? groupChangesByDay(entries ?? [], { timeZone, locale }),
+    [daysProp, entries, timeZone, locale],
+  );
 
   return (
     <div
