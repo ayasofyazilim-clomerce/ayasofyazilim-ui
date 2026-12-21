@@ -742,7 +742,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
         if (exportConfig?.customExport) {
           await exportConfig.customExport(data, format);
         } else if (format === "csv") {
-          exportToCSV(table, options);
+          await exportToCSV(table, options);
         } else if (format === "excel") {
           await exportToExcel(table, options);
         } else if (format === "json") {

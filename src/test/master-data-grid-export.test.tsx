@@ -5,7 +5,7 @@ import {
   type ColumnDef,
   type Table,
 } from "@tanstack/react-table";
-import { render, renderHook, screen } from "@testing-library/react";
+import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MasterDataGrid } from "../custom/master-data-grid/components/master-data-grid";
 import type { MasterDataGridConfig } from "../custom/master-data-grid/types";
@@ -146,12 +146,71 @@ describe("buildExportTable", () => {
 });
 
 describe("exportToCSV", () => {
-  it("keeps today's exact output", () => {
+  it("keeps today's exact output", async () => {
     const table = useFixtureTable();
     const { parts } = captureBlob();
-    exportToCSV(table, { filename: "f" });
+    await exportToCSV(table, { filename: "f" });
     expect(parts).toEqual([
       '\uFEFFName,meta_city,Total\n"Ann, Jr",Oslo,10\n"Bob ""B""",,14',
+    ]);
+  });
+
+  it("writes text that a spreadsheet would run as a formula as text", async () => {
+    const cells: Array<{ value: unknown }> = [
+      { value: "=1+2" },
+      { value: "+90 555 123" },
+      { value: "-x" },
+      { value: "@SUM(A1)" },
+      { value: "\tx" },
+      { value: "\rx" },
+      { value: "-12.5" },
+      { value: -12.5 },
+      { value: 3 },
+      { value: "line one\nline two" },
+      { value: "=1+2\nx" },
+      { value: "\nx" },
+      { value: "\uFF1D1+2" },
+      { value: "\uFF0Bx" },
+      { value: "\uFF0Dx" },
+      { value: "\uFF20x" },
+      { value: " =1+2" },
+      { value: "a=b" },
+      { value: "plain" },
+    ];
+    const table = renderHook(() =>
+      useReactTable({
+        data: cells,
+        columns: [{ accessorKey: "value", header: "Value" }],
+        getCoreRowModel: getCoreRowModel(),
+        getFilteredRowModel: getFilteredRowModel(),
+      })
+    ).result.current;
+    const { parts } = captureBlob();
+    await exportToCSV(table, { filename: "f" });
+    expect((parts[0] as string).split("\n").slice(1)).toEqual([
+      `"'=1+2"`,
+      `"'+90 555 123"`,
+      `"'-x"`,
+      `"'@SUM(A1)"`,
+      `"'\tx"`,
+      `"'\rx"`,
+      `"'-12.5"`,
+      "-12.5",
+      "3",
+      `"line one`,
+      `line two"`,
+      `"'=1+2`,
+      `x"`,
+      `"'`,
+      `x"`,
+      `"'\uFF1D1+2"`,
+      `"'\uFF0Bx"`,
+      `"'\uFF0Dx"`,
+      `"'\uFF20x"`,
+      // OWASP lists no leading space; papaparse quotes it as before.
+      `" =1+2"`,
+      "a=b",
+      "plain",
     ]);
   });
 });
@@ -218,7 +277,7 @@ describe("Toolbar export", () => {
     const buttons = screen.getAllByRole("button", { name: /export/i });
     expect(buttons[0]?.getAttribute("aria-haspopup")).toBeNull();
     await userEvent.click(buttons[0] as HTMLElement);
-    expect(parts[0]).toContain("Ann");
+    await waitFor(() => expect(parts[0]).toContain("Ann"));
   });
 
   it("shows an Export dropdown with the configured formats", async () => {
