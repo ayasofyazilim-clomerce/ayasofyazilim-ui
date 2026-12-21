@@ -227,6 +227,68 @@ describe("shieldFromModalLayer", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("with `whileLayerOpen`, acts only while a layer is open", async () => {
+    const onOpenChange = jest.fn();
+    const seen = jest.fn();
+    document.addEventListener("pointerdown", seen);
+    const tool = addToBody(`<button type="button" id="tool">Tool</button>`);
+    const unshield = shieldFromModalLayer(tool, { whileLayerOpen: true });
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+
+    // No layer: a press in the node reaches the page as if there were no shield.
+    await user.click(tool.querySelector("#tool") as HTMLElement);
+    expect(seen).toHaveBeenCalledTimes(1);
+
+    // A layer opens: now the press is kept from it, and the layer stays open.
+    const view = render(<OpenDialog onOpenChange={onOpenChange} />);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+    seen.mockClear();
+    await user.click(tool.querySelector("#tool") as HTMLElement);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(seen).not.toHaveBeenCalled();
+
+    // The layer goes: events pass again.
+    view.unmount();
+    await user.click(tool.querySelector("#tool") as HTMLElement);
+    expect(seen).toHaveBeenCalledTimes(1);
+    document.removeEventListener("pointerdown", seen);
+    unshield();
+  });
+
+  it("with `whileLayerOpen`, lets the page see focus leave a field for the node while no layer is open", () => {
+    // `focusout` is what React's `onBlur` listens to; the shield would stop it for a move into the node.
+    const field = addToBody(`<input id="field" aria-label="Field" />`).querySelector("#field") as HTMLInputElement;
+    const tool = addToBody(`<button type="button" id="tool">Tool</button>`);
+    const left = jest.fn();
+    field.addEventListener("focusout", left);
+    const unshield = shieldFromModalLayer(tool, { whileLayerOpen: true });
+    field.focus();
+    (tool.querySelector("#tool") as HTMLElement).focus();
+    expect(left).toHaveBeenCalledTimes(1);
+    unshield();
+    // The control: with the shield always on, that move is kept from the page.
+    const always = shieldFromModalLayer(tool);
+    (tool.querySelector("#tool") as HTMLElement).blur();
+    field.focus();
+    left.mockClear();
+    (tool.querySelector("#tool") as HTMLElement).focus();
+    expect(left).not.toHaveBeenCalled();
+    always();
+  });
+
+  it("with `whileLayerOpen`, does not take the node itself for a layer", async () => {
+    const seen = jest.fn();
+    document.addEventListener("pointerdown", seen);
+    const tool = addToBody(`<div aria-modal="true"><button type="button" id="tool">Tool</button></div>`);
+    const unshield = shieldFromModalLayer(tool, { whileLayerOpen: true });
+    await userEvent.setup({ pointerEventsCheck: 0 }).click(tool.querySelector("#tool") as HTMLElement);
+    expect(seen).toHaveBeenCalledTimes(1);
+    document.removeEventListener("pointerdown", seen);
+    unshield();
+  });
+
   it("stops events at the host after the handlers of what React rendered there have run", async () => {
     // A portal into `host`, as the launcher's button is: React listens on `host`, so the shield is put on it too.
     const host = document.createElement("div");
