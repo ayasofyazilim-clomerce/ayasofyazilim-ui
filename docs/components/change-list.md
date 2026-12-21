@@ -3,7 +3,8 @@
 `ChangeList` from `@ayasofyazilim-clomerce/ui/custom/change-list` lists who changed what and when: one entry per save,
 under a heading per day, with the old value of each field struck through next to the new one. It is built on the
 [Timeline](timeline.md) parts and knows nothing about where its entries come from: pass them already written for the
-reader, with the texts.
+reader, with the texts. Pass them grouped by day (`days`), or as a flat list with the moment of each (`entries`) and the
+list puts them under a heading per calendar day in the reader's time zone.
 
 ## When to use
 
@@ -12,6 +13,47 @@ reader, with the texts.
 - Not for an audit log with filters and thousands of rows; that is a table.
 
 ## Example
+
+### Entries with their moments
+
+The usual way: pass the entries as they come, each with the moment it happened in `dateTime`, and the reader's time zone
+and locale. The list groups them by calendar day in that zone, newest day first and the newest entry first in a day,
+writes each heading with `Intl.DateTimeFormat(locale, { dateStyle: "medium" })` and each time of day with
+`{ timeStyle: "short" }`.
+
+```tsx
+import { ChangeList } from "@ayasofyazilim-clomerce/ui/custom/change-list";
+
+<ChangeList
+  aria-label="Changes"
+  entries={[
+    {
+      id: "a",
+      who: "sam",
+      action: "changed 2 fields",
+      dateTime: "2026-12-16T22:30:00Z",
+      fields: [{ label: "Status", from: "Draft", to: "Approved" }],
+    },
+    {
+      id: "b",
+      who: "sam",
+      action: "added a file",
+      dateTime: "2026-12-16T09:31:00Z",
+      detail: "plan.pdf · PDF · 1.2 MB",
+    },
+  ]}
+  locale="tr-TR"
+  timeZone="Europe/Istanbul"
+/>;
+```
+
+In `Europe/Istanbul` entry `a` is at 01:30 on 17 December, so the list has two days, "17 Ara 2026" with `a` and
+"16 Ara 2026" with `b` at 12:31. In `America/New_York` both are on 16 December.
+
+### Days already grouped
+
+When the app groups the entries itself, or wants headings of its own ("Today"), it passes `days`, in the order to show
+them. `days` works as it always has: the list shows what it gets.
 
 ```tsx
 import { ChangeList } from "@ayasofyazilim-clomerce/ui/custom/change-list";
@@ -69,11 +111,55 @@ import { ChangeList } from "@ayasofyazilim-clomerce/ui/custom/change-list";
 
 The props are plain data and the only client state is the fold toggle, so the list can be rendered from a server page.
 
+### Grouping on the server, or with other formats
+
+`groupChangesByDay` is what `entries` uses. It is pure, with no React, and lives in a module without `"use client"`, so
+a server page can call it and pass `days` on. Import it from the `lib` path there: the copy that
+`custom/change-list` exports by name reaches a server component as a client reference, which cannot be called.
+
+```tsx
+import { ChangeList } from "@ayasofyazilim-clomerce/ui/custom/change-list";
+import { groupChangesByDay } from "@ayasofyazilim-clomerce/ui/lib/change-list-days";
+
+const days = groupChangesByDay(entries, {
+  timeZone: reader.timeZone, // "Europe/Istanbul"
+  locale: reader.locale, // "tr-TR"
+  headingFormat: { weekday: "long", day: "numeric", month: "long" }, // "16 Aralık Çarşamba"
+  timeFormat: { hour: "2-digit", minute: "2-digit" },
+});
+
+<ChangeList aria-label="Changes" days={days} />;
+```
+
+| Option | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `timeZone` | `string` | the runtime's | The IANA zone whose calendar days the entries go under. An unknown zone throws a `RangeError`, as `Intl` does. |
+| `locale` | `string` | the runtime's | The BCP 47 locale the headings and times are written for. |
+| `headingFormat` | `Intl.DateTimeFormatOptions` | `{ dateStyle: "medium" }` | Replaces the default as a whole. Its `timeZone` is ignored. |
+| `timeFormat` | `Intl.DateTimeFormatOptions` | `{ timeStyle: "short" }` | For an entry without `time`. Replaces the default as a whole. Its `timeZone` is ignored. |
+
+A day it makes has the date as `id` and `dateTime` (`2026-12-16`, the same in every locale) and the heading written for
+the locale. An entry keeps its fields. Its `time` is written from the moment when it is left out, and its `dateTime` is
+passed to the `time` element: a string as given, a `Date` as its `toISOString()`.
+
+**Pass `timeZone` and `locale` whenever the list is rendered on a server.** Without them the runtime's own are used. A
+server's zone is not the reader's, so the days would be the server's, and a client component rendered on both would
+not match on hydration.
+
+**A moment that is not a valid date-time throws** a `RangeError` that names the entry's `id`. An entry that cannot be
+placed on a day is a bug in the data, and leaving it out would hide a change from the history. A date-only string
+(`2026-12-16`) counts as not valid: it is a day, not a moment, and `Date` would read it as UTC midnight, the day before
+in every zone behind UTC. Give a date-time string its offset or `Z`: `Date` reads one without as the runtime's local
+time.
+
 ## Props
 
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `days` | `ChangeListDay[]` | none | In the order to show them. A day has `id`, `heading`, optional `dateTime` (`2026-12-16`) and `entries`. |
+| `entries` | `ChangeListDatedEntry[]` | none | Grouped by day with `groupChangesByDay`. Ignored when `days` is given. |
+| `timeZone` | `string` | the runtime's | For `entries`: the IANA zone whose days they go under. Pass it when rendering on a server. |
+| `locale` | `string` | the runtime's | For `entries`: the locale the headings and times are written for. |
+| `days` | `ChangeListDay[]` | none | In the order to show them. A day has `id`, `heading`, optional `dateTime` (`2026-12-16`) and `entries`. When given, even empty, it wins over `entries`: the days an app wrote are never replaced. |
 | `texts` | `Partial<ChangeListTexts>` | English | See below. Pass only what you translate. |
 | `headingLevel` | `2 \| 3 \| 4 \| 5` | `3` | The level of a day's heading. Pick the one that fits the page. |
 | `footer` | `ReactNode` | none | Under the list, and under the empty text. A count and a pager go here. |
@@ -91,6 +177,13 @@ An entry (`ChangeListEntry`):
 | `detail` | `string` | One line under the fields, such as a file's name and size. |
 | `summary` | `string` | Next to the fold toggle, such as "with 9 fields filled". |
 | `firstValues` | `{ label, value }[]` | The values a new record started with. They are folded behind a toggle, with no old value. |
+
+An entry in `entries` (`ChangeListDatedEntry`) has the same fields, with two differences:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `dateTime` | `string \| Date` | Required: when it happened, an ISO 8601 date-time with its offset or `Z` (`2026-12-16T14:12:00Z`), or a `Date`. The field the entry already had for the `time` element, so entries an app builds today group as they are. |
+| `time` | `string` | Optional: left out, it is the moment's time of day in `timeZone`. |
 
 ## Texts
 
@@ -118,3 +211,6 @@ Every text is optional; the defaults are English.
 - Passing raw backend values (ids, enum names, `True`). Write them for the reader first; the list shows what it gets.
 - Putting a pager inside the component's props. Page in the app and pass the pager as `footer`.
 - Reusing an entry or day `id`. They are React keys.
+- Grouping by day in the app with `new Date(…).toDateString()` or the like. That is the runtime's zone, a server's on a
+  server page; pass `entries` with `timeZone`, or call `groupChangesByDay`.
+- Passing both `days` and `entries`. `days` wins, so the entries are not shown.
