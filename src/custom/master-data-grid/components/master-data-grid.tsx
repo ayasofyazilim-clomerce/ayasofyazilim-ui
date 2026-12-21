@@ -738,6 +738,8 @@ function MasterDataGridView<TData = Record<string, unknown>>({
         const options = {
           filename: exportConfig?.filename,
           t: configWithDefaults.t,
+          delimiter: exportConfig?.delimiter,
+          decimalSeparator: exportConfig?.decimalSeparator,
         };
         if (exportConfig?.customExport) {
           await exportConfig.customExport(data, format);
