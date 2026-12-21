@@ -350,7 +350,8 @@ describe("FeedbackLauncher: sending", () => {
         visibility: "Private",
         details: [],
       },
-      [shot]
+      [shot],
+      []
     );
   });
 
@@ -513,7 +514,7 @@ describe("FeedbackLauncher: images that fail to upload", () => {
 
     expect(await screen.findByText("Thank you, we got it")).toBeVisible();
     expect(onRetry).toHaveBeenCalledTimes(1);
-    expect(onRetry).toHaveBeenCalledWith({ itemId: 7 }, [files[1]]);
+    expect(onRetry).toHaveBeenCalledWith({ itemId: 7 }, [files[1]], []);
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
@@ -532,7 +533,7 @@ describe("FeedbackLauncher: images that fail to upload", () => {
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Thank you, we got it")).toBeVisible();
     expect(onRetry).toHaveBeenCalledTimes(2);
-    expect(onRetry).toHaveBeenLastCalledWith({ itemId: 7 }, [files[1]]);
+    expect(onRetry).toHaveBeenLastCalledWith({ itemId: 7 }, [files[1]], []);
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
@@ -1817,6 +1818,559 @@ describe("FeedbackLauncher: the visibility chip", () => {
       await screen.findByRole("button", { name: "Who can see this? Only me" })
     ).toBeDisabled();
     await act(async () => finish());
+  });
+});
+
+const FILE_TYPES = [".pdf", ".md", ".json", ".txt", ".log", ".csv"];
+const FILE_TYPES_ACCEPT = ".pdf,.md,.json,.txt,.log,.csv";
+
+/** A file that is not an image, of `size` bytes. A browser gives `.md` and `.log` no type at all, so `type` is empty. */
+function doc(name: string, size = 100, type = ""): File {
+  const file = new File(["x"], name, { type });
+  Object.defineProperty(file, "size", { value: size });
+  return file;
+}
+
+function attachInput() {
+  const input = document.querySelector<HTMLInputElement>(
+    "[data-slot='feedback-launcher-attach-input']"
+  );
+  if (!input) throw new Error("no attach input");
+  return input;
+}
+
+async function attachByPicker(
+  user: ReturnType<typeof userEvent.setup>,
+  ...files: File[]
+) {
+  await user.upload(attachInput(), files);
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+function fileList() {
+  return screen.queryByRole("list", { name: "Attached files" });
+}
+
+/** The name of each row in the list of attached files. */
+function fileNames() {
+  return within(fileList() ?? document.body)
+    .queryAllByRole("listitem")
+    .map((row) => row.querySelector("span")?.textContent);
+}
+
+function dropOnPanel(...files: File[]) {
+  const dropzone = document.querySelector(
+    "[data-slot='feedback-launcher-dropzone']"
+  )!;
+  fireEvent.drop(dropzone, { dataTransfer: { files, types: ["Files"] } });
+}
+
+describe("FeedbackLauncher: attaching files", () => {
+  it("has no Attach a file button or input, and sends no files, when the app passes no file types", async () => {
+    const { user, onSubmit } = setup();
+    await openPanel(user);
+    expect(
+      screen.queryByRole("button", { name: "Attach a file" })
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelector("[data-slot='feedback-launcher-attach-input']")
+    ).toBeNull();
+    await fillIn(user);
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Thank you, we got it");
+    expect(onSubmit.mock.calls[0][2]).toEqual([]);
+  });
+
+  it("puts the button right after Add image, and gives its input the types it was passed", async () => {
+    const { user } = setup({ acceptedFileTypes: FILE_TYPES });
+    await openPanel(user);
+    const toolbar = screen.getByRole("toolbar", { name: "Attachments" });
+    expect(
+      within(toolbar)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label"))
+    ).toEqual(["Add image", "Attach a file"]);
+    expect(attachInput()).toHaveAttribute("accept", FILE_TYPES_ACCEPT);
+    expect(attachInput()).toHaveAttribute("multiple");
+    // The image picker keeps its own types.
+    expect(fileInput()).toHaveAttribute("accept", "image/*");
+  });
+
+  it("opens the file picker from the button, by keyboard too", async () => {
+    const { user } = setup({ acceptedFileTypes: FILE_TYPES });
+    await openPanel(user);
+    const click = jest.spyOn(attachInput(), "click");
+    const button = screen.getByRole("button", { name: "Attach a file" });
+    button.focus();
+    await user.keyboard("{Enter}");
+    expect(click).toHaveBeenCalledTimes(1);
+    await user.keyboard(" ");
+    expect(click).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not count the button in maxVisibleTools, so a tool is not pushed into the menu", async () => {
+    const tool = (id: string): FeedbackAttachmentTool => ({
+      id,
+      label: id,
+      run: async () => null,
+    });
+    const { user } = setup({
+      acceptedFileTypes: FILE_TYPES,
+      attachmentTools: [tool("One"), tool("Two")],
+      maxVisibleTools: 2,
+    });
+    await openPanel(user);
+    const toolbar = screen.getByRole("toolbar", { name: "Attachments" });
+    expect(
+      within(toolbar)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label") ?? button.textContent)
+    ).toEqual([
+      "Add image",
+      "Attach a file",
+      "One",
+      "More attachment tools",
+    ]);
+  });
+
+  it("accepts a file by its extension, whatever type the browser gave it, and shows its name, size and count", async () => {
+    const { user } = setup({ acceptedFileTypes: FILE_TYPES });
+    await openPanel(user);
+    await attachByPicker(
+      user,
+      doc("notes.md", 2048),
+      doc("SERVER.LOG", 100, "application/octet-stream"),
+      doc("sheet.csv", 100, "application/vnd.ms-excel")
+    );
+    expect(fileNames()).toEqual(["notes.md", "SERVER.LOG", "sheet.csv"]);
+    expect(screen.getByText("2 KB")).toBeInTheDocument();
+    expect(screen.getByText("3/10 files")).toBeInTheDocument();
+    // They are files, not pictures: no thumbnail, and the image count is not touched.
+    expect(thumbnails()).toHaveLength(0);
+    expect(screen.queryByText(/images$/)).not.toBeInTheDocument();
+  });
+
+  it("hands the files to onSubmit beside the images, as the same objects", async () => {
+    const { user, onSubmit } = setup({ acceptedFileTypes: FILE_TYPES });
+    await openPanel(user);
+    await fillIn(user);
+    const shot = image("shot.png");
+    const report = doc("report.pdf", 100, "application/pdf");
+    const log = doc("run.log");
+    await addByPicker(user, shot);
+    await attachByPicker(user, report, log);
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(await screen.findByText("Thank you, we got it")).toBeVisible();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    const [, images, files] = onSubmit.mock.calls[0];
+    expect(images).toEqual([shot]);
+    expect(files).toHaveLength(2);
+    expect(files[0]).toBe(report);
+    expect(files[1]).toBe(log);
+  });
+
+  it("sends the files only after the text, and Send does not need a file", async () => {
+    const { user, onSubmit } = setup({ acceptedFileTypes: FILE_TYPES });
+    await openPanel(user);
+    await attachByPicker(user, doc("a.txt"));
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    await fillIn(user);
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("removes a file before sending, and moves focus to the next row, then to the text box", async () => {
+    const { user, onSubmit } = setup({ acceptedFileTypes: FILE_TYPES });
+    await openPanel(user);
+    await fillIn(user);
+    await attachByPicker(user, doc("a.txt"), doc("b.txt"), doc("c.txt"));
+
+    await user.click(screen.getByRole("button", { name: "Remove a.txt" }));
+    expect(fileNames()).toEqual(["b.txt", "c.txt"]);
+    expect(screen.getByRole("button", { name: "Remove b.txt" })).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Remove c.txt" }));
+    expect(screen.getByRole("button", { name: "Remove b.txt" })).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Remove b.txt" }));
+    expect(fileList()).not.toBeInTheDocument();
+    expect(screen.getByLabelText("What happened?")).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Thank you, we got it");
+    expect(onSubmit.mock.calls[0][2]).toEqual([]);
+  });
+
+  it("takes the same file again after it was removed", async () => {
+    const { user } = setup({ acceptedFileTypes: FILE_TYPES });
+    await openPanel(user);
+    const report = doc("report.pdf", 100, "application/pdf");
+    await attachByPicker(user, report);
+    await user.click(screen.getByRole("button", { name: "Remove report.pdf" }));
+    expect(fileList()).not.toBeInTheDocument();
+    await attachByPicker(user, report);
+    expect(fileNames()).toEqual(["report.pdf"]);
+  });
+
+  it("turns away a wrong extension in words, with what is allowed, and keeps the good file", async () => {
+    const { user } = setup({ acceptedFileTypes: FILE_TYPES });
+    await openPanel(user);
+    await attachByPicker(
+      user,
+      doc("setup.exe", 100, "application/x-msdownload"),
+      doc("ok.txt")
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "setup.exe is not a file type that can be sent. Allowed: .pdf, .md, .json, .txt, .log, .csv."
+    );
+    expect(fileNames()).toEqual(["ok.txt"]);
+  });
+
+  it("names the file limit, not the image limit, for a file that is too big", async () => {
+    const { user } = setup({
+      acceptedFileTypes: FILE_TYPES,
+      maxImageBytes: 1000,
+    });
+    await openPanel(user);
+    await attachByPicker(
+      user,
+      doc("big.pdf", 11 * 1024 * 1024, "application/pdf"),
+      doc("edge.pdf", 10 * 1024 * 1024, "application/pdf")
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "big.pdf is larger than 10 MB."
+    );
+    expect(fileNames()).toEqual(["edge.pdf"]);
+  });
+
+  it("uses the size limit that was passed, in the units that were passed", async () => {
+    const { user } = setup({
+      acceptedFileTypes: FILE_TYPES,
+      maxFileBytes: 5 * 1024,
+      labels: { sizeUnits: ["B", "KiB", "MiB", "GiB", "TiB"] },
+    });
+    await openPanel(user);
+    await attachByPicker(user, doc("a.txt", 6 * 1024));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "a.txt is larger than 5 KiB."
+    );
+  });
+
+  it("stops at the file limit, says so, and turns the button off at the limit", async () => {
+    const { user } = setup({ acceptedFileTypes: FILE_TYPES, maxFiles: 2 });
+    await openPanel(user);
+    await attachByPicker(user, doc("a.txt"), doc("b.txt"), doc("c.txt"));
+    expect(fileNames()).toEqual(["a.txt", "b.txt"]);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "You can add at most 2 files."
+    );
+    expect(screen.getByText("2/2 files")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Attach a file" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Remove a.txt" }));
+    expect(screen.getByRole("button", { name: "Attach a file" })).toBeEnabled();
+  });
+
+  it("counts files apart from images: a full strip does not stop files, and full files do not stop images", async () => {
+    const { user } = setup({
+      acceptedFileTypes: FILE_TYPES,
+      maxImages: 1,
+      maxFiles: 1,
+    });
+    await openPanel(user);
+    await addByPicker(user, image("a.png"));
+    expect(screen.getByRole("button", { name: "Add image" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Attach a file" })).toBeEnabled();
+    await attachByPicker(user, doc("a.txt"));
+    expect(screen.getByRole("button", { name: "Attach a file" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Remove a.png" }));
+    expect(screen.getByRole("button", { name: "Add image" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Attach a file" })).toBeDisabled();
+  });
+
+  it("sorts what is dropped: an image to the strip, a file to the list, the rest refused, all in one message list", async () => {
+    const { user } = setup({ acceptedFileTypes: FILE_TYPES });
+    await openPanel(user);
+    dropOnPanel(
+      image("dropped.png"),
+      doc("report.pdf", 100, "application/pdf"),
+      doc("setup.exe", 100, "application/x-msdownload"),
+      doc("big.csv", 11 * 1024 * 1024)
+    );
+    await waitFor(() => expect(thumbnails()).toHaveLength(1));
+    expect(thumbnails()[0]).toHaveAttribute("alt", "dropped.png");
+    expect(fileNames()).toEqual(["report.pdf"]);
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("setup.exe is not a file type");
+    expect(status).toHaveTextContent("big.csv is larger than 10 MB.");
+  });
+
+  it("keeps the tools on the image strip: a file a tool returns is refused as not an image, also with files on", async () => {
+    const tool: FeedbackAttachmentTool = {
+      id: "snip",
+      label: "Tool snip",
+      run: async () => [doc("report.pdf", 100, "application/pdf")],
+    };
+    const { user } = setup({
+      acceptedFileTypes: FILE_TYPES,
+      attachmentTools: [tool],
+    });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool snip" }));
+    expect(
+      await screen.findByText("report.pdf is not an image type that can be sent.")
+    ).toBeInTheDocument();
+    expect(fileList()).not.toBeInTheDocument();
+    expect(thumbnails()).toHaveLength(0);
+  });
+
+  it("sorts a picked file the same way: a picture picked with Attach a file lands in the strip", async () => {
+    const { user } = setup({ acceptedFileTypes: FILE_TYPES });
+    await openPanel(user);
+    await attachByPicker(user, image("shot.png"), doc("run.log"));
+    expect(thumbnails().map((img) => img.getAttribute("alt"))).toEqual([
+      "shot.png",
+    ]);
+    expect(fileNames()).toEqual(["run.log"]);
+  });
+
+  it("adds a pasted file, and leaves a paste that carries text alone", async () => {
+    const { user } = setup({ acceptedFileTypes: FILE_TYPES });
+    await openPanel(user);
+    const textarea = screen.getByLabelText("What happened?");
+    fireEvent.paste(textarea, {
+      clipboardData: { files: [doc("pasted.json")], types: ["Files"] },
+    });
+    expect(fileNames()).toEqual(["pasted.json"]);
+    const textPaste = fireEvent.paste(textarea, {
+      clipboardData: {
+        files: [doc("other.json")],
+        types: ["text/plain", "Files"],
+      },
+    });
+    expect(textPaste).toBe(true);
+    expect(fileNames()).toEqual(["pasted.json"]);
+  });
+
+  it("still refuses a dropped PDF as a wrong image type when files are off", async () => {
+    const { user } = setup();
+    await openPanel(user);
+    dropOnPanel(doc("report.pdf", 100, "application/pdf"));
+    expect(
+      await screen.findByText("report.pdf is not an image type that can be sent.")
+    ).toBeInTheDocument();
+    expect(fileList()).not.toBeInTheDocument();
+  });
+
+  it("keeps the files when the panel is closed and opened again", async () => {
+    const { user } = setup({ acceptedFileTypes: FILE_TYPES });
+    await openPanel(user);
+    await attachByPicker(user, doc("a.txt"));
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
+    await openPanel(user);
+    expect(fileNames()).toEqual(["a.txt"]);
+  });
+
+  it("turns the button and the remove buttons off while sending", async () => {
+    let finish: () => void = () => {};
+    const onSubmit = jest.fn(
+      () => new Promise<void>((resolve) => (finish = resolve))
+    );
+    const { user } = setup({ acceptedFileTypes: FILE_TYPES, onSubmit });
+    await openPanel(user);
+    await fillIn(user);
+    await attachByPicker(user, doc("a.txt"));
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(screen.getByRole("button", { name: "Attach a file" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Remove a.txt" })).toBeDisabled();
+    await act(async () => finish());
+    await screen.findByText("Thank you, we got it");
+  });
+
+  it("starts the next draft with no files after a finished send", async () => {
+    const { user } = setup({ acceptedFileTypes: FILE_TYPES });
+    await openPanel(user);
+    await fillIn(user);
+    await attachByPicker(user, doc("a.txt"));
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Thank you, we got it");
+    await user.click(screen.getByRole("button", { name: "Send another" }));
+    expect(fileList()).not.toBeInTheDocument();
+  });
+
+  it("uses the labels that are passed for everything it adds", async () => {
+    const { user } = setup({
+      acceptedFileTypes: FILE_TYPES,
+      maxFiles: 1,
+      labels: {
+        attachFile: "Dosya ekle",
+        filesList: "Eklenen dosyalar",
+        fileCount: "{0}/{1} dosya",
+        removeFile: "{0} dosyasını kaldır",
+        rejectedFileType: "{0} gönderilemez. İzin verilenler: {1}",
+        tooManyFiles: "En fazla {0} dosya eklenebilir.",
+        rejectedFileSize: "{0}, {1} sınırını aşıyor.",
+      },
+    });
+    await openPanel(user);
+    expect(screen.queryByRole("button", { name: "Attach a file" })).toBeNull();
+    await attachByPicker(user, doc("a.txt"), doc("b.txt"), doc("c.exe"));
+    expect(
+      screen.getByRole("list", { name: "Eklenen dosyalar" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("1/1 dosya")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "a.txt dosyasını kaldır" })
+    ).toBeInTheDocument();
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("En fazla 1 dosya eklenebilir.");
+    expect(status).toHaveTextContent(
+      "c.exe gönderilemez. İzin verilenler: .pdf, .md, .json, .txt, .log, .csv"
+    );
+  });
+});
+
+describe("FeedbackLauncher: files that fail to upload", () => {
+  async function sendWith(
+    props: Partial<FeedbackLauncherProps>,
+    failed: (all: { image: File; pdf: File; log: File }) => File[]
+  ) {
+    const all = {
+      image: image("shot.png"),
+      pdf: doc("report.pdf", 100, "application/pdf"),
+      log: doc("run.log"),
+    };
+    const onSubmit = jest
+      .fn()
+      .mockResolvedValue({ ref: { itemId: 9 }, failed: failed(all) });
+    const view = setup({
+      onSubmit,
+      acceptedFileTypes: FILE_TYPES,
+      ...props,
+    });
+    await openPanel(view.user);
+    await fillIn(view.user);
+    await addByPicker(view.user, all.image);
+    await attachByPicker(view.user, all.pdf, all.log);
+    await view.user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText(
+      "Your feedback was saved, but some images or files could not be uploaded."
+    );
+    return { ...view, ...all, onSubmit };
+  }
+
+  it("says the item saved and shows a failed file as a row with its name, not as a broken picture", async () => {
+    await sendWith({ onRetry: jest.fn() }, ({ pdf }) => [pdf]);
+    expect(fileNames()).toEqual(["report.pdf"]);
+    expect(strip()).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    // The row is the end of the road for that file: it has no remove button.
+    expect(
+      screen.queryByRole("button", { name: "Remove report.pdf" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows both lists when an image and a file failed", async () => {
+    await sendWith({ onRetry: jest.fn() }, ({ image: shot, log }) => [
+      shot,
+      log,
+    ]);
+    await waitFor(() =>
+      expect(thumbnails().map((img) => img.getAttribute("alt"))).toEqual([
+        "shot.png",
+      ])
+    );
+    expect(fileNames()).toEqual(["run.log"]);
+  });
+
+  it("retries only the files through onRetry, with the saved ref, and never saves the item again", async () => {
+    const onRetry = jest.fn().mockResolvedValue(undefined);
+    const { user, onSubmit, pdf } = await sendWith({ onRetry }, ({ pdf }) => [
+      pdf,
+    ]);
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Thank you, we got it")).toBeVisible();
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onRetry.mock.calls[0][0]).toEqual({ itemId: 9 });
+    expect(onRetry.mock.calls[0][1]).toEqual([]);
+    expect(onRetry.mock.calls[0][2]).toHaveLength(1);
+    expect(onRetry.mock.calls[0][2][0]).toBe(pdf);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries the failed image and the failed file together, each in its own argument", async () => {
+    const onRetry = jest.fn().mockResolvedValue(undefined);
+    const { user, onSubmit, image: shot, log } = await sendWith(
+      { onRetry },
+      ({ image: i, log: l }) => [i, l]
+    );
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("Thank you, we got it");
+    expect(onRetry).toHaveBeenCalledWith({ itemId: 9 }, [shot], [log]);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps what still fails, says why in words for files, and retries again without a second item", async () => {
+    const onRetry = jest.fn();
+    const { user, onSubmit, pdf, log } = await sendWith({ onRetry }, ({ pdf, log }) => [
+      pdf,
+      log,
+    ]);
+    onRetry.mockResolvedValueOnce({ failed: [log] });
+    onRetry.mockResolvedValueOnce({});
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The images or files could not be uploaded. Try again."
+    );
+    expect(fileNames()).toEqual(["run.log"]);
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("Thank you, we got it");
+    expect(onRetry).toHaveBeenNthCalledWith(1, { itemId: 9 }, [], [pdf, log]);
+    expect(onRetry).toHaveBeenNthCalledWith(2, { itemId: 9 }, [], [log]);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to the files text when a retry that carried a file rejects without a message", async () => {
+    const onRetry = jest.fn().mockRejectedValue(new Error());
+    const { user, onSubmit } = await sendWith({ onRetry }, ({ pdf }) => [pdf]);
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The images or files could not be uploaded. Try again."
+    );
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes a failed file for an image only when it is not one it was given, as it always did", async () => {
+    // An app that never heard of files returns the images it was given: nothing changes for it.
+    const onSubmit = jest.fn();
+    const shot = image("shot.png");
+    onSubmit.mockResolvedValue({ ref: 1, failed: [shot] });
+    const onRetry = jest.fn().mockResolvedValue(undefined);
+    const { user } = setup({ onSubmit, onRetry });
+    await openPanel(user);
+    await fillIn(user);
+    await addByPicker(user, shot);
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText(
+      "Your feedback was saved, but some images could not be uploaded."
+    );
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("Thank you, we got it");
+    expect(onRetry).toHaveBeenCalledWith(1, [shot], []);
+  });
+
+  it("drops the failed files with Done and starts a clean draft", async () => {
+    const { user } = await sendWith({ onRetry: jest.fn() }, ({ pdf }) => [pdf]);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(fileList()).not.toBeInTheDocument();
+    expect(screen.getByLabelText("What happened?")).toHaveValue("");
   });
 });
 
