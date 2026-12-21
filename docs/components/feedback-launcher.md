@@ -1,7 +1,7 @@
 # FeedbackLauncher
 
 `FeedbackLauncher` from `@ayasofyazilim-clomerce/ui/custom/feedback-launcher` is a round button that opens a small panel for sending feedback: one text box, who may see it, and up to a few
-images, all in one quiet card (a composer, like a chat box). By default the button is fixed at the bottom right of the screen; the app can put it in another corner or in
+images and, when the app turns it on, files, all in one quiet card (a composer, like a chat box). By default the button is fixed at the bottom right of the screen; the app can put it in another corner or in
 a header. The panel is a popover on a wide screen and a bottom sheet on a narrow one. It is a client component.
 
 It knows nothing about where the feedback goes. It never fetches, reads no environment and names no backend: the app
@@ -35,22 +35,30 @@ export function Feedback() {
         { label: "Something is broken", text: "Something is broken: " },
         { label: "I have an idea", text: "I have an idea: " },
       ]}
-      onSubmit={async (draft, images) => {
-        // Save the item first, then upload each image to it. Throw if the item did not save.
+      onSubmit={async (draft, images, files) => {
+        // Save the item first, then upload each image and file to it. Throw if the item did not save.
         const item = await saveItem({ ...draft, page: pathname });
         const failed: File[] = [];
         for (const image of images) {
           if (!(await uploadImage(item.id, image))) failed.push(image);
         }
+        for (const file of files) {
+          if (!(await uploadFile(item.id, file))) failed.push(file);
+        }
         return { ref: item.id, failed };
       }}
-      onRetry={async (itemId, images) => {
+      onRetry={async (itemId, images, files) => {
         const failed: File[] = [];
         for (const image of images) {
           if (!(await uploadImage(itemId as string, image))) failed.push(image);
         }
+        for (const file of files) {
+          if (!(await uploadFile(itemId as string, file))) failed.push(file);
+        }
         return { failed };
       }}
+      // Optional: the button "Attach a file" shows only when these types are passed (see "Attaching files").
+      acceptedFileTypes={[".pdf", ".md", ".json", ".txt", ".log", ".csv"]}
     />
   );
 }
@@ -103,9 +111,10 @@ The app decides where the button sits; the panel follows it.
 | Visibility | A chip with the chosen option (its `icon` and `label`) that opens a menu of `visibilityOptions`, each with its `description`. Shown only with two or more options. |
 | Page chip | `context`, if you pass it, as a small chip with a pin. Its tooltip is `labels.pageAuto`; screen readers hear "Page: /en/crew Sent with your feedback". The app builds the value; the launcher only shows it. |
 | Images | Up to `maxImages` (default 5), each up to `maxImageBytes` (default 10 MiB), of `acceptedImageTypes` (default `image/*`). Added with the image button, by pasting, or by dropping on the panel; each thumbnail above the text has a remove button, with the count beside them. |
-| Toolbar | Icon buttons: "Add image" and any `attachmentTools` (a tool with no `icon` shows its label); the ones that do not fit go in a "more" menu. |
+| Files | Only with `acceptedFileTypes`: up to `maxFiles` (default 10), each up to `maxFileBytes` (default 10 MiB), of the accepted types. Added with the "Attach a file" button, by pasting or by dropping; each row above the text shows the name, the size and a remove button, with the count beside the list. See "Attaching files". |
+| Toolbar | Icon buttons: "Add image", "Attach a file" (only with `acceptedFileTypes`) and any `attachmentTools` (a tool with no `icon` shows its label); the tools that do not fit go in a "more" menu. |
 | Details | What a tool added besides files (see "Tools that add text"): a chip under the text box with **View**, **Edit** and **Remove**, and a character count beside the hint. Sending is off while the text and the details together are over `textMaxLength`. |
-| Send | A round button, `onSubmit(draft, images)`, once. While it runs the form is disabled. The hint "Ctrl+Enter to send" is not shown on a narrow screen. |
+| Send | A round button, `onSubmit(draft, images, files)`, once. While it runs the form is disabled. The hint "Ctrl+Enter to send" is not shown on a narrow screen. |
 | After sending | "Thank you, we got it", the title, whatever `renderSentExtra` returns (nothing by default), and "Send another". |
 
 A click outside the panel does not close it, as in a chat window; pass `closeOnOutsideInteraction` to change that.
@@ -113,20 +122,64 @@ Closing the panel (`Esc`, the ✕, the button) keeps what was typed, the images 
 the launcher and not in the panel. There is no Cancel button: to discard a draft, clear the text. A finished send starts
 clean the next time.
 
-## `onSubmit`, `onRetry` and images that fail
+## `onSubmit`, `onRetry` and what fails to upload
 
-`onSubmit(draft, images)` resolves when the item is saved, with an optional `{ ref, failed }`:
+`onSubmit(draft, images, files)` resolves when the item is saved, with an optional `{ ref, failed }`. `images` is the
+picture strip and `files` is the list from "Attach a file"; `files` is `[]` when there are none, or when the app passed
+no `acceptedFileTypes`.
 
 - Nothing, or an empty `failed`: all went through.
-- `failed` with some of the `File` objects it was given: the item saved but those images did not upload. The panel says
-  so, shows only the failed thumbnails and offers **Retry**. `ref` is whatever your app needs to attach images to the
-  saved item (an id); the launcher keeps it and never reads it.
+- `failed` with some of the `File` objects it was given, images and files in one list: the item saved but those did not
+  upload. The panel says so, shows the failed thumbnails and the failed files (as rows, with their local names) and
+  offers **Retry**. `ref` is whatever your app needs to attach things to the saved item (an id); the launcher keeps it
+  and never reads it. The launcher tells a file from an image by the `File` object itself, so pass back the objects you
+  were given; one it does not recognise counts as an image.
 - A rejection: nothing saved. The draft stays, the panel shows the `Error`'s `message` (or the default text), and
   sending again is the first save, not a duplicate.
 
-**Retry calls `onRetry(ref, failed)` only.** It never calls `onSubmit` again, so the item cannot be saved twice. `onRetry`
-answers the same way: `{ failed }` with what still failed, or nothing when all uploaded. Without `onRetry` there is no
-Retry button; **Done** drops the failed images and starts a fresh draft.
+**Retry calls `onRetry(ref, failedImages, failedFiles)` only.** It never calls `onSubmit` again, so the item cannot be
+saved twice. `onRetry` answers the same way: `{ failed }` with what still failed, or nothing when all uploaded. Without
+`onRetry` there is no Retry button; **Done** drops what failed and starts a fresh draft.
+
+An app that does not use files can keep `(draft, images)` and `(ref, images)`: the extra argument is an empty array.
+
+## Attaching files
+
+Files are the other things people send with feedback besides pictures: a PDF, a log, a CSV, a note in Markdown. The
+launcher only collects them; the app uploads them after the item exists, as it does for images.
+
+```tsx
+<FeedbackLauncher
+  // The backend's own list. The button shows only when this is not empty.
+  acceptedFileTypes={[".pdf", ".md", ".json", ".txt", ".log", ".csv"]}
+  maxFiles={10}
+  maxFileBytes={10 * 1024 * 1024}
+  onSubmit={async (draft, images, files) => { /* save the item, then upload images, then files */ }}
+  …
+/>
+```
+
+- **Off by default.** Without `acceptedFileTypes` there is no button and no change. Pass it only to a person who may
+  attach files, so the button follows the permission and not a role.
+- **Types are extensions or MIME types**, as in an `<input accept>`: `".pdf"` matches the end of the name, ignoring
+  case; `"application/pdf"` and `"image/*"` match the type. Prefer extensions for files: a browser gives `.md` and
+  `.log` no type or a generic one, and `.csv` the type of whatever program is installed, so a type check would turn
+  good files away. The same list is the file input's `accept`.
+- **Their own limits.** The files are counted apart from the images: a full image strip never stops a file and the other
+  way round. A file over `maxFileBytes`, past `maxFiles` or of another type is refused, and the reason is said under the
+  text box in words (the file's name, the limit, the allowed types).
+- **One way in for everything.** The "Attach a file" button, the image picker, a drop and a paste all sort what they get:
+  a picture goes to the strip, a file of an accepted type goes to the list, anything else is refused with the reason.
+  Dropping a PDF on a panel without `acceptedFileTypes` is refused as before.
+- **Names are the person's own.** A row shows the file's name from the person's computer, before it is sent. After the
+  item is saved the launcher shows a name only in the failed rows of the Retry view. If your service keeps no names, do not
+  show one in a list of files after the upload either.
+- **Keyboard and screen readers.** The button is a real button named "Attach a file" with a tooltip; Enter and Space open
+  the picker. The list has a name, each row has a remove button named after its file, and after a removal focus moves to
+  the next row, or to the text box after the last. While the item is sending, the button and the remove buttons are
+  off.
+- **Not counted in `maxVisibleTools`.** "Attach a file" is a built-in that sits right after "Add image" and always shows,
+  so a tool is not pushed into the "more" menu by it.
 
 ## Attachment tools and actions
 
@@ -161,7 +214,7 @@ const draw: FeedbackAttachmentAction = {
   when it has the shape of one (`name`, `size`, `type`), so a `File` made in another window works too. `{}` is nothing.
 - **`attachmentActions`**: a button on each thumbnail. `run(file, context)` resolves the edited `File`, or `null` to leave it.
 - **`context`** is `{ files, filesLeft, hidePanel(), showPanel(), details, textBudget }`: `files` is the images in the
-  strip and `filesLeft` how many more it takes;
+  strip (not the files from "Attach a file") and `filesLeft` how many more images it takes;
   `hidePanel()` takes the button and the panel off the screen so a screen capture does not show them, with the draft
   kept. The launcher brings them back when `run` settles, even if it never calls `showPanel()` or it throws. `details`
   and `textBudget` are described below.
@@ -225,8 +278,8 @@ The library ships the two tools a feedback form usually wants: a **Snip** tool t
 
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `onSubmit` | `(draft, images) => Promise<{ ref?, failed? } \| void>` | required | See above. `draft` is `{ title, text, visibility, details }`, trimmed; the title comes from the first line of the text, and `details` is `[]` without tools that add text. |
-| `onRetry` | `(ref, images) => Promise<{ ref?, failed? } \| void>` | | Uploads the failed images to the saved item. |
+| `onSubmit` | `(draft, images, files) => Promise<{ ref?, failed? } \| void>` | required | See above. `draft` is `{ title, text, visibility, details }`, trimmed; the title comes from the first line of the text, and `details` is `[]` without tools that add text. `files` is `[]` without `acceptedFileTypes`. |
+| `onRetry` | `(ref, images, files) => Promise<{ ref?, failed? } \| void>` | | Uploads the failed images and files to the saved item. |
 | `labels` | `Partial<FeedbackLauncherLabels>` | English | Every text; see below. |
 | `context` | `ReactNode` | | The page chip's value, already written. |
 | `visibilityOptions` | `{ value, label, description?, icon? }[]` | | Two or more to show the chip. |
@@ -235,11 +288,14 @@ The library ships the two tools a feedback form usually wants: a **Snip** tool t
 | `maxImages` | `number` | `5` | |
 | `maxImageBytes` | `number` | `10485760` | |
 | `acceptedImageTypes` | `string[]` | `["image/*"]` | MIME types or families. Also the file input's `accept`. |
+| `acceptedFileTypes` | `string[]` | `[]` | Extensions (`".pdf"`) and/or MIME types a file may have. The "Attach a file" button shows only when this is not empty. Also that input's `accept`. |
+| `maxFiles` | `number` | `10` | The most files, counted apart from the images. |
+| `maxFileBytes` | `number` | `10485760` | The largest a file may be. |
 | `titleMaxLength` / `textMaxLength` | `number` | `80` / `4000` | The longest title made from the first line / the longest text. |
 | `renderSentExtra` | `({ close }) => ReactNode` | none | Content under the thank-you text once an item is sent, such as a link to the person's own feedback. `close()` closes the panel, so a link can close it as it is followed. Not shown while editing, sending or after a partial failure. |
 | `attachmentTools` | `FeedbackAttachmentTool[]` | | |
 | `attachmentActions` | `FeedbackAttachmentAction[]` | | |
-| `maxVisibleTools` | `number` | `3` | |
+| `maxVisibleTools` | `number` | `3` | "Add image" counts; "Attach a file" does not. |
 | `placement` | `"bottom-right" \| "bottom-left" \| "top-right" \| "top-left" \| "inline"` | `"bottom-right"` (`"inline"` with `trigger`) | See above. |
 | `trigger` | `ReactElement` | round button | Your own button. |
 | `panelSide`, `panelAlign` | `"top" \| "bottom" \| "left" \| "right"`, `"start" \| "center" \| "end"` | from `placement` | Where the panel opens. |
@@ -254,7 +310,11 @@ The library ships the two tools a feedback form usually wants: a **Snip** tool t
 Every text is a prop, with an English default: pass only the ones you replace through `labels`. The defaults are
 exported as `DEFAULT_FEEDBACK_LAUNCHER_LABELS`. A text with `{0}` or `{1}` has those replaced by the values its type
 comment names (`imageCount`: images in the strip and the most allowed; `rejectedSize`: file name and the largest size).
-`sizeUnits` names the units used in that size. The text box has no visible label, so `textField` is its accessible name
+`sizeUnits` names the units used in that size. The files have texts of their own, used only with `acceptedFileTypes`:
+`attachFile` (the button), `filesList` (the list's name), `fileCount` (`"{0}/{1} files"`), `removeFile` (`"Remove {0}"`),
+`rejectedFileType` (file name, then the accepted types), `rejectedFileSize` (file name, then the largest size),
+`tooManyFiles`, `dropHintFiles`, and two that replace the image-only texts when a file is among those that failed:
+`partlyFailedFiles` and `retryFailedFiles`. The image texts keep their words. The text box has no visible label, so `textField` is its accessible name
 and `textPlaceholder` is what it shows while empty; an empty `sendHint` leaves the keyboard hint out. A text that ends a line before a value carries its own punctuation
 (`page` is `"Page:"`, read before the page chip), and `actionOnFile` is the template of a thumbnail action's accessible name (`"{0}: {1}"`: the
 action's label, then the file name). The chip of a detail has `detailsGroup` (the list's name), `detailView`, `detailEdit`
@@ -287,6 +347,11 @@ component.
 ## Common mistakes
 
 - Calling `onSubmit` again from `onRetry`. Retry must only upload; the item is saved.
-- Resolving `failed` with copies of the files. Pass back the `File` objects you were given.
+- Resolving `failed` with copies of the files. Pass back the `File` objects you were given; a copy of a file is taken
+  for an image.
+- Uploading `files` through the image route (or the other way round). They are two lists with two limits: send each to
+  the endpoint that takes it.
+- Passing `acceptedFileTypes` to a person who may not attach files, or to an app whose `onSubmit` ignores `files`: the
+  files would be collected and then lost. Pass it only with the upload behind it.
 - Putting a URL, a page name or an environment value into the library's props from the server. Compute the page line
   and the extra fields on the client, in `onSubmit`, where the current page is known.

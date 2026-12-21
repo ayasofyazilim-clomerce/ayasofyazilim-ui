@@ -5,8 +5,11 @@ export interface AttachmentRules {
   /** The largest a file may be, in bytes. */
   maxBytes: number;
   /**
-   * The MIME types a file may have: an exact type (`"image/png"`) or a family (`"image/*"`). `"*"` and `"*\/*"` accept
-   * any type. A file with no type is accepted only by those two.
+   * What a file may be. An entry is a MIME type (`"image/png"`), a family (`"image/*"`) or a file extension
+   * (`".pdf"`, matched against the end of the file's name, ignoring case): the same entries an `<input accept>` takes.
+   * `"*"` and `"*\/*"` accept any type. A file with no type is accepted only by those two or by an extension that
+   * matches its name: a browser leaves the type of `.md` and `.log` empty, and gives `.csv` the type of whatever
+   * program is installed, so an extension is the reliable way to accept those.
    */
   accept: readonly string[];
 }
@@ -50,6 +53,22 @@ export function matchesAcceptedType(
 }
 
 /**
+ * Whether a file is one of the `accept` entries: by its type like `matchesAcceptedType`, or, for an entry that starts
+ * with a dot, by the end of its name. Entries that are only types behave exactly as in `matchesAcceptedType`.
+ */
+export function matchesAcceptedFile(
+  file: Pick<File, "name" | "type">,
+  accept: readonly string[]
+): boolean {
+  const name = file.name.trim().toLowerCase();
+  const extensions = accept
+    .map((pattern) => pattern.trim().toLowerCase())
+    .filter((pattern) => pattern.length > 1 && pattern.startsWith("."));
+  if (extensions.some((extension) => name.endsWith(extension))) return true;
+  return matchesAcceptedType(file.type, accept);
+}
+
+/**
  * Checks files that want to join an attachment list, whichever way they came (a picker, a paste, a drop, a tool or an
  * edit). Each file is checked for its type, then its size, then for room in the list; the first rule it breaks is the
  * reason it is rejected. Pure: it changes nothing, so the caller decides what to show.
@@ -68,7 +87,7 @@ export function validateAttachments(
   const rejected: AttachmentRejection[] = [];
 
   for (const file of incoming) {
-    if (!matchesAcceptedType(file.type, rules.accept)) {
+    if (!matchesAcceptedFile(file, rules.accept)) {
       rejected.push({ file, reason: "type" });
     } else if (file.size > rules.maxBytes) {
       rejected.push({ file, reason: "size" });
