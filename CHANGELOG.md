@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.1 (2026-12-21)
+
+A patch release. `DocumentViewer` tells an app when a PDF cannot be shown.
+
+### Added
+
+- `DocumentViewer` takes `onLoadError(document)`, called once for each `uri` when a PDF cannot be shown (it fails to load, or a page fails to draw), so an app that waits for `onReachEnd` can tell the end will not come. PDFs only. `LoadErrorProvider` and `useLoadError` are exported for people who render the PDF renderer themselves, from the new subpath `custom/document-viewer/load-error`. (#1300)
+
 ## 0.16.0 (2026-12-21)
 
 A minor release. `DocumentViewer` tells an app how far a PDF has been read and when its end was reached. `FeedbackLauncher` gets an "Attach a file" button, and its tools can add text to an item, the groundwork for a "select on page" tool; `onSubmit` and `onRetry` get a third argument, and the draft, the tool context and the labels gain required members (see Changed). `MasterDataGrid`'s CSV export no longer writes cells that a spreadsheet would run as formulas. One new dependency: `papaparse`, loaded only when a CSV is exported.
