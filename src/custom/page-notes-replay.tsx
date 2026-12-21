@@ -121,6 +121,8 @@ interface Entry {
   live: LiveTarget | null;
   /** Since when it has been looked for without being found (milliseconds since the epoch). */
   since: number;
+  /** The words of a piece of text when it was found: a mark on words that have changed is not the note's. */
+  quote: string | null;
   /** It has been looked for at least once. A note is never called missing before that, however late the first look is. */
   tried: boolean;
   /** The bar has just stepped to it and the look for it has not been made yet: it is not missing until that is done. */
@@ -133,7 +135,8 @@ type Status = "found" | "searching" | "missing" | "elsewhere";
 function numbered(notes: PageNote[]): { note: PageNote; number: number }[] {
   const own = notes.map((note) => note.n);
   const usable =
-    own.every((n) => Number.isInteger(n) && n > 0) && new Set(own).size === own.length;
+    own.every((n) => Number.isInteger(n) && n > 0 && n < 1000) &&
+    new Set(own).size === own.length;
   const list = notes.map((note, index) => ({
     note,
     number: usable ? note.n : index + 1,
@@ -148,6 +151,11 @@ function isAttached(live: LiveTarget): boolean {
     return live.range.startContainer.isConnected && !live.range.collapsed;
   }
   return live.scroller === null || live.scroller.isConnected;
+}
+
+/** A piece of text whose words are no longer the ones that were found. */
+function wordsChanged(entry: Entry): boolean {
+  return entry.live?.kind === "text" && entry.live.range.toString() !== entry.quote;
 }
 
 function statusOf(entry: Entry, searchFor: number): Status {
@@ -233,6 +241,7 @@ export function PageNotesReplay({
       here: isMadeHere(note),
       live: null,
       since,
+      quote: null,
       tried: false,
       pending: false,
     }));
@@ -303,6 +312,8 @@ export function PageNotesReplay({
       const entry = entries[at];
       if (entry && wanted(entry, at)) {
         entry.live = liveOfNote(entry.note, describeOptions);
+        entry.quote =
+          entry.live?.kind === "text" ? entry.live.range.toString() : null;
         entry.tried = true;
       }
       if (entry) entry.pending = false;
@@ -314,8 +325,9 @@ export function PageNotesReplay({
       lastPass = Date.now();
       // What was found and has left the page is looked for again, from now.
       for (const entry of entries) {
-        if (entry.live && !isAttached(entry.live)) {
+        if (entry.live && (!isAttached(entry.live) || wordsChanged(entry))) {
           entry.live = null;
+          entry.quote = null;
           entry.since = Date.now();
         }
       }
@@ -423,7 +435,8 @@ export function PageNotesReplay({
   // Focus goes to the bar when it appears, and back to where it was when the replay ends.
   React.useEffect(() => {
     const active = document.activeElement;
-    returnTo.current =
+    // Kept from the first run: a second run (React's strict mode) finds focus in the bar already.
+    returnTo.current ??=
       active instanceof HTMLElement && active !== document.body && !isInOverlay(active)
         ? active
         : null;

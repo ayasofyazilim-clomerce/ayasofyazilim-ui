@@ -229,6 +229,18 @@ describe("PageNotesReplay: the bar and the marks", () => {
     expect(screen.getByText("Make this bigger")).toBeInTheDocument();
   });
 
+  it("numbers the notes by their place when a number is more than a mark can show", () => {
+    const page = buildPage();
+    const [first, second] = threeNotes(page) as [PageNote, PageNote];
+    replay([
+      { ...first, n: 1 },
+      { ...second, n: 123456789 },
+    ]);
+    expect(position()).toBe("Note 1 of 2");
+    fireEvent.click(screen.getByRole("button", { name: L.next }));
+    expect(position()).toBe("Note 2 of 2");
+  });
+
   it("writes the sender's words as text, never as markup", () => {
     const page = buildPage();
     const words = '<img src="x" onerror="window.hacked = 1"> <b>bold</b>';
@@ -358,6 +370,30 @@ describe("PageNotesReplay: where each note is", () => {
   });
 });
 
+describe("PageNotesReplay: a piece of text whose words change", () => {
+  it("drops the mark when the words under it are no longer the ones that were found", async () => {
+    document.body.innerHTML = `<main><p id="quote">The totals do not add up on this page</p></main>`;
+    const paragraph = document.getElementById("quote") as HTMLElement;
+    stubRect(paragraph, { left: 40, top: 200, width: 400, height: 20 });
+    const text = paragraph.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(text, 4);
+    range.setEnd(text, 10);
+    const original = Range.prototype.getClientRects;
+    Range.prototype.getClientRects = () =>
+      [{ left: 70, top: 200, width: 60, height: 20 }] as unknown as DOMRectList;
+    try {
+      const anchor = describeRange(range) as NonNullable<ReturnType<typeof describeRange>>;
+      replay([noteOf(1, "These do not match", anchor, { kind: "text" })]);
+      await waitFor(() => expect(marks()).toHaveLength(1));
+      text.data = "Nothing like the words that were here";
+      await waitFor(() => expect(marks()).toEqual([]), { timeout: 4000 });
+    } finally {
+      Range.prototype.getClientRects = original;
+    }
+  });
+});
+
 describe("PageNotesReplay: bringing the note into view", () => {
   it("scrolls the note that is shown into view when it is found, and again when the bar steps to another", async () => {
     const page = buildPage();
@@ -443,6 +479,18 @@ describe("PageNotesReplay: leaving", () => {
     page.cancel.focus();
     replay(threeNotes(page));
     expect(bar().contains(document.activeElement)).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: L.close }));
+    expect(document.activeElement).toBe(page.cancel);
+  });
+
+  it("gives focus back to what had it before in React's strict mode too", () => {
+    const page = buildPage();
+    page.cancel.focus();
+    render(
+      <React.StrictMode>
+        <PageNotesReplay notes={threeNotes(page)} searchFor={300} onClose={jest.fn()} />
+      </React.StrictMode>
+    );
     fireEvent.click(screen.getByRole("button", { name: L.close }));
     expect(document.activeElement).toBe(page.cancel);
   });

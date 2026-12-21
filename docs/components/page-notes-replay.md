@@ -40,7 +40,7 @@ renders.
 
 | Option | Default | |
 | --- | --- | --- |
-| `start` | the first note | The number of the note to start at, as a card shows it (the note's `n`). A note's own number is used only when every note has a different whole number above zero; otherwise the notes are numbered 1, 2, 3 … in the order they are in. A number that is not one of them starts at the first note. |
+| `start` | the first note | The number of the note to start at, as a card shows it (the note's `n`). A note's own number is used only when every note has a different whole number from 1 to 999; otherwise the notes are numbered 1, 2, 3 … in the order they are in. A number that is not one of them starts at the first note. |
 | `labels` | English | Every text of the bar. |
 | `testIdAttribute` | `data-testid` | The attribute your app puts test ids in, used to find a note's element again. |
 | `searchFor` | `10000` | How long to keep looking for a note that is not on the page yet, in milliseconds. |
@@ -83,7 +83,8 @@ without the notes file, and a host reader on another tenant's item have no link 
   map in the item shows where it was." A note **made on another page** says "Made on another page (/reports), so it is not
   shown here." The bar still steps to it, so "Note 3 of 5" counts every note of the item and the numbers are the cards'.
 - **A note that appears later is found:** the replay looks again when the page changes (at most twice a second) and when
-  something that was found leaves the page, as a single-page app replaces it.
+  something that was found leaves the page, as a single-page app replaces it. A piece of text whose words change under the mark is treated the same way: its mark goes, and the replay
+  looks for the quoted words again.
 - **It ends** with Close, with Escape (the page does not hear that key), when `signal` is aborted, or when the page changes its
   path.
 

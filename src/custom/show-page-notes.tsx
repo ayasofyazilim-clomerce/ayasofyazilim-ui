@@ -17,6 +17,16 @@ export interface ShowPageNotesOptions {
   signal?: AbortSignal;
 }
 
+const REPLAY = '[data-slot="page-notes-replay"]';
+
+/**
+ * When a call decided to show a replay (0 when none did). The replay is in the page a moment after that, so a second call
+ * in the same tick (an effect that runs twice) is kept out by this, and afterwards by the replay itself. A claim that was
+ * never released (the page took the replay out without closing it) is not believed for long.
+ */
+let claimedAt = 0;
+const CLAIM_MS = 2000;
+
 /**
  * Shows an item's notes on the page that is open: a bar and a numbered mark for each note that is on the page, one note at
  * a time, read only (see `PageNotesReplay`). Resolves `true` when the replay was shown and has been closed, and `false`
@@ -43,21 +53,29 @@ export async function showPageNotes(
   ]);
   const notes = replayableNotes(data);
   if (!notes || options.signal?.aborted) return false;
-  if (document.querySelector('[data-slot="page-notes-replay"]')) return false;
+  // Nothing is awaited between this check and the claim, so two calls cannot both pass it.
+  if (document.querySelector(REPLAY) || (claimedAt !== 0 && Date.now() - claimedAt < CLAIM_MS)) {
+    return false;
+  }
+  claimedAt = Date.now();
   // `shield`: when the page has a dialog or a drawer open, the layer does not take the replay for something outside it.
-  await mountOverlay<void>(
-    (done) => (
-      <PageNotesReplay
-        notes={notes}
-        start={options.start}
-        testIdAttribute={options.testIdAttribute}
-        labels={options.labels}
-        searchFor={options.searchFor}
-        signal={options.signal}
-        onClose={() => done()}
-      />
-    ),
-    { shield: true }
-  );
+  try {
+    await mountOverlay<void>(
+      (done) => (
+        <PageNotesReplay
+          notes={notes}
+          start={options.start}
+          testIdAttribute={options.testIdAttribute}
+          labels={options.labels}
+          searchFor={options.searchFor}
+          signal={options.signal}
+          onClose={() => done()}
+        />
+      ),
+      { shield: true }
+    );
+  } finally {
+    claimedAt = 0;
+  }
   return true;
 }

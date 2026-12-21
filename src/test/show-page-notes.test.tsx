@@ -1,4 +1,11 @@
-import { act, configure, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as React from "react";
 
@@ -83,7 +90,12 @@ beforeEach(() => {
   window.history.pushState({}, "", "/");
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // A replay a test left open is closed the way a person closes it, and given the moment it takes to go.
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
   document.body.innerHTML = "";
 });
 
@@ -145,6 +157,31 @@ describe("showPageNotes", () => {
     await bar();
     await expect(showPageNotes(data)).resolves.toBe(false);
     expect(document.querySelectorAll('[data-slot="page-notes-replay"]')).toHaveLength(1);
+  });
+
+  it("shows only one replay when it is called twice in the same tick", async () => {
+    const data = twoNotes();
+    let results!: Promise<boolean[]>;
+    act(() => {
+      results = Promise.all([showPageNotes(data), showPageNotes(data)]);
+    });
+    await bar();
+    expect(document.querySelectorAll('[data-slot="page-notes-replay"]')).toHaveLength(1);
+    await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: L.close }));
+    await expect(results).resolves.toEqual([true, false]);
+  });
+
+  it("can be shown again after it was closed", async () => {
+    const data = twoNotes();
+    for (let round = 0; round < 2; round += 1) {
+      let shown!: Promise<boolean>;
+      act(() => {
+        shown = showPageNotes(data);
+      });
+      await bar();
+      await userEvent.setup({ delay: null }).click(screen.getByRole("button", { name: L.close }));
+      await expect(shown).resolves.toBe(true);
+    }
   });
 
   it("closes, and answers true, when it is aborted while it is shown", async () => {
