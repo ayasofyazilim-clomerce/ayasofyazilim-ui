@@ -37,6 +37,8 @@ import {
 An item's separator turns primary once the item right after it is completed, so the steps need not be consecutive
 (`1, 3, 5`). The `Timeline` reads that from the page when it mounts and whenever its items move, come, go or complete,
 and marks the item with `data-next-completed`; on a server-rendered page that colour appears when the page hydrates.
+Items rendered outside the timeline's element (in a portal) are not marked. To give that separator another colour, use
+the same attribute on the item: `className="data-next-completed:**:data-[slot=timeline-separator]:bg-success"`.
 
 ## A feed with tones and groups
 
