@@ -213,6 +213,66 @@ describe("exportToCSV", () => {
       "plain",
     ]);
   });
+
+  it("keeps a formula after a separator inside a value from starting a cell", async () => {
+    const cells: Array<{ id: string; value: string }> = [
+      { id: "a", value: "x;=1+2" },
+      { id: "a", value: "x,=1+2" },
+      { id: "a", value: "x\t=1+2" },
+      { id: "a", value: "x\t@SUM(A1)" },
+      { id: "a", value: "x\n=1+2" },
+      { id: "a", value: "x\r\n-1+2" },
+      { id: "a", value: 'x;"=1+2' },
+      { id: "a", value: 'x";+1' },
+      { id: "a", value: "x;\uFF1D1+2" },
+      { id: "a", value: "a;b" },
+      { id: "a", value: "a=b" },
+      { id: "a", value: "x; =1+2" },
+    ];
+    const table = renderHook(() =>
+      useReactTable({
+        data: cells,
+        columns: [
+          { accessorKey: "id", header: "Id" },
+          { accessorKey: "value", header: "Value;=1" },
+        ],
+        getCoreRowModel: getCoreRowModel(),
+        getFilteredRowModel: getFilteredRowModel(),
+      })
+    ).result.current;
+    const { parts } = captureBlob();
+    await exportToCSV(table, { filename: "f" });
+    const csv = (parts[0] as string).replace(/^\uFEFF/, "");
+
+    expect(csv.split("\n")).toEqual([
+      "Id,Value;'=1",
+      "a,x;'=1+2",
+      `a,"x,'=1+2"`,
+      "a,x\t'=1+2",
+      "a,x\t'@SUM(A1)",
+      `a,"x`,
+      `'=1+2"`,
+      `a,"x\r`,
+      `'-1+2"`,
+      `a,"x;""'=1+2"`,
+      `a,"x"";'+1"`,
+      "a,x;'\uFF1D1+2",
+      "a,a;b",
+      "a,a=b",
+      "a,x; =1+2",
+    ]);
+
+    // Excel splits a comma-separated file on its region's list separator
+    // (";" in Turkish) and reads a quote as a quote only right after a
+    // separator. Split the file on every separator and line break, ignoring
+    // quotes: no piece may start with a formula character.
+    const pieces = csv
+      .split(/[,;\t\r\n]/)
+      .map((piece) => piece.replace(/^"+/, ""));
+    expect(
+      pieces.filter((piece) => /^[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(piece))
+    ).toEqual([]);
+  });
 });
 
 describe("exportToJSON", () => {

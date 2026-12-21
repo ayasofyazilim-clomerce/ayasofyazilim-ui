@@ -79,17 +79,31 @@ function download(blob: Blob, fileName: string): void {
   URL.revokeObjectURL(url);
 }
 
-// Numbers keep their type, so papaparse writes them as they are (-12.5 stays
-// -12.5). Everything else is written as text, as before.
-const toCSVValue = (value: unknown) =>
-  typeof value === "number" ? value : String(value ?? "");
-
 // The first characters that make a spreadsheet run a cell as a formula, as
 // OWASP lists them (https://owasp.org/www-community/attacks/CSV_Injection):
 // = + - @, tab, carriage return, line feed, and the full-width ＝ ＋ － ＠.
 // papaparse's own rule for `escapeFormulae: true` (/^[=+\-@\t\r].*$/) misses
 // text with a line break in it, such as "=1+2\nx".
 const FORMULA_START = /^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/;
+
+// A spreadsheet may split this comma-separated file on another character:
+// Excel uses the list separator of the computer's region, which is ";" in
+// Turkish and in other regions with a decimal comma. A cell then also starts
+// after a ";", a "," or a tab inside a value, and a row after a line break.
+// Quoting the value doesn't help there, because a quote marks a quoted field
+// only right after a separator. So a formula character that follows one of
+// these characters (and any quotes after it) gets a ' before it too, as
+// escapeFormulae does at the start of the value.
+const FORMULA_AFTER_SEPARATOR =
+  /([,;\t\r\n])("*)([=+\-@\uFF1D\uFF0B\uFF0D\uFF20])/g;
+
+const toCSVText = (text: string) =>
+  text.replace(FORMULA_AFTER_SEPARATOR, "$1$2'$3");
+
+// Numbers keep their type, so papaparse writes them as they are (-12.5 stays
+// -12.5). Everything else is written as text.
+const toCSVValue = (value: unknown) =>
+  typeof value === "number" ? value : toCSVText(String(value ?? ""));
 
 export async function exportToCSV<TData>(
   table: Table<TData>,
@@ -106,7 +120,10 @@ export async function exportToCSV<TData>(
   // running it as a formula (CSV injection). Cells with a comma, a quote or a
   // line break are quoted.
   const csv = unparse(
-    { fields: headers, data: rows.map((row) => row.map(toCSVValue)) },
+    {
+      fields: headers.map(toCSVText),
+      data: rows.map((row) => row.map(toCSVValue)),
+    },
     { escapeFormulae: FORMULA_START, newline: "\n" }
   );
 
