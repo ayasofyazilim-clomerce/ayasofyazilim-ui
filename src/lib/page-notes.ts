@@ -13,6 +13,7 @@ import {
   looksGenerated,
   looksPersonal,
   type AreaAnchor,
+  type Box,
   type ElementAnchor,
   type TextAnchor,
 } from "@ayasofyazilim-clomerce/ui/lib/page-anchors";
@@ -436,6 +437,20 @@ function render(note: PageNote, words: PageNotesWords): Rendered {
   }
 }
 
+/**
+ * The token that follows a note's words (and its address, when that differs): `[element 89,241 118x19]`, `[text …]` or
+ * `[area …]`, with where the thing was in the window (x,y then width x height). At the short level ` — what it points at`
+ * follows it on the same line, so it is the end of the head, not always the end of the line. It is not translated and it
+ * is the same at every level, so a reader that knows nothing of the words around it (the sender's language, the level)
+ * can still place the note. The words can hold brackets and `\"` themselves: read the quoted words first.
+ */
+function markOf(note: PageNote): string {
+  const box = (note.anchor as { windowBox?: Box }).windowBox;
+  return box
+    ? ` [${note.kind} ${box.x},${box.y} ${box.w}x${box.h}]`
+    : ` [${note.kind}]`;
+}
+
 function headerOf(
   data: PageNotesData,
   level: NotesLevel,
@@ -477,7 +492,7 @@ export function formatNotes(
     const picture = note.picture
       ? `${words.picture}: ${oneLine(note.picture)}`
       : null;
-    const head = `${note.n}. ${quoted(note.note)}${address}`;
+    const head = `${note.n}. ${quoted(note.note)}${address}${markOf(note)}`;
 
     if (level === "short") {
       lines.push(
@@ -512,4 +527,33 @@ export function fitNotes(
     if (text.length <= budget) return { text, level };
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Reading notes back
+// ---------------------------------------------------------------------------------------------------------------------
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Whether a value that was kept in a draft (`FeedbackDetail.data`) is notes this module wrote: the version, a page and a
+ * list of notes with their words, kind, address, anchor and time. It checks the shape the interface needs to show them
+ * again, not every field of every anchor.
+ */
+export function isPageNotesData(value: unknown): value is PageNotesData {
+  if (!isRecord(value) || value.v !== 1) return false;
+  if (!isRecord(value.page) || !Array.isArray(value.notes)) return false;
+  return value.notes.every(
+    (note) =>
+      isRecord(note) &&
+      note.v === 1 &&
+      typeof note.n === "number" &&
+      typeof note.note === "string" &&
+      (note.kind === "element" || note.kind === "text" || note.kind === "area") &&
+      typeof note.url === "string" &&
+      isRecord(note.anchor) &&
+      typeof note.at === "string"
+  );
 }

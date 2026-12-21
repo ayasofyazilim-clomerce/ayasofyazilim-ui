@@ -193,6 +193,7 @@ describe("what the module offers", () => {
       "describeArea",
       "describeElement",
       "describeRange",
+      "findAnchor",
       "idSelector",
       "isAreaAnchor",
       "isTextAnchor",
@@ -208,7 +209,7 @@ describe("what the module offers", () => {
   it("writes exactly these keys in an element anchor, its place and its test id, and no flag about being looked up again", () => {
     document.body.innerHTML = '<main><button id="only" data-testid="save-it">Save</button></main>';
     const element = describeElement(document.getElementById("only") as Element);
-    expect(Object.keys(element).sort()).toEqual(["box", "context", "id", "name", "scroller", "selector", "testId", "text"]);
+    expect(Object.keys(element).sort()).toEqual(["box", "context", "id", "name", "nameUnique", "scroller", "selector", "testId", "text", "windowBox"]);
     expect(Object.keys(element.context).sort()).toEqual(["column", "heading", "landmark", "within"]);
     expect(Object.keys(element.box).sort()).toEqual(["h", "w", "x", "y"]);
     // The test id flag says the test id was on one element, when it was described.
@@ -216,7 +217,7 @@ describe("what the module offers", () => {
     expect(Object.keys(element.testId as object).sort()).toEqual(["id", "inside", "unique"]);
     document.body.innerHTML = '<main><button>Save</button></main>';
     const bare = describeElement(document.querySelector("button") as Element);
-    expect(Object.keys(bare).sort()).toEqual(["box", "context", "id", "name", "scroller", "selector", "testId", "text"]);
+    expect(Object.keys(bare).sort()).toEqual(["box", "context", "id", "name", "nameUnique", "scroller", "selector", "testId", "text", "windowBox"]);
     expect(bare.testId).toBeNull();
   });
 
@@ -224,15 +225,15 @@ describe("what the module offers", () => {
     document.body.innerHTML = `<main><p id="para">Pay by card today</p><p id="long">${"word ".repeat(80)}</p></main>`;
     const short = describeRange(textRange(document.getElementById("para") as Element, "card")) as TextAnchor;
     expect(short.quote).toBe("card");
-    expect(Object.keys(short).sort()).toEqual(["block", "box", "prefix", "quote", "scroller", "suffix"]);
+    expect(Object.keys(short).sort()).toEqual(["block", "box", "prefix", "quote", "scroller", "suffix", "unique", "uniqueInBlock", "windowBox"]);
     expect(Object.keys(short.box).sort()).toEqual(["h", "w", "x", "y"]);
     const whole = describeRange(textRange(document.getElementById("para") as Element, "Pay by card today")) as TextAnchor;
-    expect(Object.keys(whole).sort()).toEqual(["block", "box", "prefix", "quote", "scroller", "suffix"]);
+    expect(Object.keys(whole).sort()).toEqual(["block", "box", "prefix", "quote", "scroller", "suffix", "unique", "uniqueInBlock", "windowBox"]);
     const range = document.createRange();
     range.selectNodeContents(document.getElementById("long") as Element);
     const cut = describeRange(range) as TextAnchor;
     expect(cut.truncated).toBe(true);
-    expect(Object.keys(cut).sort()).toEqual(["block", "box", "prefix", "quote", "scroller", "suffix", "truncated"]);
+    expect(Object.keys(cut).sort()).toEqual(["block", "box", "prefix", "quote", "scroller", "suffix", "truncated", "windowBox"]);
   });
 
   it("writes exactly these keys in an area anchor", () => {
@@ -371,9 +372,11 @@ describe("describeElement", () => {
       name: 'cell "29 Dec 2026"',
       testId: { id: "order-due-date", inside: false, unique: true },
       id: null,
+      nameUnique: true,
       selector: '[data-testid="order-due-date"]',
       text: "29 Dec 2026",
       box: { x: 300, y: 200, w: 120, h: 24 },
+      windowBox: { x: 300, y: -40, w: 120, h: 24 },
       scroller: '[data-testid="content"]',
       context: {
         heading: "Open orders",
@@ -391,6 +394,18 @@ describe("describeElement", () => {
     scrollTo(main, 450);
     const after = describeElement(dueDate).box;
     expect(after).toEqual(before);
+  });
+
+  it("keeps where it was in the window too, which moves when the content scrolls (the box above does not)", () => {
+    const { main, dueDate } = buildPage();
+    scrollTo(main, 0);
+    const before = describeElement(dueDate);
+    scrollTo(main, 450);
+    const after = describeElement(dueDate);
+    expect(after.box).toEqual(before.box);
+    expect(before.windowBox).toBeDefined();
+    expect(after.windowBox?.y).toBe((before.windowBox as { y: number }).y - 450);
+    expect(after.windowBox?.x).toBe((before.windowBox as { x: number }).x);
   });
 
   it("says where it sits: the heading above, the landmark and the named container around it", () => {
@@ -617,7 +632,10 @@ describe("describeRange", () => {
       prefix: "Delivery address: ",
       suffix: " 1 Jan. Can be changed.",
       block: "#para",
+      unique: true,
+      uniqueInBlock: true,
       box: { x: 20, y: 460, w: 600, h: 20 },
+      windowBox: { x: 20, y: 520, w: 600, h: 20 },
       scroller: '[data-testid="content"]',
     });
   });

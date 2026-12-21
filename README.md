@@ -155,6 +155,7 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [FeedbackNotesView](docs/components/feedback-notes-view.md) (the notes sent with an item, as cards and a page map, and the reader of their text)
 - [Feedback image tools](docs/components/feedback-image-tools.md) (snip and draw for the launcher)
 - [Page notes](docs/components/page-notes.md) (point at an element, text or area of a page, and describe it in words)
+- [Select on page](docs/components/feedback-select-tool.md) (the feedback tool that makes notes on the live page, with an optional picture)
 - [ImageMarkupEditor](docs/components/image-markup-editor.md)
 - [ScreenSnip](docs/components/screen-snip.md)
 - [StatusBoard](docs/components/status-board.md)
