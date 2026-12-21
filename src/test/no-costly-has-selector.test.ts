@@ -4,53 +4,167 @@
 import { execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
+import {
+  DEFAULT_THEME_CONFIG,
+  themeConfigToCss,
+} from "@ayasofyazilim-clomerce/ui/lib/theme";
 
 /*
  * Every app compiles Tailwind over ui's sources (globals.css has an `@source`
  * for them), so a selector here lands in every app's stylesheet. The
- * Timeline's separator class compiled to `:is(.x:has(+ [data-completed]) *)…`:
- * a `:has()` and, after it, a bare `*`. Measured in Chromium, one such rule
- * anywhere in the stylesheet makes every `:has()` invalidation restyle the
- * anchor's whole subtree; in a large editor whose root has a `:has()` of its
- * own, about half of each key's time. The same holds with a compound in
- * between (`:has(.a) .b > *`) and for `:has(> svg) > *`; a sibling `~ *` is
- * not affected.
+ * Timeline's separator class compiled to `:is(.x:has(+ [data-completed]) *)…`.
+ * Measured in Chromium, one such rule anywhere in the stylesheet makes every
+ * `:has()` invalidation restyle the anchor's whole subtree; in a large editor
+ * whose root has a `:has()` of its own, about half of each key's time.
  *
- * The check compiles the stylesheet an app gets from ui, the way an app does,
- * and reads the selectors, so no spelling of a class gets past it. Fixtures
- * here are built at run time: the `@source` scans this folder too, and a
- * class written out whole would land in the stylesheet it checks.
+ * The shape is a `:has()` and, after it through a descendant or child
+ * combinator, a last compound that names no id, class, attribute or type:
+ * `*`, `:hover`, `:first-child`, `::before`, `:not(.x)`. It may sit inside
+ * `:is()`, with other compounds in between (`:has(.a) .b > *`). A sibling
+ * combinator before it (`~ *`) and a named last compound (`*[data-x]`, `.b`)
+ * are cheap.
+ *
+ * The check compiles ui the widest way an app can, with Tailwind's own postcss
+ * plugin, and reads every selector in the result. Fixtures here are built at
+ * run time: the compile reads this folder too, and a class written out whole
+ * would land in the stylesheet it checks. The same goes for docs: describe a
+ * costly class by its variants, never write it out whole.
  */
 
 const repo = path.join(__dirname, "..", "..");
 const src = path.join(repo, "src");
 
-/** Empties each `:has(…)`, nested brackets included, to `:has()`. */
-function emptyHas(selector: string) {
-  let out = "";
-  for (let i = 0; i < selector.length; i++) {
-    out += selector[i];
-    if (!out.endsWith(":has(")) continue;
-    let depth = 1;
-    while (depth > 0 && ++i < selector.length) {
-      if (selector[i] === "(") depth++;
-      else if (selector[i] === ")") depth--;
-    }
-    out += ")";
+// Visits each character, saying whether it is outside brackets and quotes.
+function walk(s: string, visit: (c: string, i: number, top: boolean) => void) {
+  let depth = 0;
+  let quote = "";
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]!;
+    visit(c, i, depth === 0 && !quote);
+    if (quote) {
+      if (c === quote) quote = "";
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === "(" || c === "[") depth++;
+    else if (c === ")" || c === "]") depth--;
   }
-  return out;
 }
 
-/**
- * True for a selector with a `:has()` and, later in the same complex selector,
- * a bare `*` reached by a descendant or child combinator: `:has(…) *)`,
- * `:has(…) .b > *` or `:has(…)>*,`.
- */
-function costlySelector(selector: string) {
-  return /:has\(\)(?:[^,{]*?[^~+\s,{])?(?:\s+|\s*>\s*)\*(?=\s*(?:[),{]|$))/.test(
-    emptyHas(selector),
+/** A selector list's selectors. */
+function splitList(list: string) {
+  const out: string[] = [];
+  let start = 0;
+  walk(list, (c, i, top) => {
+    if (top && c === ",") {
+      out.push(list.slice(start, i));
+      start = i + 1;
+    }
+  });
+  out.push(list.slice(start));
+  return out.map((s) => s.trim()).filter(Boolean);
+}
+
+/** A complex selector's compounds and the combinators between them. */
+function compounds(complex: string) {
+  const parts: string[] = [];
+  const combinators: string[] = [];
+  let current = "";
+  let combinator = " ";
+  walk(complex.trim(), (c, _i, top) => {
+    if (top && /[\s>+~]/.test(c)) {
+      if (current) {
+        parts.push(current);
+        current = "";
+        combinator = " ";
+      }
+      if (!/\s/.test(c)) combinator = c;
+      return;
+    }
+    if (!current && parts.length) combinators.push(combinator);
+    current += c;
+  });
+  if (current) parts.push(current);
+  return { parts, combinators };
+}
+
+/** A compound's functional pseudo-classes, and what is left without them. */
+function functional(compound: string) {
+  const calls: { name: string; args: string }[] = [];
+  let rest = "";
+  for (let i = 0; i < compound.length;) {
+    const call = /^::?([\w-]+)\(/.exec(compound.slice(i));
+    const open = call ? call[0].length : compound[i] === "[" ? 1 : 0;
+    if (!open) {
+      rest += compound[i++];
+      continue;
+    }
+    // The bracket that closes this one.
+    let end = compound.length;
+    walk(compound.slice(i + open), (c, j, top) => {
+      if (top && (c === ")" || c === "]") && end === compound.length)
+        end = i + open + j;
+    });
+    if (call)
+      calls.push({ name: call[1]!, args: compound.slice(i + open, end) });
+    else rest += compound.slice(i, end + 1); // an attribute selector
+    i = end + 1;
+  }
+  return { calls, rest };
+}
+
+/** Whether a compound names an id, a class, an attribute or a type. */
+function named(compound: string): boolean {
+  const { calls, rest } = functional(compound);
+  const plain = rest.replace(/::?[\w-]+/g, "").replace(/^\*/, "");
+  if (/[#.[]/.test(plain) || /^[a-zA-Z_-]/.test(plain)) return true;
+  // `:is()` and `:where()` name what all their selectors name; `:not()` does not.
+  return calls.some(
+    ({ name, args }) =>
+      (name === "is" || name === "where") &&
+      splitList(args).every((s) => named(compounds(s).parts.at(-1) ?? "")),
   );
 }
+
+const SELECTOR_LISTS = new Set([
+  "is",
+  "where",
+  "not",
+  "matches",
+  "-webkit-any",
+]);
+
+function costlyComplex(complex: string): boolean {
+  const { parts, combinators } = compounds(complex);
+  const nested = parts.some((part) =>
+    functional(part).calls.some(
+      ({ name, args }) =>
+        SELECTOR_LISTS.has(name) && splitList(args).some(costlyComplex),
+    ),
+  );
+  if (nested) return true;
+  const last = parts.at(-1);
+  return (
+    last !== undefined &&
+    [" ", ">"].includes(combinators.at(-1) ?? "") &&
+    parts.slice(0, -1).some((part) => part.includes(":has(")) &&
+    !named(last)
+  );
+}
+
+/** Each escape in a class name (`\:`, `\[`, `\31 `) read as a plain letter. */
+const unescape = (selector: string) =>
+  selector.replace(/\\[0-9a-fA-F]{1,6}\s?/g, "_").replace(/\\./g, "_");
+
+/** The costly selectors among a stylesheet's rules, escapes read as letters. */
+function costly(css: string) {
+  return Array.from(css.matchAll(/([^{};]+)\{/g), (m) => m[1]!.trim())
+    .filter((prelude) => !prelude.startsWith("@"))
+    .flatMap((prelude) => splitList(unescape(prelude)))
+    .filter(costlyComplex);
+}
+
+/** A class as Tailwind writes it in a selector. */
+const classSelector = (parts: string[]) =>
+  `.${parts.join(":").replace(/[^\w-]/g, (c) => `\\${c}`)}`;
 
 // Tailwind's compiler is an ES module that Jest's module system cannot load,
 // so a plain node process runs it: the postcss plugin an app's build uses,
@@ -71,8 +185,11 @@ process.stdin.on("data", (d) => (input += d)).on("end", async () => {
 
 function compile(extra = "") {
   const input = [
-    // Only what ui brings: globals.css's own `@source`, not the whole repo.
-    '@import "tailwindcss" source(none);',
+    // The widest an app can compile ui: one that has ui as a folder of its
+    // own (a git submodule) and uses Tailwind's automatic detection reads
+    // every file in it, docs and the changelog too, on top of globals.css's
+    // `@source`.
+    '@import "tailwindcss";',
     '@import "./src/styles/globals.css";',
     extra,
   ].join("\n");
@@ -84,53 +201,59 @@ function compile(extra = "") {
   });
 }
 
-/** The selectors of the stylesheet's rules that are costly. */
-function costly(css: string) {
-  return Array.from(css.matchAll(/([^{};]+)\{/g), (m) => m[1]!.trim())
-    .filter((prelude) => !prelude.startsWith("@"))
-    .filter(costlySelector);
-}
+describe("what the check counts as costly", () => {
+  it.each([
+    ":is(.x:has(+ [data-completed]) *)[data-slot=y]",
+    ":is(.x:has(+[data-completed]) *)[data-slot=y]",
+    ":is(:where(.group):has(.open) *)",
+    ":is(.x:has(:is(.a, .b)) > *)",
+    ":is(:is(:where(.group):has(.open) .x)>*)",
+    ".x:has(> svg) > *",
+    ".x:has(.open)>:first-child",
+    ".x:has(.open) :hover",
+    ".x:has(.open)>*:hover",
+    ".x:has(.open) :before",
+    ".x:has(.open) *::before",
+    ".x:has(.open) :not(.y)",
+    ":is(.x:has([data-a]), .y) *",
+    ".a, :is(.b, .x:has(.c) *)",
+    `${classSelector(["[&:has(.open)_*]", "hidden"])}:has(.open) *`,
+  ])("%s", (selector) => {
+    expect(costly(`${selector}{color:red}`)).toHaveLength(1);
+  });
 
-describe("no costly :has() in the stylesheet ui gives apps", () => {
+  it.each([
+    ".x:has(+ [data-completed]) [data-slot=y]",
+    ":is(:where(.peer):has(.a) ~ *)",
+    ":is(:where(.peer):has(.a)~*)",
+    ".x:has(> svg)",
+    "*:has(> .y)",
+    ".x:has(.a), .y > *",
+    ".x:has(.a) *[data-y]",
+    ".x:has(.a) .b",
+    ".x:has(.a) svg",
+    ".x:has(.a) :is(.b, .c)",
+    ":is(.x[data-a] *)[data-slot=y]",
+    // A class whose name says `:has(` is not a `:has()`.
+    `${classSelector(["[&:has(.open)]", "hidden"])} *`,
+  ])("not %s", (selector) => {
+    expect(costly(`${selector}{color:red}`)).toEqual([]);
+  });
+});
+
+describe("no costly :has() in any stylesheet an app compiles from ui", () => {
   let css = "";
   beforeAll(() => {
     css = compile();
   }, 120_000);
 
-  it("compiles ui's classes, the Timeline's among them", () => {
+  it("compiles the Timeline's classes", () => {
     expect(css).toMatch(
       /\[data-next-completed\] \*\)\[data-slot="?timeline-separator"?\]/,
     );
   });
 
-  it("recognises the shapes it keeps out", () => {
-    const star = "*";
-    for (const selector of [
-      `:is(.x:has(+ [data-completed]) ${star})[data-slot=y]`,
-      `:is(.x:has(+[data-completed]) ${star})[data-slot=y]`,
-      `:is(:where(.group):has(.open) ${star})`,
-      `:is(.x:has(:is(.a, .b)) > ${star})`,
-      `:is(.x:has(.a)>${star})`,
-      `:is(:is(:where(.group):has(.open) .x)>${star})`,
-      `.x:has(> svg) > ${star}`,
-      `.x:has(.a) ${star} {`,
-    ]) {
-      expect([selector, costlySelector(selector)]).toEqual([selector, true]);
-    }
-    for (const selector of [
-      ".x:has(+ [data-completed]) [data-slot=y]",
-      `:is(:where(.peer):has(.a) ~ ${star})`,
-      `:is(:where(.peer):has(.a)~${star})`,
-      ".x:has(> svg)",
-      `.x:has(.a), .y > ${star}`,
-      `:is(.x[data-a] ${star})[data-slot=y]`,
-    ]) {
-      expect([selector, costlySelector(selector)]).toEqual([selector, false]);
-    }
-  });
-
   it("catches each way a class can say it", () => {
-    // Each is a `:has()` and then any descendant or any child.
     const classes = [
       ["has-[+[data-completed]]", "**", "bg-primary"],
       ["group-has-[.open]", "*", "hidden"],
@@ -138,24 +261,59 @@ describe("no costly :has() in the stylesheet ui gives apps", () => {
       ["has-[.open]", "[&>*]", "hidden"],
       ["[&:has(.open)_*]", "hidden"],
       ["has-[>svg]", "*", "hidden"],
-    ].map((parts) => parts.join(":"));
-    const already = new Set(costly(css));
+      ["has-[.open]", "[&>:first-child]", "hidden"],
+      ["has-[.open]", "[&_:hover]", "hidden"],
+      ["has-[.open]", "[&>*:hover]", "hidden"],
+      ["has-[.open]", "[&_*:not(.x)]", "hidden"],
+      ["[&:has(.open)_*]", "hover", "underline"],
+      ["[&:has(.open)_*]", "before", "content-['x']"],
+    ];
     const found = costly(
-      compile(`@source inline(${JSON.stringify(classes.join(" "))});`),
-    ).filter((selector) => !already.has(selector));
-    expect(found).toHaveLength(classes.length);
+      compile(
+        `@source inline(${JSON.stringify(classes.map((c) => c.join(":")).join(" "))});`,
+      ),
+    );
+    const missed = classes
+      .map((parts) => unescape(classSelector(parts)))
+      .filter((name) => !found.some((selector) => selector.includes(name)));
+    expect(missed).toEqual([]);
   }, 120_000);
 
-  it("has no :has() followed by a bare *", () => {
+  it("has no costly :has()", () => {
     expect(costly(css)).toEqual([]);
   });
 });
 
+describe("no costly :has() in the CSS ui writes at run time", () => {
+  const menus = (["default", "inverted"] as const).flatMap((menuColor) =>
+    (["solid", "translucent"] as const).flatMap((menuAppearance) =>
+      (["subtle", "bold"] as const).map((menuAccent) => ({
+        menuColor,
+        menuAppearance,
+        menuAccent,
+      })),
+    ),
+  );
+
+  it.each(menus)("theme menus %j", (config) => {
+    const css = themeConfigToCss({ ...DEFAULT_THEME_CONFIG, ...config });
+    expect(costly(css)).toEqual([]);
+  });
+
+  it("reads theme CSS that has :has()", () => {
+    const css = themeConfigToCss({
+      ...DEFAULT_THEME_CONFIG,
+      menuColor: "inverted",
+      menuAppearance: "translucent",
+      menuAccent: "bold",
+    });
+    expect(css).toContain(":has(");
+  });
+});
+
 /*
- * Some of ui writes CSS from TypeScript at run time (themes), which no compile
- * sees, so the sources are read for the same shape. Sibling `:has()` is kept
- * out of the class names too: the Timeline's rule was one, and nothing in ui
- * needs it.
+ * Sibling `:has()` is kept out of the class names too: the Timeline's rule was
+ * one, and nothing in ui needs it. This is a rule of the library, not a cost.
  */
 function files(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -165,33 +323,26 @@ function files(dir: string): string[] {
   });
 }
 
-function hits(sources: string[], test: (line: string) => boolean) {
-  return sources.flatMap((file) =>
-    fs
-      .readFileSync(file, "utf8")
-      .split("\n")
-      .flatMap((line, i) =>
-        test(line) ? [`${path.relative(src, file)}:${i + 1}`] : [],
-      ),
-  );
-}
-
-describe("no costly :has() in ui's sources", () => {
+describe("no sibling :has() in ui's sources", () => {
   const sources = files(src);
 
   it("reads the library's sources", () => {
     expect(sources.some((f) => f.endsWith("timeline.tsx"))).toBe(true);
-    expect(sources.some((f) => f.endsWith("theme.ts"))).toBe(true);
-  });
-
-  it("has no CSS :has() followed by a bare *", () => {
-    expect(hits(sources, costlySelector)).toEqual([]);
+    expect(sources.some((f) => f.endsWith("core.css"))).toBe(true);
   });
 
   it.each([
     ["has-[+…] or has-[~…]", /has-\[\s*[+~]/],
     [":has(+ …) or :has(~ …)", /:has\(\s*[+~]/],
-  ])("has no sibling %s", (_name, re) => {
-    expect(hits(sources, (line) => re.test(line))).toEqual([]);
+  ])("has no %s", (_name, re) => {
+    const hits = sources.flatMap((file) =>
+      fs
+        .readFileSync(file, "utf8")
+        .split("\n")
+        .flatMap((line, i) =>
+          re.test(line) ? [`${path.relative(src, file)}:${i + 1}`] : [],
+        ),
+    );
+    expect(hits).toEqual([]);
   });
 });
