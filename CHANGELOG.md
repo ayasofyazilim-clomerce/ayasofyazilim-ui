@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.16.0 (2026-12-21)
+
+A minor release. `MasterDataGrid`'s CSV export stops spreadsheet formulas from running, in comma, semicolon and tab spreadsheets. `DocumentViewer` reports how far a PDF has been read and when it has been read to its end, and stops reloading the PDF when the app re-renders. `FeedbackLauncher` can attach files, and a tool can add text details to an item. Three new libraries describe a place on a page in words. Some of this changes what an app sees, see Changed. One new dependency: `papaparse` 5.7.1, pinned exactly (MIT, no dependencies). It loads only when someone exports a CSV.
+
+### Added
+
+- `DocumentViewer`: `onReachEnd(document)` is called once per PDF when the end of its last page has been in view, after every page is drawn. It is never called for a PDF that failed to load. Where there is no `IntersectionObserver`, it is called once the PDF is drawn. `ReachEndProvider` and `useReachEnd` are exported for people who render the PDF renderer themselves. A new subpath `custom/document-viewer/reach-end` also exports `ReachEndMarker`. (#1292)
+- `DocumentViewer`: `onReadProgress({ document, furthestPage, pageCount })` reports the furthest page that has been on screen while a PDF is read. A page counts once at least half of it shows, or once it fills at least half of the viewer. It is called when the first page is on screen, then only when that page number goes up. The last page is reported before `onReachEnd`. `ReadProgressProvider` and `useReadProgress` are exported. A new subpath `custom/document-viewer/read-progress` also exports `ReadProgressObserver` and `showsPage`. Both events are for PDFs only. (#1295)
+- `FeedbackLauncher`: an **Attach a file** button next to "Add image", for files such as a PDF, a log or a CSV. It shows only when the app passes `acceptedFileTypes`, so it should be passed only to people who may attach files. Limits are `maxFiles` (default 10, counted apart from the images) and `maxFileBytes` (default 10 MiB). The files are listed with their names and can be removed before sending. They reach `onSubmit` and `onRetry` as a third argument, and the app uploads them; files it does not upload are lost. (#1296)
+- `FeedbackLauncher`: besides files, a tool can resolve `{ details: [{ id, label, text, data? }] }`. Each detail is a chip under the text box with View, Edit and Remove. It counts toward `textMaxLength`. To send the details with the text, an app sends `composeFeedbackText(draft)` (`lib/feedback-compose`) instead of `draft.text`. (#1290)
+- `lib/accessible-name`, `lib/page-anchors` and `lib/page-notes` describe a place on a page in words, as plain data. `accessible-name` gives an element's role, accessible name and visible text. `page-anchors` has `describeElement`, `describeRange` and `describeArea`. `page-notes` formats a list of notes at three levels of detail and fits them in a character budget. They skip what is not drawn, form fields and anything under `data-feedback-private`, and they never write down an id that is repeated, looks generated or looks like personal data. Nothing in the library uses them yet: they are for the "select on page" feedback tool that comes next. Known limits are on `docs/components/page-notes.md`. (#1290)
+- `lib/validate-attachments`: `matchesAcceptedFile(file, accept)`. (#1296)
+
+### Changed
+
+- `MasterDataGrid`: `exportToCSV` (`custom/master-data-grid/utils/export-utils`) returns `Promise<void>` instead of `void`, because `papaparse` loads on demand. The download starts once the promise settles. A caller that ignores the result still gets the file. A test that reads the download right after the call must await it. (#1291)
+- `MasterDataGrid` CSV export: a text cell that starts with `=`, `+`, `-` or `@` gets a leading `'`. So do their full-width forms and a cell starting with a tab or line break. The same applies after a `;`, `,`, tab or line break inside a cell. A negative number in the first column is written as text (`'-12`), so a spreadsheet's `SUM` skips it. `Infinity`, `-Infinity` and `NaN` are written as text too. Other numbers are unchanged. Example: `x;=1` now reads `x;'=1`. A line in a cell that starts with `-` (`notes\n- item`) reads `notes\n'- item`. (#1291, #1294)
+- `FeedbackLauncher`: `onSubmit` and `onRetry` get a third argument, the attached files, `[]` when there are none. A test that asserts the exact arguments (`toHaveBeenCalledWith(draft, [file])`) needs `, []` added. (#1296)
+- `FeedbackLauncher`: `FeedbackDraft` has a required `details`, and a tool's context has required `filesLeft`, `details` and `textBudget`. Only an app that builds a draft or a tool context by hand, as a test or a story does, must add them. `FeedbackLauncherLabels` has new keys for the details and the files. Code that types a full labels object, instead of a `Partial`, must add them. (#1290, #1296)
+- `validateAttachments`: an `accept` entry that starts with a dot (`".pdf"`) is now matched against the end of the file name, ignoring case. Before, such an entry matched nothing, so this only widens a list that already had one. (#1296)
+- `DocumentViewer`: re-rendering the parent no longer reloads the PDF. A new file or `className` still gives a fresh viewer. (#1292)
+
+### Fixed
+
+- `MasterDataGrid`: the CSV export wrote cells as they were. A cell such as `=HYPERLINK(...)` therefore ran as a formula when the file was opened in a spreadsheet, including spreadsheets that split on semicolons (Excel in Turkish and other decimal-comma regions) or tabs. A cell with a line break also split its row. Formula cells are now written as text, and cells with a line break, a quote or a comma are quoted. (#1291, #1294)
+- `DocumentViewer`: each time the app re-rendered it, the viewer reloaded the PDF and went back to page 1. (#1292)
+
 ## 0.15.0 (2026-12-20)
 
 A minor release: two image tools for `FeedbackLauncher`, a screen snip and a drawing editor, with the parts they are made of. Everything is new modules; nothing existing changes, and there are no new dependencies.
