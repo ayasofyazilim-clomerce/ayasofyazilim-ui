@@ -9,7 +9,30 @@ import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 type TimelineContextValue = {
   activeStep: number;
   setActiveStep: (step: number) => void;
+  /** The step of the item right after each item, keyed by the item's id. */
+  nextSteps: ReadonlyMap<string, number>;
+  /** An item reports its element and step; the result unregisters it. */
+  registerItem: (
+    id: string,
+    node: Element,
+    step: number | undefined,
+  ) => () => void;
+  /** Reads the items' order from the page again. */
+  syncItems: () => void;
 };
+
+const EMPTY_NEXT_STEPS: ReadonlyMap<string, number> = new Map();
+
+function sameSteps(
+  a: ReadonlyMap<string, number>,
+  b: ReadonlyMap<string, number>,
+) {
+  if (a.size !== b.size) return false;
+  for (const [id, step] of a) {
+    if (b.get(id) !== step) return false;
+  }
+  return true;
+}
 
 // Context
 const TimelineContext = React.createContext<TimelineContextValue | undefined>(
@@ -60,10 +83,54 @@ function Timeline({
 
   const currentStep = value ?? activeStep;
 
+  // Each item's separator turns primary once the item right after it is
+  // completed. A selector that asked the next sibling (`:has()`) made Chrome
+  // restyle whole unrelated subtrees on every DOM change, in every app that
+  // compiles ui's classes; so the items register here instead, and each one
+  // learns the step of its next sibling.
+  const items = React.useRef(
+    new Map<Element, { id: string; step: number | undefined }>(),
+  );
+  const [nextSteps, setNextSteps] = React.useState(EMPTY_NEXT_STEPS);
+  const lastNextSteps = React.useRef(EMPTY_NEXT_STEPS);
+
+  const syncItems = React.useCallback(() => {
+    const next = new Map<string, number>();
+    for (const [node, { id }] of items.current) {
+      const sibling = node.nextElementSibling;
+      const step = sibling ? items.current.get(sibling)?.step : undefined;
+      if (step !== undefined) next.set(id, step);
+    }
+    if (sameSteps(next, lastNextSteps.current)) return;
+    lastNextSteps.current = next;
+    setNextSteps(next);
+  }, []);
+
+  const registerItem = React.useCallback(
+    (id: string, node: Element, step: number | undefined) => {
+      items.current.set(node, { id, step });
+      syncItems();
+      return () => {
+        items.current.delete(node);
+        syncItems();
+      };
+    },
+    [syncItems],
+  );
+
+  const context = React.useMemo(
+    () => ({
+      activeStep: currentStep,
+      setActiveStep,
+      nextSteps,
+      registerItem,
+      syncItems,
+    }),
+    [currentStep, setActiveStep, nextSteps, registerItem, syncItems],
+  );
+
   return (
-    <TimelineContext.Provider
-      value={{ activeStep: currentStep, setActiveStep }}
-    >
+    <TimelineContext.Provider value={context}>
       <div
         data-slot="timeline"
         className={cn(
@@ -240,19 +307,45 @@ interface TimelineItemProps extends React.HTMLAttributes<HTMLDivElement> {
    * reaches it. Leave it out for a list with no steps, such as a change log.
    */
   step?: number;
+  ref?: React.Ref<HTMLDivElement>;
 }
 
-function TimelineItem({ step, className, ...props }: TimelineItemProps) {
-  const { activeStep } = useTimeline();
+function TimelineItem({ step, className, ref, ...props }: TimelineItemProps) {
+  const { activeStep, nextSteps, registerItem, syncItems } = useTimeline();
+  const id = React.useId();
+  const node = React.useRef<HTMLDivElement | null>(null);
+  const setRef = React.useCallback(
+    (element: HTMLDivElement | null) => {
+      node.current = element;
+      if (typeof ref === "function") ref(element);
+      else if (ref) ref.current = element;
+    },
+    [ref],
+  );
+
+  React.useLayoutEffect(
+    () => (node.current ? registerItem(id, node.current, step) : undefined),
+    [registerItem, id, step],
+  );
+  // After every render: a keyed list may have moved this item.
+  React.useLayoutEffect(() => {
+    syncItems();
+  });
+
+  const nextStep = nextSteps.get(id);
 
   return (
     <div
+      ref={setRef}
       data-slot="timeline-item"
       className={cn(
-        "group/timeline-item relative flex flex-1 flex-col gap-0.5 group-data-[orientation=horizontal]/timeline:mt-8 group-data-[orientation=horizontal]/timeline:not-last:pe-8 group-data-[orientation=vertical]/timeline:ms-8 group-data-[orientation=vertical]/timeline:not-last:pb-12 has-[+[data-completed]]:**:data-[slot=timeline-separator]:bg-primary group-data-[orientation=horizontal]/timeline:group-data-[indicator-size=lg]/timeline:mt-10 group-data-[orientation=vertical]/timeline:group-data-[indicator-size=lg]/timeline:ms-10",
+        "group/timeline-item relative flex flex-1 flex-col gap-0.5 group-data-[orientation=horizontal]/timeline:mt-8 group-data-[orientation=horizontal]/timeline:not-last:pe-8 group-data-[orientation=vertical]/timeline:ms-8 group-data-[orientation=vertical]/timeline:not-last:pb-12 data-next-completed:**:data-[slot=timeline-separator]:bg-primary group-data-[orientation=horizontal]/timeline:group-data-[indicator-size=lg]/timeline:mt-10 group-data-[orientation=vertical]/timeline:group-data-[indicator-size=lg]/timeline:ms-10",
         className,
       )}
       data-completed={(step !== undefined && step <= activeStep) || undefined}
+      data-next-completed={
+        (nextStep !== undefined && nextStep <= activeStep) || undefined
+      }
       {...props}
     />
   );
