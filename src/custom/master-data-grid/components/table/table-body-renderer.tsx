@@ -8,7 +8,11 @@ import { TableBody, TableCell, TableRow } from "../../../../components/table";
 import { cn } from "../../../../lib/utils";
 import { GridRow, MemoGridRow, type GridRowProps } from "./grid-row";
 import { SelectRowsCheckbox } from "./select-rows-checkbox";
-import type { MasterDataGridResources, RowEventsConfig } from "../../types";
+import type {
+  GroupingConfig,
+  MasterDataGridResources,
+  RowEventsConfig,
+} from "../../types";
 import { isNullGroup } from "../../utils/group-expansion";
 import { rowRenderState } from "../../utils/row-memo";
 import { selectableRows } from "../../utils/row-selection";
@@ -36,13 +40,9 @@ interface TableBodyRendererProps<TData> {
   hideNullGroups?: boolean;
   groupRowLookup?: Map<string, unknown>;
   hideGroupParentRows?: boolean;
-  groupFallbackRenderer?: (props: {
-    groupValue: string;
-    subRows: Record<string, unknown>[];
-    subRowCount: number;
-    isExpanded: boolean;
-    toggle: () => void;
-  }) => React.ReactNode;
+  groupFallbackRenderer?: GroupingConfig["groupFallbackRenderer"];
+  /** `grouping.renderGroupLabel`: the header's text, inside the grid's button. */
+  renderGroupLabel?: GroupingConfig["renderGroupLabel"];
   /** `selection.groupCheckbox`: a checkbox in every group header. */
   groupCheckbox?: boolean;
   t?: MasterDataGridResources;
@@ -72,6 +72,7 @@ export function TableBodyRenderer<TData>({
   groupRowLookup,
   hideGroupParentRows,
   groupFallbackRenderer,
+  renderGroupLabel,
   groupCheckbox,
   t,
   tree,
@@ -131,6 +132,12 @@ export function TableBodyRenderer<TData>({
                       ? parentRowLookup?.get(String(row.groupingValue))
                       : undefined;
                     if (parentRow) {
+                      // Named after its group, as a default header would be;
+                      // aria-expanded says whether it is open.
+                      const parentLabel = String(
+                        groupRowLookup?.get(String(row.groupingValue)) ??
+                          row.groupingValue
+                      );
                       return (
                         <TableRow
                           className={cn(
@@ -161,14 +168,12 @@ export function TableBodyRenderer<TData>({
                                 {index === 0 ? (
                                   <div className="flex items-center gap-1">
                                     <Button
+                                      type="button"
                                       variant="ghost"
                                       size="icon-xs"
                                       onClick={row.getToggleExpandedHandler()}
-                                      aria-label={
-                                        row.getIsExpanded()
-                                          ? "Collapse"
-                                          : "Expand"
-                                      }
+                                      aria-expanded={row.getIsExpanded()}
+                                      aria-label={parentLabel}
                                     >
                                       {row.getIsExpanded() ? (
                                         <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -197,41 +202,75 @@ export function TableBodyRenderer<TData>({
                     const groupLabel = isNullGroup(row)
                       ? undefined
                       : String(groupRowLookup?.get(String(value)) ?? value);
+                    // The no-value group shows an icon; this is its name.
+                    const groupName =
+                      groupLabel ?? getTranslations("table.noGroupValue", t);
                     // Not the sub-groups of a nested group: their rows.
                     const groupRows = row
                       .getLeafRows()
                       .filter((leaf) => !leaf.getIsGrouped());
-                    const content = groupFallbackRenderer ? (
-                      groupFallbackRenderer({
-                        groupValue: String(value ?? ""),
-                        subRows: groupRows.map(
-                          (r) => r.original as Record<string, unknown>
-                        ),
-                        subRowCount: groupRows.length,
-                        isExpanded: row.getIsExpanded(),
-                        toggle: row.getToggleExpandedHandler(),
-                      })
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        {row.getIsExpanded() ? (
-                          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        ) : (
-                          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        )}
-                        <span>
-                          {groupLabel ?? (
-                            <MinusCircle className="size-4 text-muted-foreground" />
+                    const isExpanded = row.getIsExpanded();
+                    const toggle = row.getToggleExpandedHandler();
+                    const header = {
+                      groupValue: String(value ?? ""),
+                      subRows: groupRows.map(
+                        (r) => r.original as Record<string, unknown>
+                      ),
+                      subRowCount: groupRows.length,
+                      isExpanded,
+                    };
+                    const content =
+                      groupFallbackRenderer && !renderGroupLabel ? (
+                        // Drawn as it was: no button of the grid's own.
+                        groupFallbackRenderer({ ...header, toggle })
+                      ) : (
+                        // A real button, so Tab reaches the header and Enter
+                        // and Space open and fold it. It stops its click, so
+                        // the row's own click does not toggle a second time.
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggle();
+                          }}
+                          // No fixed height: a 36px button would make the
+                          // row (36px with its border) 1px taller.
+                          className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm py-1 text-left outline-hidden focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
+                        >
+                          {isExpanded ? (
+                            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                           )}
-                        </span>
-                        <span className="text-muted-foreground text-xs">
-                          ({groupRows.length})
-                        </span>
-                      </div>
-                    );
+                          {renderGroupLabel ? (
+                            renderGroupLabel({
+                              ...header,
+                              label: groupName,
+                              hasValue: groupLabel !== undefined,
+                              depth: row.depth,
+                            })
+                          ) : (
+                            <>
+                              <span>
+                                {groupLabel ?? (
+                                  <>
+                                    <MinusCircle className="size-4 text-muted-foreground" />
+                                    <span className="sr-only">{groupName}</span>
+                                  </>
+                                )}
+                              </span>{" "}
+                              <span className="text-muted-foreground text-xs">
+                                ({groupRows.length})
+                              </span>
+                            </>
+                          )}
+                        </button>
+                      );
                     return (
                       <TableRow
                         className="bg-muted/30 hover:bg-muted/50 cursor-pointer font-medium"
-                        onClick={row.getToggleExpandedHandler()}
+                        onClick={toggle}
                       >
                         <TableCell
                           colSpan={row.getVisibleCells().length}
@@ -253,7 +292,7 @@ export function TableBodyRenderer<TData>({
                                   aria-label={getTranslations(
                                     "column.selectGroup",
                                     t,
-                                    { group: groupLabel ?? "" }
+                                    { group: groupName }
                                   ).trim()}
                                 />
                               </span>

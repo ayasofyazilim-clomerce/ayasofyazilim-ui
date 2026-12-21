@@ -4,6 +4,7 @@ import {
   ArrowUpIcon,
   CheckCircle2Icon,
   ChevronDownIcon,
+  FileTextIcon,
   ImagePlusIcon,
   Loader2Icon,
   MapPinIcon,
@@ -39,6 +40,10 @@ import {
   useResponsiveSheetSide,
 } from "@ayasofyazilim-clomerce/ui/custom/responsive-sheet";
 import { useControllableState } from "@ayasofyazilim-clomerce/ui/hooks/use-controllable-state";
+import {
+  DETAIL_SEPARATOR,
+  detailsLength,
+} from "@ayasofyazilim-clomerce/ui/lib/feedback-compose";
 import { cn, formatBytes } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import {
   validateAttachments,
@@ -57,6 +62,34 @@ export interface FeedbackDraft {
   text: string;
   /** The `value` of the chosen visibility option; `""` when no options were passed. */
   visibility: string;
+  /**
+   * What tools added besides files, in the order they sit under the text box. `[]` when none. Send
+   * `composeFeedbackText(draft)` (from `lib/feedback-compose`) and not `text` alone, or the details are left out.
+   */
+  details: FeedbackDetail[];
+}
+
+/** Something a tool adds to the item besides files: a block of text the person can read, edit and remove. */
+export interface FeedbackDetail {
+  /** Unique within the draft; a tool uses ids of its own. */
+  id: string;
+  /** What it is, for the chip under the text box: "3 notes on the page". */
+  label: string;
+  /** The text that is added below the person's words. It counts toward `textMaxLength`. */
+  text: string;
+  /** The same thing as data. The launcher keeps it and hands it to `onSubmit`; it never reads it. */
+  data?: unknown;
+}
+
+/** What a tool may resolve besides a file or files. */
+export interface FeedbackToolResult {
+  /** New files, checked like any picked file. */
+  files?: File[];
+  /**
+   * The tool's details now. They **replace all the details this tool added before** (matched by `id`: the same id is
+   * replaced in place); `[]` removes them. Leave it out to keep what the tool added before.
+   */
+  details?: FeedbackDetail[];
 }
 
 /** What `onSubmit` and `onRetry` answer. Anything missing means "all went through". */
@@ -98,6 +131,15 @@ export interface FeedbackAttachmentContext {
   hidePanel: () => void;
   /** Brings the button and the panel back. */
   showPanel: () => void;
+  /** How many more images the strip takes (`maxImages` less the images in it); `0` when it is full. */
+  filesLeft: number;
+  /** The details in the draft now, so a tool can show and edit what it added before. */
+  details: FeedbackDetail[];
+  /**
+   * How many characters are left for this tool's details: `textMaxLength`, less the person's text and less the details
+   * of the other tools (this tool's own are counted as free, since its result replaces them).
+   */
+  textBudget: number;
 }
 
 /** A toolbar button that makes new files, such as a screen capture. */
@@ -106,8 +148,19 @@ export interface FeedbackAttachmentTool {
   id: string;
   label: string;
   icon?: React.ReactNode;
-  /** Resolve `null` when the person cancels. Whatever comes back goes through the same checks as a picked file. */
-  run: (context: FeedbackAttachmentContext) => Promise<File | File[] | null>;
+  /**
+   * Whether the button is off while the strip holds `maxImages`. Default `true`: a tool that makes files has nothing to
+   * add then. Set `false` for a tool that works without room (it makes text, or files only when asked); it reads
+   * `context.filesLeft` to know whether it may make one.
+   */
+  needsFileRoom?: boolean;
+  /**
+   * Resolve `null` when the person cancels. Files go through the same checks as a picked file; details are checked
+   * against `textMaxLength` and refused, with a notice, when they do not fit.
+   */
+  run: (
+    context: FeedbackAttachmentContext
+  ) => Promise<File | File[] | FeedbackToolResult | null>;
 }
 
 /** A button on each thumbnail that edits a file already in the strip, such as drawing on it. */
@@ -181,6 +234,20 @@ export interface FeedbackLauncherLabels {
   retryFailed: string;
   /** A tool or an action failed; `{0}` is its label. */
   toolFailed: string;
+  /** The name of the list of details a tool added under the text box. */
+  detailsGroup: string;
+  /** The buttons on a detail's chip. */
+  detailView: string;
+  detailEdit: string;
+  detailRemove: string;
+  /** A detail's button for screen readers; `{0}` is the button's text, `{1}` the detail's label. */
+  detailAction: string;
+  /** `{0}` characters used of `{1}`, shown while there are details. */
+  characterCount: string;
+  /** Shown while the text and the details are over the limit; `{0}` is how many characters too many. */
+  overLimit: string;
+  /** A tool's details did not fit; `{0}` is the tool's label. */
+  detailsTooLong: string;
   /** `{0}` is the file name. */
   rejectedType: string;
   /** `{0}` is the file name, `{1}` the largest size allowed. */
@@ -221,6 +288,15 @@ export const DEFAULT_FEEDBACK_LAUNCHER_LABELS: FeedbackLauncherLabels = {
   sendFailed: "Your feedback could not be sent. Try again.",
   retryFailed: "The images could not be uploaded. Try again.",
   toolFailed: "{0} did not work. Try again.",
+  detailsGroup: "Added to your feedback",
+  detailView: "View",
+  detailEdit: "Edit",
+  detailRemove: "Remove",
+  detailAction: "{0}: {1}",
+  characterCount: "{0}/{1}",
+  overLimit: "{0} characters too many. Shorten your text or remove something.",
+  detailsTooLong:
+    "What {0} added does not fit in the message. Shorten your text or remove something.",
   rejectedType: "{0} is not an image type that can be sent.",
   rejectedSize: "{0} is larger than {1}.",
   tooManyImages: "You can add at most {0} images.",
@@ -276,6 +352,11 @@ export interface FeedbackLauncherProps {
   titleMaxLength?: number;
   /** Default `4000`. */
   textMaxLength?: number;
+  /**
+   * Content under the "Thank you" text once an item is sent, such as a link to the person's own feedback. It gets
+   * `close`, which closes the panel, so a link can close it as the person follows it. Nothing is shown by default.
+   */
+  renderSentExtra?: (api: { close: () => void }) => React.ReactNode;
   /** Buttons that make new files. The built-in "Add image" is always first. */
   attachmentTools?: FeedbackAttachmentTool[];
   /** Buttons on each thumbnail that edit the file. */
@@ -369,6 +450,37 @@ function titleFromText(text: string, max: number): string {
   return `${base.trimEnd()}…`;
 }
 
+/** A detail with the tool that made it, so Edit knows which tool to run again. */
+interface HeldDetail {
+  toolId: string;
+  detail: FeedbackDetail;
+}
+
+function looksLikeFile(value: File | FeedbackToolResult): value is File {
+  const candidate = value as Partial<File>;
+  return (
+    typeof candidate.name === "string" &&
+    typeof candidate.size === "number" &&
+    typeof candidate.type === "string"
+  );
+}
+
+/** What a tool resolved, as the files and the details it carries. */
+function toolOutput(
+  result: File | File[] | FeedbackToolResult | null
+): { files: File[]; details?: FeedbackDetail[] } {
+  if (!result) return { files: [] };
+  if (Array.isArray(result)) return { files: result };
+  const { files, details } = result as FeedbackToolResult;
+  // A result that carries `files` or `details` is a result, whatever else is on it. Anything else is a file when it
+  // has the shape of one: told by its shape, not its class, since a File made in another window is not an instance of
+  // this one.
+  if (files === undefined && details === undefined && looksLikeFile(result)) {
+    return { files: [result] };
+  }
+  return { files: files ?? [], details };
+}
+
 let fileKeySeed = 0;
 const fileKeys = new WeakMap<File, number>();
 /** A key that stays with a file while it moves around the strip. */
@@ -405,6 +517,7 @@ export function FeedbackLauncher({
   acceptedImageTypes = DEFAULT_ACCEPT,
   titleMaxLength = 80,
   textMaxLength = 4000,
+  renderSentExtra,
   attachmentTools,
   attachmentActions,
   maxVisibleTools = 3,
@@ -438,12 +551,17 @@ export function FeedbackLauncher({
   const [text, setText] = React.useState("");
   const [visibility, setVisibility] = React.useState(initialVisibility);
   const [files, setFilesState] = React.useState<File[]>([]);
+  const [details, setDetailsState] = React.useState<HeldDetail[]>([]);
   const [status, setStatus] = React.useState<Status>(EDITING);
   const [notices, setNotices] = React.useState<string[]>([]);
   const [busyId, setBusyId] = React.useState<string | null>(null);
 
   // Tools resolve later; they read the strip as it is then, not as it was when they started.
   const filesRef = React.useRef<File[]>([]);
+  const detailsRef = React.useRef<HeldDetail[]>([]);
+  const textLengthRef = React.useRef(0);
+  // What is sent is the trimmed text, so that is what is counted.
+  textLengthRef.current = text.trim().length;
   const busyRef = React.useRef(false);
   const sendingRef = React.useRef(false);
 
@@ -459,6 +577,11 @@ export function FeedbackLauncher({
   function setFiles(next: File[]) {
     filesRef.current = next;
     setFilesState(next);
+  }
+
+  function setDetails(next: HeldDetail[]) {
+    detailsRef.current = next;
+    setDetailsState(next);
   }
 
   function describe(rejected: AttachmentRejection[]): string[] {
@@ -514,8 +637,64 @@ export function FeedbackLauncher({
   const showPanel = React.useCallback(() => setPanelHidden(false), []);
   const hidePanel = React.useCallback(() => setPanelHidden(true), []);
 
-  function makeContext(): FeedbackAttachmentContext {
-    return { files: [...filesRef.current], hidePanel, showPanel };
+  function makeContext(ownerId?: string): FeedbackAttachmentContext {
+    const others = detailsRef.current
+      .filter((held) => held.toolId !== ownerId)
+      .map((held) => held.detail);
+    return {
+      files: [...filesRef.current],
+      hidePanel,
+      showPanel,
+      filesLeft: Math.max(0, maxImages - filesRef.current.length),
+      details: detailsRef.current.map((held) => held.detail),
+      // One separator is for the detail this tool is about to add; each further detail costs one more.
+      textBudget: Math.max(
+        0,
+        textMaxLength -
+          textLengthRef.current -
+          detailsLength(others) -
+          DETAIL_SEPARATOR.length
+      ),
+    };
+  }
+
+  /** A tool's details replace its earlier ones in place; they are refused whole when they do not fit. */
+  function applyDetails(tool: FeedbackAttachmentTool, incoming: FeedbackDetail[]) {
+    const current = detailsRef.current;
+    // An id belongs to its tool: two tools may both use "summary", and one tool's repeated id keeps the last.
+    // A detail with no text has nothing to show or to send: it gets no chip.
+    const byId = new Map(
+      incoming
+        .filter((detail) => detail.text.trim() !== "")
+        .map((detail) => [detail.id, detail])
+    );
+    const had = (id: string) =>
+      current.some((held) => held.toolId === tool.id && held.detail.id === id);
+    const next: HeldDetail[] = [
+      ...current.flatMap((held): HeldDetail[] => {
+        if (held.toolId !== tool.id) return [held];
+        const replacement = byId.get(held.detail.id);
+        return replacement ? [{ toolId: tool.id, detail: replacement }] : [];
+      }),
+      ...Array.from(byId.values())
+        .filter((detail) => !had(detail.id))
+        .map((detail) => ({ toolId: tool.id, detail })),
+    ];
+    const used =
+      textLengthRef.current + detailsLength(next.map((held) => held.detail));
+    if (used > textMaxLength) {
+      setNotices((notices) => [
+        ...notices,
+        fill(labels.detailsTooLong, tool.label),
+      ]);
+      return;
+    }
+    setDetails(next);
+  }
+
+  function removeDetail(held: HeldDetail) {
+    setDetails(detailsRef.current.filter((other) => other !== held));
+    setNotices([]);
   }
 
   async function runTool(tool: FeedbackAttachmentTool) {
@@ -524,8 +703,10 @@ export function FeedbackLauncher({
     setBusyId(tool.id);
     setNotices([]);
     try {
-      const result = await tool.run(makeContext());
-      if (result) addFiles(Array.isArray(result) ? result : [result]);
+      const result = await tool.run(makeContext(tool.id));
+      const { files: made, details: added } = toolOutput(result);
+      if (made.length > 0) addFiles(made);
+      if (added) applyDetails(tool, added);
     } catch {
       setNotices([fill(labels.toolFailed, tool.label)]);
     } finally {
@@ -556,6 +737,7 @@ export function FeedbackLauncher({
     setText("");
     setVisibility(initialVisibility);
     setFiles([]);
+    setDetails([]);
     setNotices([]);
     setStatus(EDITING);
   }
@@ -570,10 +752,14 @@ export function FeedbackLauncher({
     if (sendingRef.current || busyRef.current) return;
     const trimmed = text.trim();
     if (!trimmed) return;
+    const held = detailsRef.current.map((entry) => entry.detail);
+    // The box limits what is typed, not what is pasted, and the details share its limit.
+    if (trimmed.length + detailsLength(held) > textMaxLength) return;
     const draft: FeedbackDraft = {
       title: titleFromText(trimmed, titleMaxLength),
       text: trimmed,
       visibility,
+      details: held,
     };
     sendingRef.current = true;
     setStatus({ kind: "sending" });
@@ -683,6 +869,7 @@ export function FeedbackLauncher({
       onVisibilityChange={setVisibility}
       textMaxLength={textMaxLength}
       files={files}
+      details={details}
       maxImages={maxImages}
       accept={acceptedImageTypes}
       tools={attachmentTools ?? []}
@@ -691,11 +878,13 @@ export function FeedbackLauncher({
       busyId={busyId}
       notices={notices}
       status={status}
+      renderSentExtra={renderSentExtra}
       canRetry={Boolean(onRetry)}
       onAddFiles={addFiles}
       onRemoveFile={removeFile}
       onRunTool={runTool}
       onRunAction={runAction}
+      onRemoveDetail={removeDetail}
       onSubmit={submit}
       onRetry={retry}
       onDone={resetDraft}
@@ -767,6 +956,7 @@ interface FeedbackPanelProps {
   onVisibilityChange: (value: string) => void;
   textMaxLength: number;
   files: File[];
+  details: HeldDetail[];
   maxImages: number;
   accept: string[];
   tools: FeedbackAttachmentTool[];
@@ -775,15 +965,93 @@ interface FeedbackPanelProps {
   busyId: string | null;
   notices: string[];
   status: Status;
+  renderSentExtra?: (api: { close: () => void }) => React.ReactNode;
   canRetry: boolean;
   onAddFiles: (files: File[]) => void;
   onRemoveFile: (file: File) => void;
   onRunTool: (tool: FeedbackAttachmentTool) => void;
   onRunAction: (action: FeedbackAttachmentAction, file: File) => void;
+  onRemoveDetail: (held: HeldDetail) => void;
   onSubmit: () => void;
   onRetry: () => void;
   onDone: () => void;
   onClose: () => void;
+}
+
+function DetailChip({
+  held,
+  labels,
+  disabled,
+  onEdit,
+  onRemove,
+}: {
+  held: HeldDetail;
+  labels: FeedbackLauncherLabels;
+  disabled: boolean;
+  onEdit?: () => void;
+  onRemove: () => void;
+}) {
+  const [shown, setShown] = React.useState(false);
+  const bodyId = React.useId();
+  const { label, text } = held.detail;
+  const button = "h-6 px-2 text-xs font-normal";
+  return (
+    <li className="bg-muted/50 flex flex-col gap-1.5 rounded-lg border px-2.5 py-1.5">
+      <div className="flex items-center gap-2">
+        <FileTextIcon
+          className="text-muted-foreground size-3.5 shrink-0"
+          aria-hidden
+        />
+        <span className="min-w-0 flex-1 truncate text-xs font-medium">
+          {label}
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={button}
+          aria-expanded={shown}
+          aria-controls={shown ? bodyId : undefined}
+          aria-label={fill(labels.detailAction, labels.detailView, label)}
+          onClick={() => setShown((value) => !value)}
+        >
+          {labels.detailView}
+        </Button>
+        {onEdit ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={button}
+            disabled={disabled}
+            aria-label={fill(labels.detailAction, labels.detailEdit, label)}
+            onClick={onEdit}
+          >
+            {labels.detailEdit}
+          </Button>
+        ) : null}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={button}
+          disabled={disabled}
+          aria-label={fill(labels.detailAction, labels.detailRemove, label)}
+          onClick={onRemove}
+        >
+          {labels.detailRemove}
+        </Button>
+      </div>
+      {shown ? (
+        <pre
+          id={bodyId}
+          className="bg-background max-h-40 overflow-y-auto rounded-md border p-2 font-sans text-xs break-words whitespace-pre-wrap"
+        >
+          {text}
+        </pre>
+      ) : null}
+    </li>
+  );
 }
 
 function PanelHeading({
@@ -838,9 +1106,11 @@ function FeedbackPanel(props: FeedbackPanelProps) {
 function SentView({
   labels,
   status,
+  renderSentExtra,
   onDone,
   onClose,
 }: FeedbackPanelProps & { status: { kind: "sent"; title: string } }) {
+  const extra = renderSentExtra?.({ close: onClose });
   const headingRef = React.useRef<HTMLParagraphElement>(null);
   React.useEffect(() => headingRef.current?.focus(), []);
   return (
@@ -863,6 +1133,7 @@ function SentView({
           </p>
         </div>
       </div>
+      {extra ? <div data-slot="feedback-launcher-sent-extra">{extra}</div> : null}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose}>
           {labels.done}
@@ -1009,6 +1280,7 @@ function FormView({
   onVisibilityChange,
   textMaxLength,
   files,
+  details,
   maxImages,
   accept,
   tools,
@@ -1021,12 +1293,28 @@ function FormView({
   onRemoveFile,
   onRunTool,
   onRunAction,
+  onRemoveDetail,
   onSubmit,
 }: FeedbackPanelProps) {
   const textRef = React.useRef<HTMLTextAreaElement>(null);
   const sending = status.kind === "sending";
   const busy = sending || busyId !== null;
-  const canSend = !busy && text.trim() !== "";
+  const addedLength = detailsLength(details.map((held) => held.detail));
+  const detailsListRef = React.useRef<HTMLUListElement>(null);
+  const focusAfterRemove = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    const index = focusAfterRemove.current;
+    if (index === null) return;
+    focusAfterRemove.current = null;
+    const chips = Array.from(detailsListRef.current?.children ?? []);
+    const next = chips[Math.min(index, chips.length - 1)];
+    const target = next?.querySelector<HTMLElement>("button");
+    (target ?? textRef.current)?.focus();
+  }, [details]);
+  const used = text.trim().length + addedLength;
+  const overLimit = used > textMaxLength;
+  const overId = React.useId();
+  const canSend = !busy && text.trim() !== "" && !overLimit;
   const full = files.length >= maxImages;
 
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
@@ -1087,7 +1375,7 @@ function FormView({
           compact ? (
             <DropdownMenuItem
               key={tool.id}
-              disabled={busy || full}
+              disabled={busy || (full && tool.needsFileRoom !== false)}
               onSelect={() => onRunTool(tool)}
             >
               {tool.icon}
@@ -1100,7 +1388,7 @@ function FormView({
               size="icon-sm"
               aria-label={tool.label}
               title={tool.label}
-              disabled={busy || full}
+              disabled={busy || (full && tool.needsFileRoom !== false)}
               onClick={() => onRunTool(tool)}
             >
               {tool.icon}
@@ -1110,7 +1398,7 @@ function FormView({
               type="button"
               variant="ghost"
               size="sm"
-              disabled={busy || full}
+              disabled={busy || (full && tool.needsFileRoom !== false)}
               onClick={() => onRunTool(tool)}
             >
               {tool.label}
@@ -1208,7 +1496,7 @@ function FormView({
           aria-label={labels.textField}
           placeholder={labels.textPlaceholder}
           value={text}
-          maxLength={textMaxLength}
+          maxLength={Math.max(0, textMaxLength - addedLength)}
           required
           rows={4}
           disabled={sending}
@@ -1217,7 +1505,43 @@ function FormView({
           onKeyDown={handleKeyDown}
         />
 
+        {details.length > 0 ? (
+          <ul
+            ref={detailsListRef}
+            aria-label={labels.detailsGroup}
+            className="flex flex-col gap-1.5"
+            data-slot="feedback-launcher-details"
+          >
+            {details.map((held) => (
+              <DetailChip
+                key={JSON.stringify([held.toolId, held.detail.id])}
+                held={held}
+                labels={labels}
+                disabled={busy}
+                onEdit={
+                  tools.some((tool) => tool.id === held.toolId)
+                    ? () =>
+                        onRunTool(
+                          tools.find((tool) => tool.id === held.toolId)!
+                        )
+                    : undefined
+                }
+                onRemove={() => {
+                  // The chip that has focus is about to go: focus moves to the one that takes its place.
+                  focusAfterRemove.current = details.indexOf(held);
+                  onRemoveDetail(held);
+                }}
+              />
+            ))}
+          </ul>
+        ) : null}
+
         <div role="status" aria-live="polite" className="empty:hidden">
+          {overLimit ? (
+            <p id={overId} className="text-destructive text-sm">
+              {fill(labels.overLimit, used - textMaxLength)}
+            </p>
+          ) : null}
           {notices.map((notice, index) => (
             <p key={`${index}-${notice}`} className="text-destructive text-sm">
               {notice}
@@ -1317,6 +1641,7 @@ function FormView({
               className="rounded-full"
               disabled={!canSend}
               aria-label={sending ? labels.sending : labels.send}
+              aria-describedby={overLimit ? overId : undefined}
             >
               {sending ? (
                 <Loader2Icon
@@ -1330,7 +1655,7 @@ function FormView({
           </div>
         </div>
 
-        {context || (!narrow && labels.sendHint) ? (
+        {context || (!narrow && labels.sendHint) || details.length > 0 ? (
           <div className="text-muted-foreground flex items-center justify-between gap-3 text-xs">
             {context ? (
               <span
@@ -1346,9 +1671,23 @@ function FormView({
             ) : (
               <span />
             )}
-            {!narrow && labels.sendHint ? (
-              <span className="shrink-0">{labels.sendHint}</span>
-            ) : null}
+            <span className="flex shrink-0 items-center gap-3">
+              {details.length > 0 ? (
+                <span
+                  data-slot="feedback-launcher-count"
+                  className={cn(overLimit && "text-destructive font-medium")}
+                >
+                  {fill(
+                    labels.characterCount,
+                    used,
+                    textMaxLength
+                  )}
+                </span>
+              ) : null}
+              {!narrow && labels.sendHint ? (
+                <span>{labels.sendHint}</span>
+              ) : null}
+            </span>
           </div>
         ) : null}
       </form>

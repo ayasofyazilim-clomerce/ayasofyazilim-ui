@@ -11,8 +11,8 @@ import type { MasterDataGridResources } from "./types";
  * Besides the keys MasterDataGridResources requires, it holds the dynamic keys
  * the grid builds at run time (`filter.operator.<op>`, `toolbar.export.<format>`)
  * and optional keys (`filter.invalidValue`, the accessible names
- * `column.selectGroup`, `filter.removeAppliedFilter`, `filter.removeFilter`, `filter.removeValue`
- * and `toolbar.searchLabel`), which apps may define in their resources too.
+ * `column.selectGroup`, `filter.removeAppliedFilter`, `filter.removeFilter`, `filter.removeValue`,
+ * `table.noGroupValue` and `toolbar.searchLabel`), which apps may define in their resources too.
  *
  * Two lookups deliberately do not fall back to this table:
  * - `column.<columnId>` labels (getColumnName): a column whose id matches a
@@ -86,6 +86,7 @@ export const DEFAULT_MASTER_DATA_GRID_RESOURCES: Readonly<MasterDataGridResource
     "pagination.rowsPerPage": "Rows per page",
     "pagination.rowsSelected": "row(s) selected",
     "pagination.totalItems": "Total",
+    "table.noGroupValue": "No value",
     "table.noResults": "No results.",
     "toolbar.actions": "Actions",
     "toolbar.columns": "Columns",

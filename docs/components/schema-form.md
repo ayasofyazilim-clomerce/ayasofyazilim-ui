@@ -71,6 +71,9 @@ const { path } = sectioned;
 - `section.uiSchema` styles the section object itself, for example `{ "ui:classNames": "grid grid-cols-2 gap-4" }`.
 - Build the uiSchema from the flat schema, as above, so the labels keep their flat resource keys (`Form.Item.months`,
   not `Form.Item.validity.months`).
+- `nest` gives every section an object, an empty one where the record has no value in it, and `nest(undefined)` does so
+  for a new record. Pass `sectioned.nest(record)` as `formData` for a new record too: a section's required fields are
+  checked only on a section object that exists, so a form with no `formData` at all lets them go unchecked.
 - `path(field)` gives a field's path in the sectioned form (`"validity.months"`). A `fieldDependencies` rule works when
   its field and its targets are in the same section, or all at the top level.
 - A section key must not be a field's name. A field listed in two sections stays in the first, and names the schema

@@ -77,6 +77,38 @@ describe("createSchemaSections", () => {
     expect(flatten(nest(data))).toEqual(data);
   });
 
+  it("gives every section an object, so a new record has them all", () => {
+    const { nest, flatten } = createSchemaSections({ schema: flat, sections });
+
+    expect(nest(undefined)).toEqual({ general: {}, validity: {} });
+    expect(nest({})).toEqual({ general: {}, validity: {} });
+    expect(flatten(nest({}))).toEqual({});
+  });
+
+  it("adds the sections a record has no value in, and keeps its values", () => {
+    const { nest, flatten } = createSchemaSections({ schema: flat, sections });
+    const data = { code: "A1", note: "n" };
+
+    expect(nest(data)).toEqual({
+      general: { code: "A1" },
+      validity: {},
+      note: "n",
+    });
+    expect(flatten(nest(data))).toEqual(data);
+  });
+
+  it("leaves out a section none of whose fields the schema has", () => {
+    const { nest } = createSchemaSections({
+      schema: flat,
+      sections: [
+        { key: "general", fields: ["code", "name"] },
+        { key: "unknown", fields: ["missing"] },
+      ],
+    });
+
+    expect(nest({})).toEqual({ general: {} });
+  });
+
   it("gives each field its path for fieldDependencies", () => {
     const { path } = createSchemaSections({ schema: flat, sections });
 
@@ -208,5 +240,33 @@ describe("SchemaForm with sections", () => {
     );
     await submit();
     expect(onSubmit).toHaveBeenCalledWith({ code: "A1", kind: "open", note: "n" });
+  });
+
+  it("checks the required fields of a new record that has no values", async () => {
+    const onSubmit = jest.fn();
+    render(<SectionedForm formData={{}} onSubmit={onSubmit} />);
+
+    await submit();
+
+    // One required field in each section, none with a default.
+    expect(
+      await screen.findByText(/must have required property 'Code'/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/must have required property 'Kind'/i)
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("checks a section's required fields when the record has no value in it", async () => {
+    const onSubmit = jest.fn();
+    render(<SectionedForm formData={{ code: "A1" }} onSubmit={onSubmit} />);
+
+    await submit();
+
+    expect(
+      await screen.findByText(/must have required property 'Kind'/i)
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

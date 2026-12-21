@@ -27,6 +27,12 @@ const ALLOWED: { file: RegExp; classes: RegExp }[] = [
     classes: /^bg-black\/50$/,
   },
   { file: /^components\/tour\.tsx$/, classes: /^fill-black$/ },
+  // Scrims over the frozen picture of the screen: they dim a picture, so they are black whatever the theme is, like the
+  // overlay behind a dialog. The bars and buttons on top use the tokens.
+  {
+    file: /^custom\/screen-snip\.tsx$/,
+    classes: /^(bg-black\/(80|35)|shadow-black\/55)$/,
+  },
   // Drawn over a camera image or a brand mark.
   {
     file: /^custom\/(camera-stream|mrz-camera-scanner|barcode-camera-scanner|credit-card-scanner|document-scanner|tscanify)\//,
