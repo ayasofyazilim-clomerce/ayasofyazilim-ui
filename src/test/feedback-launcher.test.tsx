@@ -2107,6 +2107,25 @@ describe("FeedbackLauncher: attaching files", () => {
     expect(status).toHaveTextContent("big.csv is larger than 10 MB.");
   });
 
+  it("keeps the tools on the image strip: a file a tool returns is refused as not an image, also with files on", async () => {
+    const tool: FeedbackAttachmentTool = {
+      id: "snip",
+      label: "Tool snip",
+      run: async () => [doc("report.pdf", 100, "application/pdf")],
+    };
+    const { user } = setup({
+      acceptedFileTypes: FILE_TYPES,
+      attachmentTools: [tool],
+    });
+    await openPanel(user);
+    await user.click(screen.getByRole("button", { name: "Tool snip" }));
+    expect(
+      await screen.findByText("report.pdf is not an image type that can be sent.")
+    ).toBeInTheDocument();
+    expect(fileList()).not.toBeInTheDocument();
+    expect(thumbnails()).toHaveLength(0);
+  });
+
   it("sorts a picked file the same way: a picture picked with Attach a file lands in the strip", async () => {
     const { user } = setup({ acceptedFileTypes: FILE_TYPES });
     await openPanel(user);

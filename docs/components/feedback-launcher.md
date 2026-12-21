@@ -221,10 +221,12 @@ const draw: FeedbackAttachmentAction = {
 - **A full strip** turns the tool buttons off, like "Add image", because a tool that makes files has nothing to add.
   Set `needsFileRoom: false` on a tool that makes text, or files only when asked, and its button stays on; it reads
   `context.filesLeft` to know whether it may make a file.
-- **Same checks for every source.** Whatever a tool returns, and whatever an action replaces a file with, goes through
-  the same type, size and count checks as a picked, pasted or dropped file (`validateAttachments`, exported from
+- **Same checks for every image.** Whatever a tool returns, and whatever an action replaces a file with, goes through
+  the same type, size and count checks as a picked, pasted or dropped image (`validateAttachments`, exported from
   `@ayasofyazilim-clomerce/ui/lib/validate-attachments`). A replacement does not count toward `maxImages`, but it must
-  still pass the type and size checks; if it fails them the original stays.
+  still pass the type and size checks; if it fails them the original stays. Tools and actions only ever work on the
+  image strip, under the image rules, also when `acceptedFileTypes` is passed: a tool that returns a PDF has it refused
+  as "not an image type". The list from "Attach a file" is the person's own and no tool adds to it.
 - While a tool or action runs, the toolbar, the thumbnails and Send are disabled. A tool that rejects shows
   "{label} did not work. Try again." and the panel comes back.
 - `maxVisibleTools` (default 3, "Add image" included) says how many buttons show; the rest go in a "more" menu. It is a
