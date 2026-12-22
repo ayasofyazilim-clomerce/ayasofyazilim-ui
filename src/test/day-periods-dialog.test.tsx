@@ -216,4 +216,163 @@ describe("DayPeriodsDialog", () => {
       }),
     ).toBeVisible();
   });
+
+  it("starts from the same clean day the strip shows when the value overlaps", async () => {
+    const { onApply, user } = setup([
+      { start: 0, end: 1440, kind: "focus" },
+      { start: 600, end: 720, kind: "free" },
+    ]);
+    expect(screen.getAllByRole("group", { name: /^Period/ })).toHaveLength(2);
+    expect(endOf(0)).toHaveValue("10:00");
+    expect(startOf(1)).toHaveValue("12:00");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onApply).toHaveBeenCalledWith([
+      { start: 0, end: 600, kind: "focus" },
+      { start: 720, end: 1440, kind: "focus" },
+    ]);
+  });
+
+  it("shows the id of a kind it does not know instead of an empty field", () => {
+    setup([{ start: 0, end: 60, kind: "zz" }]);
+    expect(screen.getByRole("combobox", { name: "Kind" })).toHaveTextContent(
+      "zz",
+    );
+  });
+
+  it("gives focus to the element returnFocusTo names when it closes", async () => {
+    function Host() {
+      const [open, setOpen] = React.useState(false);
+      const owner = React.useRef<HTMLButtonElement>(null);
+      return (
+        <>
+          <button ref={owner}>Menu</button>
+          <button onClick={() => setOpen(true)}>Opener</button>
+          <DayPeriodsDialog
+            open={open}
+            onOpenChange={setOpen}
+            value={[]}
+            kinds={kinds}
+            onApply={() => {}}
+            returnFocusTo={() => owner.current}
+          />
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Host />);
+    await user.click(screen.getByRole("button", { name: "Opener" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Menu" })).toHaveFocus(),
+    );
+  });
+
+  it("takes endPlaceholder for the end field", () => {
+    render(
+      <DayPeriodsDialog
+        open
+        onOpenChange={() => {}}
+        value={[{ start: 0, end: 60, kind: "focus" }]}
+        kinds={kinds}
+        onApply={() => {}}
+        labels={{ endPlaceholder: "until" }}
+      />,
+    );
+    expect(screen.getByPlaceholderText("until")).toBe(endOf(0));
+  });
+
+  it("does not submit a form around it when Apply is pressed", async () => {
+    const outer = jest.fn((event: React.FormEvent) => event.preventDefault());
+    const onApply = jest.fn();
+    const user = userEvent.setup();
+    render(
+      <form onSubmit={outer}>
+        <DayPeriodsDialog
+          open
+          onOpenChange={() => {}}
+          value={[{ start: 0, end: 60, kind: "focus" }]}
+          kinds={kinds}
+          onApply={onApply}
+        />
+      </form>,
+    );
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(outer).not.toHaveBeenCalled();
+  });
+
+  describe("returnFocusTo that cannot take focus", () => {
+    function Host({ target }: { target: () => HTMLElement | null }) {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Opener</button>
+          <button id="plain">Plain</button>
+          <DayPeriodsDialog
+            open={open}
+            onOpenChange={setOpen}
+            value={[]}
+            kinds={kinds}
+            onApply={() => {}}
+            returnFocusTo={target}
+          />
+        </>
+      );
+    }
+    const closeAndCheck = async (target: () => HTMLElement | null) => {
+      const user = userEvent.setup();
+      render(<Host target={target} />);
+      await user.click(screen.getByRole("button", { name: "Opener" }));
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Opener" })).toHaveFocus(),
+      );
+    };
+
+    it("falls back to the opener when the element was removed", async () => {
+      const gone = document.createElement("button");
+      await closeAndCheck(() => gone);
+    });
+
+    it("falls back to the opener when the element is disabled", async () => {
+      const off = document.createElement("button");
+      off.disabled = true;
+      document.body.appendChild(off);
+      await closeAndCheck(() => off);
+      off.remove();
+    });
+
+    it("keeps focus that a wrapper passed to its child", async () => {
+      const wrapper = document.createElement("div");
+      const child = document.createElement("button");
+      wrapper.appendChild(child);
+      wrapper.focus = () => child.focus();
+      document.body.appendChild(wrapper);
+      const user = userEvent.setup();
+      render(<Host target={() => wrapper} />);
+      await user.click(screen.getByRole("button", { name: "Opener" }));
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(child).toHaveFocus());
+      wrapper.remove();
+    });
+
+    it("keeps focus on a target inside an open shadow root", async () => {
+      const host = document.createElement("div");
+      const shadow = host.attachShadow({ mode: "open" });
+      const inner = document.createElement("button");
+      shadow.appendChild(inner);
+      document.body.appendChild(host);
+      const user = userEvent.setup();
+      render(<Host target={() => inner} />);
+      await user.click(screen.getByRole("button", { name: "Opener" }));
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(shadow.activeElement).toBe(inner));
+      expect(screen.getByRole("button", { name: "Opener" })).not.toHaveFocus();
+      host.remove();
+    });
+
+    it("keeps the default when it returns null", async () => {
+      await closeAndCheck(() => null);
+    });
+  });
 });

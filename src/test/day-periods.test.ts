@@ -298,3 +298,38 @@ describe("validatePeriodRows", () => {
     );
   });
 });
+
+describe("mergePeriods with an empty period", () => {
+  it("lets a later empty period cut what is there and keeps nothing of itself", () => {
+    expect(
+      mergePeriods(
+        [
+          { start: 0, end: 1440, kind: "a" },
+          { start: 600, end: 720, kind: "free" },
+        ],
+        "free",
+      ),
+    ).toEqual([
+      { start: 0, end: 600, kind: "a" },
+      { start: 720, end: 1440, kind: "a" },
+    ]);
+  });
+
+  it("lets an earlier empty period lose to a later one, as any overlap does", () => {
+    expect(
+      mergePeriods(
+        [
+          { start: 600, end: 720, kind: "free" },
+          { start: 0, end: 1440, kind: "a" },
+        ],
+        "free",
+      ),
+    ).toEqual([{ start: 0, end: 1440, kind: "a" }]);
+  });
+
+  it("clamps periods to the day", () => {
+    expect(
+      mergePeriods([{ start: -60, end: 2000, kind: "a" }], "free"),
+    ).toEqual([{ start: 0, end: 1440, kind: "a" }]);
+  });
+});
