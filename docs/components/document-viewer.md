@@ -44,6 +44,7 @@ Also exported from the same path:
 - `ReachEndMarker` (from `@ayasofyazilim-clomerce/ui/custom/document-viewer/reach-end`): the 1px marker the PDF renderer puts after its last page. A renderer of your own can use it: render it at the end of the scrolling content with `armed` set once the content has its real size, and it calls `onReach` once when it has been in view.
 - `LoadErrorProvider` / `useLoadError()`: the same for `onLoadError`; its `value` is a function with no arguments that the renderer calls when its document could not be shown.
 - `ReadProgressProvider` / `useReadProgress()`: the same for `onReadProgress`; its `value` is a function that takes the furthest page and the page count. `ReadProgressObserver` and `showsPage` (from `@ayasofyazilim-clomerce/ui/custom/document-viewer/read-progress`) are what the PDF renderer uses to watch its pages.
+- `ReportReachEnd`, `ReportLoadError` and `ReportReadProgress`: the types of the three providers' `value` functions.
 
 ## Reading to the end
 

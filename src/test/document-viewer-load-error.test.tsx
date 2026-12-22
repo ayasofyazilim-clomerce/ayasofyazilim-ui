@@ -88,6 +88,11 @@ jest.mock("react-doc-viewer", () => ({
 }));
 
 import DocumentViewer, { LoadErrorProvider } from "../custom/document-viewer";
+// From the public subpath, as an app's own renderer would import it.
+import {
+  useLoadError,
+  type ReportLoadError,
+} from "@ayasofyazilim-clomerce/ui/custom/document-viewer";
 import CustomPDFRenderer from "../custom/document-viewer/renderers/pdf";
 
 beforeEach(() => {
@@ -192,5 +197,21 @@ describe("LoadErrorProvider", () => {
       </LoadErrorProvider>
     );
     expect(onFail).toHaveBeenCalled();
+  });
+
+  it("hands an app's own renderer a callback it can name as ReportLoadError", () => {
+    const onFail = jest.fn();
+    // `pnpm type-check` fails here if the subpath stops exporting the type.
+    function OwnRenderer() {
+      const reportLoadError: ReportLoadError | undefined = useLoadError();
+      useEffect(() => reportLoadError?.(), [reportLoadError]);
+      return null;
+    }
+    render(
+      <LoadErrorProvider value={onFail}>
+        <OwnRenderer />
+      </LoadErrorProvider>
+    );
+    expect(onFail).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,9 +1,21 @@
 import { clsx, type ClassValue } from "clsx";
 import { JSX } from "react";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 import _ from "lodash";
 export const lodash = _;
 export * from "class-variance-authority";
+
+/**
+ * tailwind-merge that also knows the layout spacing keys globals.css adds to
+ * Tailwind's spacing scale, so a class using one of them replaces a numeric
+ * spacing class on the same property, as any other spacing value does. No
+ * class or variable names in this comment: an app that uses the library's
+ * source has Tailwind scan this file, and they would become CSS rules.
+ */
+const twMerge = extendTailwindMerge({
+  extend: { theme: { spacing: ["gutter", "card", "card-sm"] } },
+});
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }

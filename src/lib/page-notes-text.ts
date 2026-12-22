@@ -26,7 +26,11 @@ export interface ParsedNoteBox {
 export interface ParsedPageNote {
   /** The number on the note's mark, as written. */
   n: number;
-  /** The sender's words (`\"` is read back as `"`). */
+  /**
+   * The sender's words. The notes escape two characters, and only in the text they put in double quotes themselves: a
+   * backslash is written `\\` and a double quote `\"`. Here both are read back (`\\` as `\`, `\"` as `"`); any other
+   * backslash stays as it is. `lines` keep those escapes as written.
+   */
   words: string;
   /** From the token: what kind of note it is. `null` for a note sent before the token existed. */
   kind: ParsedNoteKind | null;

@@ -85,7 +85,7 @@ pnpm add -D tailwindcss @tailwindcss/postcss
 
 The stylesheet leaves the import to the app because Tailwind does not de-duplicate `@import`: an app that also imports `tailwindcss` would get Preflight twice, and an app that imports Tailwind's parts without Preflight would get it back.
 
-`@ayasofyazilim-clomerce/ui/globals.css` holds the design tokens, the `dark` variant, base overrides and `tw-animate-css`. It also tells Tailwind to scan the library's own files for class names (an `@source` relative to the stylesheet), so you do not add a `node_modules` path. This works with pnpm's symlinked layout and with a hoisted (npm-style) layout.
+`@ayasofyazilim-clomerce/ui/globals.css` holds the design tokens (with the [layout spacing](#layout-spacing) ones), the `dark` variant, base overrides and `tw-animate-css`. It also tells Tailwind to scan the library's own files for class names (an `@source` relative to the stylesheet), so you do not add a `node_modules` path. This works with pnpm's symlinked layout and with a hoisted (npm-style) layout.
 
 ### `postcss.config.mjs`
 
@@ -115,7 +115,7 @@ import {
 } from "@ayasofyazilim-clomerce/ui/custom/master-data-grid";
 ```
 
-Client components carry `"use client"`; `getGridUrlParams` and `formatToLocalizedDate` (from `lib/format-date`) can be called from a server component.
+Client components carry `"use client"`; `getGridUrlParams`, `formatToLocalizedDate` (from `lib/format-date`) and `groupChangesByDay` (from `lib/change-list-days`) can be called from a server component.
 
 ### PDF worker
 
@@ -138,6 +138,36 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 <DialogContent closeLabel={t("Close")}>...</DialogContent>
 <PaginationPrevious href="?page=1" label={t("Previous")} />
 ```
+
+### Layout spacing
+
+The stylesheet adds three keys to Tailwind's spacing scale, so every spacing and sizing utility takes them (`gap-*`, `space-y-*`, `p-*`, `m-*` …). Use them instead of repeating raw values on every screen.
+
+| Token | Value | Classes |
+|---|---|---|
+| `--spacing-gutter` | `0.5rem` (8 px): the space between blocks on a page | `gap-gutter`, `space-y-gutter` |
+| `--spacing-card` | `1.5rem` (24 px): a `Card`'s inset, as `Card` pads it | `p-card`, `px-card`, `gap-card` |
+| `--spacing-card-sm` | `1rem` (16 px): a compact card's inset | `p-card-sm`, `py-card-sm`, `gap-card-sm` |
+
+```tsx
+// Before
+<div className="flex flex-col gap-2">…</div>
+<div className="space-y-2">…</div>
+
+// After
+<div className="flex flex-col gap-gutter">…</div>
+<div className="space-y-gutter">…</div>
+
+// A compact Card (Card sets py-6 and gap-6, its parts px-6)
+<Card className="gap-card-sm py-card-sm">
+  <CardHeader className="px-card-sm">…</CardHeader>
+  <CardContent className="px-card-sm">…</CardContent>
+</Card>
+```
+
+- **Opt-in.** No component of the library uses them, so nothing looks different until a screen uses the classes.
+- **Change a value** in the app's own `@theme`, after the import: `@theme { --spacing-gutter: 0.75rem; }`.
+- **Overrides merge.** The library's `cn()` knows these names, so a `className` you pass replaces the component's own spacing, as a numeric class would: `p-card-sm` on `CardContent` replaces its `px-6`. An app's own `cn()` built on plain `twMerge` does not know them and keeps both classes. Use the library's `cn` from `@ayasofyazilim-clomerce/ui/lib/utils`, or extend your own with `extendTailwindMerge({ extend: { theme: { spacing: ["gutter", "card", "card-sm"] } } })`.
 
 ### Component docs
 
@@ -210,7 +240,7 @@ pnpm test
 pnpm build        # tsup (JS) + tsc (declarations) + a check of dist
 ```
 
-- The `CI` workflow runs these five steps on every pull request to `main` and on `main` itself: the same checks `Publish` runs before a release.
+- The `CI` workflow runs these five steps on every pull request to `main` and on `main` itself: the same checks `Publish` runs before a release. A change to docs only (`.md` files, and files under `docs/` that are not code) skips them and runs `node scripts/exports.mjs --check`, which checks the import paths in the docs.
 - `pnpm exports` regenerates both exports maps from the `src` tree. Run it after adding, moving or removing a module; `pnpm type-check` fails until you do.
 - How to propose a change, the commit and PR rules and the release steps: [CONTRIBUTING.md](CONTRIBUTING.md). Agents and people follow [AGENTS.md](AGENTS.md).
 - `scripts/exports.mjs --dist` (run by `build` and `prepack`) checks that every dist entry exists and that the built code imports only dependencies and peer dependencies.
@@ -220,6 +250,7 @@ pnpm build        # tsup (JS) + tsc (declarations) + a check of dist
 1. Bump `version` in `package.json` and add a `CHANGELOG.md` entry.
 2. Push a tag `ui-v<version>` (for example `ui-v0.2.0`).
 3. The `Publish` workflow installs, lints, type-checks, tests, builds, packs and publishes to GitHub Packages with the workflow's `GITHUB_TOKEN`. No secret is needed. Running the workflow by hand does everything except the publish.
+4. After the publish, the workflow creates the tag's GitHub Release, `ui <version>`, with that version's `CHANGELOG.md` section as its notes. It is marked latest when its version is the newest `x.y.z` among the `ui-v*` tags; a tag with a suffix, such as `ui-v0.18.0-rc.1`, is never marked latest. If the version has no dated `CHANGELOG.md` section, the package is still published but the release job fails and creates nothing.
 
 Always publish with pnpm (the workflow does): the npm CLI ignores `publishConfig.exports` and would publish the `src` entry points. `publishConfig.registry` sends the package to GitHub Packages. The package's visibility (private, internal or public) and which repositories may read it are set on the package's settings page on GitHub, not in `package.json`.
 
