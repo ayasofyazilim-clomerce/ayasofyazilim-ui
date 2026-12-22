@@ -188,43 +188,106 @@ function statusOf(entry: Entry, searchFor: number): Status {
     : "missing";
 }
 
-/** How far to scroll the window, or its scroller, to bring what is in `rect` to the middle of it. */
-function centringDelta(rect: LiveRect, scroller: Element | null): number {
-  const view = scroller
-    ? scroller.getBoundingClientRect()
-    : { top: 0, height: window.innerHeight };
-  const gap = Math.max(MARGIN, (view.height - rect.height) / 2);
-  return rect.top - view.top - gap;
+/** Whether a person can scroll what has this overflow: `hidden` and `clip` move only by script. */
+function scrollsByHand(overflow: string): boolean {
+  return overflow === "auto" || overflow === "scroll" || overflow === "overlay";
 }
 
-/** Brings the target into view, moving every scroller around it. */
+/** How far to scroll so that `rect` is in the middle of what `view` shows from top to bottom, and inside it from side to side. */
+function scrollDelta(rect: LiveRect, view: LiveRect): { x: number; y: number } {
+  const y = rect.top - view.top - Math.max(MARGIN, (view.height - rect.height) / 2);
+  const pastLeft = rect.left - view.left;
+  const pastRight = rect.left + rect.width - (view.left + view.width);
+  const x = pastLeft < 0 ? pastLeft : pastRight > 0 ? Math.min(pastRight, pastLeft) : 0;
+  return { x, y };
+}
+
+const within = (value: number, least: number, most: number) =>
+  Math.max(least, Math.min(most, value));
+
+/** Scrolls one scroller to show `rect`, on the axes a person can scroll it on; answers how far it goes. */
+function scrollScroller(
+  scroller: Element,
+  rect: LiveRect,
+  behavior: ScrollBehavior
+): { x: number; y: number } {
+  const style = window.getComputedStyle(scroller);
+  const wanted = scrollDelta(rect, scroller.getBoundingClientRect());
+  const width = scroller.scrollWidth - scroller.clientWidth;
+  const height = scroller.scrollHeight - scroller.clientHeight;
+  const { scrollLeft, scrollTop } = scroller;
+  // From right to left `scrollLeft` starts at 0 and goes down.
+  const least = style.direction === "rtl" ? -width : 0;
+  const x = scrollsByHand(style.overflowX)
+    ? within(wanted.x, least - scrollLeft, least + width - scrollLeft)
+    : 0;
+  const y = scrollsByHand(style.overflowY) ? within(wanted.y, -scrollTop, height - scrollTop) : 0;
+  if (Math.abs(x) >= 1 || Math.abs(y) >= 1) scroller.scrollBy?.({ left: x, top: y, behavior });
+  return { x, y };
+}
+
+/** Scrolls the window to show `rect`, unless the page has taken its scroll away (as it does behind a dialog). */
+function scrollWindow(rect: LiveRect, behavior: ScrollBehavior) {
+  const root = window.getComputedStyle(document.documentElement);
+  const body = window.getComputedStyle(document.body);
+  const free = (own: string, ofBody: string) => {
+    // The window takes the overflow of `html`, or of `body` when `html` has none.
+    const overflow = own === "" || own === "visible" ? ofBody : own;
+    return overflow !== "hidden" && overflow !== "clip";
+  };
+  const wanted = scrollDelta(rect, {
+    left: 0,
+    top: 0,
+    width: window.innerWidth,
+    height: window.innerHeight,
+  });
+  const x = free(root.overflowX, body.overflowX) ? wanted.x : 0;
+  const y = free(root.overflowY, body.overflowY) ? wanted.y : 0;
+  if (Math.abs(x) >= 1 || Math.abs(y) >= 1) window.scrollBy?.({ left: x, top: y, behavior });
+}
+
+/** Whether something from `from` up to `to` (not included) is fixed to the window: no scroll of what is around it moves it. */
+function isFixedBelow(from: Element, to: Element | null): boolean {
+  for (let node: Element | null = from; node && node !== to; node = node.parentElement) {
+    if (window.getComputedStyle(node).position === "fixed") return true;
+  }
+  return false;
+}
+
+/**
+ * Brings the target into view, moving every scroller around it that the person can scroll, and the window. Not with
+ * `scrollIntoView`, which also moves what is `overflow: hidden`: that shifts the page's layout, and the person has no way to
+ * move it back.
+ */
 function bringIntoView(live: LiveTarget) {
+  let rect = windowRectOf(live);
+  if (!rect) return;
   const reduced =
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const behavior: ScrollBehavior = reduced ? "auto" : "smooth";
+  let from: Element | null;
   if (live.kind === "element") {
-    live.element.scrollIntoView?.({ block: "center", inline: "nearest", behavior });
-    return;
-  }
-  const rect = windowRectOf(live);
-  if (!rect) return;
-  let scroller: Element | null;
-  if (live.kind === "text") {
+    from = live.element;
+  } else if (live.kind === "text") {
     const node = live.range.startContainer;
-    const element = node instanceof Element ? node : node.parentElement;
-    scroller = element ? scrollContainerOf(element, { includeSelf: true }) : null;
+    from = node instanceof Element ? node : node.parentElement;
   } else {
-    scroller = live.scroller;
+    from = live.scroller;
   }
-  // Measured before either scroll starts: how far the target is from the middle of its scroller does not change when the
-  // window scrolls, so it is right whether the scrolls are smooth or at once.
-  const by = centringDelta(rect, scroller);
-  // The scroller itself first, when it is not in view.
-  scroller?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior });
-  if (Math.abs(by) < 1) return;
-  if (scroller) scroller.scrollBy?.({ top: by, behavior });
-  else window.scrollBy?.({ top: by, behavior });
+  let scroller = from
+    ? scrollContainerOf(from, { includeSelf: live.kind !== "element" })
+    : null;
+  while (from) {
+    if (isFixedBelow(from, scroller)) return;
+    if (!scroller) break;
+    // Nothing has moved yet when the next one is measured (the scroll may be smooth), so what this one moves is taken off.
+    const moved = scrollScroller(scroller, rect, behavior);
+    rect = { ...rect, left: rect.left - moved.x, top: rect.top - moved.y };
+    from = scroller;
+    scroller = scrollContainerOf(scroller);
+  }
+  scrollWindow(rect, behavior);
 }
 
 /**
@@ -586,6 +649,9 @@ export function PageNotesReplay({
       entry.pending = true;
       entry.retry = RETRY_FIRST;
     }
+    // Another note is another visit: the one it was on before is brought into view again when the bar steps back to it, also
+    // when the one between had no place on the page.
+    if (next !== index) broughtFor.current = -1;
     setIndex(next);
   };
   const atFirst = index <= 0;
