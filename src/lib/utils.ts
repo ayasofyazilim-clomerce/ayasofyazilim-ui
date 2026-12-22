@@ -6,10 +6,11 @@ export const lodash = _;
 export * from "class-variance-authority";
 
 /**
- * tailwind-merge that knows the layout spacing tokens globals.css adds to
- * Tailwind's spacing scale (--spacing-gutter, --spacing-card,
- * --spacing-card-sm), so cn("px-6", "p-card-sm") keeps only p-card-sm, as it
- * would for p-4.
+ * tailwind-merge that also knows the layout spacing keys globals.css adds to
+ * Tailwind's spacing scale, so a class using one of them replaces a numeric
+ * spacing class on the same property, as any other spacing value does. No
+ * class or variable names in this comment: an app that uses the library's
+ * source has Tailwind scan this file, and they would become CSS rules.
  */
 const twMerge = extendTailwindMerge({
   extend: { theme: { spacing: ["gutter", "card", "card-sm"] } },
