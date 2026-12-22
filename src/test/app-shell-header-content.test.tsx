@@ -124,7 +124,7 @@ describe("AppShell headerContent", () => {
        />
        <nav
          aria-label="Breadcrumb"
-         class="min-w-0 shrink-10000000"
+         class="min-w-0 shrink-1000000000000"
          data-slot="breadcrumb"
        >
          <ol
