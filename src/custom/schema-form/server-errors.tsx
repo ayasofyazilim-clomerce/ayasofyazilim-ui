@@ -99,7 +99,6 @@ export class ServerErrorStore {
   private shownKeys = new Set<string>();
   private fields = new Set<FieldPathList>();
   private data: unknown;
-  private reported: unknown;
   /** A field just changed: RJSF's next report is about that. */
   private isEditing = false;
   /** The user's change is reported: data in the same render answers it. */
@@ -183,7 +182,6 @@ export class ServerErrorStore {
   ) {
     const isEdit = this.isEditing;
     this.isEditing = false;
-    this.reported = event.formData;
     // `reset()` reports without a field id, after dropping every shown error.
     if (
       id === undefined &&
@@ -203,8 +201,7 @@ export class ServerErrorStore {
   /** The form's `formData`: what RJSF reported, or what the app made of it. */
   setData(formData: unknown) {
     if (formData !== undefined && formData !== this.data) {
-      if (formData !== this.reported)
-        this.checkRows(formData, this.isAnswering);
+      this.checkRows(formData, this.isAnswering);
       this.data = formData;
     }
     this.isAnswering = false;

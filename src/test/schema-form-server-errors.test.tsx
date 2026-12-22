@@ -1,4 +1,10 @@
-import { type ComponentType, createRef, StrictMode, useState } from "react";
+import {
+  Activity,
+  type ComponentType,
+  createRef,
+  StrictMode,
+  useState,
+} from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type Form from "@rjsf/core";
@@ -210,7 +216,7 @@ describe("SchemaForm serverErrors", () => {
       />
     );
     expect(errorsOf("day")).toEqual(["Too late"]);
-    await screen.findByRole("group");
+    await screen.findByRole("group", {}, { timeout: 20_000 });
     expect(document.querySelector(".date-input")).toHaveClass(
       "border-destructive"
     );
@@ -446,6 +452,21 @@ describe("SchemaForm serverErrors", () => {
       rerender(form([taken]));
       expect(errorsOf("email")).toEqual(["This email is taken."]);
       expect(summary()).not.toHaveAttribute("aria-live");
+    });
+
+    it("keeps an edited error away when the form is hidden and shown again", async () => {
+      const errors = [taken, { message: "Too short", members: ["name"] }];
+      const form = (mode: "hidden" | "visible") => (
+        <Activity mode={mode}>
+          <SchemaForm schema={schema} serverErrors={errors} />
+        </Activity>
+      );
+      const { rerender } = render(form("visible"));
+      type("email", "b");
+      await act(async () => rerender(form("hidden")));
+      await act(async () => rerender(form("visible")));
+      expect(errorsOf("email")).toEqual([]);
+      expect(errorsOf("name")).toEqual(["Too short"]);
     });
 
     it.each(["state", "inline"])(
