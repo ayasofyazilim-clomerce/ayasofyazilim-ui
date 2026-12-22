@@ -267,7 +267,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
             <span
               id={valueId}
               className={cn(
-                "overflow-hidden truncate has-[role=dialog]:max-w-xs",
+                "overflow-hidden truncate",
                 classNames?.trigger?.label
               )}
             >
