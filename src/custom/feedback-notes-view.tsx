@@ -73,7 +73,11 @@ export type FeedbackNotesViewLabelsInput = Partial<
 export interface FeedbackNotesViewPicture {
   /** What the thumbnail shows: the `src` of its `<img>`. An `http(s):`, `blob:`, `data:` or relative address. */
   thumbnailUrl: string;
-  /** Where the thumbnail's link goes, in a new tab: the full picture. An `http(s):`, `blob:` or relative address. */
+  /**
+   * Where the thumbnail's link goes, in a new tab: the full picture. An `http(s):`, `blob:` or relative address (`//host/…`
+   * is relative too, and another host). A raster picture only: an SVG opened as a page of the app's origin runs its
+   * scripts there.
+   */
   href: string;
 }
 
@@ -148,7 +152,8 @@ function hasScheme(url: unknown, schemes: ReadonlySet<string>): url is string {
 /**
  * Where a picture's name may be in a note's last line, last first: after the line's last ` · ` (the shortest level),
  * then the whole line (a line of its own at the other levels). The word before `: ` is the sender's translation of
- * "picture" and is not read; it only must not hold ` · `. Two places at most, so a long line costs two lookups.
+ * "picture" (`PageNotesWords.picture`) and is not read; that word must not hold ` · ` or `: `, or the name is not found.
+ * Two places at most, so a long line costs two lookups.
  */
 function pictureParts(line: string): { start: number; name: string }[] {
   const dot = line.lastIndexOf(PART_SEPARATOR);

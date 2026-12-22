@@ -26,13 +26,16 @@ import { parsePageNotesText } from "@ayasofyazilim-clomerce/ui/lib/page-notes-te
 
 const notes = parsePageNotesText(item.text); // once: the app also needs `notes.before` and to know that there are notes
 
+// Raster pictures only: an SVG can hold scripts, and it would run them if its link opened it as a document of the app.
+const PICTURE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+
 // The files sent with the item, by name. The addresses are the app's own (a route of its API, or blob URLs it made once
 // and revokes when the item closes); a Map, so a name such as "__proto__" finds nothing.
 const pictures = React.useMemo(
   () =>
     new Map(
       item.files
-        .filter((file) => file.type.startsWith("image/"))
+        .filter((file) => PICTURE_TYPES.has(file.type))
         .map((file) => [file.name, { thumbnailUrl: file.thumbnailUrl ?? file.url, href: file.url }] as const),
     ),
   [item.files],
@@ -118,9 +121,10 @@ card lights up its box. It is not a second list of notes to tab through.
 
 Select on page can make a picture of what a note is about; the picture is sent with the item as a file, and the note's
 last line names it: `picture: screenshot-20261219-101540.png` under the note, or ` · picture: …` at the end of its only
-line at the shortest level. The word "picture" is the sender's translation, so the view does not read it: it gives the
-app what follows `<word>: ` at the end of the note's last line (after its last ` · `, then from the line's start; two
-lookups at most), and the app says whether the item has a file of that name. The lines above the last are not looked at.
+line at the shortest level. The word "picture" is the sender's translation (`PageNotesWords.picture`, which must not hold
+` · ` or `: `), so the view does not read it: it gives the app what follows `<word>: ` at the end of the note's last line
+(after its last ` · `, then from the line's start; two lookups at most), and the app says whether the item has a file of
+that name. The lines above the last are not looked at.
 
 - **The view fetches nothing.** `thumbnailUrl` goes into the `src` of an `<img loading="lazy">` (96 px tall, as wide as
   the picture's shape allows, never wider than the card) and `href` into the `href` of the link around it; they are used
@@ -133,11 +137,20 @@ lookups at most), and the app says whether the item has a file of that name. The
   ` JavaScript:` or `java\tscript:` is no way round it. Anything else (`javascript:`, `data:` for the link, an empty
   address, one that does not parse) is not used: the line stays text, as if `resolvePicture` had returned `null`. Browsers
   refuse to open most `data:` URLs from a link, so the link cannot be one.
+- **"Relative" includes `//host/…`**, which is another host: the browser reads it with the page's scheme. The view lets it
+  through like any relative address, so do not give one the app did not make.
+- **Never link an SVG or another active type as a document of the app's origin.** The link opens the full picture as a
+  page. A sender's SVG (or HTML) opened from a same-origin address, or from a `blob:` URL the app made, runs its scripts in
+  the app's origin. Give `resolvePicture` raster pictures only (PNG, JPEG, WebP, GIF, as the example does), and serve the
+  files people send with `Content-Disposition: attachment` or a `Content-Security-Policy: sandbox` header. (In the
+  thumbnail's `<img>` an SVG runs nothing; the link is what opens it.)
 - **The name is the sender's text.** Look it up in the item's files; never make an address of it, or a note can point at
   a file that is not the item's (another item's, or a path the sender made up). A name the app does not find stays text,
   whatever it holds.
 - **It is called while rendering**, for each note, again on every render: make it a lookup (a `Map`), not work. Make
-  the item's blob URLs once, not in `resolvePicture`, and revoke them when the item closes.
+  the item's blob URLs once, not in `resolvePicture`, and revoke them when the item closes. It should not throw; a throw
+  counts as no picture (the line stays text), so a lookup that fails on a name the sender made up does not take the view
+  down. What it returns is read once: the addresses checked are the ones used.
 
 ## `parsePageNotesText(text)`
 
