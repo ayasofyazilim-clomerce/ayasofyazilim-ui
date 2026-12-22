@@ -57,15 +57,15 @@ pnpm add -D tailwindcss @tailwindcss/postcss
 
 ### Peer dependencies
 
-| Package                               | Range      | Notes                                                                                                                                          |
-| ------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `next`                                | `^16.2.10` |                                                                                                                                                |
-| `react`, `react-dom`                  | `^19.1.1`  |                                                                                                                                                |
-| `next-themes`                         | `^0.4.6`   |                                                                                                                                                |
-| `zod`                                 | `^4.1.13`  | Shared with the app, so a `z.ZodType` you pass (grid cell validators) and the library's `@ayasofyazilim-clomerce/ui/lib/zod` are the same zod. |
-| `tailwindcss`, `@tailwindcss/postcss` | `^4.1.11`  | The app compiles the library's stylesheet.                                                                                                     |
-| `@types/react`, `@types/react-dom`    | `^19.1.0`  | Optional; TypeScript apps have them already.                                                                                                   |
-| `canvas`, `jsdom`                     |            | Optional; only for server-side or test environments that need them.                                                                            |
+| Package | Range | Notes |
+| --- | --- | --- |
+| `next` | `^16.2.10` | |
+| `react`, `react-dom` | `^19.1.1` | |
+| `next-themes` | `^0.4.6` | |
+| `zod` | `^4.1.13` | Shared with the app, so a `z.ZodType` you pass (grid cell validators) and the library's `@ayasofyazilim-clomerce/ui/lib/zod` are the same zod. |
+| `tailwindcss`, `@tailwindcss/postcss` | `^4.1.11` | The app compiles the library's stylesheet. |
+| `@types/react`, `@types/react-dom` | `^19.1.0` | Optional; TypeScript apps have them already. |
+| `canvas`, `jsdom` | | Optional; only for server-side or test environments that need them. |
 
 ## Set up the app
 
@@ -143,11 +143,11 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 
 The stylesheet adds three keys to Tailwind's spacing scale, so every spacing and sizing utility takes them (`gap-*`, `space-y-*`, `p-*`, `m-*` …). Use them instead of repeating raw values on every screen.
 
-| Token               | Value                                                 | Classes                                  |
-| ------------------- | ----------------------------------------------------- | ---------------------------------------- |
-| `--spacing-gutter`  | `0.5rem` (8 px): the space between blocks on a page   | `gap-gutter`, `space-y-gutter`           |
-| `--spacing-card`    | `1.5rem` (24 px): a `Card`'s inset, as `Card` pads it | `p-card`, `px-card`, `gap-card`          |
-| `--spacing-card-sm` | `1rem` (16 px): a compact card's inset                | `p-card-sm`, `py-card-sm`, `gap-card-sm` |
+| Token | Value | Classes |
+|---|---|---|
+| `--spacing-gutter` | `0.5rem` (8 px): the space between blocks on a page | `gap-gutter`, `space-y-gutter` |
+| `--spacing-card` | `1.5rem` (24 px): a `Card`'s inset, as `Card` pads it | `p-card`, `px-card`, `gap-card` |
+| `--spacing-card-sm` | `1rem` (16 px): a compact card's inset | `p-card-sm`, `py-card-sm`, `gap-card-sm` |
 
 ```tsx
 // Before
@@ -225,10 +225,7 @@ packages:
 ```js
 // apps/web/next.config.mjs
 export default {
-  transpilePackages: [
-    "@ayasofyazilim-clomerce/ui",
-    "@ayasofyazilim-clomerce/schema-form-core",
-  ],
+  transpilePackages: ["@ayasofyazilim-clomerce/ui", "@ayasofyazilim-clomerce/schema-form-core"],
 };
 ```
 
