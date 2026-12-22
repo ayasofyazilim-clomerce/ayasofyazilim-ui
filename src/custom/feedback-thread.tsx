@@ -99,6 +99,11 @@ export interface FeedbackThreadProps {
    * not remove pictures leaves it out.
    */
   onRemoveImage?: (image: FeedbackThreadImage) => void;
+  /**
+   * Between what the person sent (their words and pictures) and the replies: whatever the app has to say about the
+   * message, such as the notes the sender made on a page. Left out, nothing is drawn.
+   */
+  afterMessage?: React.ReactNode;
   /** Under the thread: the app's reply box. Left out when the person may not reply. */
   composer?: React.ReactNode;
   className?: string;
@@ -165,6 +170,7 @@ function FeedbackThread({
   entries,
   texts: textsProp,
   onRemoveImage,
+  afterMessage,
   composer,
   className,
 }: FeedbackThreadProps) {
@@ -193,6 +199,9 @@ function FeedbackThread({
           />
         ) : null}
       </article>
+      {afterMessage ? (
+        <div data-slot="feedback-thread-after-message">{afterMessage}</div>
+      ) : null}
       {entries.length ? (
         <Timeline
           aria-label={texts.conversation}
