@@ -969,6 +969,34 @@ describe("PageNotesReplay: what a screen reader hears", () => {
     );
   });
 
+  it("lets the keyboard reach the words, which scroll when they are long, by the note's position", () => {
+    const page = buildPage();
+    replay(threeNotes(page));
+    const words = screen.getByRole("group", { name: "Note 1 of 3" });
+    expect(words).toHaveTextContent("Make this bigger");
+    expect(words).toHaveAttribute("tabindex", "0");
+    act(() => words.focus());
+    expect(words).toHaveFocus();
+    // The bar's keys work from there too.
+    fireEvent.keyDown(words, { key: "ArrowRight" });
+    expect(screen.getByRole("group", { name: "Note 2 of 3" })).toHaveTextContent("Why two of these?");
+  });
+
+  it("ends the parts of an announcement with the text it is given", async () => {
+    const page = buildPage();
+    const said = async (sentenceEnd: string | undefined, text: string) => {
+      const view = replay(threeNotes(page), {
+        start: 3,
+        labels: { elsewhere: "Elsewhere", ...(sentenceEnd === undefined ? {} : { sentenceEnd }) },
+      });
+      await waitFor(() => expect(screen.getByRole("status").textContent).toBe(text));
+      view.unmount();
+    };
+    await said(undefined, "Note 3 of 3. Elsewhere. Check the totals.");
+    await said("\u3002", "Note 3 of 3\u3002 Elsewhere\u3002 Check the totals\u3002");
+    await said("", "Note 3 of 3 Elsewhere Check the totals");
+  });
+
   it("takes every text from the labels it is given", () => {
     const page = buildPage();
     replay(threeNotes(page), {

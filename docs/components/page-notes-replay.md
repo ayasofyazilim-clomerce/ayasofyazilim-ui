@@ -77,9 +77,12 @@ without the notes file, and a host reader on another tenant's item have no link 
   note's mark would sit under it, and back when it does not.
 - **A mark for every note that is on the page now**: a frame (or a tint on each line of a piece of text) and a numbered dot.
   The shown note's mark is strong and the others are dim. A mark is cut to what the page shows: a target in a collapsed
-  section, or in a list that has scrolled past it, has no mark. The page scrolls to the note that is shown once for each
-  time the bar steps to it, when it is found (instantly for a person who asked for reduced motion); a page that draws the
-  target again every moment does not pull the reader back after they have scrolled away.
+  section, in a list that has scrolled past it, or hidden by a style (`visibility: hidden`, `content-visibility: hidden`),
+  has no mark. One at `opacity: 0` keeps its mark: it is there, and may be fading in. The page scrolls to the note that is
+  shown once for each time the bar steps to it, when it is found (instantly for a person who asked for reduced motion); a
+  page that draws the target again every moment does not pull the reader back after they have scrolled away. Only what the
+  person can scroll moves (a scroller around the target, and the window): a box with `overflow: hidden` is left as it is, so
+  a target that only a script can bring into it is said not to be on the page.
 - **A note that is not on the page** says so and has no mark; the stored box is never drawn in its place. While the page may
   still be loading, "Looking for it on the page…" stands first (for `searchFor`), then "This is not on the page now. The page
   map in the item shows where it was." A note **made on another page** says "Made on another page (/reports), so it is not
@@ -98,8 +101,10 @@ without the notes file, and a host reader on another tenant's item have no link 
 
 Focus goes to the bar when it opens and back to where it was when it closes. Left and Right arrows step while focus is in the
 bar (the arrow keys of the page are never taken). The previous and next buttons stay focusable at the ends and say they are
-unavailable (`aria-disabled`). A live region says the note's number, whether it is on the page, and its words each time the
-bar steps ("Note 2 of 5. Why two of these?"), and says so when a note is not there. The marks are hidden from assistive
+unavailable (`aria-disabled`). The sender's
+words take focus too, so the keyboard can scroll long ones in every browser; they are a group named by the note's position. A live region says the note's number, whether it is on the page, and its words each time the
+bar steps ("Note 2 of 5. Why two of these?"), and says so when a note is not there. Each part of it that does not end as a sentence gets `labels.sentenceEnd`
+(default `.`; pass `。`, or an empty text for none). The marks are hidden from assistive
 technology: the bar has the same words.
 
 ## How a note is found again
@@ -114,7 +119,7 @@ is skipped), and its own changes do not start a new search.
 
 An item's notes were written by whoever could send feedback. The replay writes every string as text (never HTML), cuts the
 words to the length a note may have and a path to 200 characters, takes at most 50 notes, draws nothing but frames and numbers,
-runs a stored selector only through `findAnchor` against the live page, and reads no form value and no private region.
+runs a stored selector only through `findAnchor` against the live page (and only one of the shape that the library writes), and reads no form value and no private region.
 
 ## Modal layers
 
