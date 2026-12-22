@@ -599,6 +599,54 @@ describe("Escape and a popover of the page that opened after the panel and left 
   });
 });
 
+describe.each([
+  ["one copy of Radix", oneCopy],
+  ["two copies of Radix", undefined],
+])("Escape and a layer that the page keeps on `body` after the panel, with %s", (_name, fixed) => {
+  const modules = () => fixed ?? twoCopies;
+
+  /** A list of options that a page's own widget puts on `body` and keeps there, hidden while it is closed. */
+  function keepList(hide: (list: HTMLElement) => void): HTMLElement {
+    const list = document.createElement("div");
+    list.setAttribute("role", "listbox");
+    list.textContent = "Kept list";
+    hide(list);
+    document.body.append(list);
+    return list;
+  }
+  let list: HTMLElement | null = null;
+  afterEach(() => list?.remove());
+
+  it.each<[string, (list: HTMLElement) => void]>([
+    ["display: none", (kept) => (kept.style.display = "none")],
+    ["visibility: hidden", (kept) => (kept.style.visibility = "hidden")],
+    ["the hidden attribute", (kept) => (kept.hidden = true)],
+  ])("closes the panel, not the layer, when that one is not drawn (%s)", async (_how, hide) => {
+    const onOpenChange = jest.fn();
+    await openPanel(onOpenChange, "dialog", modules());
+    list = keepList(hide);
+    act(() => screen.getByRole("button", { name: "Edit record" }).focus());
+    await escape();
+    await panelGone();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("does not take the key while that one is drawn, `aria-hidden` or not", async () => {
+    await openPanel(jest.fn(), "dialog", modules());
+    // The panel's claim would stop the key at the window: one that is not taken gets to the document.
+    const heard = jest.fn();
+    document.addEventListener("keydown", heard, true);
+    try {
+      list = keepList((kept) => kept.setAttribute("aria-hidden", "true"));
+      act(() => screen.getByRole("button", { name: "Edit record" }).focus());
+      await escape();
+      expect(heard).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener("keydown", heard, true);
+    }
+  });
+});
+
 describe("Escape and a menu of the page that opened in the layer after the panel, with one copy of Radix", () => {
   // With two copies, which of the menu and the panel closes is Radix's to say, with the panel's claim as without it: the
   // copies do not know each other's layers. With one, the menu is the top layer, as it is without the claim.
