@@ -224,7 +224,19 @@ With many top-level modules the full sidebar takes too much of a laptop or table
 A 375px phone leaves the header about 340px. When its row runs out of room, it gives way in this order:
 
 1. **The text**: the breadcrumb and, in the rail layout, `brand`, cut with an ellipsis. The page's crumb keeps its full text in the DOM for screen readers, and `pageTitle` stays in the hidden `<h1>`.
-2. **The group on the right**: `headerActions`, the search button and, in the rail layout, `userMenu`. Once the text is gone, the group shrinks, and content in it that can wrap or shrink gives way too: a plain `<button>` whose label is not `whitespace-nowrap` wraps to a second line, and an `Input` (it has `min-w-0`) narrows. `Button`, `Badge` and the `LanguageSwitcher` trigger are `whitespace-nowrap` and keep their size. To keep such content as it is, put `shrink-0` on it, or `whitespace-nowrap` on text. A control of yours there can also cut its own label: give it `min-w-0 shrink` (`Button` has `shrink-0`) and `truncate` on the label.
+2. **The group on the right**: `headerActions`, the search button and, in the rail layout, `userMenu`. Once the text is gone, the group shrinks, and content in it that can wrap or shrink gives way too: a plain `<button>` whose label is not `whitespace-nowrap` wraps to a second line, and an `Input` (it has `min-w-0`) narrows. `Button`, `Badge` and the `LanguageSwitcher` trigger are `whitespace-nowrap` and keep their size. To keep such content as it is, put `shrink-0` on it, or `whitespace-nowrap` on text. A control of yours there can also cut its own label (see below).
+
+A control that cuts its own label, such as a user button with an avatar and a name, needs `shrink` (`Button` has `shrink-0`), a minimum width that fits its padding and the avatar or icon that has to stay whole, and `justify-start`; `truncate` goes on the label. Without the minimum it can shrink to nothing, and its avatar, centred, spills over the controls before it. With it, the label is cut first and, at the minimum, the avatar shows on its own:
+
+```tsx
+{/* size="sm" pads 12px a side: 12 + a 24px avatar + 12 = 48px, min-w-12 */}
+<Button variant="ghost" size="sm" className="min-w-12 shrink justify-start">
+  <Avatar className="size-6">
+    <AvatarFallback>{initials}</AvatarFallback>
+  </Avatar>
+  <span className="truncate">{name}</span>
+</Button>
+```
 
 The shell's own buttons (the sidebar toggle, 28px; the page-list and search buttons, 32px tall) and `headerStart` keep their size. A part that cannot shrink still runs past the screen's edge, so keep the header's parts small below 640px (`sm`): an avatar-only user button, and a language switch in the user menu rather than next to it.
 

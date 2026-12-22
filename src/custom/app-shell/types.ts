@@ -154,7 +154,9 @@ export type AppShellProps = {
    * shrinks only after the brand and the breadcrumb are cut to nothing. Then
    * content here that can wrap or shrink gives way too (`shrink-0`, or
    * `whitespace-nowrap` on text, keeps it as it is), and a control can cut its
-   * own label (`min-w-0 shrink` on it, `truncate` on the label).
+   * own label: `shrink`, a minimum width that fits its padding and avatar or
+   * icon (`min-w-12` for a `size="sm"` Button with a 24px avatar), and
+   * `justify-start` on it; `truncate` on the label.
    */
   headerActions?: React.ReactNode;
   commands?: AppShellCommand[];
