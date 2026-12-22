@@ -200,9 +200,10 @@
  *   --spacing-card-sm  a compact card's inset (16px)
  *
  * Opt-in: no component here uses them. Not inline, so an app can change a
- * value in its own @theme. Not "--spacing-block": Tailwind's inline-* utility
- * (inline-size) would read the existing "inline-block" class as
- * inline-size: var(--spacing-block), and shrink every inline-block element.
+ * value in its own @theme. A new key also goes into cn()'s tailwind-merge
+ * config in lib/utils, so overrides merge. Not "--spacing-block": Tailwind's
+ * inline-* utility (inline-size) would read the existing "inline-block" class
+ * as inline-size: var(--spacing-block), and shrink every inline-block element.
  */
 @theme {
   --spacing-gutter: 0.5rem;

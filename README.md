@@ -167,7 +167,7 @@ The stylesheet adds three keys to Tailwind's spacing scale, so every spacing and
 
 - **Opt-in.** No component of the library uses them, so nothing looks different until a screen uses the classes.
 - **Change a value** in the app's own `@theme`, after the import: `@theme { --spacing-gutter: 0.75rem; }`.
-- **Override the side a component sets.** `py-card-sm` replaces `Card`'s `py-6`, but `p-card-sm` does not replace `CardContent`'s `px-6`: `cn()` does not know these names, so it keeps both classes, and Tailwind puts `px-6` after `p-card-sm`.
+- **Overrides merge.** The library's `cn()` knows these names, so a `className` you pass replaces the component's own spacing, as a numeric class would: `p-card-sm` on `CardContent` replaces its `px-6`. An app's own `cn()` built on plain `twMerge` does not know them and keeps both classes. Use the library's `cn` from `@ayasofyazilim-clomerce/ui/lib/utils`, or extend your own with `extendTailwindMerge({ extend: { theme: { spacing: ["gutter", "card", "card-sm"] } } })`.
 
 ### Component docs
 
