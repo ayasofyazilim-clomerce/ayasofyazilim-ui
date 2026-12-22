@@ -68,6 +68,11 @@ export interface PageNotesReplayLabels {
   missing: string;
   /** For a note that was made on another page; `{0}` is that page's path. */
   elsewhere: string;
+  /**
+   * What a screen reader's announcement puts after a part of it (the position, the state, the sender's words) that does
+   * not end as a sentence does, such as `。`; an empty text puts nothing.
+   */
+  sentenceEnd: string;
 }
 
 export const DEFAULT_PAGE_NOTES_REPLAY_LABELS: PageNotesReplayLabels = {
@@ -79,6 +84,7 @@ export const DEFAULT_PAGE_NOTES_REPLAY_LABELS: PageNotesReplayLabels = {
   searching: "Looking for it on the page…",
   missing: "This is not on the page now. The page map in the item shows where it was.",
   elsewhere: "Made on another page ({0}), so it is not shown here.",
+  sentenceEnd: ".",
 };
 
 export type PageNotesReplayLabelOverrides = Partial<PageNotesReplayLabels>;
@@ -281,6 +287,7 @@ export function PageNotesReplay({
   const [announcement, setAnnouncement] = React.useState("");
   const [tick, setTick] = React.useState(0);
 
+  const positionId = React.useId();
   const rootRef = React.useRef<HTMLDivElement>(null);
   const barRef = React.useRef<HTMLDivElement>(null);
   const firstRef = React.useRef<HTMLButtonElement>(null);
@@ -548,7 +555,11 @@ export function PageNotesReplay({
       setAnnouncement(
         [position, said, current.words]
           .filter(Boolean)
-          .map((part) => (/[.!?…]$/.test(part) ? part : `${part}.`))
+          .map((part) =>
+            /[.!?…]$/.test(part) || part.endsWith(labels.sentenceEnd)
+              ? part
+              : `${part}${labels.sentenceEnd}`
+          )
           .join(" ")
       );
     } else if (status === "missing") {
@@ -586,6 +597,9 @@ export function PageNotesReplay({
       entry.pending = true;
       entry.retry = RETRY_FIRST;
     }
+    // Another note is another visit: the one it was on before is brought into view again when the bar steps back to it, also
+    // when the one between had no place on the page.
+    if (next !== index) broughtFor.current = -1;
     setIndex(next);
   };
   const atFirst = index <= 0;
@@ -651,6 +665,7 @@ export function PageNotesReplay({
               <ChevronLeftIcon aria-hidden />
             </button>
             <p
+              id={positionId}
               data-slot="page-notes-replay-position"
               className="flex-1 text-center font-medium"
             >
@@ -681,12 +696,17 @@ export function PageNotesReplay({
             </button>
           </div>
           {current?.words ? (
-            <p
+            // It scrolls when the words are long, and not every browser lets the keyboard reach a scroller by itself
+            // (Safari does not): so it takes focus. Its name is the note's position.
+            <div
               data-slot="page-notes-replay-words"
-              className="max-h-28 overflow-y-auto break-words whitespace-pre-line"
+              role="group"
+              aria-labelledby={positionId}
+              tabIndex={0}
+              className="focus-visible:ring-ring/50 max-h-28 overflow-y-auto rounded-sm break-words whitespace-pre-line outline-none focus-visible:ring-[3px]"
             >
               {current.words}
-            </p>
+            </div>
           ) : null}
           {statusText ? (
             <p

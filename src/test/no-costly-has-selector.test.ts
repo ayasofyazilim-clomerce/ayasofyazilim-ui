@@ -25,10 +25,11 @@ import {
  * are cheap.
  *
  * The check compiles ui the widest way an app can, with Tailwind's own postcss
- * plugin, and reads every selector in the result. Fixtures here are built at
- * run time: the compile reads this folder too, and a class written out whole
- * would land in the stylesheet it checks. The same goes for docs: describe a
- * costly class by its variants, never write it out whole.
+ * plugin, and reads every selector in the result: ui's sources, its docs and
+ * the changelog. globals.css leaves this folder out for apps, so it is not
+ * read. A costly class written out whole in a doc would land in the
+ * stylesheet: describe it by its variants there. Fixtures here are built at
+ * run time all the same, so this file is safe to scan.
  */
 
 const repo = path.join(__dirname, "..", "..");
@@ -253,6 +254,12 @@ describe("no costly :has() in any stylesheet an app compiles from ui", () => {
     expect(css).toMatch(
       /\\:bg-primary\[data-next-completed\] \*\)\[data-slot="?timeline-separator"?\]/,
     );
+  });
+
+  it("leaves out the classes that only the tests name", () => {
+    // The class is written out here, in the tests' folder, and nowhere else.
+    const only = "[--only-the-tests-name-this:1]";
+    expect(css).not.toContain(only.slice(1, -3));
   });
 
   it("catches each way a class can say it", () => {

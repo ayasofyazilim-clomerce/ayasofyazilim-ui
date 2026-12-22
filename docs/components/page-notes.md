@@ -136,7 +136,7 @@ Notes (3) · Orders · /en/orders · 1440x900 · light               <- detailed
 
 `options`: `root` (where selectors and ids are checked for being unique; the document by default), `testIdAttribute` (`data-testid` by default), and `skip(element)` to ignore the tool's own elements, such as an overlay.
 
-The selector is made of the tag, the test id, a stable id, the role, `name`, `type` and `aria-label`, in at most four hops, and is checked to match only that element. It is never made of utility classes and never of positions (`:nth-child`). It is `null` when no such selector exists.
+The selector is made of the tag, the test id, a stable id, the role, `name`, `type` and `aria-label`, in at most four hops, and is checked to match only that element. It is never made of utility classes and never of positions (`:nth-child`). It is `null` when no such selector exists. `findAnchor` runs a stored selector only when it is one of these, at most 4,096 characters long (and an `id` or test id of at most 128): a note can come from another person's file, so an anchor with any other selector (`:has()`, `*`, a long chain) is not found.
 
 ## Finding again
 
