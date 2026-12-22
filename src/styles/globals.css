@@ -192,6 +192,25 @@
 }
 
 /*
+ * Layout spacing, in Tailwind's spacing namespace, so every spacing and sizing
+ * utility takes them: gap-gutter, space-y-gutter, p-card, px-card-sm …
+ *
+ *   --spacing-gutter   the space between blocks on a page (8px)
+ *   --spacing-card     a Card's inset, as Card pads it (py-6, px-6, gap-6)
+ *   --spacing-card-sm  a compact card's inset (16px)
+ *
+ * Opt-in: no component here uses them. Not inline, so an app can change a
+ * value in its own @theme. Not "--spacing-block": Tailwind's inline-* utility
+ * (inline-size) would read the existing "inline-block" class as
+ * inline-size: var(--spacing-block), and shrink every inline-block element.
+ */
+@theme {
+  --spacing-gutter: 0.5rem;
+  --spacing-card: 1.5rem;
+  --spacing-card-sm: 1rem;
+}
+
+/*
  * A surface in the chrome colours: AppShell's chrome="filled" header and
  * sidebar. It points the tokens its contents read at the chrome, so text,
  * icons, borders, inputs, hovers and focus rings read on the fill, and a
