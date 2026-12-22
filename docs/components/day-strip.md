@@ -131,7 +131,7 @@ shift when it changes) and its `summary`. The ruler has to leave the same room: 
 pass an empty element of that width as `trailing`, as in the example. With a label column to the left, put the ruler
 and the strips in one grid so they share its columns.
 
-A drag is painted on the value as it is when the pointer is released, so a value that arrives during a drag is kept; it ends if the brush, the block size or the strip's editable state changes. Kinds without a `tone` take six tones that stay apart in light and dark (none is the `destructive` token, so an ordinary kind does not look like an error; the sixth, an orange in light, is the closest to it); give a tone to use more, or `destructive` for a kind that should look like one. Tones are theme tokens, so light and dark work: `primary`, `success`, `warning`, `info`, `destructive`, `muted` and
+A drag is painted on the value as it is when the pointer is released, so a value that arrives during a drag is kept; it ends if the brush, the block size or the strip's editable state changes. Kinds without a `tone` take six tones that stay apart in light and dark (none is the `destructive` token, so an ordinary kind does not look like an error; the nearest a default comes to it is the sixth, an orange, in light, and the fourth, an amber, in dark); give a tone to use more, or `destructive` for a kind that should look like one. Tones are theme tokens, so light and dark work: `primary`, `success`, `warning`, `info`, `destructive`, `muted` and
 `chart-1` to `chart-5`.
 
 ## Keyboard

@@ -23,8 +23,9 @@ export const TONE_BACKGROUND: Record<DayStripTone, string> = {
 // Six tones without the `destructive` token (an ordinary kind must not look like
 // an error), in the order the first kinds take them: up to five kinds stay at
 // 0.186 or more apart in OKLab, light and dark, the sixth (chart-1, an orange in
-// light) brings the closest pair to 0.139. warning and success are left out: chart-4 and chart-3 match warning in
-// light and dark, and chart-2 matches success in dark.
+// light) brings the closest pair to 0.139. warning and success are left out:
+// chart-4 and chart-3 match warning in light and dark, and chart-2 matches
+// success in dark.
 const DEFAULT_TONES: DayStripTone[] = [
   "info",
   "chart-4",
