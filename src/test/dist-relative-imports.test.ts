@@ -116,14 +116,32 @@ console.log(JSON.stringify([m.used, m.star, m.named, await m.lazy()]));`,
     );
   });
 
+  it("name the file in declarations too", () => {
+    write({
+      "dist/lib/sibling.d.ts": "export type Sibling = string;\n",
+      "dist/lib/folder/index.d.ts": "export type Folder = string;\n",
+      "dist/lib/entry.d.ts": `import type { Sibling } from "./sibling";
+export { type Folder } from "./folder";
+export declare const lazy: () => Promise<import("./folder").Folder | Sibling>;
+`,
+    });
+    expect(node("scripts/exports.mjs", "--dist").output).toContain("ok");
+    const code = dist("lib/entry.d.ts");
+    expect(code).toContain('from "./sibling.js"');
+    expect(code).toContain('from "./folder/index.js"');
+    expect(code).toContain('import("./folder/index.js").Folder');
+  });
+
   it("fail the dist check without an extension", () => {
     expect(node("scripts/exports.mjs", "--dist").output).toContain("ok");
     write({
       "dist/lib/bad.js": 'import "./sibling";\nexport * from "./folder";\n',
+      "dist/lib/bad.d.ts": 'export * from "./gone";\n',
     });
     const check = node("scripts/exports.mjs", "--dist");
     expect(check.status).toBe(1);
     expect(check.output).toContain('dist/lib/bad.js imports "./sibling"');
     expect(check.output).toContain('dist/lib/bad.js imports "./folder"');
+    expect(check.output).toContain('dist/lib/bad.d.ts imports "./gone"');
   });
 });

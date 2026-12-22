@@ -27,6 +27,7 @@ import {
 import { builtinModules } from "node:module";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { withFileExtensions } from "./relative-imports.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const pkgPath = join(root, "package.json");
@@ -163,11 +164,26 @@ function stripCssFromDeclarations() {
   }
 }
 
+/**
+ * tsc keeps src's extensionless relative imports in declarations. Under
+ * `moduleResolution: "nodenext"` they do not resolve, and with `skipLibCheck`
+ * the types behind them silently become `any`.
+ */
+function completeDeclarationImports() {
+  for (const file of walk(join(root, "dist"))) {
+    if (!file.endsWith(".d.ts")) continue;
+    const code = readFileSync(file, "utf8");
+    const next = withFileExtensions(code, file, [".d.ts"]);
+    if (next !== code) writeFileSync(file, next);
+  }
+}
+
 function checkDist() {
   const pkg = readPkg();
   const errors = [];
   if (!existsSync(join(root, "dist"))) return ["dist is missing: run `pnpm build`."];
   stripCssFromDeclarations();
+  completeDeclarationImports();
   const targets = Object.values(pkg.publishConfig?.exports ?? {}).flatMap(
     (t) => (typeof t === "string" ? [t] : Object.values(t)),
   );
@@ -218,16 +234,13 @@ function checkDist() {
 const isFile = (p) => existsSync(p) && statSync(p).isFile();
 
 /**
- * Whether a relative import in a dist file names a file in dist. In JavaScript
- * it is the file as written, because Node's ESM loader adds no extension or
- * `/index.js`. Declarations keep the extensionless specifiers tsc emits.
+ * Whether a relative import in a dist file names a file in dist as written:
+ * Node's ESM loader adds no extension or `/index.js`, and TypeScript's
+ * `nodenext` resolution neither. In a declaration, `./x.js` means `./x.d.ts`.
  */
 function relativeTargetExists(file, spec, isDts) {
   const base = join(dirname(file), spec);
-  const candidates = isDts
-    ? [base, `${base}.d.ts`, join(base, "index.d.ts")]
-    : [base];
-  return candidates.some(isFile);
+  return isFile(isDts ? base.replace(/\.js$/, ".d.ts") : base);
 }
 
 /** Module specifiers in emitted JS or declarations. */

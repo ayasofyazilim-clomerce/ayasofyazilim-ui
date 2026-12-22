@@ -27,7 +27,10 @@ function moduleSpecifiers(sourceFile) {
       node.expression.kind === ts.SyntaxKind.ImportKeyword
     ) {
       specifier = node.arguments[0];
-    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+    } else if (
+      ts.isImportTypeNode(node) &&
+      ts.isLiteralTypeNode(node.argument)
+    ) {
       specifier = node.argument.literal;
     }
     if (specifier && ts.isStringLiteralLike(specifier)) found.push(specifier);
