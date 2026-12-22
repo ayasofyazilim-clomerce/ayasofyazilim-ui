@@ -299,6 +299,13 @@ export function TabLayout({
      * unclear, add context inside it, such as `<span className="sr-only">`.
      */
     badge?: ReactNode;
+    /**
+     * Written as `data-testid` on the `role="tab"` element, the anchor that
+     * page notes and tests find the tab by when its label or badge changes.
+     * Keep it the same across releases, without counts or names that change,
+     * and unique on the page. Without it the tab has no `data-testid`.
+     */
+    testId?: string;
   }[];
   children: ReactNode;
   orientation?: "horizontal" | "vertical";
@@ -337,6 +344,7 @@ export function TabLayout({
           <span
             role="tab"
             key={tab.href}
+            data-testid={tab.testId}
             aria-selected={tab.href === active}
             data-state={tab.href === active ? "active" : "inactive"}
             className={cn(
