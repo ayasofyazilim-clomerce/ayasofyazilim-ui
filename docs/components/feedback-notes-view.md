@@ -52,13 +52,14 @@ const notes = parsePageNotesText(item.text); // once: the app also needs `notes.
 | `onSelect` | `(n: number \| null) => void` | none | A card or a box was pressed: the note's number, or `null` when the selected one was pressed again. |
 | `onShow` | `(note: ParsedPageNote) => void` | none | The "Show on page ›" link shows on a card only when this is given. The view opens nothing. |
 | `canShow` | `(note: ParsedPageNote) => boolean` | notes with no `path` | Which cards get the link. The app knows the address the item was sent from; the view does not: `(note) => (note.path ?? notes.path) === sentFrom`. |
+| `pictures` | `{ name, src, alt, href? }[]` | none | The images of the item. A card shows a small thumbnail when its note names one of them; see **Pictures**. |
 | `className` | `string` | | |
 
 Labels (`DEFAULT_FEEDBACK_NOTES_VIEW_LABELS`), the ones with a `{0}` are templates: `notes` (names the list), `mapCaption`
 (`{0}` × `{1}`: the window), `page` (`{0}`: the address of the first note's page, beside the caption), `noMap`,
 `otherPages` and `notOnMap` (`{0}`: the numbers), `note` (`{0}`: the number, for screen readers, before the words and on the
 "Show on page" link), `otherPage` (`{0}`: the address, on the card of a note made elsewhere), `howToFind` (`{0}`: how many
-lines are folded), `showOnPage`, and `kinds` (`element`, `text`, `area`). The kind of a note is the only word of a card that
+lines are folded), `showOnPage`, `openPicture` (said after a picture's description: where its link goes), and `kinds` (`element`, `text`, `area`). The kind of a note is the only word of a card that
 is not the sender's: everything else under a note is the block's own lines, word for word, in the sender's language. The
 heading of the column ("Notes on the page · 6") is the app's: `notes.notes.length` is the count.
 
@@ -82,8 +83,40 @@ heading of the column ("Notes on the page · 6") is the app's: `notes.notes.leng
   starts with none.
 - **Notes that are not on the map**, each said in a line of its own: those with no place (the token had no numbers, or the
   box is outside the window) and those made on another page.
+- **A picture.** A note made with a picture names its file; when the app gives that image in `pictures`, the card shows it
+  as a small thumbnail (a link that opens it larger in a new tab), under the line that says what the note points at. See
+  **Pictures**.
 - **An item sent before notes kept their place** (no note has a kind): cards without a kind, no map, and one line that says
   so (`noMap`).
+
+## Pictures
+
+Select on page can make a picture of the part of the page a note is about. The picture is an image of the item, and the
+note names its file, always as the **last line** of the note: a dash line `<word>: <name>` at the standard and detailed
+levels, and the end of the one line, ` · <word>: <name>`, at the shortest. `<word>` is the sender's translation of
+"picture", so the view does not read it: it matches the **name** only.
+
+```tsx
+<FeedbackNotesView
+  notes={notes}
+  pictures={item.images.map((image) => ({
+    name: image.fileName, // exactly the name in the note: "screenshot-20261221-101530.png"
+    src: `/feedback/${item.id}/images/${image.id}`, // the app's route: it issues the short-lived link when asked
+    alt: "Picture made for a note",
+  }))}
+/>
+```
+
+- A card shows the picture of the first image whose `name` its note's last line ends with after a colon and a space
+  (`: <name>`). The whole name is matched: a longer name that ends the same way does not match.
+- The link opens `href ?? src` in a new tab (`rel="noopener noreferrer"`); its accessible name is `alt` followed by
+  `labels.openPicture`. It sits beside the card's button, so pressing it does not select the note.
+- The note's line stays where it was, as text, in the folded lines (or in the one line of the shortest level): nothing the
+  sender wrote is hidden or changed. A note that names no image the app has shows no thumbnail; neither does an item whose
+  images have no names.
+- `src` and `href` come from the app. The view makes no address out of a name or of anything in the text, and only
+  the last line is looked at, so a quoted line that names a file does not show it.
+- Two images with the same name: the first one given is used. An empty name matches nothing.
 
 ## Keyboard and screen readers
 
@@ -172,3 +205,4 @@ and dark both work. It adds no stylesheet; the app's Tailwind must scan the libr
 - Showing the whole text as the sender's message as well as the notes. The words above the block are `notes.before`.
 - Making `onShow` always available. Give it only when the item's notes can be shown: the view cannot know.
 - Turning a `path` or a line into a link. They are the sender's text.
+- Building a picture's address from the name in the note. The name only picks which of the app's own images to show.
