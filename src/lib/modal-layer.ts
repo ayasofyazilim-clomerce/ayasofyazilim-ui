@@ -84,6 +84,7 @@ const STOPPED_EVENTS = [
   "touchmove",
 ] as const;
 
+/** The events a shield can stop: the ones that a layer listens to on the document (see `STOPPED_EVENTS`). */
 export type ShieldedEvent = (typeof STOPPED_EVENTS)[number];
 
 /** What a node that is a modal layer itself needs kept from the layer under it: focus, not presses. */
@@ -135,13 +136,16 @@ export function shieldFromModalLayer(
 /**
  * `shieldFromModalLayer` for content that a component puts on `body` by itself, such as a menu or a popover opened from
  * a node that is shielded: there is no node of its own to hold, so `covers` says which targets are the content's. It acts
- * whether or not a layer is open. Returns the function that takes the shield away.
+ * whether or not a layer is open. `events` is which of the events to stop (default all five; see `ShieldOptions.events`: a
+ * press that is stopped never reaches the content's own layer on the document either). Returns the function that takes the
+ * shield away.
  */
 export function shieldPortaledContent(
   covers: (target: Node) => boolean,
-  host: Element = document.body
+  host: Element = document.body,
+  events: readonly ShieldedEvent[] = STOPPED_EVENTS
 ): () => void {
-  return shield(covers, host, () => true, STOPPED_EVENTS);
+  return shield(covers, host, () => true, events);
 }
 
 function shield(

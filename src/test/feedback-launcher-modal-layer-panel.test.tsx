@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import * as AlertDialogModule from "@ayasofyazilim-clomerce/ui/components/alert-dialog";
 import * as DialogModule from "@ayasofyazilim-clomerce/ui/components/dialog";
 import * as DropdownMenuModule from "@ayasofyazilim-clomerce/ui/components/dropdown-menu";
+import * as PopoverModule from "@ayasofyazilim-clomerce/ui/components/popover";
 import {
   Drawer,
   DrawerContent,
@@ -36,6 +37,26 @@ import type { FeedbackAttachmentTool } from "@ayasofyazilim-clomerce/ui/custom/f
 const { Dialog, DialogContent, DialogDescription, DialogTitle } = DialogModule;
 const { Sheet, SheetContent, SheetDescription, SheetTitle } = SheetModule;
 const { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } = DropdownMenuModule;
+const { Popover, PopoverAnchor, PopoverContent } = PopoverModule;
+
+/** A page's autocomplete: a popover that leaves focus in its input, as most do. */
+function Autocomplete() {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverAnchor asChild>
+        <input aria-label="City" onChange={(event) => setOpen(event.target.value.length > 0)} />
+      </PopoverAnchor>
+      <PopoverContent onOpenAutoFocus={(event) => event.preventDefault()}>
+        <div role="listbox" aria-label="Cities">
+          <div role="option" aria-selected="false">
+            Somewhere
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 jest.setTimeout(90000);
 
@@ -140,6 +161,7 @@ function Layer({
             <DialogTitle>Record</DialogTitle>
             <DialogDescription>Details</DialogDescription>
             <button type="button">Edit record</button>
+            <Autocomplete />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button">App menu</button>
@@ -401,6 +423,41 @@ describe.each([
     });
   });
 
+  describe("a press inside a menu of the panel that does not choose anything", () => {
+    it("leaves the next press on the layer's overlay able to close the menu", async () => {
+      const onOpenChange = jest.fn();
+      const { u } = await openPanel(onOpenChange, "dialog", modules());
+      await u.click(menuButton());
+      const menu = await screen.findByRole("menu");
+      await settle();
+      const label = Array.from(menu.querySelectorAll<HTMLElement>("*")).find(
+        (element) => element.textContent === "Who can see this?" && element.children.length === 0
+      ) as HTMLElement;
+      expect(label).toBeDefined();
+      await u.pointer({ keys: "[MouseLeft]", target: label });
+      await settle();
+      expect(screen.queryByRole("menu")).toBeInTheDocument();
+      const overlay = document.querySelector("[data-slot='dialog-overlay']") as HTMLElement;
+      await u.pointer({ keys: "[MouseLeft]", target: overlay });
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    });
+
+    it("does not let the layer take a press inside the menu for one outside it", async () => {
+      const onOpenChange = jest.fn();
+      const { u } = await openPanel(onOpenChange, "dialog", modules());
+      await u.click(menuButton());
+      const menu = await screen.findByRole("menu");
+      await settle();
+      const label = Array.from(menu.querySelectorAll<HTMLElement>("*")).find(
+        (element) => element.textContent === "Who can see this?" && element.children.length === 0
+      ) as HTMLElement;
+      await u.pointer({ keys: "[MouseLeft]", target: label });
+      await settle();
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(screen.queryByRole("menu")).toBeInTheDocument();
+    });
+  });
+
   describe("a dialog that a tool opens without hiding the panel", () => {
     it("has the panel above it: Escape closes the panel, then the dialog, then the layer", async () => {
       const onOpenChange = jest.fn();
@@ -499,6 +556,25 @@ describe.each([
       await panelGone();
       expect(onOpenChange).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("Escape and a popover of the page that opened after the panel and left focus in the layer, with one copy of Radix", () => {
+  it("closes the popover first, then the panel, then the layer", async () => {
+    const onOpenChange = jest.fn();
+    const { u } = await openPanel(onOpenChange, "dialog", oneCopy);
+    const city = screen.getByRole("textbox", { name: "City" });
+    await u.click(city);
+    await u.keyboard("a");
+    await screen.findByRole("listbox", { name: "Cities" });
+    // The popover did not take focus (as an autocomplete does not): it is still in the layer, and the popover is the top layer.
+    expect(city).toHaveFocus();
+    await escape();
+    await waitFor(() => expect(screen.queryByRole("listbox", { name: "Cities" })).toBeNull());
+    expect(await field()).toBeInTheDocument();
+    await escape();
+    await panelGone();
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });
 

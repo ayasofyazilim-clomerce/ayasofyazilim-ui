@@ -134,12 +134,20 @@ while a layer is open, as before.
   `radix-ui`, and an app's lockfile can resolve them to different versions of Radix's `dismissable-layer`, each of which
   knows only its own layers. The panel takes `pointer-events` for itself (the layer turned them off on `body`, where the
   panel is put, and the layer's copy does not tell the panel's), the layer does not take a press or focus on the panel
-  or its menus as one outside it (on a narrow screen, where the panel is a sheet, only its focus: a press on a sheet has
-  to reach the document for the sheet to close on a press outside it), and the launcher takes `Esc` for the panel (also with
+  as one outside it (for a menu of the panel the press is not stopped, which would leave the menu's own layer taking its
+  next press outside for one inside; the dismissal that the layer's copy asks for is refused instead, and its focus is
+  kept as for the panel; on a narrow screen, where the panel is a sheet, only its focus is kept: a press on a sheet has to
+  reach the document for the sheet to close on a press outside it), and the launcher takes `Esc` for the panel (also with
   focus on what holds it, such as the sheet's close button) and its menus. The key is stopped at the window, so the layer does not close and its own `onEscapeKeyDown` does not run.
-  A key that comes from something else opened above the panel after it (a menu of your own page, put on `body`) is left
-  to that: with one copy of Radix it closes first, as it does without the launcher's claim; with two, which one closes
-  is up to the copies, as it is without the launcher.
+  The key is the panel's only where it was pressed on the panel, its menus, the layer or `body`, and not while a popover,
+  tooltip, hover card, menu or list of options of your page, put on `body` after the panel, is open (those are what Radix
+  closes with `Esc` wherever focus is, such as an autocomplete that leaves focus in its input): with one copy of Radix
+  that closes first, as it does without the launcher's claim; with two, which one closes is up to the copies, as it is
+  without the launcher. Also with two copies, an `Esc` pressed while composing text (IME) is let through correctly, but
+  Radix does not look at that, so the other copy's layer can close under the panel.
+- **Limit on a narrow screen:** the sheet keeps its focus from the layer under it, so its own focus trap no longer sees the
+  focus moves inside it. Tab and Shift+Tab still wrap, but a `focus()` call that moves focus to something behind the sheet
+  (a field of the layer that mounts late and takes focus on its own) is no longer pulled back into the sheet.
 - **A layer that opens while the panel is open** brings the button and the panel above it, and the draft stays.
 
 Layers it knows: the library's `Dialog`, `AlertDialog`, `Sheet` and `Drawer`, a native `<dialog>` opened with

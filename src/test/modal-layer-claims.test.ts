@@ -282,6 +282,17 @@ describe("shieldPortaledContent", () => {
     expect(own).toHaveBeenCalledTimes(1);
   });
 
+  it("stops only the events it is given, so a press can reach the document", () => {
+    const { button, covers } = setup();
+    const press = layerHearing("pointerdown", false);
+    const focus = layerHearing("focusin", false);
+    hold(shieldPortaledContent(covers, document.body, ["focusin", "focusout"]));
+    fire(button, "pointerdown");
+    fire(button, "focusin");
+    expect(press).toHaveBeenCalledTimes(1);
+    expect(focus).not.toHaveBeenCalled();
+  });
+
   it("takes the shield away when it is released", () => {
     const { button, covers } = setup();
     const heard = layerHearing("pointerdown", false);

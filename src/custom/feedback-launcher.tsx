@@ -545,15 +545,48 @@ function isInPanel(target: EventTarget | null): boolean {
   return isPanelMenu(target) || element?.closest(`${PANEL_SELECTOR}, ${PANEL_HOST_SELECTOR}`) != null;
 }
 
+/** What the panel's menus are shielded from: not presses (see the effect that uses it). */
+const MENU_EVENTS: readonly ShieldedEvent[] = ["focusin", "focusout", "wheel", "touchmove"];
+/** The event that Radix's layers dispatch on the target of a press outside them, and close on unless it is prevented. */
+const OUTSIDE_PRESS_EVENT = "dismissableLayer.pointerDownOutside";
+
+/** What a page puts on `body` to float above what it is on: a popover, a tooltip, a hover card, a menu, a list of options. */
+const PAGE_LAYER_SELECTOR = "[data-radix-popper-content-wrapper], [role='menu'], [role='listbox']";
+
+/**
+ * Whether something of the page that floats (see `PAGE_LAYER_SELECTOR`) was put on `body` after the panel and is open.
+ * Radix closes the top of its layers with Escape, wherever focus is, so that is what the key is for, not the panel: an
+ * autocomplete or a tooltip leaves focus in the layer, and the panel must not close under it. The panel's own menus do not
+ * count (they are marked), and neither does a layer that opened before the panel or a modal one: the launcher puts the
+ * panel above those.
+ */
+function pageLayerOpenAfterPanel(doc: Document): boolean {
+  let top: Element | null = doc.querySelector(PANEL_HOST_SELECTOR);
+  while (top && top.parentElement !== doc.body) top = top.parentElement;
+  for (let sibling = top?.nextElementSibling ?? null; sibling; sibling = sibling.nextElementSibling) {
+    const found = sibling.matches(PAGE_LAYER_SELECTOR)
+      ? [sibling]
+      : Array.from(sibling.querySelectorAll(PAGE_LAYER_SELECTOR));
+    for (const layer of found) {
+      if (layer.closest(PANEL_HOST_SELECTOR) !== null || layer.querySelector(PANEL_HOST_SELECTOR) !== null) continue;
+      const state = (layer.hasAttribute("data-state") ? layer : layer.querySelector("[data-state]"))?.getAttribute("data-state");
+      if (state !== "closed") return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Whether Escape pressed on `target` is the panel's to take: it comes from the panel, its menus, the layer the panel is
  * above, or from nowhere in particular (`body`). From anything else (a menu or popover of the page, opened above the panel
- * after it, which is put on `body`) it is not: that closes first, as it does without the claim.
+ * after it, which is put on `body`) it is not: that closes first, as it does without the claim. The same when such a
+ * layer is open and focus stayed in the layer or on `body` (see `pageLayerOpenAfterPanel`).
  */
 function panelTakesEscape(target: EventTarget | null, layerElement: Element | null): boolean {
   if (!(target instanceof Node)) return true;
   if (isInPanel(target)) return true;
   const doc = target.ownerDocument;
+  if (doc !== null && pageLayerOpenAfterPanel(doc)) return false;
   return (
     doc === null ||
     target === doc.body ||
@@ -825,7 +858,19 @@ export function FeedbackLauncher({
   // of layers): they keep the layer from taking a press, focus or Escape meant for them as its own.
   React.useEffect(() => {
     if (!layered || !body) return undefined;
-    return shieldPortaledContent(isPanelMenu, body);
+    const release = shieldPortaledContent(isPanelMenu, body, MENU_EVENTS);
+    // A press in a menu is not stopped (the menu's own layer clears its mark that the press was inside it on the document:
+    // a stopped press leaves the mark set, and the next press outside the menu would be taken for one inside it). What keeps
+    // the layer under it, of another copy of Radix, from closing is refusing the dismissal that its copy asks for.
+    const doc = body.ownerDocument;
+    const refuse = (event: Event) => {
+      if (event.target instanceof Node && isPanelMenu(event.target)) event.preventDefault();
+    };
+    doc.addEventListener(OUTSIDE_PRESS_EVENT, refuse, true);
+    return () => {
+      release();
+      doc.removeEventListener(OUTSIDE_PRESS_EVENT, refuse, true);
+    };
   }, [layered, body]);
   useClaimedEscape(layered && open && !panelHidden, () => changeOpen(false), (target) =>
     panelTakesEscape(target, layer?.element ?? null)
@@ -2275,7 +2320,7 @@ function FormView({
                     <MoreHorizontalIcon aria-hidden />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" style={menuStyle}>
+                <DropdownMenuContent align="start" style={menuStyle} {...PANEL_HOST_PROPS}>
                   {overflow.map((entry) => (
                     <React.Fragment key={entry.id}>
                       {entry.node(true)}
@@ -2304,7 +2349,7 @@ function FormView({
                     <ChevronDownIcon aria-hidden />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" style={menuStyle}>
+                <DropdownMenuContent align="end" style={menuStyle} {...PANEL_HOST_PROPS}>
                   <DropdownMenuLabel>{labels.visibility}</DropdownMenuLabel>
                   <DropdownMenuRadioGroup
                     value={chosen.value}
