@@ -497,6 +497,13 @@ export interface FeedbackLauncherProps {
 
 /** The launcher's own panel is a layer when it is a sheet; it must not take itself for the layer to join. */
 const PANEL_SELECTOR = "[data-slot='feedback-launcher-panel']";
+/**
+ * What holds the panel (the popover's content, or the sheet) is the panel too for a key: Radix makes it focusable
+ * (`tabindex="-1"`), so a press on a blank part of the panel, or the sheet's own close button, leaves focus there, outside
+ * the panel's own wrapper.
+ */
+const PANEL_HOST_PROPS = { "data-feedback-launcher-host": "" } as const;
+const PANEL_HOST_SELECTOR = "[data-feedback-launcher-host]";
 function isOwnPanel(layer: HTMLElement): boolean {
   return layer.querySelector(PANEL_SELECTOR) !== null || layer.closest(PANEL_SELECTOR) !== null;
 }
@@ -535,7 +542,7 @@ function isPanelMenu(target: Node): boolean {
 function isInPanel(target: EventTarget | null): boolean {
   if (!(target instanceof Node)) return false;
   const element = target instanceof Element ? target : target.parentElement;
-  return isPanelMenu(target) || element?.closest(PANEL_SELECTOR) != null;
+  return isPanelMenu(target) || element?.closest(`${PANEL_SELECTOR}, ${PANEL_HOST_SELECTOR}`) != null;
 }
 
 /**
@@ -1357,6 +1364,7 @@ export function FeedbackLauncher({
           breakpoint={breakpoint}
           closeLabel={labels.close}
           aria-describedby={undefined}
+          {...PANEL_HOST_PROPS}
           className="gap-0"
           style={above}
           onOpenAutoFocus={focusTextField}
@@ -1376,6 +1384,7 @@ export function FeedbackLauncher({
         align={align}
         sideOffset={12}
         aria-labelledby={headingId}
+        {...PANEL_HOST_PROPS}
         className="z-40 max-h-[min(42rem,calc(100dvh-6rem))] w-96 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto p-0"
         // The layer turned `pointer-events` off on `body` and the popover is put there. Radix gives its own content
         // `auto` only when it knows the layer, which a popover of another copy of Radix does not. While one of the panel's

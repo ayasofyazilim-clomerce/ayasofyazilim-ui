@@ -135,8 +135,8 @@ while a layer is open, as before.
   knows only its own layers. The panel takes `pointer-events` for itself (the layer turned them off on `body`, where the
   panel is put, and the layer's copy does not tell the panel's), the layer does not take a press or focus on the panel
   or its menus as one outside it (on a narrow screen, where the panel is a sheet, only its focus: a press on a sheet has
-  to reach the document for the sheet to close on a press outside it), and the launcher takes `Esc` for the panel and
-  its menus. The key is stopped at the window, so the layer does not close and its own `onEscapeKeyDown` does not run.
+  to reach the document for the sheet to close on a press outside it), and the launcher takes `Esc` for the panel (also with
+  focus on what holds it, such as the sheet's close button) and its menus. The key is stopped at the window, so the layer does not close and its own `onEscapeKeyDown` does not run.
   A key that comes from something else opened above the panel after it (a menu of your own page, put on `body`) is left
   to that: with one copy of Radix it closes first, as it does without the launcher's claim; with two, which one closes
   is up to the copies, as it is without the launcher.

@@ -327,6 +327,22 @@ describe.each([
     });
   });
 
+  describe.each(KINDS)("Escape with focus on the panel's own container, in a %s", (kind) => {
+    // Radix makes the content that holds the panel focusable (`tabindex="-1"`), and a press on its blank part, or the
+    // close button of the sheet, puts focus there: it is outside the panel's own wrapper but still the panel.
+    it("closes the panel, not the layer", async () => {
+      const onOpenChange = jest.fn();
+      await openPanel(onOpenChange, kind, modules());
+      const content = document.querySelector("[data-slot='popover-content']") as HTMLElement;
+      expect(content.getAttribute("tabindex")).toBe("-1");
+      act(() => content.focus());
+      expect(content).toHaveFocus();
+      await escape();
+      await panelGone();
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+  });
+
   describe("a menu in the panel, in a dialog", () => {
     it("takes a choice without closing the dialog or the panel", async () => {
       const onOpenChange = jest.fn();
@@ -429,6 +445,39 @@ describe.each([
       await escape();
       await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
       expect(await field()).toBeInTheDocument();
+      await escape();
+      await panelGone();
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+  });
+
+  describe.each(KINDS)("on a narrow screen, with focus on the sheet itself, in a %s", (kind) => {
+    beforeEach(() => {
+      viewportWidth = 375;
+    });
+
+    it("closes the sheet with Escape when focus is on its container or its own close button, not the layer", async () => {
+      const onOpenChange = jest.fn();
+      const { text } = await openPanel(onOpenChange, kind, modules());
+      const sheet = text.closest("[data-slot='sheet-content']") as HTMLElement;
+      expect(sheet.getAttribute("tabindex")).toBe("-1");
+      act(() => sheet.focus());
+      expect(sheet).toHaveFocus();
+      await escape();
+      await panelGone();
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    it("does the same from the close button that the sheet brings", async () => {
+      const onOpenChange = jest.fn();
+      const { text } = await openPanel(onOpenChange, kind, modules());
+      const sheet = text.closest("[data-slot='sheet-content']") as HTMLElement;
+      const close = Array.from(sheet.querySelectorAll("button")).find(
+        (button) => button.closest("[data-slot='feedback-launcher-panel']") === null
+      ) as HTMLElement;
+      expect(close).toBeDefined();
+      act(() => close.focus());
+      expect(close).toHaveFocus();
       await escape();
       await panelGone();
       expect(onOpenChange).not.toHaveBeenCalled();
