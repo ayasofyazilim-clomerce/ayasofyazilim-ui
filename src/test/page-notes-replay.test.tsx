@@ -527,6 +527,55 @@ describe("PageNotesReplay: a page that draws the target again", () => {
     const scrolled = Element.prototype.scrollIntoView as jest.Mock;
     expect(scrolled).toHaveBeenCalledTimes(1);
     let current = page.save;
+describe("PageNotesReplay: what the page does not draw is not marked", () => {
+  const redraw = () => act(() => void document.dispatchEvent(new Event("scroll")));
+
+  it.each([
+    ["visibility: hidden", "visibility", "hidden"],
+    ["content-visibility: hidden", "content-visibility", "hidden"],
+  ])("takes the mark away while an ancestor is %s, and draws it again after", async (_name, property, value) => {
+    const page = buildPage();
+    const main = document.querySelector("main") as HTMLElement;
+    replay([threeNotes(page)[0] as PageNote]);
+    await waitFor(() => expect(marks()).toHaveLength(1));
+    const real = window.getComputedStyle.bind(window);
+    // jsdom does not know every property: `content-visibility` is answered here.
+    let hidden = true;
+    const spy = jest.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = real(element, pseudo);
+      if (property !== "content-visibility" || element !== main) return style;
+      return new Proxy(style, {
+        get(target, key) {
+          if (key === "getPropertyValue") {
+            return (name: string) =>
+              name === property ? (hidden ? value : "visible") : target.getPropertyValue(name);
+          }
+          const held = Reflect.get(target, key) as unknown;
+          return typeof held === "function" ? held.bind(target) : held;
+        },
+      });
+    });
+    try {
+      if (property === "visibility") main.style.visibility = value;
+      redraw();
+      await waitFor(() => expect(marks()).toEqual([]));
+      hidden = false;
+      main.style.visibility = "";
+      redraw();
+      await waitFor(() => expect(marks()).toHaveLength(1));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("keeps the mark of a target that is transparent: it is there, and may be fading in", async () => {
+    const page = buildPage();
+    page.save.style.opacity = "0";
+    replay([threeNotes(page)[0] as PageNote]);
+    await waitFor(() => expect(marks()).toHaveLength(1));
+  });
+});
+
     for (let round = 0; round < 3; round += 1) {
       const again = current.cloneNode(true) as HTMLElement;
       stubRect(again, { left: 100, top: 300, width: 200, height: 40 });
