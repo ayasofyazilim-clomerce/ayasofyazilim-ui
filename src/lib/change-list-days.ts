@@ -63,10 +63,14 @@ export interface ChangeListDay {
  */
 export interface ChangeListDatedEntry extends Omit<ChangeListEntry, "time" | "dateTime"> {
   /**
-   * When it happened: a valid `Date`, or an ISO 8601 date-time that ends in `Z` or an offset, as `parseAbsolute` from
-   * `@internationalized/date` reads it: `2026-12-16T14:12:00Z`, `2026-12-16T17:12:00.250+03:00`, `+0300` or `+03`.
-   * Anything else throws a `RangeError`: a date-time without an offset, a date alone, a day the month does not have, and
-   * text such as `12/16/2026`.
+   * When it happened: a valid `Date`, or a string that `parseAbsolute` from `@internationalized/date` reads. That is an
+   * ISO 8601 date-time that ends in `Z` or an offset (`+03:00`, `+0300`, `+03`), where the time and its parts may be left
+   * out: `2026-12-16T14:12:00Z`, `2026-12-16T17:12:00.250+03:00`, `2026-12-16T14Z`, even `2026-12-16Z`. Send a full
+   * time: a date with `Z` and no time is midnight UTC, the evening before for a reader behind UTC. The parser also reads
+   * day `00` as the last day of the month before.
+   *
+   * Anything else throws a `RangeError`: no `Z` or offset (`2026-12-16T10:00`, `2026-12-16`), a day past the month's end
+   * (`2026-02-30T10:00Z`), text such as `12/16/2026`, an invalid `Date`, and a value of another type.
    */
   dateTime: string | Date;
   /** The time of day as the reader should see it. Default: the moment's time in `timeZone`, written with `timeFormat`. */
@@ -127,12 +131,12 @@ function readMoment(entry: ChangeListDatedEntry): Date {
  * Puts entries under a heading per calendar day in `timeZone`: the newest day first, and in a day the newest entry
  * first (entries at the same moment keep their order). A day's `id` and `dateTime` are its date (`2026-12-16`); its
  * heading is written with `Intl.DateTimeFormat(locale, headingFormat)`. An entry keeps its fields; `time` is written
- * from the moment when it is left out, and `dateTime` becomes a string (a `Date` as its `toISOString()`, a string as
- * given).
+ * from the moment when it is left out, and `dateTime` becomes the moment's `toISOString()` (`2026-12-16T14:12:00.000Z`),
+ * whatever form it came in.
  *
- * Throws a `RangeError` that names the entry, with the parser's error as its `cause`, for a `dateTime` that is not an
- * ISO 8601 date-time with `Z` or an offset, or not a valid `Date` (and, as `Intl` does, for an unknown time zone): an
- * entry that cannot be placed is a bug in the data, and leaving it out would hide a change.
+ * Throws a `RangeError` that names the entry, with the parser's error as its `cause` for a string, for a `dateTime` that
+ * `parseAbsolute` does not read, that is not a valid `Date`, or that is of another type (and, as `Intl` does, for an
+ * unknown time zone): an entry that cannot be placed is a bug in the data, and leaving it out would hide a change.
  */
 export function groupChangesByDay(
   entries: readonly ChangeListDatedEntry[],
@@ -173,12 +177,15 @@ export function groupChangesByDay(
     day.entries.push({
       ...entry,
       time: entry.time ?? timeOfDay.format(date),
-      dateTime:
-        typeof entry.dateTime === "string" ? entry.dateTime : date.toISOString(),
+      // The parsed instant, not the app's string: short forms (`T10Z`, `+03`, a date with `Z` alone) are not valid
+      // `datetime` values, and `toISOString()` is the same on a server and in the browser.
+      dateTime: date.toISOString(),
     });
   }
 
   // Sorted again by key: where a zone turns its clocks back over midnight, a later moment can fall on an earlier day.
+  // Keys compare as text, which holds for four-digit years; only a `Date` past 9999 (a string cannot be) would sort out
+  // of place.
   return [...days.entries()]
     .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
     .map(([key, day]) => ({

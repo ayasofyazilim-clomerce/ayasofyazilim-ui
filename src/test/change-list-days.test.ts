@@ -217,18 +217,26 @@ describe("groupChangesByDay", () => {
     expect(days[0]?.entries[0]?.time).toBe("16:00");
   });
 
-  it("takes a Date, and gives the time element a string", () => {
+  it("gives the time element the parsed instant, a valid HTML value, for every form it takes", () => {
+    // Short forms such as `T10Z`, `+03` or a date with `Z` alone are not valid `datetime` values; `toISOString()` always is.
     const days = groupChangesByDay(
       [
         entry("date", new Date(Date.UTC(2026, 11, 16, 14, 12))),
-        entry("text", "2026-12-16T10:00:00+03:00"),
+        entry("full", "2026-12-16T13:12:00Z"),
+        entry("offset", "2026-12-16T15:12:00+03:00"),
+        entry("short-z", "2026-12-16T11Z"),
+        entry("short-offset", "2026-12-16T13:00+03"),
+        entry("date-z", "2026-12-16Z"),
       ],
       { timeZone: "UTC", locale: "en-GB" },
     );
-    expect(days[0]?.entries.map((e) => e.dateTime)).toEqual([
-      "2026-12-16T14:12:00.000Z",
-      // A string is passed on as given.
-      "2026-12-16T10:00:00+03:00",
+    expect(days[0]?.entries.map((e) => [e.id, e.dateTime])).toEqual([
+      ["date", "2026-12-16T14:12:00.000Z"],
+      ["full", "2026-12-16T13:12:00.000Z"],
+      ["offset", "2026-12-16T12:12:00.000Z"],
+      ["short-z", "2026-12-16T11:00:00.000Z"],
+      ["short-offset", "2026-12-16T10:00:00.000Z"],
+      ["date-z", "2026-12-16T00:00:00.000Z"],
     ]);
   });
 
@@ -246,7 +254,7 @@ describe("groupChangesByDay", () => {
     expect(days[0]?.entries[0]).toEqual({
       ...source,
       time: "14:12",
-      dateTime: "2026-12-16T14:12:00Z",
+      dateTime: "2026-12-16T14:12:00.000Z",
     });
   });
 
@@ -278,6 +286,50 @@ describe("groupChangesByDay", () => {
       "14:08",
       "14:07",
     ]);
+  });
+
+  it("takes a date-time whose time, or part of it, is left out, as the parser does", () => {
+    const days = groupChangesByDay(
+      [
+        entry("hour", "2026-12-16T10Z"),
+        entry("minutes-only", "2026-12-16:30Z"),
+        entry("fraction-only", "2026-12-16.5Z"),
+        entry("date-z", "2026-12-16Z"),
+        entry("date-offset", "2026-12-16+03:00"),
+      ],
+      { timeZone: "UTC", locale: "en-GB" },
+    );
+    expect(days.map((day) => [day.id, day.entries.map((e) => e.dateTime)])).toEqual([
+      [
+        "2026-12-16",
+        [
+          "2026-12-16T10:00:00.000Z",
+          "2026-12-16T00:30:00.000Z",
+          "2026-12-16T00:00:00.500Z",
+          "2026-12-16T00:00:00.000Z",
+        ],
+      ],
+      // Midnight in +03:00 is 21:00 UTC the day before.
+      ["2026-12-15", ["2026-12-15T21:00:00.000Z"]],
+    ]);
+  });
+
+  it("puts a date with Z alone on the day before for a reader behind UTC", () => {
+    // `2026-12-16Z` is midnight UTC, which is 19:00 on the 15th in New York: why the docs ask for a full time.
+    const days = groupChangesByDay([entry("a", "2026-12-16Z")], {
+      timeZone: "America/New_York",
+      locale: "en-GB",
+    });
+    expect(shape(days)).toEqual([["2026-12-15", ["a"]]]);
+    expect(days[0]?.entries[0]?.time).toBe("19:00");
+  });
+
+  it("reads day 00 as the last day of the month before, as the parser does", () => {
+    // A quirk of `parseAbsolute` (its day minimum is 0), told in the docs. If the parser starts refusing it, this fails
+    // and the docs need the row back in the refused column.
+    expect(
+      shape(groupChangesByDay([entry("a", "2026-12-00T10:00Z")], { timeZone: "UTC" })),
+    ).toEqual([["2026-11-30", ["a"]]]);
   });
 
   it("throws for a moment that is not an ISO date-time with an offset, naming the entry", () => {

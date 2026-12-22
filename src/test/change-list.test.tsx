@@ -279,9 +279,10 @@ describe("ChangeList", () => {
       });
       const late = at(screen.getAllByRole("listitem"), 0);
       expect(late).toHaveTextContent("sam changed 1 field");
+      // The parsed instant, so any accepted form gives a valid `datetime`.
       expect(late.querySelector("time")).toHaveAttribute(
         "datetime",
-        "2026-12-16T22:30:00Z",
+        "2026-12-16T22:30:00.000Z",
       );
     });
 
