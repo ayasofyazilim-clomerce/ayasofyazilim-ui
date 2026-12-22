@@ -1,8 +1,9 @@
 # WhatsNew
 
 `WhatsNew` from `@ayasofyazilim-clomerce/ui/custom/whats-new` shows an app's users what changed: the entries under each
-version, newest first, each with its kind (new, improved, fixed), the part of the app it is about and its line. Entries
-that are live but in no release yet come first, under "Next version". It can mark the entries a user has not read.
+version, newest first, each with its line and, when given, its kind (new, improved, fixed) and the part of the app it
+is about. Entries that are live but in no release yet come first, under "Next version". It can mark the entries a user
+has not read.
 
 It holds no state and knows nothing about where the entries come from. The app keeps them in a typed file, writes their
 words for the reader, and stores what was read. The helpers that group, count and check them are in

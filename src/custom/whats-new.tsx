@@ -222,8 +222,8 @@ export interface WhatsNewProps
 
 /**
  * What changed for the users: the entries under each version, newest first,
- * each with its kind, its part of the app and its line. Entries not yet in a
- * release come first. Optionally marks the entries the user has not read.
+ * each with its line and, when given, its kind and its part of the app.
+ * Entries not yet in a release come first. Optionally marks the entries the user has not read.
  * It holds no state: the app gives the entries, the releases and what was
  * read, and stores what `onRead` reports. Built on the `Timeline` parts.
  */
