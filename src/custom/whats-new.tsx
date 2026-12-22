@@ -211,8 +211,9 @@ export interface WhatsNewProps
   readIds?: readonly string[];
   /**
    * Called by the "Mark all as read" button with the id of every entry in the
-   * list, so the app can store them as `readIds`. The button shows only with
-   * `readIds` and at least one unread entry.
+   * list, so the app can add them to its stored `readIds`. Merge, do not
+   * replace: a list that shows some entries reports only those. The button
+   * shows only with `readIds` and at least one unread entry.
    */
   onRead?: (ids: string[]) => void;
 }

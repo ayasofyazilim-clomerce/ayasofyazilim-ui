@@ -104,14 +104,20 @@ component (below).
 
 Leave `readIds` out and the list keeps no read state: no badges, no button. Give it and every entry whose id is not in
 it gets an "Unread" badge. Give `onRead` too and a "Mark all as read" button calls it with the id of every entry in the
-list; store them as the new `readIds` (replacing the old ones is fine). Where the ids live is the app's choice: the
-browser's storage, or the user's profile on the server.
+list. Add them to the stored `readIds`; do not replace them. A list that shows only some entries (the latest version on
+a home page, say) reports only those, so replacing the stored ids with them makes every other entry unread again. Where
+the ids live is the app's choice: the browser's storage, or the user's profile on the server.
+
+On a user's first visit nothing is stored yet, and with no ids every entry ever written shows as unread. Seed the ids
+then with every entry the app has (its entries file, not only what one list shows), so only what comes later is new to
+that user. Leave the seed out if a new user should see the whole history as new.
 
 ```tsx
 "use client";
 
 import * as React from "react";
 import { WhatsNew, type WhatsNewProps } from "@ayasofyazilim-clomerce/ui/custom/whats-new";
+import { WHATS_NEW } from "./whats-new-entries";
 
 const KEY = "whats-new-read";
 
@@ -119,15 +125,25 @@ export function WhatsNewWithReadState(props: Omit<WhatsNewProps, "readIds" | "on
   // Read after the first render, so the server's HTML and the first client render match.
   const [readIds, setReadIds] = React.useState<string[]>();
   React.useEffect(() => {
-    setReadIds(JSON.parse(localStorage.getItem(KEY) ?? "[]"));
+    const stored = localStorage.getItem(KEY);
+    if (stored === null) {
+      // A first visit: what is there already counts as read.
+      const seed = WHATS_NEW.map((entry) => entry.id);
+      localStorage.setItem(KEY, JSON.stringify(seed));
+      setReadIds(seed);
+    } else {
+      setReadIds(JSON.parse(stored));
+    }
   }, []);
 
   return (
     <WhatsNew
       {...props}
       onRead={(ids) => {
-        localStorage.setItem(KEY, JSON.stringify(ids));
-        setReadIds(ids);
+        // Merge, never replace: a list that shows some entries reports only those.
+        const merged = [...new Set([...(readIds ?? []), ...ids])];
+        localStorage.setItem(KEY, JSON.stringify(merged));
+        setReadIds(merged);
       }}
       readIds={readIds}
     />
@@ -150,7 +166,7 @@ good.
 | `locale` | `string` | `"en"` | The locale a release's day is written in, such as `"tr"`. |
 | `headingLevel` | `1 \| 2 \| 3 \| 4 \| 5` | `2` | The list's heading; each version's heading is one level below. |
 | `readIds` | `readonly string[]` | none | The ids the user has read. Without it there is no read state. |
-| `onRead` | `(ids: string[]) => void` | none | Called by "Mark all as read" with every listed entry's id. |
+| `onRead` | `(ids: string[]) => void` | none | Called by "Mark all as read" with every listed entry's id. Merge them into the stored ids. |
 | other | `section` attributes | | `className`, `data-*` and the rest land on the root. |
 
 An entry (`WhatsNewEntry`):
