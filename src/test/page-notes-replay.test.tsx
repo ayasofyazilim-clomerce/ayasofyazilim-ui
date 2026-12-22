@@ -716,8 +716,8 @@ describe("PageNotesReplay: ending", () => {
 
       for (const name of ["MutationObserver", "ResizeObserver"] as const) {
         const Original = window[name] as unknown as new (callback: unknown) => {
-          observe: (...args: unknown[]) => void;
-          disconnect: () => void;
+          observe(...args: unknown[]): void;
+          disconnect(): void;
         };
         class Watched extends Original {
           observe(...args: unknown[]) {
