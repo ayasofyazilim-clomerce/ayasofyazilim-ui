@@ -72,7 +72,8 @@ function cut(
 
 /**
  * Sorts, drops what is not a period, resolves overlaps (a later period in the
- * list wins) and joins neighbours of the same kind.
+ * list wins; one of the empty kind clears what is before it and is not kept)
+ * and joins neighbours of the same kind.
  */
 export function mergePeriods(
   periods: readonly DayPeriod[],
@@ -80,16 +81,15 @@ export function mergePeriods(
 ): DayPeriod[] {
   let placed: DayPeriod[] = [];
   for (const period of periods) {
-    if (
-      !isMinute(period.start) ||
-      !isMinute(period.end) ||
-      period.kind === emptyKind
-    )
-      continue;
+    if (!isMinute(period.start) || !isMinute(period.end)) continue;
     const start = Math.max(period.start, 0);
     const end = Math.min(period.end, MINUTES_PER_DAY);
     if (end <= start) continue;
-    placed = [...cut(placed, start, end), { start, end, kind: period.kind }];
+    // A period of the empty kind cuts what is there and adds nothing.
+    placed =
+      period.kind === emptyKind
+        ? cut(placed, start, end)
+        : [...cut(placed, start, end), { start, end, kind: period.kind }];
   }
   placed.sort((a, b) => a.start - b.start);
   const merged: DayPeriod[] = [];

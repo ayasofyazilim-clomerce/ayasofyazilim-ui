@@ -5,6 +5,11 @@ import * as RadioGroupPrimitive from "@radix-ui/react-radio-group";
 
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import {
+  EMPTY_KIND_ID,
+  TONE_BACKGROUND,
+  resolveDayStripKinds,
+} from "./day-strip.internal";
+import {
   MINUTES_PER_DAY,
   formatTime,
   mergePeriods,
@@ -82,71 +87,7 @@ const DEFAULT_LABELS = {
   brush: "Kind to paint",
 } satisfies Required<DayStripLabels>;
 
-const TONE_BACKGROUND: Record<DayStripTone, string> = {
-  primary: "bg-primary",
-  success: "bg-success",
-  warning: "bg-warning",
-  info: "bg-info",
-  destructive: "bg-destructive",
-  muted: "bg-muted",
-  "chart-1": "bg-chart-1",
-  "chart-2": "bg-chart-2",
-  "chart-3": "bg-chart-3",
-  "chart-4": "bg-chart-4",
-  "chart-5": "bg-chart-5",
-};
-
-// Six tones that stay apart in light and dark (chart-5 matches warning in
-// light, and chart-3 matches warning in dark, so they are left out).
-const DEFAULT_TONES: DayStripTone[] = [
-  "chart-1",
-  "chart-2",
-  "chart-3",
-  "chart-4",
-  "destructive",
-  "primary",
-];
-
-export type ResolvedDayStripKind = DayStripKind & { tone: DayStripTone };
-
-export type ResolvedDayStripKinds = {
-  kinds: ResolvedDayStripKind[];
-  byId: Map<string, ResolvedDayStripKind>;
-  empty: ResolvedDayStripKind;
-};
-
-/** Gives every kind a tone and finds (or adds) the empty kind. */
-export function resolveDayStripKinds(
-  kinds: readonly DayStripKind[],
-  emptyLabel: string = DEFAULT_LABELS.emptyKind,
-): ResolvedDayStripKinds {
-  let next = 0;
-  const all = kinds.map<ResolvedDayStripKind>((kind) => ({
-    ...kind,
-    tone:
-      kind.tone ??
-      (kind.empty ? "muted" : DEFAULT_TONES[next++ % DEFAULT_TONES.length] ?? "primary"),
-  }));
-  const empty =
-    all.find((kind) => kind.empty) ??
-    ({
-      id: EMPTY_KIND_ID,
-      label: emptyLabel,
-      empty: true,
-      tone: "muted",
-    } as const);
-  const list = all.includes(empty as ResolvedDayStripKind)
-    ? all
-    : [...all, empty];
-  return {
-    kinds: list,
-    byId: new Map(list.map((kind) => [kind.id, kind])),
-    empty,
-  };
-}
-
-/** The id of the neutral kind added when no kind has `empty`. */
-export const EMPTY_KIND_ID = "__empty__";
+export { EMPTY_KIND_ID };
 
 const UNKNOWN_BACKGROUND = "bg-muted-foreground/30";
 
@@ -210,6 +151,8 @@ export type DayStripProps = {
   summary?: React.ReactNode | ((info: DayStripSummaryInfo) => React.ReactNode);
   /** Draw the hour labels above the strip. Several strips usually share one `DayStripHours` instead. */
   showHours?: boolean;
+  /** The text of an hour label with `showHours`, for a 12 hour clock or another numbering. Default: `00` to `23`. */
+  hourLabel?: (hour: number) => string;
   labels?: DayStripLabels;
   className?: string;
 };
@@ -235,6 +178,7 @@ export function DayStrip({
   note,
   summary,
   showHours = false,
+  hourLabel,
   labels,
   className,
 }: DayStripProps) {
@@ -350,7 +294,8 @@ export function DayStrip({
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     setAnchor(null);
-    if (!editable || brushKind === undefined) return;
+    // Without a handler a drag would draw and drop: do not look editable.
+    if (!editable || !onValueChange || brushKind === undefined) return;
     if (
       !event.isPrimary ||
       (event.pointerType === "mouse" && event.button !== 0)
@@ -395,7 +340,8 @@ export function DayStrip({
     if (brushKind === undefined) return;
     const next = paintRange(committed, from, to, brushKind);
     commit(next);
-    if (!sameValue(next, committed)) {
+    // Nobody listens without a handler, so nothing was painted to announce.
+    if (onValueChange && !sameValue(next, committed)) {
       const { from: start, to: end } = range(from, to);
       setMessage(
         text.painted({
@@ -419,6 +365,7 @@ export function DayStrip({
   }, [count]);
 
   const paintSelection = (kind: string | undefined) => {
+    if (disabled) return;
     if (readOnly) {
       setMessage(text.readOnly);
       return;
@@ -433,6 +380,8 @@ export function DayStrip({
     setAnchor(null);
     if (sameValue(next, committed)) return;
     commit(next);
+    // Nobody listens without a handler, so nothing was painted to announce.
+    if (!onValueChange) return;
     setMessage(
       text.painted({
         start: formatTime(from),
@@ -530,7 +479,11 @@ export function DayStrip({
         >
           {showHours ? (
             <div aria-hidden>
-              <HourLabels blockMinutes={blockMinutes} step={1} />
+              <HourLabels
+                blockMinutes={blockMinutes}
+                step={1}
+                hourLabel={hourLabel}
+              />
             </div>
           ) : null}
           <div
