@@ -146,29 +146,37 @@ const days = groupChangesByDay(entries, {
 | `timeFormat` | `Intl.DateTimeFormatOptions` | `{ timeStyle: "short" }` | For an entry without `time`. Replaces the default as a whole. Its `timeZone` is ignored. |
 
 A day it makes has the date as `id` and `dateTime` (`2026-12-16`, the same in every locale) and the heading written for
-the locale. An entry keeps its fields. Its `time` is written from the moment when it is left out, and its `dateTime` is
-passed to the `time` element: a string as given, a `Date` as its `toISOString()`.
+the locale. An entry keeps its fields. Its `time` is written from the moment when it is left out, and its `dateTime`
+becomes the moment's `toISOString()` (`2026-12-16T14:12:00.000Z`), whatever form it came in: always a valid value for
+the `time` element, and the same on a server and in the browser.
 
 **Pass `timeZone` and `locale` whenever the grouping runs on a server.** Without them the runtime's own are used, and a
 server's zone is not the reader's: the days would be the server's.
 
 **What a moment may be.** A valid `Date`, or a string that `parseAbsolute` from `@internationalized/date` reads: an ISO
-8601 date-time that ends in `Z` or an offset.
+8601 date-time that ends in `Z` or an offset (`+03:00`, `+0300`, `+03`), where the time and its parts may be left out.
 
 | Accepted | Refused, with a `RangeError` |
 | --- | --- |
-| `2026-12-16T14:12:00Z` | `2026-12-16T14:12:00`: no offset, so a server and the browser would read it in different zones |
-| `2026-12-16T17:12:00+03:00`, `+0300`, `+03` | `2026-12-16`, `2026-12`: a day, not a moment |
-| `2026-12-16T14:12:00.250Z`, `2026-12-16T14:12Z` | `2026-02-30T10:00:00Z`: a day the month does not have |
-| `+002026-12-16T14:12:00Z` (a six-digit year) | `12/16/2026`, `Dec 16 2026`, `2026/12/16`, `0`, an invalid `Date` |
+| `2026-12-16T14:12:00Z`, `2026-12-16T14:12:00.250Z` | `2026-12-16T14:12:00`, `2026-12-16T10:00`: no `Z` or offset, so a server and the browser would read it in different zones |
+| `2026-12-16T17:12:00+03:00`, `+0300`, `+03` | `2026-12-16`, `2026-12`: no `Z` or offset |
+| `2026-12-16T14:12Z`, `2026-12-16T14Z`: a shorter time | `2026-02-30T10:00:00Z`: a day past the month's end |
+| `2026-12-16Z`, `2026-12-16+03:00`: no time, so midnight (see below) | `12/16/2026`, `Dec 16 2026`, `2026/12/16`, `0` |
+| `+002026-12-16T14:12:00Z` (a six-digit year) | An invalid `Date`; a number, `null` or no value (untyped JSON) |
+
+**Send a full time.** A date with `Z` and no time is midnight UTC: `2026-12-16Z` is 19:00 on 15 December in New York,
+so a reader behind UTC sees it under the day before. The parser also takes odd shortenings (`2026-12-16:30Z` is 00:30,
+`2026-12-16.5Z` half a second past midnight) and reads day `00` as the last day of the month before
+(`2026-12-00T10:00Z` is 30 November). The list does not check for these. A full time avoids the shortenings; day `00`
+is a bad value that only the data's source can prevent.
 
 `new Date(string)` takes every string in the right-hand column and puts it on some day; this list refuses them, so a
 bad value is found instead of being shown on the wrong day.
 
-**A bad moment throws.** The `RangeError` names the entry's `id` and carries the parser's error as its `cause`. An entry
-that cannot be placed on a day is a bug in the data, and leaving it out would hide a change from the history. With
-`entries` the list throws while rendering, so the error reaches the nearest error boundary, as does an unknown
-`timeZone`.
+**A bad moment throws.** The `RangeError` names the entry's `id` and, for a string, carries the parser's error as its
+`cause`. An entry that cannot be placed on a day is a bug in the data, and leaving it out would hide a change from the
+history. With `entries` the list throws while rendering, so the error reaches the nearest error boundary, as does an
+unknown `timeZone`.
 
 ## Props
 
@@ -200,7 +208,7 @@ An entry in `entries` (`ChangeListDatedEntry`) has the same fields, with two dif
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `dateTime` | `string \| Date` | Required: when it happened, an ISO 8601 date-time that ends in `Z` or an offset (`2026-12-16T14:12:00Z`), or a valid `Date`; see [what a moment may be](#grouping-on-the-server-or-with-other-formats). The field the entry already had for the `time` element, so entries an app builds today group as they are. |
+| `dateTime` | `string \| Date` | Required: when it happened, an ISO 8601 date-time that ends in `Z` or an offset, best with a full time (`2026-12-16T14:12:00Z`), or a valid `Date`; see [what a moment may be](#grouping-on-the-server-or-with-other-formats). The field the entry already had for the `time` element, so entries an app builds today group as they are. The list gives the `time` element the moment's `toISOString()`. |
 | `time` | `string` | Optional: left out, it is the moment's time of day in `timeZone`. |
 
 ## Texts
@@ -236,4 +244,6 @@ Every text is optional; the defaults are English.
 - Passing moments without an offset (`2026-12-16T14:12:00`) or in a local format. They throw: with `entries`, while
   rendering, to the nearest error boundary. So does an unknown `timeZone`. Send ISO date-times with `Z` from the API,
   or convert them before passing them.
+- Passing a date with `Z` and no time (`2026-12-16Z`). It is accepted, as midnight UTC, so a reader behind UTC sees it
+  under the day before. Send a full time.
 - Passing both `days` and `entries`. `days` wins, so the entries are not shown.
