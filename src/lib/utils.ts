@@ -1,9 +1,20 @@
 import { clsx, type ClassValue } from "clsx";
 import { JSX } from "react";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 import _ from "lodash";
 export const lodash = _;
 export * from "class-variance-authority";
+
+/**
+ * tailwind-merge that knows the layout spacing tokens globals.css adds to
+ * Tailwind's spacing scale (--spacing-gutter, --spacing-card,
+ * --spacing-card-sm), so cn("px-6", "p-card-sm") keeps only p-card-sm, as it
+ * would for p-4.
+ */
+const twMerge = extendTailwindMerge({
+  extend: { theme: { spacing: ["gutter", "card", "card-sm"] } },
+});
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
