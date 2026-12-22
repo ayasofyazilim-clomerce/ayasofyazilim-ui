@@ -240,22 +240,13 @@ A control that cuts its own label, such as a user button with an avatar and a na
 
 The shell's own buttons (the sidebar toggle, 28px; the page-list and search buttons, 32px tall) and `headerStart` keep their size. A part that cannot shrink still runs past the screen's edge, so keep the header's parts small below 640px (`sm`): an avatar-only user button, and a language switch in the user menu rather than next to it.
 
-Two parts need a hand from the app, in both layouts:
-
-- **`headerStart` never shrinks, on purpose**, so a wide control there (a scope picker) pushes the rest of the header out. Give it a maximum width of its own, and `truncate` on its label.
-- **`headerContent` sits in a `min-w-0 flex-1` slot, which shrinks below its content.** A child that cannot shrink then runs out of the slot and overlaps the next header button. Give a link there `min-w-0`, its text `truncate` and its icon `shrink-0`:
+**`headerStart` never shrinks, on purpose**, in both layouts, so a wide control there (a scope picker) pushes the rest of the header out. Give it a maximum width of its own, and `truncate` on its label:
 
 ```tsx
 headerStart={
   <Button variant="outline" size="sm" className="max-w-32 sm:max-w-56">
     <span className="truncate">{scopeName}</span>
   </Button>
-}
-headerContent={
-  <a href="/help" className="flex min-w-0 items-center gap-1.5">
-    <CircleHelpIcon className="size-4 shrink-0" />
-    <span className="truncate">Help</span>
-  </a>
 }
 ```
 

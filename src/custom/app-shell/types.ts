@@ -148,12 +148,7 @@ export type AppShellProps = {
    * `truncate` on its label. Nothing renders when absent.
    */
   headerStart?: React.ReactNode;
-  /**
-   * Rendered in the header right after the breadcrumb, filling the space before
-   * `headerActions`. The slot (`min-w-0 flex-1`) shrinks below its content, so a
-   * child that cannot shrink overlaps the next header button: give a link here
-   * `min-w-0`, its text `truncate` and its icon `shrink-0`.
-   */
+  /** Rendered in the header right after the breadcrumb, filling the space before `headerActions`. */
   headerContent?: React.ReactNode;
   /**
    * Rendered on the right of the header, before the search button. The group
