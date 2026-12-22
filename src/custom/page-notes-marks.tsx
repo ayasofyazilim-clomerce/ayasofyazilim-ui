@@ -58,7 +58,85 @@ export function liveOfNote(note: PageNote, options: DescribeOptions): LiveTarget
   return element ? { kind: "element", element } : null;
 }
 
-/** The target as the page shows it now (one rectangle), or `null` when it is gone or has no size. */
+/**
+ * Whether the element hides what overflows it, on each axis. `display: contents` has no box and an inline box does not
+ * clip, so neither does.
+ */
+function clipOf(style: CSSStyleDeclaration): { x: boolean; y: boolean } {
+  if (style.display === "contents" || style.display === "inline") {
+    return { x: false, y: false };
+  }
+  const [first = "", second = first] = (style.overflow || "").split(/\s+/);
+  const clips = (value: string) => value !== "" && value !== "visible";
+  return { x: clips(style.overflowX || first), y: clips(style.overflowY || second) };
+}
+
+/** Whether a box inside this element, placed with `position: absolute`, is placed against it. */
+function isContainingBlock(style: CSSStyleDeclaration): boolean {
+  const set = (value: string | undefined) => !!value && value !== "none";
+  return (
+    style.position !== "static" ||
+    set(style.transform) ||
+    set(style.perspective) ||
+    set(style.filter) ||
+    /paint|layout|strict|content/.test(style.contain || "")
+  );
+}
+
+/**
+ * The part of `rect` that the page shows: what is left after every ancestor that hides what overflows it (a collapsed
+ * section, a list that has scrolled past it) has cut it. `null` when nothing is left. `inside` is the element the rectangle
+ * is in, and `self` says that this element cuts it too. The window's own scroll (`html`, `body`) cuts nothing: a mark
+ * outside the window is harmless. A box with `position: fixed` is cut by no ancestor, and an absolute one only by the ones
+ * it is placed against.
+ */
+function clipped(rect: LiveRect, inside: Element, self: boolean): LiveRect | null {
+  const doc = inside.ownerDocument;
+  const view = doc.defaultView;
+  if (!view) return rect;
+  let left = rect.left;
+  let top = rect.top;
+  let right = rect.left + rect.width;
+  let bottom = rect.top + rect.height;
+  let position = self ? "static" : view.getComputedStyle(inside).position;
+  for (
+    let node: Element | null = self ? inside : inside.parentElement;
+    node && node !== doc.body && node !== doc.documentElement;
+    node = node.parentElement
+  ) {
+    if (position === "fixed") break;
+    const style = view.getComputedStyle(node);
+    if (style.display === "contents") continue;
+    if (position === "absolute" && !isContainingBlock(style)) continue;
+    const clip = clipOf(style);
+    if (clip.x || clip.y) {
+      const box = node.getBoundingClientRect();
+      if (clip.x) {
+        left = Math.max(left, box.left);
+        right = Math.min(right, box.left + box.width);
+        if (right <= left) return null;
+      }
+      if (clip.y) {
+        top = Math.max(top, box.top);
+        bottom = Math.min(bottom, box.top + box.height);
+        if (bottom <= top) return null;
+      }
+    }
+    position = style.position;
+  }
+  return { left, top, width: right - left, height: bottom - top };
+}
+
+/** The start of a piece of text, as an element: what its lines sit in. */
+function textParent(range: Range): Element | null {
+  const node = range.startContainer;
+  return node instanceof Element ? node : node.parentElement;
+}
+
+/**
+ * Where the target is in the window now (one rectangle, whatever the page hides), or `null` when it is gone or has no
+ * size. It is where to scroll to: to draw a mark use `visibleRectOf`.
+ */
 export function windowRectOf(live: LiveTarget): LiveRect | null {
   if (live.kind === "element") {
     if (!live.element.isConnected) return null;
@@ -71,14 +149,39 @@ export function windowRectOf(live: LiveTarget): LiveRect | null {
     if (!live.range.startContainer.isConnected) return null;
     return unionRect(rangeRects(live.range));
   }
-  if (live.scroller && !live.scroller.isConnected) return null;
+  if (live.scroller) {
+    // A scroller with no box (it, or a tab around it, is not shown) has no place to measure the stored box against.
+    if (!live.scroller.isConnected) return null;
+    const own = live.scroller.getBoundingClientRect();
+    if (own.width === 0 && own.height === 0) return null;
+  }
   const box = toWindowBox(live.box, live.scroller);
   return { left: box.x, top: box.y, width: box.w, height: box.h };
 }
 
-/** The lines of a piece of text, one rectangle each; empty for an element or an area. */
+/**
+ * What of the target the page shows now: `windowRectOf`, cut by every ancestor that hides what overflows it. `null` when the
+ * target is gone, has no size, or is hidden (in a collapsed section, or in a list that has scrolled past it). This is the
+ * rectangle to draw a mark for.
+ */
+export function visibleRectOf(live: LiveTarget): LiveRect | null {
+  if (live.kind === "text") return unionRect(textRectsOf(live));
+  const rect = windowRectOf(live);
+  if (!rect) return null;
+  if (live.kind === "element") return clipped(rect, live.element, false);
+  return live.scroller ? clipped(rect, live.scroller, true) : rect;
+}
+
+/** The lines of a piece of text that the page shows, one rectangle each; empty for an element or an area. */
 export function textRectsOf(live: LiveTarget): LiveRect[] {
-  return live.kind === "text" ? rangeRects(live.range) : [];
+  if (live.kind !== "text") return [];
+  const parent = textParent(live.range);
+  const lines = rangeRects(live.range);
+  if (!parent) return lines;
+  return lines.flatMap((line) => {
+    const shown = clipped(line, parent, true);
+    return shown ? [shown] : [];
+  });
 }
 
 /**

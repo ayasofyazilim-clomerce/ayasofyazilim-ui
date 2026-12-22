@@ -689,7 +689,7 @@ Facts about the reader a later piece (the replay, the app) relies on:
   in another language gets every note as "made on another page" or "not on the page now" unless the app opens the address in
   the sender's language, with no redirect. It is in the doc the wiring reads.
 - **`start` is the note number a card shows** (the note's `n`). `n` is untrusted: it is used only when every note has a
-  different whole number from 1 to 999; otherwise the notes are numbered by their place.
+  different whole number from 1 to N (exactly the numbers of the cards of N notes); otherwise the notes are numbered by their place.
 - **Three states for a note, kept apart:** found (a mark), not on the page now (searching for `searchFor`, 10 s by default,
   then it says so and points at the map; the stored box is never drawn in its place), and made on another page (it says
   so and has no mark). Stepping reaches all of them, and "Note 3 of 5" counts every note of the item, so the numbers are the
@@ -701,14 +701,25 @@ Facts about the reader a later piece (the replay, the app) relies on:
 - **Modal layers.** Mounted with `{ shield: true }`, so a dialog or a drawer of the page that is open does not take the bar
   for something outside of it, and Escape ends the replay before it reaches the layer.
 - **It closes when the path changes**, not when the query does: the app can remove `?feedback=<id>` with `router.replace`.
-- **Four details of the bar are not drawn on the board; decided 2026-12-22 as the generic option (Web Manager).**
+- **Four details of the bar are not drawn on the board; decided 2026-12-22 as the generic option (by the owner's side).**
   1. The sender's words show in the bar as plain text, never as markup (cut at 500 characters).
   2. The bar moves to the bottom of the window while the current mark would sit under it.
   3. A note made on another page is not skipped: stepping reaches it, it reads "Made on another page" and has no mark.
   4. "Note n of N" counts every note of the item, so the numbers are the cards'.
-- **Held up by the replay itself (found while building and in the review):** a piece of text whose words change under its
-  mark loses the mark and is looked for again; two calls of `showPageNotes` in the same tick show one replay; focus goes
-  back to what had it before, also when React runs the effect twice.
+- **Held up by the replay itself (found while building and in the review):**
+  - A piece of text whose words change under its mark loses the mark and is looked for again; two calls of `showPageNotes`
+    in the same tick show one replay; focus goes back to what had it before, also when React runs the effect twice.
+  - **A mark is cut to what the page shows** (`visibleRectOf`): every ancestor that hides its overflow cuts it (not the
+    window's own scroll; a fixed box is cut by none, an absolute one only by what it is placed against). A target the page
+    hides has no mark and says "not on the page now" after `searchFor`. An area whose scroller has no box is not drawn, so
+    the stored box never lands at the window's corner. The select tool's marks are cut the same way.
+  - **The page is brought to the shown note once for each time the bar steps to it**, not every time the page draws the
+    target again.
+  - **The search has a budget:** a pause of twice what a look cost after each look; the watch timer never looks; the notes
+    looked for longest ago go first (no starving of the last ones); after `searchFor` only the shown note, after a pause that
+    doubles to 8 s, and only when the page changes. Attribute changes (`class`, `style`, `hidden`, …) start a pass, so a
+    target shown by a class change is found.
+  - The replay ends when the page takes its container out, and at once on `popstate` or the Navigation API.
 
 ## Delivery
 

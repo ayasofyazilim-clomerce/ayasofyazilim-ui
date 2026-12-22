@@ -86,6 +86,7 @@ import {
   PageNotesMark,
   liveOfNote,
   textRectsOf,
+  visibleRectOf,
   windowRectOf,
   type LiveTarget,
 } from "@ayasofyazilim-clomerce/ui/custom/page-notes-marks";
@@ -1148,7 +1149,7 @@ export function PageNotesOverlay({
       {/* Marks: one for each note that has a place on the page. They are for the eyes; the list is the text of them. */}
       <div aria-hidden className="absolute inset-0">
         {notes.map((held) => {
-          const rect = held.live ? windowRectOf(held.live) : null;
+          const rect = held.live ? visibleRectOf(held.live) : null;
           if (!held.live || !rect) return null;
           return (
             <PageNotesMark
@@ -1302,7 +1303,7 @@ export function PageNotesOverlay({
               ) : (
                 <ol className="flex max-h-56 flex-col gap-1 overflow-y-auto">
                   {notes.map((held, index) => {
-                    const rect = held.live ? windowRectOf(held.live) : null;
+                    const rect = held.live ? visibleRectOf(held.live) : null;
                     const state = !held.live
                       ? labels.noMark
                       : rect

@@ -40,7 +40,7 @@ renders.
 
 | Option | Default | |
 | --- | --- | --- |
-| `start` | the first note | The number of the note to start at, as a card shows it (the note's `n`). A note's own number is used only when every note has a different whole number from 1 to 999; otherwise the notes are numbered 1, 2, 3 … in the order they are in. A number that is not one of them starts at the first note. |
+| `start` | the first note | The number of the note to start at, as a card shows it (the note's `n`). The notes' own numbers are used only when they are exactly 1 to the number of notes, each once (what the cards show); otherwise the notes are numbered 1, 2, 3 … in the order they are in. A number that is not one of them starts at the first note. |
 | `labels` | English | Every text of the bar. |
 | `testIdAttribute` | `data-testid` | The attribute your app puts test ids in, used to find a note's element again. |
 | `searchFor` | `10000` | How long to keep looking for a note that is not on the page yet, in milliseconds. |
@@ -76,17 +76,23 @@ without the notes file, and a host reader on another tenant's item have no link 
   note (as text, scrolling when long), and a line when the note is not shown. **It moves to the bottom** while the shown
   note's mark would sit under it, and back when it does not.
 - **A mark for every note that is on the page now**: a frame (or a tint on each line of a piece of text) and a numbered dot.
-  The shown note's mark is strong and the others are dim. The page scrolls to the note that is shown when it is found and
-  each time the bar steps to another (instantly for a person who asked for reduced motion).
+  The shown note's mark is strong and the others are dim. A mark is cut to what the page shows: a target in a collapsed
+  section, or in a list that has scrolled past it, has no mark. The page scrolls to the note that is shown once for each
+  time the bar steps to it, when it is found (instantly for a person who asked for reduced motion); a page that draws the
+  target again every moment does not pull the reader back after they have scrolled away.
 - **A note that is not on the page** says so and has no mark; the stored box is never drawn in its place. While the page may
   still be loading, "Looking for it on the page…" stands first (for `searchFor`), then "This is not on the page now. The page
   map in the item shows where it was." A note **made on another page** says "Made on another page (/reports), so it is not
   shown here." The bar still steps to it, so "Note 3 of 5" counts every note of the item and the numbers are the cards'.
-- **A note that appears later is found:** the replay looks again when the page changes (at most twice a second) and when
-  something that was found leaves the page, as a single-page app replaces it. A piece of text whose words change under the mark is treated the same way: its mark goes, and the replay
-  looks for the quoted words again.
-- **It ends** with Close, with Escape (the page does not hear that key), when `signal` is aborted, or when the page changes its
-  path.
+- **A note that appears later is found:** the replay looks again when the page changes (a node added or removed, text,
+  or a class, style or `hidden` attribute; about twice a second at most, and less often on a page where a look is slow) and
+  when something that was found leaves the page, as a single-page app replaces it. A piece of text whose words change under
+  the mark is treated the same way: its mark goes, and the replay looks for the quoted words again. When `searchFor` is
+  over, only the shown note is looked for again, after a pause that doubles (1, 2, 4, 8 seconds) and only when the page
+  changes; stepping to a note starts over.
+- **It ends** with Close, with Escape (the page does not hear that key), when `signal` is aborted, when the page changes its
+  path (at once where the browser says so with `popstate` or the Navigation API, else within half a second), or when the page
+  takes the replay out of the document.
 
 ### Keyboard and screen readers
 
@@ -100,7 +106,8 @@ technology: the bar has the same words.
 
 Each note is looked for with `findAnchor` ([page notes](page-notes.md)), which answers only when exactly one place on the
 page is the thing the note was about, and nothing otherwise. The shown note goes first and the others follow one for each
-animation frame, so a page with many notes is not stopped. The replay's own parts are never candidates (`data-page-notes-overlay`
+animation frame, so a page with many notes is not stopped; each look is followed by a pause of twice what it cost, so the
+search takes about a third of the time at most, and the notes looked for longest ago go first when it starts again. The replay's own parts are never candidates (`data-page-notes-overlay`
 is skipped), and its own changes do not start a new search.
 
 ## Untrusted data
@@ -120,5 +127,10 @@ Escape ends the replay before it reaches the layer. With none open, the page is 
 - **A path that stands for several records** (`/customers/:id` is the same for two customers) matches the notes of either; the
   marks are found by what the page shows, so a note made on one record can be found on another record with the same words
   and shape. Open the item's address with the record it was made on.
+- **A big page makes a look slow.** One look at a note costs time with the number of nodes on the page: on a page of 20,000
+  elements, about 0.27 s each on a slow, busy machine, and the replay cannot split it. The pauses above keep the search to
+  about a third of the time, but the page is stopped for a moment at each look and the other notes' marks appear one by one.
+- **`PageNotesReplay` reads `notes` and `start` once**, when it mounts. `showPageNotes` mounts a new one each time; give
+  the component a `key` to show other notes.
 - **Not checked:** touch devices, a page inside a frame, and a language other than the sender's (see above).
 - **No picture** of the page is made or shown: a replay is the live page with frames on it.

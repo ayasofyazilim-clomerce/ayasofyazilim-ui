@@ -9,6 +9,7 @@ import {
   isMadeHere,
   liveOfNote,
   textRectsOf,
+  visibleRectOf,
   windowRectOf,
   type LiveRect,
   type LiveTarget,
@@ -36,6 +37,13 @@ export const DEFAULT_REPLAY_SEARCH_MS = 10_000;
 const PASS_GAP = 500;
 /** How far the marks and the bar are checked against the page, in milliseconds. */
 const WATCH_EVERY = 400;
+/** A look for a note is followed by a pause of this many times what it cost, so searching a big page takes about a third of the time. */
+const PAUSE_FACTOR = 2;
+/** Where the pause after a look is not worth a timer: the next look waits for the next animation frame instead. */
+const FRAME_MS = 16;
+/** Once `searchFor` has run out, the shown note is looked for again after this long, then after twice that, up to the most. */
+const RETRY_FIRST = 1_000;
+const RETRY_MOST = 8_000;
 /** The bar's distance from the edge of the window. */
 const EDGE = 12;
 /** What the bar is taken to be tall when it cannot be measured. */
@@ -82,9 +90,9 @@ export interface PageNotesReplayProps {
    */
   notes: PageNote[];
   /**
-   * The number of the note to start at, as a card shows it (the note's `n`). The first one when it is not one of them. A
-   * note's `n` is used only when every note has a different whole number above zero; otherwise the notes are numbered
-   * 1, 2, 3 … in the order given.
+   * The number of the note to start at, as a card shows it (the note's `n`). The first one when it is not one of them. The
+   * notes' own numbers are used only when they are exactly 1 to the number of notes, each once; otherwise the notes are
+   * numbered 1, 2, 3 … in the order given.
    */
   start?: number;
   /** The attribute the app puts test ids in. Default `data-testid`. */
@@ -123,6 +131,11 @@ interface Entry {
   since: number;
   /** The words of a piece of text when it was found: a mark on words that have changed is not the note's. */
   quote: string | null;
+  /** Since when it has been found but not shown by the page (hidden, or scrolled out of its list); `null` while it is shown. */
+  unseen: number | null;
+  /** When it was last looked for (milliseconds since the epoch; 0 for never), and how long to wait before the next look once `searchFor` is over. */
+  lastTry: number;
+  retry: number;
   /** It has been looked for at least once. A note is never called missing before that, however late the first look is. */
   tried: boolean;
   /** The bar has just stepped to it and the look for it has not been made yet: it is not missing until that is done. */
@@ -131,11 +144,11 @@ interface Entry {
 
 type Status = "found" | "searching" | "missing" | "elsewhere";
 
-/** The notes' own numbers when each is a different whole number above zero, else 1, 2, 3 in the order given. */
+/** The notes' own numbers when they are exactly 1 to N, each once (what the cards show), else 1, 2, 3 in the order given. */
 function numbered(notes: PageNote[]): { note: PageNote; number: number }[] {
   const own = notes.map((note) => note.n);
   const usable =
-    own.every((n) => Number.isInteger(n) && n > 0 && n < 1000) &&
+    own.every((n) => Number.isInteger(n) && n >= 1 && n <= own.length) &&
     new Set(own).size === own.length;
   const list = notes.map((note, index) => ({
     note,
@@ -160,22 +173,28 @@ function wordsChanged(entry: Entry): boolean {
 
 function statusOf(entry: Entry, searchFor: number): Status {
   if (!entry.here) return "elsewhere";
-  if (entry.live && windowRectOf(entry.live)) return "found";
+  if (entry.live) {
+    if (visibleRectOf(entry.live)) {
+      entry.unseen = null;
+      return "found";
+    }
+    // Found, but the page does not show it (a collapsed section, a list that has scrolled past it, a tab that is not open):
+    // given the time to be shown, as a scroll or a late render takes some, and then said not to be there.
+    entry.unseen ??= Date.now();
+    return Date.now() - entry.unseen < searchFor ? "searching" : "missing";
+  }
   return entry.pending || !entry.tried || Date.now() - entry.since < searchFor
     ? "searching"
     : "missing";
 }
 
-/** Scrolls what is in `rect` to the middle of the window, or of its scroller. */
-function centre(rect: LiveRect, scroller: Element | null, behavior: ScrollBehavior) {
+/** How far to scroll the window, or its scroller, to bring what is in `rect` to the middle of it. */
+function centringDelta(rect: LiveRect, scroller: Element | null): number {
   const view = scroller
     ? scroller.getBoundingClientRect()
     : { top: 0, height: window.innerHeight };
   const gap = Math.max(MARGIN, (view.height - rect.height) / 2);
-  const by = rect.top - view.top - gap;
-  if (Math.abs(by) < 1) return;
-  if (scroller) scroller.scrollBy?.({ top: by, behavior });
-  else window.scrollBy?.({ top: by, behavior });
+  return rect.top - view.top - gap;
 }
 
 /** Brings the target into view, moving every scroller around it. */
@@ -198,9 +217,14 @@ function bringIntoView(live: LiveTarget) {
   } else {
     scroller = live.scroller;
   }
+  // Measured before either scroll starts: how far the target is from the middle of its scroller does not change when the
+  // window scrolls, so it is right whether the scrolls are smooth or at once.
+  const by = centringDelta(rect, scroller);
   // The scroller itself first, when it is not in view.
   scroller?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior });
-  centre(rect, scroller, behavior);
+  if (Math.abs(by) < 1) return;
+  if (scroller) scroller.scrollBy?.({ top: by, behavior });
+  else window.scrollBy?.({ top: by, behavior });
 }
 
 /**
@@ -242,6 +266,9 @@ export function PageNotesReplay({
       live: null,
       since,
       quote: null,
+      unseen: null,
+      lastTry: 0,
+      retry: RETRY_FIRST,
       tried: false,
       pending: false,
     }));
@@ -254,6 +281,7 @@ export function PageNotesReplay({
   const [announcement, setAnnouncement] = React.useState("");
   const [tick, setTick] = React.useState(0);
 
+  const rootRef = React.useRef<HTMLDivElement>(null);
   const barRef = React.useRef<HTMLDivElement>(null);
   const firstRef = React.useRef<HTMLButtonElement>(null);
   const finished = React.useRef(false);
@@ -264,6 +292,7 @@ export function PageNotesReplay({
   const indexRef = React.useRef(index);
   const lookNow = React.useRef<() => void>(() => undefined);
   const announcedIndex = React.useRef(-1);
+  const broughtFor = React.useRef(-1);
   const onCloseRef = React.useRef(onClose);
   React.useEffect(() => {
     onCloseRef.current = onClose;
@@ -291,35 +320,57 @@ export function PageNotesReplay({
           ? fillTemplate(labels.elsewhere, current?.note.url.slice(0, PATH_SHOWN) ?? "")
           : "";
 
-  // Looking for the notes: the one that is shown first, then the others, one for each animation frame, so a page with many
-  // notes is not stopped while they are found. It starts at once, when the page changes, and every PASS_GAP while a note is
-  // still being looked for.
+  // Looking for the notes: the one that is shown first, then the others, one at a time, so a page with many notes is not
+  // stopped while they are found. A look can cost much on a big page, so each is followed by a pause of twice that (the
+  // search takes about a third of the time). It starts at once, when the page changes (at most every PASS_GAP, or four times
+  // what a look cost) and when the bar steps. When `searchFor` is over only the shown note is looked for again, ever more
+  // rarely, and only when the page changes.
   React.useEffect(() => {
     let step = 0;
+    let timer = 0;
     let wait = 0;
     let queue: number[] = [];
     let lastPass = 0;
+    let cost = 0;
 
-    const wanted = (entry: Entry, at: number) =>
-      entry.here &&
-      !entry.live &&
-      (!entry.tried || Date.now() - entry.since < searchFor || at === indexRef.current);
+    const wanted = (entry: Entry, at: number) => {
+      if (!entry.here || entry.live) return false;
+      if (!entry.tried || Date.now() - entry.since < searchFor) return true;
+      return at === indexRef.current && Date.now() - entry.lastTry >= entry.retry;
+    };
 
-    const lookAt = () => {
+    const schedule = () => {
+      const pause = Math.round(PAUSE_FACTOR * cost);
+      if (pause < FRAME_MS) {
+        step = requestAnimationFrame(lookAt);
+        return;
+      }
+      timer = window.setTimeout(() => {
+        timer = 0;
+        step = requestAnimationFrame(lookAt);
+      }, pause);
+    };
+
+    function lookAt() {
       step = 0;
       const at = queue.shift();
       if (at === undefined) return;
       const entry = entries[at];
       if (entry && wanted(entry, at)) {
+        const started = performance.now();
+        const overdue = entry.tried && Date.now() - entry.since >= searchFor;
         entry.live = liveOfNote(entry.note, describeOptions);
         entry.quote =
           entry.live?.kind === "text" ? entry.live.range.toString() : null;
         entry.tried = true;
+        entry.lastTry = Date.now();
+        if (!entry.live && overdue) entry.retry = Math.min(RETRY_MOST, entry.retry * 2);
+        cost = performance.now() - started;
       }
       if (entry) entry.pending = false;
       setTick((value) => value + 1);
-      if (queue.length > 0) step = requestAnimationFrame(lookAt);
-    };
+      if (queue.length > 0) schedule();
+    }
 
     const pass = () => {
       lastPass = Date.now();
@@ -328,14 +379,17 @@ export function PageNotesReplay({
         if (entry.live && (!isAttached(entry.live) || wordsChanged(entry))) {
           entry.live = null;
           entry.quote = null;
+          entry.unseen = null;
           entry.since = Date.now();
         }
       }
-      const order = [
-        indexRef.current,
-        ...entries.map((_, at) => at).filter((at) => at !== indexRef.current),
-      ];
-      queue = order.filter((at) => {
+      // The shown note, then the others, the one looked for longest ago first: a pass that starts again before the last
+      // one was through goes on where that stopped, and does not start over with the same few.
+      const others = entries
+        .map((_, at) => at)
+        .filter((at) => at !== indexRef.current)
+        .sort((x, y) => (entries[x]?.lastTry ?? 0) - (entries[y]?.lastTry ?? 0));
+      queue = [indexRef.current, ...others].filter((at) => {
         const entry = entries[at];
         return entry ? wanted(entry, at) : false;
       });
@@ -343,24 +397,26 @@ export function PageNotesReplay({
       for (const [at, entry] of entries.entries()) {
         if (!queue.includes(at)) entry.pending = false;
       }
-      if (queue.length > 0 && step === 0) step = requestAnimationFrame(lookAt);
+      if (queue.length > 0 && step === 0 && timer === 0) schedule();
     };
 
     const later = () => {
       if (wait !== 0) return;
+      const gap = Math.max(PASS_GAP, 4 * cost);
       wait = window.setTimeout(
         () => {
           wait = 0;
           pass();
         },
-        Math.max(0, PASS_GAP - (Date.now() - lastPass))
+        Math.max(0, gap - (Date.now() - lastPass))
       );
     };
 
     lookNow.current = pass;
     pass();
 
-    // The page changes by itself while it loads. What the replay draws itself does not count.
+    // The page changes by itself while it loads, and shows what was hidden by changing a class or a style. What the replay
+    // draws itself does not count.
     const observer =
       typeof MutationObserver === "function"
         ? new MutationObserver((records) => {
@@ -371,9 +427,12 @@ export function PageNotesReplay({
       childList: true,
       subtree: true,
       characterData: true,
+      attributes: true,
+      attributeFilter: ["class", "style", "hidden", "open", "inert", "aria-hidden"],
     });
     return () => {
       cancelAnimationFrame(step);
+      window.clearTimeout(timer);
       window.clearTimeout(wait);
       observer?.disconnect();
       lookNow.current = () => undefined;
@@ -381,7 +440,8 @@ export function PageNotesReplay({
   }, [entries, describeOptions, searchFor]);
 
   // Marks follow the page: on scroll (in any scroller), on resize, and when the layout moves by itself. A page that
-  // changes its own address ends the replay.
+  // changes its own address, or takes the replay out of the page, ends it. Looking for notes is not done here: that is
+  // paced by what it costs (see above).
   React.useEffect(() => {
     let frame = 0;
     const bump = () => {
@@ -393,18 +453,29 @@ export function PageNotesReplay({
     const observer =
       typeof ResizeObserver === "function" ? new ResizeObserver(bump) : null;
     observer?.observe(document.documentElement);
+    const pathChanged = () => {
+      if (window.location.pathname === startPath.current) return false;
+      finish();
+      return true;
+    };
+    // Where the browser says so, at once; the timer below is for the rest.
+    window.addEventListener("popstate", pathChanged);
+    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    navigation?.addEventListener("currententrychange", pathChanged);
     const timer = window.setInterval(() => {
-      if (window.location.pathname !== startPath.current) {
+      if (pathChanged()) return;
+      if (rootRef.current && !rootRef.current.isConnected) {
         finish();
         return;
       }
-      lookNow.current();
       bump();
     }, WATCH_EVERY);
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("scroll", bump, { capture: true });
       window.removeEventListener("resize", bump);
+      window.removeEventListener("popstate", pathChanged);
+      navigation?.removeEventListener("currententrychange", pathChanged);
       observer?.disconnect();
       window.clearInterval(timer);
     };
@@ -449,8 +520,12 @@ export function PageNotesReplay({
   }, [index]);
   const currentLive = current?.live ?? null;
   React.useEffect(() => {
-    if (currentLive && isAttached(currentLive)) bringIntoView(currentLive);
-  }, [currentLive]);
+    // Once for each note the bar steps to, when it is first found: a page that draws the target again every moment does not
+    // pull the reader back to it after they have scrolled away.
+    if (broughtFor.current === index || !currentLive || !isAttached(currentLive)) return;
+    broughtFor.current = index;
+    bringIntoView(currentLive);
+  }, [currentLive, index]);
 
   // What a screen reader hears: the note's number and words when it changes, and that it is not there when it is not.
   React.useEffect(() => {
@@ -484,7 +559,7 @@ export function PageNotesReplay({
   // change where those places are, so there is no back and forth.
   React.useLayoutEffect(() => {
     const live = current?.live;
-    const rect = live ? windowRectOf(live) : null;
+    const rect = live ? visibleRectOf(live) : null;
     if (!rect) {
       setPlacement("top");
       return;
@@ -504,7 +579,10 @@ export function PageNotesReplay({
     const next = Math.min(total - 1, Math.max(0, index + delta));
     const entry = entries[next];
     // The note it steps to is looked for first: until that is done it is not said to be missing.
-    if (entry && entry.here && !entry.live) entry.pending = true;
+    if (entry && entry.here && !entry.live) {
+      entry.pending = true;
+      entry.retry = RETRY_FIRST;
+    }
     setIndex(next);
   };
   const atFirst = index <= 0;
@@ -512,6 +590,7 @@ export function PageNotesReplay({
 
   return (
     <div
+      ref={rootRef}
       data-page-notes-overlay=""
       data-slot="page-notes-replay"
       className="pointer-events-none fixed inset-0 z-[2147483000] text-sm"
@@ -519,7 +598,7 @@ export function PageNotesReplay({
       {/* Marks: one for each note that is on the page now. They are for the eyes; the bar has the words. */}
       <div aria-hidden className="absolute inset-0">
         {entries.map((entry, at) => {
-          const rect = entry.live ? windowRectOf(entry.live) : null;
+          const rect = entry.live ? visibleRectOf(entry.live) : null;
           if (!entry.live || !rect) return null;
           return (
             <PageNotesMark
