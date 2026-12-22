@@ -16,7 +16,9 @@ Acceptance criteria:
 - **A.** Anywhere else a hover, a click and a picker step give the same element as today. Child in the note box is the
   exception: it goes toward the clicked point everywhere (D2). The stored format and `findAnchor` do not change.
 - **A.** What can be selected today stays selectable, except the inner link of a control that is not a button: with the
-  keyboard alone the picker goes to the control, and Down goes to the link.
+  keyboard alone the picker goes to the control, and Down goes to its first child. So a link that
+  comes after a text or an icon in the control (an element with `role="link"` too) is not reached with the keyboard
+  alone; the pointer and Child reach it.
 - **B.** With 5,000 elements in a `visibility: hidden` pane, the search for visible content runs at most once per pane
   per 200 ms, however many notes and redraws there are.
 - **B.** The default `missing` text is true both when the element is gone and when `findAnchor` is not sure.
@@ -80,7 +82,7 @@ When the element with the test id is the element itself, the answer is the eleme
 - Up, Down, Parent, Child, and Enter on what is outlined are **not** promoted: else Child would jump straight back.
 - **Child in the note box goes toward the point that was clicked** (D2). Today `onChild` calls `childPick` without a
   point, so it only ever takes the first child: a badge after the label could not be reached. `childPick` already takes
-  a point; the draft remembers it. A keyboard pick has none and works as today.
+  a point; the draft remembers it, from the corner of the clicked element, so a scroll does not move it. A keyboard pick has none and works as today.
 
 ### 3.3 Part A: points checked
 
@@ -89,7 +91,7 @@ When the element with the test id is the element itself, the answer is the eleme
 | Hover flicker | Less than today: the outline stays put while the pointer crosses the tab's text, icon and padding. It ignores the pointer, so it cannot feed back. 3b counts undrawn elements too, so a button shown only on `:hover` does not switch the answer. |
 | Cost of a pointer move | Already limited to one look per frame. The page-wide test id query (3f) runs last, only over a control that passed the rest. |
 | Cost of a key press | The list is made as today. A page query is needed only for a focusable element inside a control with a test id, not for the control itself. The review measured 17 ms at 5,000 elements with 200 controls without that shortcut. |
-| Shadow roots | A part inside a web-component icon gives the control around it. A control inside a shadow tree does not qualify: a page query cannot see its test id. Focusable elements in shadow trees below the control are not counted; pointing at one still selects it (step 2). |
+| Shadow roots | A part inside a web-component icon gives the control around it. A control inside a shadow tree does not qualify: a page query cannot see its test id. Focusable elements in shadow trees below the control are not counted; pointing at one still selects it (step 2). What is slotted into a host with an open shadow tree is not promoted: `childPick` goes into the shadow tree, so Child could not reach it again. |
 | Iframes | No change: the page's listeners do not hear events inside one, and the `iframe` element is what is picked. |
 | Disabled controls | The library's `Button` is `pointer-events: none` when it is disabled, so the pointer finds what is behind it and only the keyboard picker reaches it. That is the same on `main`. A disabled `TabLayout` tab is the other way round: the pointer selects it whole, and the keyboard does not reach it, as it holds nothing focusable. |
 | Announcements | The picker says `tab "Orders", 3 of 12` instead of `link "Orders", 3 of 12`. The numbers are exact: the count drops where a control and its link were both listed. No new texts. |
