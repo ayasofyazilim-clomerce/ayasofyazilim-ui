@@ -560,8 +560,9 @@ function FeedbackNotesView({
                 </p>
               ) : null}
               {found ? (
+                /* The link is named by what is in it: the picture's alt, then where the link goes. No separator is put
+                   between them, so a translation words both as it likes. */
                 <a
-                  aria-label={`${pictureText}. ${labels.openPicture}`}
                   className="focus-visible:ring-ring/50 bg-muted/40 block w-fit max-w-full overflow-hidden rounded-md border outline-none focus-visible:ring-[3px]"
                   data-slot="feedback-notes-view-picture"
                   href={found.picture.href}
@@ -575,6 +576,7 @@ function FeedbackNotesView({
                     loading="lazy"
                     src={found.picture.src}
                   />
+                  <span className="sr-only"> {labels.openPicture}</span>
                 </a>
               ) : null}
               {how.length > 0 ? (

@@ -651,9 +651,10 @@ describe("FeedbackNotesView: a note's picture", () => {
       <FeedbackNotesView pictures={[PICTURE]} text={STANDARD} />,
     );
     const card = cardOf(container, 2);
-    const link = within(card).getByRole("link", {
-      name: "The picture sent with note 2. Opens larger in a new tab",
-    });
+    const link = within(card).getByRole("link");
+    expect(link).toHaveAccessibleName(
+      "The picture sent with note 2 Opens larger in a new tab",
+    );
     expect(link).toHaveAttribute("href", "/files/2/full");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
@@ -708,11 +709,9 @@ describe("FeedbackNotesView: a note's picture", () => {
         text={STANDARD}
       />,
     );
-    expect(
-      within(cardOf(container, 2)).getByRole("link", {
-        name: "The address field, underlined. Opens larger in a new tab",
-      }),
-    ).toBeInTheDocument();
+    expect(within(cardOf(container, 2)).getByRole("link")).toHaveAccessibleName(
+      "The address field, underlined Opens larger in a new tab",
+    );
     expect(
       screen.getByRole("img", { name: "The address field, underlined" }),
     ).toBeInTheDocument();
@@ -927,6 +926,24 @@ describe("FeedbackNotesView: a note's picture", () => {
     expect(screen.getByText(`picture: ${NAME}`)).toBeInTheDocument();
   });
 
+  it("names the link by what is in it, so no separator of its own comes between the picture's text and the link's words", () => {
+    const { container } = render(
+      <FeedbackNotesView
+        pictures={[{ ...PICTURE, alt: "The address field, underlined." }]}
+        text={STANDARD}
+      />,
+    );
+    const link = within(cardOf(container, 2)).getByRole("link");
+    expect(link).not.toHaveAttribute("aria-label");
+    expect(link).toHaveAccessibleName(
+      "The address field, underlined. Opens larger in a new tab",
+    );
+    // The words are in the card once: in the link, for screen readers.
+    expect(
+      within(cardOf(container, 2)).getAllByText("Opens larger in a new tab"),
+    ).toHaveLength(1);
+  });
+
   it("takes the picture's text and the link's words from the labels", () => {
     render(
       <FeedbackNotesView
@@ -938,11 +955,9 @@ describe("FeedbackNotesView: a note's picture", () => {
         text={STANDARD}
       />,
     );
-    expect(
-      screen.getByRole("link", {
-        name: "Not 2 ile gönderilen resim. Yeni sekmede büyük açılır",
-      }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("link")).toHaveAccessibleName(
+      "Not 2 ile gönderilen resim Yeni sekmede büyük açılır",
+    );
     expect(
       screen.getByRole("img", { name: "Not 2 ile gönderilen resim" }),
     ).toBeInTheDocument();
