@@ -792,6 +792,10 @@
         "types": "./dist/custom/email-input/types.d.ts",
         "default": "./dist/custom/email-input/types.js"
       },
+      "./custom/error-component": {
+        "types": "./dist/custom/error-component.d.ts",
+        "default": "./dist/custom/error-component.js"
+      },
       "./custom/feedback-image-tools": {
         "types": "./dist/custom/feedback-image-tools.d.ts",
         "default": "./dist/custom/feedback-image-tools.js"
@@ -831,6 +835,10 @@
       "./custom/filter-component/fields/multi-select": {
         "types": "./dist/custom/filter-component/fields/multi-select.d.ts",
         "default": "./dist/custom/filter-component/fields/multi-select.js"
+      },
+      "./custom/form-ready": {
+        "types": "./dist/custom/form-ready.d.ts",
+        "default": "./dist/custom/form-ready.js"
       },
       "./custom/html-content": {
         "types": "./dist/custom/html-content.d.ts",
@@ -1187,6 +1195,10 @@
       "./custom/navigation-guard": {
         "types": "./dist/custom/navigation-guard.d.ts",
         "default": "./dist/custom/navigation-guard.js"
+      },
+      "./custom/not-found-component": {
+        "types": "./dist/custom/not-found-component.d.ts",
+        "default": "./dist/custom/not-found-component.js"
       },
       "./custom/page-notes-overlay": {
         "types": "./dist/custom/page-notes-overlay.d.ts",
@@ -1853,6 +1865,7 @@
     "./custom/email-input": "./src/custom/email-input/index.tsx",
     "./custom/email-input/email": "./src/custom/email-input/email.tsx",
     "./custom/email-input/types": "./src/custom/email-input/types.ts",
+    "./custom/error-component": "./src/custom/error-component.tsx",
     "./custom/feedback-image-tools": "./src/custom/feedback-image-tools.tsx",
     "./custom/feedback-launcher": "./src/custom/feedback-launcher.tsx",
     "./custom/feedback-notes-view": "./src/custom/feedback-notes-view.tsx",
@@ -1863,6 +1876,7 @@
     "./custom/filter-component/fields/async-select": "./src/custom/filter-component/fields/async-select.tsx",
     "./custom/filter-component/fields/date": "./src/custom/filter-component/fields/date.tsx",
     "./custom/filter-component/fields/multi-select": "./src/custom/filter-component/fields/multi-select.tsx",
+    "./custom/form-ready": "./src/custom/form-ready.tsx",
     "./custom/html-content": "./src/custom/html-content.tsx",
     "./custom/icons": "./src/custom/icons/index.tsx",
     "./custom/icons/ai-providers": "./src/custom/icons/ai-providers.tsx",
@@ -1952,6 +1966,7 @@
     "./custom/mrz-camera-scanner/ocr": "./src/custom/mrz-camera-scanner/ocr.ts",
     "./custom/multi-select": "./src/custom/multi-select.tsx",
     "./custom/navigation-guard": "./src/custom/navigation-guard.tsx",
+    "./custom/not-found-component": "./src/custom/not-found-component.tsx",
     "./custom/page-notes-overlay": "./src/custom/page-notes-overlay.tsx",
     "./custom/password-input": "./src/custom/password-input.tsx",
     "./custom/phone-input": "./src/custom/phone-input.tsx",
