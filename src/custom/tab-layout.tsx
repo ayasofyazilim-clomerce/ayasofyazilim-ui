@@ -5,7 +5,14 @@ import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { cva, VariantProps } from "class-variance-authority";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ComponentType, ReactNode, Suspense } from "react";
+import {
+  ComponentType,
+  ReactNode,
+  RefObject,
+  Suspense,
+  useLayoutEffect,
+  useRef,
+} from "react";
 
 type DeepPartial<T> = T extends object
   ? {
@@ -85,7 +92,7 @@ const tabTriggerVariants = cva(
       orientation: "horizontal",
       variant: "default",
     },
-  }
+  },
 );
 
 const tabContentVariants = cva("", {
@@ -120,7 +127,7 @@ const tabContentVariants = cva("", {
 function findActiveTab(
   tabList: { href: string }[],
   path: string,
-  query = ""
+  query = "",
 ): string | undefined {
   const hasHref = (href: string) => tabList.some((tab) => tab.href === href);
 
@@ -138,6 +145,125 @@ function findActiveTab(
     }
   }
   return undefined;
+}
+
+/** Pixels left beside a tab the row scrolls to, so its neighbour shows. */
+const ROOM_BESIDE_TAB = 32;
+
+/**
+ * Scrolls the row, and nothing else, the shortest way that shows `tab`.
+ * `scrollIntoView` would scroll the row's ancestors too.
+ */
+function revealTab(
+  list: HTMLElement,
+  tab: Element | null | undefined,
+  behavior: ScrollBehavior,
+) {
+  const width = list.clientWidth;
+  if (!tab || !width) return;
+  const box = list.getBoundingClientRect();
+  const tabBox = tab.getBoundingClientRect();
+  // Rects shrink while an ancestor is scaled (a dialog zooming in).
+  const scale = list.offsetWidth ? box.width / list.offsetWidth : 1;
+  const start = (tabBox.left - box.left) / scale - list.clientLeft;
+  const tabWidth = tabBox.width / scale;
+  const end = start + tabWidth;
+  if (start >= -1 && end <= width + 1) return;
+
+  const room = Math.max(0, Math.min(ROOM_BESIDE_TAB, (width - tabWidth) / 2));
+  let by = start < 0 ? start - room : end + room - width;
+  if (tabWidth > width) {
+    // Too wide to fit: show where its text starts.
+    by = getComputedStyle(list).direction === "rtl" ? end - width : start;
+  }
+  list.scrollTo({ left: list.scrollLeft + by, behavior });
+}
+
+/**
+ * Keeps the active tab of a scrolling row in view: on mount, when the active tab
+ * or the tabs change, and when a size changes (the row is shown, resized or
+ * rotated, a font loads, a badge grows). A size change leaves a row the person
+ * scrolled where they put it.
+ */
+function useActiveTabInView(
+  listRef: RefObject<HTMLElement | null>,
+  enabled: boolean,
+  tabsKey: string,
+) {
+  const shownKey = useRef<string>(undefined);
+  const scrolledByHand = useRef(false);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!enabled || !list) return;
+
+    const activeTab = () =>
+      Array.from(list.children).find(
+        (tab) => tab.getAttribute("data-state") === "active",
+      );
+    const sizes = () =>
+      [list, ...Array.from(list.children)]
+        .map((element) => element.getBoundingClientRect().width)
+        .join();
+
+    const changed =
+      shownKey.current !== undefined && shownKey.current !== tabsKey;
+    if (shownKey.current !== tabsKey) scrolledByHand.current = false;
+    shownKey.current = tabsKey;
+    let lastSizes = sizes();
+    if (!scrolledByHand.current) {
+      const smooth =
+        changed &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ===
+          false;
+      // Said explicitly: `core.css` sets `scroll-behavior: smooth` on `*`.
+      revealTab(list, activeTab(), smooth ? "smooth" : "instant");
+    }
+
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaX || event.shiftKey) scrolledByHand.current = true;
+    };
+    const onTouchMove = () => {
+      scrolledByHand.current = true;
+    };
+    // The row itself, not a tab: its scrollbar.
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target === list) scrolledByHand.current = true;
+    };
+    // Keyboard only: moving the row under a pointer would lose its click.
+    const onFocus = (event: FocusEvent) => {
+      const target = event.target as Element;
+      if (!target.matches(":focus-visible")) return;
+      scrolledByHand.current = true;
+      revealTab(list, target.closest('[role="tab"]'), "instant");
+    };
+    list.addEventListener("wheel", onWheel, { passive: true });
+    list.addEventListener("touchmove", onTouchMove, { passive: true });
+    list.addEventListener("pointerdown", onPointerDown);
+    list.addEventListener("focusin", onFocus);
+
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver === "function") {
+      observer = new ResizeObserver(() => {
+        const next = sizes();
+        // Also fires once on `observe`, which must not cut a smooth scroll off.
+        if (next === lastSizes) return;
+        lastSizes = next;
+        if (!scrolledByHand.current) revealTab(list, activeTab(), "instant");
+      });
+      for (const element of [list, ...Array.from(list.children)]) {
+        observer.observe(element);
+      }
+    }
+
+    return () => {
+      observer?.disconnect();
+      list.removeEventListener("wheel", onWheel);
+      list.removeEventListener("touchmove", onTouchMove);
+      list.removeEventListener("pointerdown", onPointerDown);
+      list.removeEventListener("focusin", onFocus);
+    };
+  }, [listRef, enabled, tabsKey]);
 }
 
 /**
@@ -191,6 +317,12 @@ export function TabLayout({
 
   const query = useSearchParams().toString();
   const active = findActiveTab(tabList, path, query) || tabList[0]?.href || "";
+  const listRef = useRef<HTMLDivElement>(null);
+  useActiveTabInView(
+    listRef,
+    orientation === "horizontal",
+    JSON.stringify([active, ...tabList.map((tab) => [tab.href, tab.label])]),
+  );
 
   return (
     <div
@@ -198,6 +330,7 @@ export function TabLayout({
       role="tabpanel"
     >
       <div
+        ref={listRef}
         role="tablist"
         className={cn(tabListClassNames, classNames?.[orientation]?.tabList)}
         style={{
@@ -213,7 +346,7 @@ export function TabLayout({
             className={cn(
               tabTriggerClassNames,
               classNames?.[orientation]?.tabTrigger,
-              tab.disabled && "text-muted-foreground cursor-not-allowed"
+              tab.disabled && "text-muted-foreground cursor-not-allowed",
             )}
           >
             {tab.disabled ? (
@@ -236,7 +369,7 @@ export function TabLayout({
       <div
         className={cn(
           tabContentClassNames,
-          classNames?.[orientation]?.tabContent
+          classNames?.[orientation]?.tabContent,
         )}
       >
         <Suspense fallback={<Skeleton className="flex-1 size-full" />}>
