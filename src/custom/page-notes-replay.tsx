@@ -194,106 +194,174 @@ function statusOf(entry: Entry, searchFor: number): Status {
     : "missing";
 }
 
-/** Whether a person can scroll what has this overflow: `hidden` and `clip` move only by script. */
-function scrollsByHand(overflow: string): boolean {
-  return overflow === "auto" || overflow === "scroll" || overflow === "overlay";
+/** How far to scroll the window, or its scroller, to bring what is in `rect` to the middle of it. */
+function centringDelta(rect: LiveRect, scroller: Element | null): number {
+  const view = scroller
+    ? scroller.getBoundingClientRect()
+    : { top: 0, height: window.innerHeight };
+  const gap = Math.max(MARGIN, (view.height - rect.height) / 2);
+  return rect.top - view.top - gap;
 }
 
-/** How far to scroll so that `rect` is in the middle of what `view` shows from top to bottom, and inside it from side to side. */
-function scrollDelta(rect: LiveRect, view: LiveRect): { x: number; y: number } {
-  const y = rect.top - view.top - Math.max(MARGIN, (view.height - rect.height) / 2);
-  const pastLeft = rect.left - view.left;
-  const pastRight = rect.left + rect.width - (view.left + view.width);
-  const x = pastLeft < 0 ? pastLeft : pastRight > 0 ? Math.min(pastRight, pastLeft) : 0;
-  return { x, y };
-}
+/** Whether only a script can scroll what has this overflow. */
+const isHeld = (overflow: string) => overflow === "hidden" || overflow === "clip";
 
-const within = (value: number, least: number, most: number) =>
-  Math.max(least, Math.min(most, value));
-
-/** Scrolls one scroller to show `rect`, on the axes a person can scroll it on; answers how far it goes. */
-function scrollScroller(
-  scroller: Element,
-  rect: LiveRect,
-  behavior: ScrollBehavior
-): { x: number; y: number } {
-  const style = window.getComputedStyle(scroller);
-  const wanted = scrollDelta(rect, scroller.getBoundingClientRect());
-  const width = scroller.scrollWidth - scroller.clientWidth;
-  const height = scroller.scrollHeight - scroller.clientHeight;
-  const { scrollLeft, scrollTop } = scroller;
-  // From right to left `scrollLeft` starts at 0 and goes down.
-  const least = style.direction === "rtl" ? -width : 0;
-  const x = scrollsByHand(style.overflowX)
-    ? within(wanted.x, least - scrollLeft, least + width - scrollLeft)
-    : 0;
-  const y = scrollsByHand(style.overflowY) ? within(wanted.y, -scrollTop, height - scrollTop) : 0;
-  if (Math.abs(x) >= 1 || Math.abs(y) >= 1) scroller.scrollBy?.({ left: x, top: y, behavior });
-  return { x, y };
-}
-
-/** Scrolls the window to show `rect`, unless the page has taken its scroll away (as it does behind a dialog). */
-function scrollWindow(rect: LiveRect, behavior: ScrollBehavior) {
+/** The axes the page has taken the window's scroll away on, as it does behind a dialog. */
+function heldWindow(): { x: boolean; y: boolean } {
   const root = window.getComputedStyle(document.documentElement);
   const body = window.getComputedStyle(document.body);
-  const free = (own: string, ofBody: string) => {
-    // The window takes the overflow of `html`, or of `body` when `html` has none.
-    const overflow = own === "" || own === "visible" ? ofBody : own;
-    return overflow !== "hidden" && overflow !== "clip";
-  };
-  const wanted = scrollDelta(rect, {
-    left: 0,
-    top: 0,
-    width: window.innerWidth,
-    height: window.innerHeight,
-  });
-  const x = free(root.overflowX, body.overflowX) ? wanted.x : 0;
-  const y = free(root.overflowY, body.overflowY) ? wanted.y : 0;
-  if (Math.abs(x) >= 1 || Math.abs(y) >= 1) window.scrollBy?.({ left: x, top: y, behavior });
+  // The window takes the overflow of `html`, or of `body` when `html` has none.
+  const none = (value: string) => value === "" || value === "visible";
+  const from = none(root.overflowX) && none(root.overflowY) ? body : root;
+  return { x: isHeld(from.overflowX), y: isHeld(from.overflowY) };
 }
 
-/** Whether something from `from` up to `to` (not included) is fixed to the window: no scroll of what is around it moves it. */
-function isFixedBelow(from: Element, to: Element | null): boolean {
-  for (let node: Element | null = from; node && node !== to; node = node.parentElement) {
-    if (window.getComputedStyle(node).position === "fixed") return true;
+/** Something around the target that scrolls, where it was, and the axes on which it must stay there. */
+interface Held {
+  box: Element;
+  left: number;
+  top: number;
+  x: boolean;
+  y: boolean;
+}
+
+/** What is around an element and has more in it than it shows, as the page is drawn (through slots), and the window. */
+function boxesAround(element: Element): Held[] {
+  const root = document.scrollingElement ?? document.documentElement;
+  const held = (box: Element, axes: { x: boolean; y: boolean }): Held => ({
+    box,
+    left: box.scrollLeft,
+    top: box.scrollTop,
+    ...axes,
+  });
+  const boxes: Held[] = [];
+  const above = (node: Element): Element | null => {
+    if (node.assignedSlot) return node.assignedSlot;
+    const parent = node.parentNode;
+    return parent instanceof ShadowRoot ? parent.host : node.parentElement;
+  };
+  for (let node = above(element); node; node = above(node)) {
+    if (node === root || node === document.documentElement) continue;
+    if (node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth) continue;
+    const style = window.getComputedStyle(node);
+    boxes.push(held(node, { x: isHeld(style.overflowX), y: isHeld(style.overflowY) }));
   }
-  return false;
+  boxes.push(held(root, heldWindow()));
+  return boxes;
 }
 
 /**
- * Brings the target into view, moving every scroller around it that the person can scroll, and the window. Not with
- * `scrollIntoView`, which also moves what is `overflow: hidden`: that shifts the page's layout, and the person has no way to
- * move it back.
+ * Makes a box that hides its overflow one that does not scroll at all, for the browser to pass over: `clip` cuts the same
+ * and is no scroller. What `hidden` also does to the layout is kept: it holds floats and margins in, and lets a flex or grid
+ * item be smaller than what is in it. Returns the function that puts the box's own inline style back.
  */
+function clipBox(box: HTMLElement | SVGElement): () => void {
+  const { style } = box;
+  const computed = window.getComputedStyle(box);
+  const wanted: [string, string][] = [
+    ["overflow-x", "clip"],
+    ["overflow-y", "clip"],
+  ];
+  if (computed.display === "block") wanted.push(["display", "flow-root"]);
+  if (computed.minWidth === "auto") wanted.push(["min-width", "0px"]);
+  if (computed.minHeight === "auto") wanted.push(["min-height", "0px"]);
+  const hadStyle = box.hasAttribute("style");
+  const before = wanted.map(
+    ([name]) => [name, style.getPropertyValue(name), style.getPropertyPriority(name)] as const
+  );
+  for (const [name, value] of wanted) style.setProperty(name, value, "important");
+  return () => {
+    for (const [name, value, priority] of before) {
+      if (value) style.setProperty(name, value, priority);
+      else style.removeProperty(name);
+    }
+    if (!hadStyle) box.removeAttribute("style");
+  };
+}
+
+/**
+ * The browser's own `scrollIntoView`, without what it does to a box with `overflow: hidden` or a page whose scroll is taken
+ * away: it scrolls those too, which shifts the page's layout, and the person cannot move it back. Such a box is no scroller
+ * during the call (see `clipBox`), so the ones around it are scrolled for where the target really is. The call is instant:
+ * where each scroller ends is read, all are put back, and each then goes there with `behavior`, except on an axis that is
+ * held. Nothing is painted in between.
+ */
+function scrollIntoViewByHand(
+  element: Element,
+  { behavior, ...where }: ScrollIntoViewOptions
+) {
+  const boxes = boxesAround(element);
+  const undo: (() => void)[] = [];
+  try {
+    for (const { box, left, top, x, y } of boxes) {
+      const styled = box instanceof HTMLElement || box instanceof SVGElement;
+      // One that a script has scrolled would lose its place as `clip`, and show the target elsewhere: it is only put back.
+      if (x && y && left === 0 && top === 0 && styled && box !== document.scrollingElement) {
+        undo.push(clipBox(box));
+      }
+    }
+    element.scrollIntoView?.({ ...where, behavior: "instant" });
+  } finally {
+    for (const put of undo) put();
+  }
+  const putBack = ({ box, left, top }: Pick<Held, "box" | "left" | "top">) => {
+    if (box.scrollLeft !== left || box.scrollTop !== top) {
+      box.scrollTo?.({ left, top, behavior: "instant" });
+    }
+  };
+  for (const { box, left, top, x, y } of boxes) {
+    putBack({ box, left: x ? left : box.scrollLeft, top: y ? top : box.scrollTop });
+  }
+  const ends = boxes.map(({ box }) => ({ box, left: box.scrollLeft, top: box.scrollTop }));
+  // The outermost box that hides its overflow, the window aside.
+  const hides = boxes.slice(0, -1).filter(({ x, y }) => x && y).pop();
+  const outOfSight = hides && !visibleRectOf({ kind: "element", element });
+  boxes.forEach(putBack);
+  if (outOfSight) {
+    // No scroll by hand shows the target: the page goes to the box that hides it, not to where it would be.
+    scrollIntoViewByHand(hides.box, { block: "nearest", inline: "nearest", behavior });
+    return;
+  }
+  boxes.forEach(({ box, left, top }, at) => {
+    const end = ends[at];
+    if (!end || (end.left === left && end.top === top)) return;
+    box.scrollTo?.({ left: end.left, top: end.top, behavior });
+  });
+}
+
+/** Brings the target into view, moving every scroller around it that the person can scroll, and the window. */
 function bringIntoView(live: LiveTarget) {
-  let rect = windowRectOf(live);
-  if (!rect) return;
   const reduced =
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const behavior: ScrollBehavior = reduced ? "auto" : "smooth";
-  let from: Element | null;
+  const behavior: ScrollBehavior = reduced ? "instant" : "smooth";
   if (live.kind === "element") {
-    from = live.element;
-  } else if (live.kind === "text") {
+    scrollIntoViewByHand(live.element, { block: "center", inline: "nearest", behavior });
+    return;
+  }
+  const rect = windowRectOf(live);
+  if (!rect) return;
+  let scroller: Element | null;
+  if (live.kind === "text") {
     const node = live.range.startContainer;
-    from = node instanceof Element ? node : node.parentElement;
+    const element = node instanceof Element ? node : node.parentElement;
+    scroller = element ? scrollContainerOf(element, { includeSelf: true }) : null;
   } else {
-    from = live.scroller;
+    scroller = live.scroller;
   }
-  let scroller = from
-    ? scrollContainerOf(from, { includeSelf: live.kind !== "element" })
-    : null;
-  while (from) {
-    if (isFixedBelow(from, scroller)) return;
-    if (!scroller) break;
-    // Nothing has moved yet when the next one is measured (the scroll may be smooth), so what this one moves is taken off.
-    const moved = scrollScroller(scroller, rect, behavior);
-    rect = { ...rect, left: rect.left - moved.x, top: rect.top - moved.y };
-    from = scroller;
-    scroller = scrollContainerOf(scroller);
+  // Measured before either scroll starts: how far the target is from the middle of its scroller does not change when the
+  // window scrolls, so it is right whether the scrolls are smooth or at once.
+  const by = centringDelta(rect, scroller);
+  // The scroller itself first, when it is not in view.
+  if (scroller) {
+    scrollIntoViewByHand(scroller, { block: "nearest", inline: "nearest", behavior });
   }
-  scrollWindow(rect, behavior);
+  if (Math.abs(by) < 1) return;
+  if (!scroller) {
+    if (!heldWindow().y) window.scrollBy?.({ top: by, behavior });
+  } else if (!isHeld(window.getComputedStyle(scroller).overflowY)) {
+    scroller.scrollBy?.({ top: by, behavior });
+  }
 }
 
 /**
