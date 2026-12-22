@@ -3,35 +3,54 @@ import { ArrowRight, LucideIcon } from "lucide-react";
 import Link, { LinkProps } from "next/link";
 
 interface BaseRowLinkProps {
-  href: string;
   label: string | null | undefined;
   className?: string;
   iconClassName?: string;
   children?: React.ReactNode;
-  onClick?: LinkProps["onClick"];
   "data-testid"?: string;
 }
-interface ConditionalRowLinkProps extends BaseRowLinkProps {
+/** A link to the record. */
+interface AnchorRowLinkProps extends BaseRowLinkProps {
+  href: string;
+  onClick?: LinkProps["onClick"];
+  "aria-haspopup"?: never;
+  "aria-expanded"?: never;
+  "aria-controls"?: never;
+}
+/** A button that looks like the link, for a row that opens a side panel. */
+interface ButtonRowLinkProps extends BaseRowLinkProps {
+  href?: never;
+  onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  "aria-haspopup"?: React.AriaAttributes["aria-haspopup"];
+  "aria-expanded"?: React.AriaAttributes["aria-expanded"];
+  "aria-controls"?: string;
+}
+interface ConditionalRowLinkProps {
   linkCondition: boolean;
   icon?: never;
 }
-interface UnconditionalRowLinkProps extends BaseRowLinkProps {
+interface UnconditionalRowLinkProps {
   linkCondition?: never;
   icon?: LucideIcon;
 }
-type RowLinkProps = ConditionalRowLinkProps | UnconditionalRowLinkProps;
+type RowLinkProps = (AnchorRowLinkProps | ButtonRowLinkProps) &
+  (ConditionalRowLinkProps | UnconditionalRowLinkProps);
 
-export function RowLink({
-  href,
-  label,
-  className,
-  iconClassName,
-  icon: Icon = ArrowRight,
-  children,
-  onClick,
-  linkCondition,
-  "data-testid": dataTestId,
-}: RowLinkProps) {
+/** The underline is on hover and keyboard focus; it draws under the text, not under the arrow or the gap before it. */
+const LOOK =
+  "text-link inline-flex gap-1 items-center group/link font-medium underline-offset-4 hover:underline focus-visible:underline";
+
+export function RowLink(props: RowLinkProps) {
+  const {
+    label,
+    className,
+    iconClassName,
+    icon,
+    children,
+    linkCondition,
+    "data-testid": dataTestId,
+  } = props;
+
   if (linkCondition === false) {
     return (
       <div className={cn("inline-flex gap-1 items-center", className)}>
@@ -40,16 +59,11 @@ export function RowLink({
       </div>
     );
   }
-  return (
-    <Link
-      href={href}
-      className={cn(
-        "text-link inline-flex gap-1 items-center group/link",
-        className
-      )}
-      onClick={onClick}
-      data-testid={dataTestId}
-    >
+
+  // An arrow says "goes elsewhere", so the button has one only when the caller passes it.
+  const Icon = icon ?? (props.href === undefined ? undefined : ArrowRight);
+  const content = (
+    <>
       {label}
       {children}
       {Icon && (
@@ -62,6 +76,32 @@ export function RowLink({
           />
         </span>
       )}
+    </>
+  );
+
+  if (props.href === undefined) {
+    return (
+      <button
+        type="button"
+        className={cn(LOOK, "text-start cursor-pointer", className)}
+        onClick={props.onClick}
+        aria-haspopup={props["aria-haspopup"]}
+        aria-expanded={props["aria-expanded"]}
+        aria-controls={props["aria-controls"]}
+        data-testid={dataTestId}
+      >
+        {content}
+      </button>
+    );
+  }
+  return (
+    <Link
+      href={props.href}
+      className={cn(LOOK, className)}
+      onClick={props.onClick}
+      data-testid={dataTestId}
+    >
+      {content}
     </Link>
   );
 }
