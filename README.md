@@ -85,7 +85,7 @@ pnpm add -D tailwindcss @tailwindcss/postcss
 
 The stylesheet leaves the import to the app because Tailwind does not de-duplicate `@import`: an app that also imports `tailwindcss` would get Preflight twice, and an app that imports Tailwind's parts without Preflight would get it back.
 
-`@ayasofyazilim-clomerce/ui/globals.css` holds the design tokens, the `dark` variant, base overrides and `tw-animate-css`. It also tells Tailwind to scan the library's own files for class names (an `@source` relative to the stylesheet), so you do not add a `node_modules` path. This works with pnpm's symlinked layout and with a hoisted (npm-style) layout.
+`@ayasofyazilim-clomerce/ui/globals.css` holds the design tokens (with the [layout spacing](#layout-spacing) ones), the `dark` variant, base overrides and `tw-animate-css`. It also tells Tailwind to scan the library's own files for class names (an `@source` relative to the stylesheet), so you do not add a `node_modules` path. This works with pnpm's symlinked layout and with a hoisted (npm-style) layout.
 
 ### `postcss.config.mjs`
 
@@ -138,6 +138,36 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 <DialogContent closeLabel={t("Close")}>...</DialogContent>
 <PaginationPrevious href="?page=1" label={t("Previous")} />
 ```
+
+### Layout spacing
+
+The stylesheet adds three keys to Tailwind's spacing scale, so every spacing and sizing utility takes them (`gap-*`, `space-y-*`, `p-*`, `m-*` …). Use them instead of repeating raw values on every screen.
+
+| Token | Value | Classes |
+|---|---|---|
+| `--spacing-gutter` | `0.5rem` (8 px): the space between blocks on a page | `gap-gutter`, `space-y-gutter` |
+| `--spacing-card` | `1.5rem` (24 px): a `Card`'s inset, as `Card` pads it | `p-card`, `px-card`, `gap-card` |
+| `--spacing-card-sm` | `1rem` (16 px): a compact card's inset | `p-card-sm`, `py-card-sm`, `gap-card-sm` |
+
+```tsx
+// Before
+<div className="flex flex-col gap-2">…</div>
+<div className="space-y-2">…</div>
+
+// After
+<div className="flex flex-col gap-gutter">…</div>
+<div className="space-y-gutter">…</div>
+
+// A compact Card (Card sets py-6 and gap-6, its parts px-6)
+<Card className="gap-card-sm py-card-sm">
+  <CardHeader className="px-card-sm">…</CardHeader>
+  <CardContent className="px-card-sm">…</CardContent>
+</Card>
+```
+
+- **Opt-in.** No component of the library uses them, so nothing looks different until a screen uses the classes.
+- **Change a value** in the app's own `@theme`, after the import: `@theme { --spacing-gutter: 0.75rem; }`.
+- **Overrides merge.** The library's `cn()` knows these names, so a `className` you pass replaces the component's own spacing, as a numeric class would: `p-card-sm` on `CardContent` replaces its `px-6`. An app's own `cn()` built on plain `twMerge` does not know them and keeps both classes. Use the library's `cn` from `@ayasofyazilim-clomerce/ui/lib/utils`, or extend your own with `extendTailwindMerge({ extend: { theme: { spacing: ["gutter", "card", "card-sm"] } } })`.
 
 ### Component docs
 
