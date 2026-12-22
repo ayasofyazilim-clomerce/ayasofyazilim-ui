@@ -442,6 +442,26 @@ describe.each([
       await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     });
 
+    it("refuses the dismissal that a layer asks for on a press inside the menu, and only there", async () => {
+      // What the layer's copy of Radix dispatches on the target of a press it takes for outside it, and closes on unless
+      // it is prevented. jsdom does not make a layer ask for it on this press, so it is sent by hand.
+      const { u } = await openPanel(jest.fn(), "dialog", modules());
+      await u.click(menuButton());
+      const menu = await screen.findByRole("menu");
+      await settle();
+      const ask = (target: Element) => {
+        const event = new CustomEvent("dismissableLayer.pointerDownOutside", {
+          bubbles: false,
+          cancelable: true,
+          detail: { originalEvent: new MouseEvent("pointerdown") },
+        });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      expect(ask(menu)).toBe(true);
+      expect(ask(screen.getByText("Edit record"))).toBe(false);
+    });
+
     it("does not let the layer take a press inside the menu for one outside it", async () => {
       const onOpenChange = jest.fn();
       const { u } = await openPanel(onOpenChange, "dialog", modules());
