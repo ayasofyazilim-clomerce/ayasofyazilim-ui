@@ -185,7 +185,7 @@ function checkDist() {
     if (!isDts && !file.endsWith(".js")) continue;
     for (const spec of specifiers(readFileSync(file, "utf8"))) {
       if (spec.startsWith(".")) {
-        // A consumer's bundler fails with "Module not found" on these.
+        // Node, or a consumer's bundler, fails with "module not found" on these.
         if (!relativeTargetExists(file, spec, isDts)) {
           errors.push(
             `${toPosix(relative(root, file))} imports "${spec}", which dist does not have`,
@@ -218,14 +218,15 @@ function checkDist() {
 const isFile = (p) => existsSync(p) && statSync(p).isFile();
 
 /**
- * Whether a relative import in a dist file resolves to a file in dist, the way
- * a bundler resolves the extensionless specifiers tsup and tsc emit.
+ * Whether a relative import in a dist file names a file in dist. In JavaScript
+ * it is the file as written, because Node's ESM loader adds no extension or
+ * `/index.js`. Declarations keep the extensionless specifiers tsc emits.
  */
 function relativeTargetExists(file, spec, isDts) {
   const base = join(dirname(file), spec);
   const candidates = isDts
     ? [base, `${base}.d.ts`, join(base, "index.d.ts")]
-    : [base, `${base}.js`, join(base, "index.js")];
+    : [base];
   return candidates.some(isFile);
 }
 
