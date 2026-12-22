@@ -530,3 +530,140 @@ describe("DayStripLegend", () => {
     ).toBe(true);
   });
 });
+
+describe("DayStrip review fixes", () => {
+  it("paints a drag on the value as it is when the pointer is released", () => {
+    const onChange = jest.fn();
+    const { rerender } = render(
+      <DayStrip kinds={kinds} label="d" value={[]} brush="focus" onValueChange={onChange} />
+    );
+    sizeTrack();
+    fireEvent.pointerDown(cell(2), { clientX: x(2) });
+    rerender(
+      <DayStrip
+        kinds={kinds}
+        label="d"
+        value={[{ start: 600, end: 660, kind: "meeting" }]}
+        brush="focus"
+        onValueChange={onChange}
+      />
+    );
+    fireEvent.pointerUp(track(), { clientX: x(3) });
+    expect(onChange).toHaveBeenCalledWith([
+      { start: 60, end: 120, kind: "focus" },
+      { start: 600, end: 660, kind: "meeting" },
+    ]);
+  });
+
+  it("ends a drag when the brush or the block size changes under it", () => {
+    for (const change of [{ brush: "meeting" }, { blockMinutes: 60 as const }]) {
+      const onChange = jest.fn();
+      const props = { kinds, label: "d", value: [], brush: "focus", onValueChange: onChange };
+      const { rerender, unmount } = render(<DayStrip {...props} />);
+      sizeTrack();
+      fireEvent.pointerDown(cell(2), { clientX: x(2) });
+      rerender(<DayStrip {...props} {...change} />);
+      sizeTrack();
+      fireEvent.pointerUp(track(), { clientX: x(3) });
+      expect(onChange).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
+
+  it("ends a drag when the strip becomes read only", () => {
+    const onChange = jest.fn();
+    const props = { kinds, label: "d", value: [], brush: "focus", onValueChange: onChange };
+    const { rerender } = render(<DayStrip {...props} />);
+    sizeTrack();
+    fireEvent.pointerDown(cell(2), { clientX: x(2) });
+    rerender(<DayStrip {...props} readOnly />);
+    fireEvent.pointerUp(track(), { clientX: x(3) });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("captures the pointer, follows only the pointer that pressed, and announces the paint", () => {
+    const onChange = jest.fn();
+    render(<Harness onChange={onChange} />);
+    sizeTrack();
+    const capture = jest.fn();
+    track().setPointerCapture = capture;
+    fireEvent.pointerDown(cell(2), { clientX: x(2), pointerId: 7 });
+    expect(capture).toHaveBeenCalledWith(7);
+    fireEvent.pointerMove(track(), { clientX: x(6), pointerId: 9 });
+    expect(kindsOf()[5]).toBe("free");
+    fireEvent.pointerUp(track(), { clientX: x(3), pointerId: 7 });
+    expect(onChange).toHaveBeenCalledWith([{ start: 60, end: 120, kind: "focus" }]);
+    expect(screen.getByRole("status")).toHaveTextContent("Painted 01:00 to 02:00, Focus");
+  });
+
+  it("can paint only with a brush it can paint with: touch-pan-y while editable", () => {
+    const { rerender } = render(<Harness />);
+    expect(track().className).toContain("touch-pan-y");
+    rerender(<Harness readOnly />);
+    expect(track().className).not.toContain("touch-pan-y");
+  });
+
+  it("ignores keys held with Ctrl, Alt or Meta", () => {
+    const onChange = jest.fn();
+    render(<Harness onChange={onChange} />);
+    cell(0).focus();
+    for (const mod of ["ctrlKey", "altKey", "metaKey"]) {
+      fireEvent.keyDown(cell(0), { key: " ", [mod]: true });
+      fireEvent.keyDown(cell(0), { key: "ArrowRight", [mod]: true });
+    }
+    expect(onChange).not.toHaveBeenCalled();
+    expect(cell(0)).toHaveFocus();
+  });
+
+  it("keeps Escape from reaching the page when it collapses a range or cancels a drag", async () => {
+    const user = userEvent.setup();
+    const outer = jest.fn();
+    render(
+      <div onKeyDown={outer}>
+        <Harness />
+      </div>
+    );
+    sizeTrack();
+    cell(4).focus();
+    await user.keyboard("{Shift>}{ArrowRight}{/Shift}");
+    outer.mockClear();
+    await user.keyboard("{Escape}");
+    expect(outer).not.toHaveBeenCalled();
+    const onDocument = jest.fn();
+    document.addEventListener("keydown", onDocument);
+    fireEvent.pointerDown(cell(2), { clientX: x(2) });
+    fireEvent.keyDown(cell(2), { key: "Escape" });
+    document.removeEventListener("keydown", onDocument);
+    expect(onDocument).not.toHaveBeenCalled();
+  });
+
+  it("gives labels the minutes, and the ruler a way to write hours", () => {
+    render(
+      <DayStrip
+        kinds={kinds}
+        label="d"
+        value={[]}
+        labels={{ block: ({ startMinutes, endMinutes, kind }) => `${startMinutes}-${endMinutes} ${kind}` }}
+      />
+    );
+    expect(cell(1)).toHaveAccessibleName("30-60 Free");
+    const { container } = render(<DayStripHours hourLabel={(h) => `${h}h`} step={6} />);
+    expect(container.textContent).toBe("0h6h12h18h");
+  });
+
+  it("disables every radio of the legend when disabled", () => {
+    render(<DayStripLegend kinds={kinds} value="focus" onValueChange={() => {}} disabled />);
+    for (const radio of screen.getAllByRole("radio")) expect(radio).toBeDisabled();
+  });
+
+  it("does not repeat a colour among the first kinds' default tones", () => {
+    const many: DayStripKind[] = ["a", "b", "c", "d", "e", "f"].map((id) => ({ id, label: id }));
+    render(<DayStripLegend kinds={many} value={null} onValueChange={() => {}} />);
+    const tones = Array.from(document.querySelectorAll('[data-slot="day-strip-swatch"]')).map(
+      (n) => n.className.match(/bg-[a-z0-9-]+/)?.[0]
+    );
+    expect(new Set(tones.slice(0, 6)).size).toBe(6);
+    expect(tones).not.toContain("bg-warning");
+    expect(tones).not.toContain("bg-chart-5");
+  });
+});

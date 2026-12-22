@@ -42,11 +42,24 @@ export type DayStripKind = {
   empty?: boolean;
 };
 
+/**
+ * A time range and its kind, for a label. `start` and `end` are `HH:mm`;
+ * `startMinutes` and `endMinutes` are minutes since 00:00 (`endMinutes` up to
+ * 1440), for an app that writes times its own way.
+ */
+export type DayStripTimeInfo = {
+  start: string;
+  end: string;
+  startMinutes: number;
+  endMinutes: number;
+  kind: string;
+};
+
 export type DayStripLabels = {
   /** A block's accessible name. Default: "06:00 to 06:30, Work". */
-  block?: (info: { start: string; end: string; kind: string }) => string;
+  block?: (info: DayStripTimeInfo) => string;
   /** Announced after a block or a range is painted. Default: "Painted 06:00 to 08:00, Work". */
-  painted?: (info: { start: string; end: string; kind: string }) => string;
+  painted?: (info: DayStripTimeInfo) => string;
   /** Announced when a key paints and no kind is picked. */
   noBrush?: string;
   /** Announced when a key paints and the strip is read only. */
@@ -83,15 +96,15 @@ const TONE_BACKGROUND: Record<DayStripTone, string> = {
   "chart-5": "bg-chart-5",
 };
 
+// Six tones that stay apart in light and dark (chart-5 matches warning in
+// light, and chart-3 matches warning in dark, so they are left out).
 const DEFAULT_TONES: DayStripTone[] = [
   "chart-1",
   "chart-2",
   "chart-3",
   "chart-4",
-  "chart-5",
+  "destructive",
   "primary",
-  "success",
-  "warning",
 ];
 
 export type ResolvedDayStripKind = DayStripKind & { tone: DayStripTone };
@@ -201,7 +214,7 @@ export type DayStripProps = {
   className?: string;
 };
 
-type Drag = { pointerId: number; from: number; to: number; base: DayPeriod[] };
+type Drag = { pointerId: number; from: number; to: number };
 
 /**
  * One day as a row of equal blocks. A drag across blocks paints the `brush`
@@ -239,8 +252,25 @@ export function DayStrip({
     () => mergePeriods(value, emptyId),
     [value, emptyId],
   );
-  const [draft, setDraft] = React.useState<DayPeriod[] | null>(null);
-  const shown = draft ?? committed;
+  const [draft, setDraft] = React.useState<{ from: number; to: number } | null>(
+    null,
+  );
+  const brushKind = brush === null || brush === undefined ? undefined : brush;
+  // The draft is only a range: it is painted on the value as it is now, so a
+  // value that arrives during a drag is kept.
+  const shown = React.useMemo(
+    () =>
+      draft && brushKind !== undefined
+        ? paintPeriods(
+            committed,
+            Math.min(draft.from, draft.to) * blockMinutes,
+            (Math.max(draft.from, draft.to) + 1) * blockMinutes,
+            brushKind,
+            emptyId,
+          )
+        : committed,
+    [draft, brushKind, committed, blockMinutes, emptyId],
+  );
   const blocks = React.useMemo(
     () => periodsToBlocks(shown, blockMinutes, emptyId),
     [shown, blockMinutes, emptyId],
@@ -251,8 +281,6 @@ export function DayStrip({
   const [message, setMessage] = React.useState("");
   const trackRef = React.useRef<HTMLDivElement>(null);
   const drag = React.useRef<Drag | null>(null);
-
-  const brushKind = brush === null || brush === undefined ? undefined : brush;
 
   const range = (a: number, b: number) => ({
     from: Math.min(a, b) * blockMinutes,
@@ -311,9 +339,14 @@ export function DayStrip({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [draft, endDrag]);
 
+  // A drag is over when the strip stops being editable or its scale or brush
+  // changes under it.
   React.useEffect(() => {
     if (!editable) endDrag();
   }, [editable, endDrag]);
+  React.useEffect(() => {
+    endDrag();
+  }, [blockMinutes, brushKind, endDrag]);
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     setAnchor(null);
@@ -336,11 +369,10 @@ export function DayStrip({
       pointerId: event.pointerId,
       from: index,
       to: index,
-      base: committed,
     };
     setAnchor(null);
     focusCell(index, true);
-    setDraft(paintRange(committed, index, index, brushKind));
+    setDraft({ from: index, to: index });
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -350,7 +382,7 @@ export function DayStrip({
     const index = indexAt(event.clientX);
     if (index === undefined || index === current.to) return;
     current.to = index;
-    setDraft(paintRange(current.base, current.from, index, brushKind));
+    setDraft({ from: current.from, to: index });
   };
 
   const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -358,17 +390,19 @@ export function DayStrip({
     if (!current || current.pointerId !== event.pointerId) return;
     event.currentTarget.releasePointerCapture?.(event.pointerId);
     const to = indexAt(event.clientX) ?? current.to;
-    const { from, base } = current;
+    const { from } = current;
     endDrag();
     if (brushKind === undefined) return;
-    const next = paintRange(base, from, to, brushKind);
+    const next = paintRange(committed, from, to, brushKind);
     commit(next);
-    if (!sameValue(next, base)) {
+    if (!sameValue(next, committed)) {
       const { from: start, to: end } = range(from, to);
       setMessage(
         text.painted({
           start: formatTime(start),
           end: formatTime(end),
+          startMinutes: start,
+          endMinutes: end,
           kind: kindLabel(brushKind),
         }),
       );
@@ -403,6 +437,8 @@ export function DayStrip({
       text.painted({
         start: formatTime(from),
         end: formatTime(to),
+        startMinutes: from,
+        endMinutes: to,
         kind: kindLabel(kind),
       }),
     );
@@ -526,6 +562,8 @@ export function DayStrip({
                 const name = text.block({
                   start,
                   end,
+                  startMinutes: index * blockMinutes,
+                  endMinutes: (index + 1) * blockMinutes,
                   kind: info?.label ?? kind,
                 });
                 return (
@@ -595,6 +633,8 @@ export type DayStripHoursProps = {
   blockMinutes?: DayBlockMinutes;
   /** A label every this many hours. Default 1. */
   step?: number;
+  /** The text of an hour label, from 0 to 23. Default: two digits, `00` to `23`. */
+  hourLabel?: (hour: number) => string;
   /**
    * Space after the hours that matches what sits beside each strip (its
    * `summary`), so the labels stay above their blocks: an empty element of the
@@ -612,6 +652,7 @@ export type DayStripHoursProps = {
 export function DayStripHours({
   blockMinutes = 30,
   step = 1,
+  hourLabel,
   trailing,
   className,
 }: DayStripHoursProps) {
@@ -622,7 +663,7 @@ export function DayStripHours({
       dir="ltr"
       className={cn("flex items-center gap-2", className)}
     >
-      <HourLabels blockMinutes={blockMinutes} step={step} />
+      <HourLabels blockMinutes={blockMinutes} step={step} hourLabel={hourLabel} />
       <span className="size-2 shrink-0" />
       {trailing ? <div className="shrink-0">{trailing}</div> : null}
     </div>
@@ -717,9 +758,11 @@ function stripUndefined<T extends object>(value: T | undefined): Partial<T> {
 function HourLabels({
   blockMinutes,
   step,
+  hourLabel,
 }: {
   blockMinutes: DayBlockMinutes;
   step: number;
+  hourLabel?: (hour: number) => string;
 }) {
   return (
     <div
@@ -734,7 +777,9 @@ function HourLabels({
     >
       {Array.from({ length: 24 }, (_, hour) => (
         <span key={hour} className="overflow-hidden pl-px">
-          {hour % Math.max(step, 1) === 0 ? String(hour).padStart(2, "0") : null}
+          {hour % Math.max(step, 1) === 0
+            ? (hourLabel?.(hour) ?? String(hour).padStart(2, "0"))
+            : null}
         </span>
       ))}
     </div>

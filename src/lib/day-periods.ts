@@ -3,9 +3,9 @@
  * since 00:00 and `end` up to 1440. Server-safe (no React, no "use client").
  *
  * A day value is sorted, does not overlap, and has no period of the empty
- * kind: a gap means "the empty kind". `paintPeriods`, `blocksToPeriods` and
- * `validatePeriodRows` return that shape. `mergePeriods` only sorts and joins:
- * give it periods that do not overlap (use `paintPeriods` to add one).
+ * kind: a gap means "the empty kind". Every helper that returns periods returns
+ * that shape. Periods that overlap on the way in are resolved: a later one in
+ * the list wins where they meet.
  */
 
 export const MINUTES_PER_DAY = 1440;
@@ -53,28 +53,47 @@ export function formatTime(minutes: number): string {
   return `${String(hours).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
 }
 
-/** Sorts, drops what is not a period and joins neighbours of the same kind. */
+function cut(
+  list: DayPeriod[],
+  start: number,
+  end: number,
+): DayPeriod[] {
+  const kept: DayPeriod[] = [];
+  for (const period of list) {
+    if (period.end <= start || period.start >= end) {
+      kept.push(period);
+      continue;
+    }
+    if (period.start < start) kept.push({ ...period, end: start });
+    if (period.end > end) kept.push({ ...period, start: end });
+  }
+  return kept;
+}
+
+/**
+ * Sorts, drops what is not a period, resolves overlaps (a later period in the
+ * list wins) and joins neighbours of the same kind.
+ */
 export function mergePeriods(
   periods: readonly DayPeriod[],
   emptyKind?: string,
 ): DayPeriod[] {
-  const valid = periods
-    .filter(
-      (period) =>
-        isMinute(period.start) &&
-        isMinute(period.end) &&
-        period.end > period.start &&
-        period.kind !== emptyKind,
+  let placed: DayPeriod[] = [];
+  for (const period of periods) {
+    if (
+      !isMinute(period.start) ||
+      !isMinute(period.end) ||
+      period.kind === emptyKind
     )
-    .map((period) => ({
-      start: Math.max(period.start, 0),
-      end: Math.min(period.end, MINUTES_PER_DAY),
-      kind: period.kind,
-    }))
-    .filter((period) => period.end > period.start)
-    .sort((a, b) => a.start - b.start || a.end - b.end);
+      continue;
+    const start = Math.max(period.start, 0);
+    const end = Math.min(period.end, MINUTES_PER_DAY);
+    if (end <= start) continue;
+    placed = [...cut(placed, start, end), { start, end, kind: period.kind }];
+  }
+  placed.sort((a, b) => a.start - b.start);
   const merged: DayPeriod[] = [];
-  for (const period of valid) {
+  for (const period of placed) {
     const last = merged[merged.length - 1];
     if (last && last.kind === period.kind && last.end >= period.start) {
       last.end = Math.max(last.end, period.end);

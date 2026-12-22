@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DayPeriodsDialog } from "../custom/day-periods-dialog";
 import type { DayStripKind } from "../custom/day-strip";
@@ -151,6 +151,51 @@ describe("DayPeriodsDialog", () => {
     );
     expect(screen.getByRole("group", { name: "Zeitraum 1" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Schließen" })).toBeInTheDocument();
+  });
+
+  it("gives focus back to what had it when it closes", async () => {
+    function Host() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Times</button>
+          <DayPeriodsDialog open={open} onOpenChange={setOpen} value={[]} kinds={kinds} onApply={() => {}} />
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Host />);
+    await user.click(screen.getByRole("button", { name: "Times" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Times" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Times" }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Times" })).toHaveFocus();
+  });
+
+  it("takes the error texts, placeholders and focus after a removal from the page", async () => {
+    render(
+      <DayPeriodsDialog
+        open
+        onOpenChange={() => {}}
+        value={[{ start: 360, end: 720, kind: "focus" }]}
+        kinds={kinds}
+        onApply={() => {}}
+        labels={{
+          startPlaceholder: "from",
+          endPlaceholder: "to",
+          errors: { "off-grid": (n) => `Nur ${n}` },
+        }}
+      />
+    );
+    const user = userEvent.setup();
+    type(startOf(0), "06:10");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Nur 30");
+    await user.click(screen.getByRole("button", { name: "Add period" }));
+    expect(screen.getAllByPlaceholderText("from")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Remove period 2" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add period" })).toHaveFocus());
   });
 
   it("takes its texts from labels", () => {

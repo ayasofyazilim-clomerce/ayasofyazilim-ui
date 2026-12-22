@@ -41,6 +41,10 @@ export type DayPeriodsDialogLabels = {
   start?: string;
   end?: string;
   kind?: string;
+  /** Shown in an empty start field. */
+  startPlaceholder?: string;
+  /** Shown in an empty end field. */
+  endPlaceholder?: string;
   kindPlaceholder?: string;
   add?: string;
   remove?: (row: number) => string;
@@ -77,6 +81,8 @@ const DEFAULT_LABELS = {
   start: "Start",
   end: "End",
   kind: "Kind",
+  startPlaceholder: "06:00",
+  endPlaceholder: "12:00",
   kindPlaceholder: "Pick a kind",
   add: "Add period",
   remove: (row: number) => `Remove period ${row}`,
@@ -120,9 +126,26 @@ export function DayPeriodsDialog({
   labels,
 }: DayPeriodsDialogProps) {
   const text = { ...DEFAULT_LABELS, ...defined(labels) };
+  // The dialog opens from code, not from a Radix trigger, so Radix has nowhere
+  // to give focus back to: remember who had it and return it on close.
+  const returnFocus = React.useRef<HTMLElement | null>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        onOpenAutoFocus={() => {
+          returnFocus.current =
+            document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          const target = returnFocus.current;
+          returnFocus.current = null;
+          if (target?.isConnected) {
+            event.preventDefault();
+            target.focus();
+          }
+        }}
         data-slot="day-periods-dialog"
         closeLabel={text.close}
         className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
@@ -299,7 +322,7 @@ function DayPeriodsForm({
                     data-field="start"
                     inputMode="numeric"
                     autoComplete="off"
-                    placeholder="06:00"
+                    placeholder={text.startPlaceholder}
                     value={row.start}
                     onChange={(event) =>
                       update(row.id, { start: event.target.value })
@@ -318,7 +341,7 @@ function DayPeriodsForm({
                     data-field="end"
                     inputMode="numeric"
                     autoComplete="off"
-                    placeholder="12:00"
+                    placeholder={text.endPlaceholder}
                     value={row.end}
                     onChange={(event) =>
                       update(row.id, { end: event.target.value })

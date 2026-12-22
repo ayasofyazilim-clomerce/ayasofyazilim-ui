@@ -78,6 +78,26 @@ describe("mergePeriods", () => {
   });
 });
 
+describe("overlapping input", () => {
+  it("is resolved: a later period wins, and totals never go negative", () => {
+    const overlapping: DayPeriod[] = [
+      { start: 0, end: 1440, kind: "a" },
+      { start: 600, end: 1200, kind: "b" },
+    ];
+    expect(mergePeriods(overlapping, E)).toEqual([
+      { start: 0, end: 600, kind: "a" },
+      { start: 600, end: 1200, kind: "b" },
+      { start: 1200, end: 1440, kind: "a" },
+    ]);
+    expect(minutesPerKind(overlapping, E)).toEqual({ a: 840, b: 600, [E]: 0 });
+    expect(paintPeriods(overlapping, 0, 60, "b", E)[0]).toEqual({ start: 0, end: 60, kind: "b" });
+  });
+
+  it("lets a period win a tie against a gap in a block", () => {
+    expect(periodsToBlocks([{ start: 0, end: 15, kind: "a" }], 30, E)[0]).toBe("a");
+  });
+});
+
 describe("paintPeriods", () => {
   const base: DayPeriod[] = [{ start: 360, end: 720, kind: "a" }];
 

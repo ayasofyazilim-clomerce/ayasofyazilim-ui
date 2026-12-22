@@ -28,7 +28,7 @@ the periods and the callbacks, and keeps the rules (limits per kind, totals, fin
 ## The value
 
 A day is a list of periods: `{ start, end, kind }` with minutes since 00:00 and `end` up to 1440 (midnight). It is
-sorted and does not overlap, and a gap means the empty kind. Periods of the empty kind are never returned. The
+sorted and does not overlap (periods that do overlap on the way in are resolved: a later one in the list wins), and a gap means the empty kind. Periods of the empty kind are never returned. The
 strip gives you this shape in `onValueChange`; the helpers in `lib/day-periods` turn it into blocks and back, merge
 neighbours of one kind, total the minutes per kind and read and write `HH:mm` (`24:00` ends the day).
 
@@ -117,17 +117,17 @@ With the typed dialog (extra content goes in `children`, the owner saves):
 | `note` | `ReactNode` | | A line under the strip. |
 | `summary` | `ReactNode \| (info) => ReactNode` | | Beside the strip. The function gets `{ periods, totals, emptyKind }`; `totals` are minutes per kind id, gaps under the empty kind. |
 | `showHours` | `boolean` | `false` | Draws `DayStripHours` above this strip. For one strip; several share one `DayStripHours`. |
-| `labels` | `DayStripLabels` | English | `block`, `painted`, `noBrush`, `readOnly`, `changed`, `emptyKind`, `brush`. |
+| `labels` | `DayStripLabels` | English | `block`, `painted` (both get `start`/`end` as `HH:mm` and `startMinutes`/`endMinutes`, so an app can write 12-hour times), `noBrush`, `readOnly`, `changed`, `emptyKind`, `brush`. |
 
 `DayStripLegend` takes `kinds`, `value` (the brush id or `null`), `onValueChange`, `disabled`, `labels` and
-`className`. `DayStripHours` takes `blockMinutes` (so its width matches the strips), `step` (a label every n hours) and `trailing`.
+`className`. `DayStripHours` takes `blockMinutes` (so its width matches the strips), `step` (a label every n hours), `hourLabel` (the text of an hour, default `00` to `23`) and `trailing`.
 
 **Alignment.** A strip shares its row with a small slot for the changed marker (always there, so a strip does not
 shift when it changes) and its `summary`. The ruler has to leave the same room: give `summary` a fixed width and
 pass an empty element of that width as `trailing`, as in the example. With a label column to the left, put the ruler
 and the strips in one grid so they share its columns.
 
-Tones are theme tokens, so light and dark work: `primary`, `success`, `warning`, `info`, `destructive`, `muted` and
+A drag is painted on the value as it is when the pointer is released, so a value that arrives during a drag is kept; it ends if the brush, the block size or the strip's editable state changes. Kinds without a `tone` take six tones that stay apart in light and dark; give a tone to use more. Tones are theme tokens, so light and dark work: `primary`, `success`, `warning`, `info`, `destructive`, `muted` and
 `chart-1` to `chart-5`.
 
 ## Keyboard
@@ -169,13 +169,13 @@ scrolls.
 | `kinds` | `DayStripKind[]` | (required) | The empty kind is not offered: gaps mean it. |
 | `blockMinutes` | `15 \| 30 \| 60` | `30` | Times must sit on it. |
 | `children` | `ReactNode` | | Under the rows, before the buttons: a comment field, say. |
-| `labels` | `DayPeriodsDialogLabels` | English | Title, description, field names, buttons, `close`, `row` (a row's group name) and `errors` per code. |
+| `labels` | `DayPeriodsDialogLabels` | English | Title, description, field names, buttons, `close`, `row` (a row's group name), `startPlaceholder`, `endPlaceholder` and `errors` per code. When it closes, focus goes back to what had it when it opened. |
 
 Times are typed as text (`6:00`, `0600` and `06:00` all work; `24:00` ends the day). Apply checks every row and shows
 the mistake under the field, with `aria-invalid` and `aria-describedby`: a time that is not a time (`invalid-time`), one
 off the block size (`off-grid`), an end that is not after the start (`not-after-start`), an overlap (`overlap`) and a
 missing kind (`missing-kind`). Focus goes to the first wrong field. Periods that touch are fine, and no rows at all
-means an empty day.
+means an empty day. Apply checks every row, so a row that is off the block size (kept from `value`) must be fixed or removed before anything can be applied.
 
 ## Helpers (`lib/day-periods`)
 
