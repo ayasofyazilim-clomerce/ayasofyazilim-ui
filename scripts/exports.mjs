@@ -33,8 +33,9 @@ const pkgPath = join(root, "package.json");
 const NAME = "@ayasofyazilim-clomerce/ui";
 const MODULE_DIRS = ["aria", "components", "custom", "hooks", "lib"];
 // A `demo.tsx` is built into dist, because its parent module re-exports the
-// demo component, but it is not a subpath export of its own.
-const SKIP_FILE = /(\.d\.ts|\.(test|spec)\.tsx?|^demo\.tsx)$/;
+// demo component, but it is not a subpath export of its own. The same goes for
+// `*.internal.ts(x)`: built into dist for its siblings, never a public subpath.
+const SKIP_FILE = /(\.d\.ts|\.(test|spec|internal)\.tsx?|^demo\.tsx)$/;
 
 const toPosix = (p) => p.split(sep).join(posix.sep);
 

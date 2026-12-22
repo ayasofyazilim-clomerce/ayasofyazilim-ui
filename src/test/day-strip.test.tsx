@@ -667,3 +667,104 @@ describe("DayStrip review fixes", () => {
     expect(tones).not.toContain("bg-chart-5");
   });
 });
+
+describe("DayStrip follow-ups", () => {
+  it("shows an empty period over a period as a gap", () => {
+    render(
+      <DayStrip
+        kinds={kinds}
+        label="d"
+        value={[
+          { start: 0, end: 1440, kind: "focus" },
+          { start: 600, end: 720, kind: "free" },
+        ]}
+      />,
+    );
+    expect(cell(19)).toHaveAttribute("data-kind", "focus");
+    expect(cell(20)).toHaveAttribute("data-kind", "free");
+    expect(cell(23)).toHaveAttribute("data-kind", "free");
+    expect(cell(24)).toHaveAttribute("data-kind", "focus");
+  });
+
+  it("numbers the hour labels with hourLabel", () => {
+    render(
+      <DayStrip
+        kinds={kinds}
+        label="d"
+        value={[]}
+        showHours
+        hourLabel={(hour) => `h${hour}`}
+      />,
+    );
+    expect(screen.getByText("h0")).toBeInTheDocument();
+    expect(screen.getByText("h23")).toBeInTheDocument();
+    expect(screen.queryByText("00")).not.toBeInTheDocument();
+  });
+
+  it("gives six kinds default tones and none of them is the error colour", () => {
+    const many: DayStripKind[] = ["a", "b", "c", "d", "e", "f"].map((id) => ({
+      id,
+      label: id,
+    }));
+    render(<DayStripLegend kinds={many} value={null} onValueChange={() => {}} />);
+    expect(document.querySelector(".bg-destructive")).toBeNull();
+  });
+
+  it("clamps a period that runs past midnight and reports minutes in painted", async () => {
+    const painted = jest.fn(
+      ({ startMinutes, endMinutes }: { startMinutes: number; endMinutes: number }) =>
+        `${startMinutes}-${endMinutes}`,
+    );
+    const user = userEvent.setup();
+    render(
+      <Harness
+        initial={[{ start: 1380, end: 2000, kind: "meeting" }]}
+        labels={{ painted }}
+      />,
+    );
+    expect(cell(47)).toHaveAttribute("data-kind", "meeting");
+    cell(0).focus();
+    await user.keyboard(" ");
+    expect(painted).toHaveBeenCalledWith(
+      expect.objectContaining({ startMinutes: 0, endMinutes: 30, kind: "Focus" }),
+    );
+    expect(screen.getByText("0-30")).toBeInTheDocument();
+  });
+
+  it("draws a drag over existing periods and joins them on release", () => {
+    const onChange = jest.fn();
+    render(
+      <Harness
+        initial={[{ start: 360, end: 420, kind: "meeting" }]}
+        onChange={onChange}
+        brush="focus"
+      />,
+    );
+    sizeTrack();
+    fireEvent.pointerDown(track(), { clientX: x(10), pointerId: 1, buttons: 1 });
+    fireEvent.pointerMove(track(), { clientX: x(14), pointerId: 1, buttons: 1 });
+    expect(cell(12)).toHaveAttribute("data-kind", "focus");
+    expect(cell(13)).toHaveAttribute("data-kind", "focus");
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.pointerUp(track(), { clientX: x(14), pointerId: 1 });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0]![0]).toEqual([
+      { start: 300, end: 450, kind: "focus" },
+    ]);
+  });
+
+  it("does not paint a disabled strip with the keyboard", () => {
+    const onChange = jest.fn();
+    render(<Harness disabled onChange={onChange} />);
+    fireEvent.keyDown(cell(0), { key: " " });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("announces nothing when nobody listens", async () => {
+    const user = userEvent.setup();
+    render(<DayStrip kinds={kinds} label="d" value={[]} brush="focus" />);
+    cell(0).focus();
+    await user.keyboard(" ");
+    expect(screen.queryByText(/Painted/)).not.toBeInTheDocument();
+  });
+});

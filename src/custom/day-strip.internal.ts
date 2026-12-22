@@ -1,0 +1,71 @@
+import type { DayStripKind, DayStripTone } from "./day-strip";
+
+// Not public API: the strip and the dialog share these. The exports script
+// skips `*.internal.ts`, so the file is built but has no subpath export.
+
+/** The id of the neutral kind added when no kind has `empty`. */
+export const EMPTY_KIND_ID = "__empty__";
+
+export const TONE_BACKGROUND: Record<DayStripTone, string> = {
+  primary: "bg-primary",
+  success: "bg-success",
+  warning: "bg-warning",
+  info: "bg-info",
+  destructive: "bg-destructive",
+  muted: "bg-muted",
+  "chart-1": "bg-chart-1",
+  "chart-2": "bg-chart-2",
+  "chart-3": "bg-chart-3",
+  "chart-4": "bg-chart-4",
+  "chart-5": "bg-chart-5",
+};
+
+// Six tones with no red (an ordinary fifth kind must not look like an error),
+// in the order the first kinds take them. Closest pair in OKLab, light and dark:
+// 0.139. warning and success are left out: chart-4 and chart-3 match warning in
+// light and dark, and chart-2 matches success in dark.
+const DEFAULT_TONES: DayStripTone[] = [
+  "info",
+  "chart-1",
+  "chart-4",
+  "chart-2",
+  "chart-3",
+  "primary",
+];
+
+export type ResolvedDayStripKind = DayStripKind & { tone: DayStripTone };
+
+export type ResolvedDayStripKinds = {
+  kinds: ResolvedDayStripKind[];
+  byId: Map<string, ResolvedDayStripKind>;
+  empty: ResolvedDayStripKind;
+};
+
+/** Gives every kind a tone and finds (or adds) the empty kind. */
+export function resolveDayStripKinds(
+  kinds: readonly DayStripKind[],
+  emptyLabel = "Empty",
+): ResolvedDayStripKinds {
+  let next = 0;
+  const all = kinds.map<ResolvedDayStripKind>((kind) => ({
+    ...kind,
+    tone:
+      kind.tone ??
+      (kind.empty
+        ? "muted"
+        : (DEFAULT_TONES[next++ % DEFAULT_TONES.length] ?? "primary")),
+  }));
+  const found = all.find((kind) => kind.empty);
+  const empty: ResolvedDayStripKind = found ?? {
+    id: EMPTY_KIND_ID,
+    label: emptyLabel,
+    empty: true,
+    tone: "muted",
+  };
+  const list = found ? all : [...all, empty];
+  return {
+    kinds: list,
+    byId: new Map(list.map((kind) => [kind.id, kind])),
+    empty,
+  };
+}

@@ -22,6 +22,7 @@ import {
 } from "@ayasofyazilim-clomerce/ui/components/select";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import {
+  mergePeriods,
   periodsToRows,
   validatePeriodRows,
   type DayBlockMinutes,
@@ -31,9 +32,9 @@ import {
 } from "@ayasofyazilim-clomerce/ui/lib/day-periods";
 import {
   DayStripSwatch,
-  resolveDayStripKinds,
   type DayStripKind,
 } from "@ayasofyazilim-clomerce/ui/custom/day-strip";
+import { resolveDayStripKinds } from "./day-strip.internal";
 
 export type DayPeriodsDialogLabels = {
   title?: string;
@@ -106,6 +107,13 @@ export type DayPeriodsDialogProps = {
   /** Under the rows, before the buttons: a comment field, say. */
   children?: React.ReactNode;
   labels?: DayPeriodsDialogLabels;
+  /**
+   * Where focus goes when the dialog closes. By default it returns to what had
+   * focus when the dialog opened, which is wrong when the dialog was opened from
+   * a menu item (the menu closes first). Return the button that owns the menu.
+   * Called when the dialog closes; `null` or `undefined` keeps the default.
+   */
+  returnFocusTo?: () => HTMLElement | null | undefined;
 };
 
 type Row = { id: number; start: string; end: string; kind: string };
@@ -124,6 +132,7 @@ export function DayPeriodsDialog({
   blockMinutes = 30,
   children,
   labels,
+  returnFocusTo,
 }: DayPeriodsDialogProps) {
   const text = { ...DEFAULT_LABELS, ...defined(labels) };
   // The dialog opens from code, not from a Radix trigger, so Radix has nowhere
@@ -139,8 +148,9 @@ export function DayPeriodsDialog({
               : null;
         }}
         onCloseAutoFocus={(event) => {
-          const target = returnFocus.current;
+          const remembered = returnFocus.current;
           returnFocus.current = null;
+          const target = returnFocusTo?.() ?? remembered;
           if (target?.isConnected) {
             event.preventDefault();
             target.focus();
@@ -200,9 +210,11 @@ function DayPeriodsForm({
 
   const nextId = React.useRef(0);
   const [rows, setRows] = React.useState<Row[]>(() =>
-    periodsToRows(value.filter((period) => period.kind !== emptyId)).map(
-      (row) => ({ ...row, id: nextId.current++ }),
-    ),
+    // The same day the strip shows: overlaps resolved, the empty kind dropped.
+    periodsToRows(mergePeriods(value, emptyId)).map((row) => ({
+      ...row,
+      id: nextId.current++,
+    })),
   );
   const [errors, setErrors] = React.useState<DayPeriodRowError[]>([]);
   const [checked, setChecked] = React.useState(false);
@@ -374,6 +386,11 @@ function DayPeriodsForm({
                           {kind.label}
                         </SelectItem>
                       ))}
+                      {row.kind && !choices.some((kind) => kind.id === row.kind) ? (
+                        // A kind this list does not know: show its id, so the
+                        // field is not empty; Apply still reports it.
+                        <SelectItem value={row.kind}>{row.kind}</SelectItem>
+                      ) : null}
                     </SelectContent>
                   </Select>
                 )}

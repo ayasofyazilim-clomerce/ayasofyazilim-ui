@@ -216,4 +216,88 @@ describe("DayPeriodsDialog", () => {
       }),
     ).toBeVisible();
   });
+
+  it("starts from the same clean day the strip shows when the value overlaps", async () => {
+    const { onApply, user } = setup([
+      { start: 0, end: 1440, kind: "focus" },
+      { start: 600, end: 720, kind: "free" },
+    ]);
+    expect(screen.getAllByRole("group", { name: /^Period/ })).toHaveLength(2);
+    expect(endOf(0)).toHaveValue("10:00");
+    expect(startOf(1)).toHaveValue("12:00");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onApply).toHaveBeenCalledWith([
+      { start: 0, end: 600, kind: "focus" },
+      { start: 720, end: 1440, kind: "focus" },
+    ]);
+  });
+
+  it("shows the id of a kind it does not know instead of an empty field", () => {
+    setup([{ start: 0, end: 60, kind: "zz" }]);
+    expect(screen.getByRole("combobox", { name: "Kind" })).toHaveTextContent(
+      "zz",
+    );
+  });
+
+  it("gives focus to the element returnFocusTo names when it closes", async () => {
+    function Host() {
+      const [open, setOpen] = React.useState(false);
+      const owner = React.useRef<HTMLButtonElement>(null);
+      return (
+        <>
+          <button ref={owner}>Menu</button>
+          <button onClick={() => setOpen(true)}>Opener</button>
+          <DayPeriodsDialog
+            open={open}
+            onOpenChange={setOpen}
+            value={[]}
+            kinds={kinds}
+            onApply={() => {}}
+            returnFocusTo={() => owner.current}
+          />
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Host />);
+    await user.click(screen.getByRole("button", { name: "Opener" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Menu" })).toHaveFocus(),
+    );
+  });
+
+  it("takes endPlaceholder for the end field", () => {
+    render(
+      <DayPeriodsDialog
+        open
+        onOpenChange={() => {}}
+        value={[{ start: 0, end: 60, kind: "focus" }]}
+        kinds={kinds}
+        onApply={() => {}}
+        labels={{ endPlaceholder: "until" }}
+      />,
+    );
+    expect(screen.getByPlaceholderText("until")).toBe(endOf(0));
+  });
+
+  it("does not submit a form around it when Apply is pressed", async () => {
+    const outer = jest.fn((event: React.FormEvent) => event.preventDefault());
+    const onApply = jest.fn();
+    const user = userEvent.setup();
+    render(
+      <form onSubmit={outer}>
+        <DayPeriodsDialog
+          open
+          onOpenChange={() => {}}
+          value={[{ start: 0, end: 60, kind: "focus" }]}
+          kinds={kinds}
+          onApply={onApply}
+        />
+      </form>,
+    );
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(outer).not.toHaveBeenCalled();
+  });
 });
