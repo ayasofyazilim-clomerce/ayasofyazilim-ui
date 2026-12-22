@@ -258,7 +258,7 @@ does not fall back to blue on its own, since an app may want its links in the br
   inverted menu for a Neutral or named theme, which without it keeps the page's link colour there (about 3.4:1 in light
   mode and 3.2:1 in dark mode with the stylesheet's own). A custom theme already brings the other mode's.
 - The 4.5:1 is measured on the page and the card. A `linkColor` can fall below it on muted and selected rows (4.00:1 in
-  light mode and 3.74:1 in dark mode at worst, the latter with a custom base colour) and on the sidebar (4.30:1 in light
+  light mode and 3.74:1 in dark mode at worst, the latter with a custom base colour) and on the sidebar (4.29:1 in light
   mode and 4.40:1 in dark mode at worst).
 - The filled header and rail have no link colour of their own: a `text-link` element placed there takes the page's.
 
