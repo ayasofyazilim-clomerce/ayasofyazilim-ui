@@ -64,6 +64,7 @@ import {
   stepIn,
   unionRect,
 } from "@ayasofyazilim-clomerce/ui/lib/page-picker";
+import { wholeControlOf } from "../lib/page-control.internal";
 import {
   NotThisTabError,
   frameOfElement,
@@ -303,6 +304,11 @@ interface HeldNote {
   file?: File;
 }
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 interface Draft {
   key: number;
   /** The index of the note whose words are being changed; `null` for a new note. */
@@ -310,6 +316,8 @@ interface Draft {
   anchor: PageAnchor;
   /** Where it is on the page; `null` for an old note being edited that has no place on the page. */
   live: LiveTarget | null;
+  /** The point in the window that was clicked, for Child to go toward; none for a pick by keyboard. */
+  clicked?: Point;
   /** What the note is about, in words. */
   heading: string;
   text: string;
@@ -547,7 +555,7 @@ export function PageNotesOverlay({
   };
 
   const openDraft = React.useCallback(
-    (anchor: PageAnchor, live: LiveTarget) => {
+    (anchor: PageAnchor, live: LiveTarget, clicked?: Point) => {
       setMessage("");
       draftKey.current += 1;
       setDraft({
@@ -555,6 +563,7 @@ export function PageNotesOverlay({
         editing: null,
         anchor,
         live,
+        clicked,
         heading: headingOf(anchor, labels),
         text: "",
         picture: false,
@@ -567,9 +576,9 @@ export function PageNotesOverlay({
 
   /** An element or a piece of text was chosen: describe it and open the note box. */
   const startDraft = React.useCallback(
-    (live: Exclude<LiveTarget, { kind: "area" }>) => {
+    (live: Exclude<LiveTarget, { kind: "area" }>, clicked?: Point) => {
       if (live.kind === "element") {
-        openDraft(describeElement(live.element, describeOptions), live);
+        openDraft(describeElement(live.element, describeOptions), live, clicked);
         return;
       }
       const refusal = rangeRefusal(live.range);
@@ -884,7 +893,8 @@ export function PageNotesOverlay({
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const at = pointerAt.current;
-        setPointed(at ? pickableAt(at.x, at.y) : null);
+        const under = at ? pickableAt(at.x, at.y) : null;
+        setPointed(under && wholeControlOf(under, describeOptions));
       });
     };
 
@@ -922,12 +932,16 @@ export function PageNotesOverlay({
       stopEvent(event);
       if (latest.current.mode !== "element") return;
       // A click made by the keyboard (Enter on a control of the page) has no place: it is about the control.
-      const element =
+      const clicked =
         event.detail === 0
-          ? eventElement(event)
-          : pickableAt(event.clientX, event.clientY);
-      if (element && !isInOverlay(element)) {
-        startDraft({ kind: "element", element });
+          ? undefined
+          : { x: event.clientX, y: event.clientY };
+      const under = clicked
+        ? pickableAt(clicked.x, clicked.y)
+        : eventElement(event);
+      if (under && !isInOverlay(under)) {
+        const element = wholeControlOf(under, describeOptions);
+        startDraft({ kind: "element", element }, clicked);
       }
     };
 
@@ -957,7 +971,7 @@ export function PageNotesOverlay({
       }
       dragPointer.current = null;
     };
-  }, [mode, startArea, startDraft]);
+  }, [describeOptions, mode, startArea, startDraft]);
 
   // Text: the page stays live so text can be selected, but a link is not followed. The selection is kept as a copy.
   React.useEffect(() => {
@@ -1075,6 +1089,13 @@ export function PageNotesOverlay({
     );
   };
 
+  const controlOf = (element: Element) => wholeControlOf(element, describeOptions);
+
+  const moveToFirst = () => {
+    const first = firstInView(focusablesOf(), viewportSize());
+    if (first) moveTo(controlOf(first));
+  };
+
   const onPickerKeyDown = (event: React.KeyboardEvent) => {
     const key = event.key;
     if (
@@ -1092,16 +1113,19 @@ export function PageNotesOverlay({
     }
     if (key === "ArrowLeft" || key === "ArrowRight") {
       const list = focusablesOf();
-      const next = pointed
-        ? stepIn(list, pointed, key === "ArrowRight" ? 1 : -1)
+      const delta = key === "ArrowRight" ? 1 : -1;
+      let next = pointed
+        ? stepIn(list, pointed, delta)
         : firstInView(list, viewportSize());
-      if (next) moveTo(next, list);
+      // The link inside the control that is outlined is that control again: step on.
+      while (next && controlOf(next) === pointed) next = stepIn(list, next, delta);
+      // A control and the link inside it count as one.
+      if (next) moveTo(controlOf(next), [...new Set(list.map(controlOf))]);
       else say(labels.noMore);
       return;
     }
     if (!pointed) {
-      const first = firstInView(focusablesOf(), viewportSize());
-      if (first) moveTo(first);
+      moveToFirst();
       return;
     }
     if (key === "ArrowUp") {
@@ -1117,8 +1141,7 @@ export function PageNotesOverlay({
 
   const onPickerFocus = () => {
     if (pointed && pointed.isConnected) return;
-    const first = firstInView(focusablesOf(), viewportSize());
-    if (first) moveTo(first);
+    moveToFirst();
   };
 
   // ----- Drawing ------------------------------------------------------------------------------------------------------------
@@ -1387,7 +1410,7 @@ export function PageNotesOverlay({
           }}
           onChild={() => {
             const current = draft.live?.kind === "element" ? draft.live.element : null;
-            const next = current ? childPick(current) : null;
+            const next = current ? childPick(current, draft.clicked) : null;
             if (next) retarget(next);
             else say(labels.noChild);
           }}
