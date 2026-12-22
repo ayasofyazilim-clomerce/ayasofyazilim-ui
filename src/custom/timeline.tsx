@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Slot } from "radix-ui";
+import { useComposedRefs } from "radix-ui/internal";
 import { cva } from "class-variance-authority";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
@@ -24,6 +25,49 @@ const useTimeline = () => {
   return context;
 };
 
+/*
+ * An item's separator turns primary once the element right after the item is
+ * completed. That used to be a `:has()` selector in the item's classes, and it
+ * made Chrome restyle whole unrelated subtrees on DOM changes in every app
+ * that compiles ui's classes (see no-costly-has-selector.test.ts). The
+ * Timeline now marks such items with `data-next-completed` itself, reading
+ * the same thing from the page: the item's next sibling and its
+ * `data-completed`.
+ */
+const timelineRoots = new WeakSet<Element>();
+const ITEM = '[data-slot="timeline-item"]';
+
+function markNextCompleted(root: Element) {
+  if (!root.querySelector("[data-completed], [data-next-completed]")) return;
+  for (const item of root.querySelectorAll(ITEM)) {
+    let owner = item.parentElement;
+    while (owner && !timelineRoots.has(owner)) owner = owner.parentElement;
+    if (owner !== root) continue; // an item of a nested Timeline
+    item.toggleAttribute(
+      "data-next-completed",
+      item.nextElementSibling?.hasAttribute("data-completed") ?? false,
+    );
+  }
+}
+
+/**
+ * Whether a batch of changes can move, add or remove an item, or change what
+ * comes right after one. Changes inside an item's own content cannot, so a
+ * Timeline with live content does not read all its items on each of them.
+ */
+function movesItems(records: MutationRecord[]) {
+  return records.some(
+    (record) =>
+      record.type === "attributes" ||
+      (record.target as Element).querySelector?.(`:scope > ${ITEM}`) ||
+      [...record.addedNodes, ...record.removedNodes].some(
+        (node) =>
+          node instanceof Element &&
+          (node.matches(ITEM) || node.querySelector(ITEM) !== null),
+      ),
+  );
+}
+
 // Components
 interface TimelineProps extends React.HTMLAttributes<HTMLDivElement> {
   defaultValue?: number;
@@ -35,6 +79,7 @@ interface TimelineProps extends React.HTMLAttributes<HTMLDivElement> {
    * icon. The items, indicators and separators all follow it.
    */
   indicatorSize?: "sm" | "lg";
+  ref?: React.Ref<HTMLDivElement>;
 }
 
 function Timeline({
@@ -44,9 +89,34 @@ function Timeline({
   orientation = "vertical",
   indicatorSize = "sm",
   className,
+  ref,
   ...props
 }: TimelineProps) {
   const [activeStep, setInternalStep] = React.useState(defaultValue);
+  const root = React.useRef<HTMLDivElement>(null);
+  const setRoot = useComposedRefs(root, ref);
+
+  // Marks the items now and whenever they move, come, go or complete. The
+  // observer's callback runs before the next paint.
+  React.useLayoutEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    timelineRoots.add(node);
+    markNextCompleted(node);
+    const observer = new MutationObserver((records) => {
+      if (movesItems(records)) markNextCompleted(node);
+    });
+    observer.observe(node, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-completed"],
+    });
+    return () => {
+      observer.disconnect();
+      timelineRoots.delete(node);
+    };
+  }, []);
 
   const setActiveStep = React.useCallback(
     (step: number) => {
@@ -65,6 +135,7 @@ function Timeline({
       value={{ activeStep: currentStep, setActiveStep }}
     >
       <div
+        ref={setRoot}
         data-slot="timeline"
         className={cn(
           "group/timeline flex data-[orientation=horizontal]:w-full data-[orientation=horizontal]:flex-row data-[orientation=vertical]:flex-col",
@@ -249,7 +320,7 @@ function TimelineItem({ step, className, ...props }: TimelineItemProps) {
     <div
       data-slot="timeline-item"
       className={cn(
-        "group/timeline-item relative flex flex-1 flex-col gap-0.5 group-data-[orientation=horizontal]/timeline:mt-8 group-data-[orientation=horizontal]/timeline:not-last:pe-8 group-data-[orientation=vertical]/timeline:ms-8 group-data-[orientation=vertical]/timeline:not-last:pb-12 has-[+[data-completed]]:**:data-[slot=timeline-separator]:bg-primary group-data-[orientation=horizontal]/timeline:group-data-[indicator-size=lg]/timeline:mt-10 group-data-[orientation=vertical]/timeline:group-data-[indicator-size=lg]/timeline:ms-10",
+        "group/timeline-item relative flex flex-1 flex-col gap-0.5 group-data-[orientation=horizontal]/timeline:mt-8 group-data-[orientation=horizontal]/timeline:not-last:pe-8 group-data-[orientation=vertical]/timeline:ms-8 group-data-[orientation=vertical]/timeline:not-last:pb-12 data-next-completed:**:data-[slot=timeline-separator]:bg-primary group-data-[orientation=horizontal]/timeline:group-data-[indicator-size=lg]/timeline:mt-10 group-data-[orientation=vertical]/timeline:group-data-[indicator-size=lg]/timeline:ms-10",
         className,
       )}
       data-completed={(step !== undefined && step <= activeStep) || undefined}
