@@ -185,12 +185,8 @@ export class ServerErrorStore {
     if (!this.isEditing) this.checkRows(formData);
     this.isEditing = false;
     this.data = formData;
-    // RJSF took every error off the fields (`reset` does), ours too. It takes
-    // them again under a new reference, so the line stays true.
-    if (this.view?.errorSchema && !Object.keys(errorSchema ?? {}).length) {
-      this.view = { ...this.view, errorSchema: { ...this.view.errorSchema } };
-      this.notify();
-    }
+    // No error left on any field: `reset` does that.
+    if (!Object.keys(errorSchema ?? {}).length) this.handOver();
   }
 
   /** The form's `formData`: what RJSF reported, or what the app made of it. */
@@ -198,6 +194,19 @@ export class ServerErrorStore {
     if (formData === undefined || formData === this.data) return;
     this.checkRows(formData);
     this.data = formData;
+    // With live validation, RJSF checks data it is given without our errors.
+    this.handOver();
+  }
+
+  /**
+   * Gives RJSF the errors again, after it took them off the fields: it takes
+   * them in under a new reference. Otherwise the line would count marks that
+   * are not there.
+   */
+  private handOver() {
+    if (!this.view?.errorSchema) return;
+    this.view = { ...this.view, errorSchema: { ...this.view.errorSchema } };
+    this.notify();
   }
 
   /**

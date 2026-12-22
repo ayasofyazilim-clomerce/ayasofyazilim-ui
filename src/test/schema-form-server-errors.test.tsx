@@ -9,6 +9,7 @@ import {
 } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { customizeValidator } from "@rjsf/validator-ajv8";
 import type Form from "@rjsf/core";
 import { getDefaultRegistry } from "@rjsf/core";
 import type {
@@ -757,6 +758,104 @@ describe("SchemaForm serverErrors", () => {
         );
         expect(field("email")).toHaveValue("a@example.com");
         expect(errorsOf("email")).toEqual(["This email is taken."]);
+        unmount();
+      }
+    });
+  });
+
+  // RJSF computes its errors anew for most changed props, and with live
+  // validation it leaves out the ones it was given.
+  describe.each([false, true, "onBlur"] as const)("liveValidate: %s", (liveValidate) => {
+    const base: RJSFSchema = {
+      type: "object",
+      properties: {
+        qty: { type: "string" },
+        total: { type: "string" },
+        email: { type: "string" },
+        code: { type: "string", minLength: 3 },
+      },
+    };
+    const withField = (extra: object): RJSFSchema => ({
+      ...base,
+      properties: { ...base.properties, more: { type: "string", ...extra } },
+    });
+    const errors = [taken];
+    const isStillMarked = () => {
+      expect(errorsOf("email")).toEqual(["This email is taken."]);
+      expect(summary()?.textContent).toBe(
+        "Couldn't save. Check the marked field."
+      );
+    };
+
+    it.each(["a valid form", "a client-side error"])(
+      "keeps the mark when the app recalculates a value, with %s",
+      (name) => {
+        function App() {
+          const [data, setData] = useState<object>({
+            qty: "1",
+            total: "2",
+            email: "a",
+            code: name === "a valid form" ? "long" : "x",
+          });
+          return (
+            <SchemaForm
+              schema={base}
+              liveValidate={liveValidate}
+              formData={data}
+              serverErrors={errors}
+              onChange={({ formData }) => {
+                const next = formData as { qty: string };
+                setData({ ...next, total: String(2 * Number(next.qty)) });
+              }}
+            />
+          );
+        }
+        render(<App />);
+        type("qty", "5");
+        expect(field("total")).toHaveValue("10");
+        isStillMarked();
+      }
+    );
+
+    const data = { qty: "1", total: "2", email: "a", code: "long" };
+    const changes: [string, Partial<SchemaFormProps>][] = [
+      ["formData", { formData: { ...data, qty: "9" } }],
+      ["formData, now invalid", { formData: { ...data, code: "x" } }],
+      ["schema", { schema: withField({}) }],
+      ["schema, with a default", { schema: withField({ default: "K" }) }],
+      ["schema and formData", { schema: withField({}), formData: { ...data, qty: "9" } }],
+      ["schema, with a default, and formData", { schema: withField({ default: "K" }), formData: { ...data, code: "x" } }],
+      ["uiSchema", { uiSchema: { qty: { "ui:title": "Quantity" } } }],
+      ["liveValidate", { liveValidate: liveValidate ? false : true }],
+      ["liveValidate and formData", { liveValidate: true, formData: { ...data, qty: "9" } }],
+      ["noValidate", { noValidate: true }],
+      ["noValidate and formData", { noValidate: true, formData: { ...data, qty: "9" } }],
+      ["extraErrors", { extraErrors: { qty: { __errors: ["Own"] } } as never }],
+      ["extraErrors and formData", { extraErrors: { qty: { __errors: ["Own"] } } as never, formData: { ...data, qty: "9" } }],
+      ["validator", { validator: customizeValidator() as never }],
+      ["validator and formData", { validator: customizeValidator() as never, formData: { ...data, qty: "9" } }],
+      ["customValidate", { customValidate: (_data: unknown, e: unknown) => e as never }],
+      ["disabled", { disabled: true }],
+    ];
+    it.each(changes)("keeps the mark when these props change: %s", (_name, change) => {
+      // With an invalid code, the form has an error of its own too.
+      for (const formData of [data, { ...data, code: "x" }, undefined]) {
+        const form = (props: Partial<SchemaFormProps> = {}) => (
+          <SchemaForm
+            schema={base}
+            liveValidate={liveValidate}
+            formData={formData}
+            serverErrors={errors}
+            onError={() => {}}
+            {...props}
+          />
+        );
+        const { rerender, unmount } = render(form());
+        submit();
+        rerender(form(change));
+        isStillMarked();
+        rerender(form());
+        isStillMarked();
         unmount();
       }
     });
