@@ -499,14 +499,17 @@ function isOwnPanel(layer: HTMLElement): boolean {
   return layer.querySelector(PANEL_SELECTOR) !== null || layer.closest(PANEL_SELECTOR) !== null;
 }
 
-/** Shields `node` from the open modal layer while `active` (see `shieldFromModalLayer`); gives the ref to put on `node`. */
+/**
+ * Shields the node it is put on from the open modal layer while `active` (see `shieldFromModalLayer`); gives the ref to put
+ * on the node. The shield takes hold when the node is attached, before an effect of what is in it runs: a popover takes
+ * focus on mount, and a layer of another copy of Radix would pull that focus back if it were not shielded yet.
+ */
 function useLayerShield(active: boolean, host: Element | null) {
-  const [node, setNode] = React.useState<HTMLElement | null>(null);
-  React.useEffect(() => {
-    if (!active || !node || !host) return undefined;
-    return shieldFromModalLayer(node, { host });
-  }, [active, node, host]);
-  return setNode;
+  return React.useCallback(
+    (node: HTMLElement | null) =>
+      active && node && host ? shieldFromModalLayer(node, { host }) : undefined,
+    [active, host]
+  );
 }
 
 /**
@@ -746,7 +749,9 @@ export function FeedbackLauncher({
   const layer = useTopModalLayer(modalLayers, isOwnPanel);
   const layered = layer !== null;
   const body = typeof document === "undefined" ? null : document.body;
-  // A popover is put on `body`, a button put inside the layer is rendered into it: React listens there for each.
+  // A popover (and the sheet, on a narrow screen) is put on `body`, a button put inside the layer is rendered into it:
+  // React listens there for each. The sheet is a layer of its own, and another copy of Radix than its own keeps the layer
+  // under it pulling focus back from it, so it is shielded as the popover is.
   const anchorRef = useLayerShield(layered, layer?.element ?? null);
   const panelRef = useLayerShield(layered, body);
 
@@ -1294,6 +1299,7 @@ export function FeedbackLauncher({
       <Sheet key={layer?.key ?? 0} open={open} onOpenChange={changeOpen}>
         {inLayer(<SheetTrigger asChild>{trigger}</SheetTrigger>)}
         <ResponsiveSheetContent
+          ref={panelRef}
           breakpoint={breakpoint}
           closeLabel={labels.close}
           aria-describedby={undefined}

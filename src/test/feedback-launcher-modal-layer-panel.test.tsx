@@ -16,6 +16,7 @@ import {
 } from "@ayasofyazilim-clomerce/ui/components/drawer";
 import * as SheetModule from "@ayasofyazilim-clomerce/ui/components/sheet";
 import * as LauncherModule from "@ayasofyazilim-clomerce/ui/custom/feedback-launcher";
+import type { FeedbackAttachmentTool } from "@ayasofyazilim-clomerce/ui/custom/feedback-launcher";
 
 /**
  * The panel is put on `body`, above a modal layer that has made `body` inert. Radix keeps track of its layers per copy of
@@ -150,11 +151,15 @@ function Page({
   modules,
   onOpenChange,
   onSubmit = jest.fn().mockResolvedValue(undefined),
+  tools,
+  children,
 }: {
   kind: Kind;
   modules: Modules;
   onOpenChange: (open: boolean) => void;
   onSubmit?: () => Promise<void>;
+  tools?: FeedbackAttachmentTool[];
+  children?: React.ReactNode;
 }) {
   const { FeedbackLauncher } = modules;
   return (
@@ -162,9 +167,58 @@ function Page({
       <main>
         <button type="button">On the page</button>
       </main>
-      <FeedbackLauncher onSubmit={onSubmit} modalLayers visibilityOptions={VISIBILITY} defaultVisibility="Private" />
+      <FeedbackLauncher
+        onSubmit={onSubmit}
+        modalLayers
+        visibilityOptions={VISIBILITY}
+        defaultVisibility="Private"
+        attachmentTools={tools}
+      />
       <Layer kind={kind} modules={modules} onOpenChange={onOpenChange} />
+      {children}
     </>
+  );
+}
+
+/**
+ * A tool that opens a dialog of its own without hiding the panel. A modal dialog is a new layer, so the launcher brings the
+ * panel above it (the draft stays): what is on top is what Escape closes first.
+ */
+function ToolDialogPage({ modules, onOpenChange }: { modules: Modules; onOpenChange: (open: boolean) => void }) {
+  const [toolOpen, setToolOpen] = React.useState(false);
+  const finish = React.useRef<(value: null) => void>(() => undefined);
+  const tools = React.useMemo<FeedbackAttachmentTool[]>(
+    () => [
+      {
+        id: "ask",
+        label: "Ask a question",
+        needsFileRoom: false,
+        run: () => {
+          setToolOpen(true);
+          return new Promise<null>((resolve) => {
+            finish.current = resolve;
+          });
+        },
+      },
+    ],
+    []
+  );
+  return (
+    <Page kind="dialog" modules={modules} onOpenChange={onOpenChange} tools={tools}>
+      <Dialog
+        open={toolOpen}
+        onOpenChange={(next) => {
+          setToolOpen(next);
+          if (!next) finish.current(null);
+        }}
+      >
+        <DialogContent>
+          <DialogTitle>Tool dialog</DialogTitle>
+          <DialogDescription>Opened by a tool</DialogDescription>
+          <button type="button">Inside the tool dialog</button>
+        </DialogContent>
+      </Dialog>
+    </Page>
   );
 }
 
@@ -199,6 +253,8 @@ describe.each([
       const onOpenChange = jest.fn();
       const { u, text } = await openPanel(onOpenChange, kind, modules());
       expect(document.querySelector("[data-slot='popover-content']")).toBeInTheDocument();
+      // Focus goes to the text box on open: a layer of another copy of Radix must not pull it back.
+      await waitFor(() => expect(text).toHaveFocus());
       await u.click(text);
       await u.type(text, "The save button does nothing");
       expect(text).toHaveValue("The save button does nothing");
@@ -248,14 +304,39 @@ describe.each([
     });
   });
 
-  describe("on a narrow screen, where the panel is a sheet, in a dialog", () => {
+  describe("a dialog that a tool opens without hiding the panel", () => {
+    it("has the panel above it: Escape closes the panel, then the dialog, then the layer", async () => {
+      const onOpenChange = jest.fn();
+      render(<ToolDialogPage modules={modules()} onOpenChange={onOpenChange} />);
+      await settle();
+      const u = user();
+      await u.click(await screen.findByRole("button", { name: "Send feedback" }));
+      await field();
+      await u.click(await screen.findByRole("button", { name: "Ask a question" }));
+      await screen.findByRole("dialog", { name: "Tool dialog" });
+      // The panel was brought above the new layer, and its draft box has focus again.
+      await waitFor(() => expect(screen.getByLabelText("What happened?")).toHaveFocus());
+      await escape();
+      await panelGone();
+      expect(screen.getByRole("dialog", { name: "Tool dialog" })).toBeInTheDocument();
+      expect(onOpenChange).not.toHaveBeenCalled();
+      await escape();
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Tool dialog" })).toBeNull());
+      expect(onOpenChange).not.toHaveBeenCalled();
+      await escape();
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe.each(KINDS)("on a narrow screen, where the panel is a sheet, in a %s", (kind) => {
     beforeEach(() => {
       viewportWidth = 375;
     });
 
     it("can be typed into, takes a menu choice, and closes with Escape on its own", async () => {
       const onOpenChange = jest.fn();
-      const { u, text } = await openPanel(onOpenChange, "dialog", modules());
+      const { u, text } = await openPanel(onOpenChange, kind, modules());
       await u.click(text);
       await u.type(text, "Narrow");
       expect(text).toHaveValue("Narrow");
