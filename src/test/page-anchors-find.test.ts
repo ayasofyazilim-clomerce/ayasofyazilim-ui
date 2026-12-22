@@ -802,6 +802,8 @@ describe("findAnchor: what a stored note may run on the reader's page", () => {
     `main\n${NAMED}`,
     // The shape of one, but longer than the describe side writes.
     `section[aria-label="${"x".repeat(4100)}"] ${NAMED}`,
+    // The shape of a scroller's role and name, and longer too.
+    `main "${"x".repeat(4100)}"`,
   ];
 
   function spyOnQueries(): { ran: string[]; restore: () => void } {
@@ -895,6 +897,8 @@ describe("findAnchor: what a stored note may run on the reader's page", () => {
         <span aria-label="Total">13</span>
         <x-item aria-label="Ünïcode item">Item</x-item>
         <x-item>Other</x-item>
+        <x-prüfung aria-label="Check">Check</x-prüfung>
+        <x-prüfung>Other</x-prüfung>
         <section aria-label="One"><div><p><button aria-label="Go">Go</button></p></div></section>
         <section aria-label="Two"><div><p><button aria-label="Go">Go</button></p></div></section>
       </main>`);
@@ -907,6 +911,7 @@ describe("findAnchor: what a stored note may run on the reader's page", () => {
       byId("9 lives"),
       document.querySelector('[data-testid="card"] span'),
       document.querySelector("x-item"),
+      document.querySelector("x-prüfung"),
       document.querySelector('section[aria-label="One"] button'),
       formFeed,
     ] as Element[];
@@ -922,6 +927,7 @@ describe("findAnchor: what a stored note may run on the reader's page", () => {
       '[id="9 lives"]',
       '[data-testid="card"] span[aria-label="Total"]',
       'x-item[aria-label="Ünïcode item"]',
+      'x-prüfung[aria-label="Check"]',
       'section[aria-label="One"] > div > p > button[aria-label="Go"]',
       'button[aria-label="Page\\c break"]',
     ]);

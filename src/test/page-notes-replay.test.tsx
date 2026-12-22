@@ -600,6 +600,17 @@ describe("PageNotesReplay: what the page does not draw is not marked", () => {
     }
   });
 
+  it("keeps the mark of a target that is hidden from assistive technology only", async () => {
+    const page = buildPage();
+    replay([threeNotes(page)[0] as PageNote]);
+    await waitFor(() => expect(marks()).toHaveLength(1));
+    // As a dialog does to the page behind it.
+    (document.querySelector("main") as HTMLElement).setAttribute("aria-hidden", "true");
+    stubRect(page.save, { left: 100, top: 500, width: 200, height: 40 });
+    redraw();
+    await waitFor(() => expect(marks()).toEqual([expect.objectContaining({ number: "1", top: "490px" })]));
+  });
+
   it("keeps the mark of a target that is transparent: it is there, and may be fading in", async () => {
     const page = buildPage();
     page.save.style.opacity = "0";
@@ -649,9 +660,15 @@ describe("PageNotesReplay: a page that draws the target again", () => {
     expect(scrolled).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: L.previous }));
     await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(2));
-    // Past the first note there is nothing to step to: it is the same visit, and nothing scrolls.
+    // Past the first note there is nothing to step to: it is the same visit, and nothing scrolls, also when the page then
+    // draws the target again.
     fireEvent.keyDown(screen.getByRole("button", { name: L.previous }), { key: "ArrowLeft" });
-    await waitMs(100);
+    const again = page.save.cloneNode(true) as HTMLElement;
+    stubRect(again, { left: 100, top: 600, width: 200, height: 40 });
+    page.save.replaceWith(again);
+    await waitFor(() => expect(marks()).toEqual([expect.objectContaining({ number: "1", top: "590px" })]), {
+      timeout: 3000,
+    });
     expect(scrolled).toHaveBeenCalledTimes(2);
   });
 });
