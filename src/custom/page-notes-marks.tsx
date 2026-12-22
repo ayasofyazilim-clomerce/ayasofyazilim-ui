@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { isHiddenElement } from "@ayasofyazilim-clomerce/ui/lib/accessible-name";
+import { isHiddenElement, reading } from "@ayasofyazilim-clomerce/ui/lib/accessible-name";
 import {
   findAnchor,
   isAreaAnchor,
@@ -171,6 +171,16 @@ function isDrawn(element: Element): boolean {
 }
 
 /**
+ * Whether the page draws a scroller or anything in it. `visibility: hidden` on the scroller alone does not say: what is in it
+ * can be visible again (a pane that shows only its scrollbar when it is pointed at).
+ */
+function drawsAny(scroller: Element): boolean {
+  return reading(
+    () => isDrawn(scroller) || Array.from(scroller.querySelectorAll("*")).some(isDrawn)
+  );
+}
+
+/**
  * What of the target the page shows now: `windowRectOf`, cut by every ancestor that hides what overflows it. `null` when the
  * target is gone, has no size, or is hidden (by its own style or an ancestor's, in a collapsed section, or in a list that has
  * scrolled past it). This is the rectangle to draw a mark for.
@@ -183,7 +193,7 @@ export function visibleRectOf(live: LiveTarget): LiveRect | null {
     return isDrawn(live.element) ? clipped(rect, live.element, false) : null;
   }
   if (!live.scroller) return rect;
-  return isDrawn(live.scroller) ? clipped(rect, live.scroller, true) : null;
+  return drawsAny(live.scroller) ? clipped(rect, live.scroller, true) : null;
 }
 
 /** The lines of a piece of text that the page shows, one rectangle each; empty for an element or an area. */

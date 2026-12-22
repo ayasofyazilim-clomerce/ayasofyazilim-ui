@@ -586,6 +586,15 @@ describe("PageNotesReplay: what the page does not draw is not marked", () => {
       pane.style.visibility = "hidden";
       redraw();
       await waitFor(() => expect(numbers()).toEqual(["1"]));
+      // Hidden around what is visible again, as a pane does that shows its scrollbar only when it is pointed at.
+      const body = document.getElementById("p") as HTMLElement;
+      body.style.visibility = "visible";
+      redraw();
+      await waitFor(() => expect(numbers()).toEqual(["1", "2"]));
+      // Nothing in it is drawn, whatever its visibility says.
+      body.style.display = "none";
+      redraw();
+      await waitFor(() => expect(numbers()).toEqual(["1"]));
     } finally {
       Range.prototype.getClientRects = original;
     }
