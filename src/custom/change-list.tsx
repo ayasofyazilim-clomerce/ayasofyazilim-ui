@@ -12,58 +12,16 @@ import {
   TimelineIndicator,
   TimelineItem,
   TimelineSeparator,
-  type TimelineTone,
 } from "@ayasofyazilim-clomerce/ui/custom/timeline";
+import {
+  groupChangesByDay,
+  type ChangeListDatedEntry,
+  type ChangeListDay,
+  type ChangeListEntry,
+  type ChangeListField,
+  type ChangeListFirstValue,
+} from "@ayasofyazilim-clomerce/ui/lib/change-list-days";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
-
-/** One field an entry changed: its old and new value, already written for the reader. */
-export interface ChangeListField {
-  label: string;
-  /** The value before. `null`: the field was empty. */
-  from: string | null;
-  /** The value after. `null`: the field was cleared. */
-  to: string | null;
-}
-
-/** A value an entry that creates a record started with. It has no old value. */
-export interface ChangeListFirstValue {
-  label: string;
-  value: string | null;
-}
-
-export interface ChangeListEntry {
-  /** Unique in the list. */
-  id: string;
-  /** The user's name, or a word such as "System" when there is none. */
-  who: string;
-  /** What they did, after their name: "changed 2 fields", "added a file". */
-  action: string;
-  /** The time of day, as the reader should see it. */
-  time: string;
-  /** A machine-readable time (`2026-03-01T14:12:00Z`) for the `time` element. */
-  dateTime?: string;
-  /** The indicator's colour. Say what the tone means in `action` too. */
-  tone?: TimelineTone;
-  /** What changed, old value first. */
-  fields?: ChangeListField[];
-  /** One line under the fields, such as a file's name and size. */
-  detail?: string;
-  /** Shown next to the fold toggle, such as "with 9 fields filled". */
-  summary?: string;
-  /** The first values of a new record. They are folded behind a toggle. */
-  firstValues?: ChangeListFirstValue[];
-}
-
-/** The entries of one day, under a heading. */
-export interface ChangeListDay {
-  /** Unique in the list. */
-  id: string;
-  /** The heading, as the reader should see it ("16 Dec 2026"). */
-  heading: string;
-  /** A machine-readable day (`2026-12-16`) for the heading's `time` element. */
-  dateTime?: string;
-  entries: ChangeListEntry[];
-}
 
 export interface ChangeListTexts {
   /** Shown when there are no entries. */
@@ -239,8 +197,21 @@ function EntryBody({
 }
 
 export interface ChangeListProps extends React.HTMLAttributes<HTMLDivElement> {
-  /** The days to list, in the order to show them (newest first, say). */
-  days: ChangeListDay[];
+  /**
+   * The days to list, in the order to show them (newest first, say). When given, even empty, it is what the list shows
+   * and `entries` is ignored.
+   */
+  days?: ChangeListDay[];
+  /**
+   * The entries not yet under days, each with the moment it happened in `dateTime`. The list puts them under a heading
+   * per calendar day in `timeZone`, newest first, with `groupChangesByDay`. For other heading or time formats, call
+   * `groupChangesByDay` yourself and pass `days`.
+   */
+  entries?: readonly ChangeListDatedEntry[];
+  /** For `entries`: the IANA zone whose days they go under (`Europe/Istanbul`). Default: the runtime's own. */
+  timeZone?: string;
+  /** For `entries`: the locale the headings and times are written for (`tr-TR`). Default: the runtime's own. */
+  locale?: string;
   /** Replaces the English defaults, one text at a time. */
   texts?: Partial<ChangeListTexts>;
   /** The heading level of a day's heading. Default 3. */
@@ -253,10 +224,14 @@ export interface ChangeListProps extends React.HTMLAttributes<HTMLDivElement> {
  * A change history: who changed what and when, one entry per save under a
  * heading per day, the old value struck through next to the new one. It knows
  * nothing about where the entries come from; pass them already written for the
- * reader, with the texts. Built on the `Timeline` parts.
+ * reader, with the texts: grouped as `days`, or as `entries` with their moments,
+ * which it groups by day in `timeZone`. Built on the `Timeline` parts.
  */
 function ChangeList({
-  days,
+  days: daysProp,
+  entries,
+  timeZone,
+  locale,
   texts: textOverrides,
   headingLevel = 3,
   footer,
@@ -265,6 +240,10 @@ function ChangeList({
 }: ChangeListProps) {
   const texts = { ...DEFAULT_TEXTS, ...textOverrides };
   const Heading = `h${headingLevel}` as const;
+  const days = React.useMemo(
+    () => daysProp ?? groupChangesByDay(entries ?? [], { timeZone, locale }),
+    [daysProp, entries, timeZone, locale],
+  );
 
   return (
     <div
@@ -320,4 +299,12 @@ function ChangeList({
   );
 }
 
-export { ChangeList };
+export { ChangeList, groupChangesByDay };
+export type {
+  ChangeListDatedEntry,
+  ChangeListDay,
+  ChangeListEntry,
+  ChangeListField,
+  ChangeListFirstValue,
+};
+export type { GroupChangesByDayOptions } from "@ayasofyazilim-clomerce/ui/lib/change-list-days";

@@ -100,6 +100,8 @@ The app decides where the button sits; the panel follows it.
   bottom sheet whatever the placement.
 - A fixed button disappears with the panel while an attachment tool hides it for a capture. An inline button stays, so the
   header does not shift.
+- With `modalLayers`, while a dialog or a drawer is open, every placement, `"inline"` and `trigger` included, is the round
+  button at the end of that layer; see "Above a dialog or a drawer".
 
 ## Above a dialog or a drawer
 
@@ -112,13 +114,17 @@ it (the default) the button stays on the page, behind the layer, and so does the
 while a layer is open, as before.
 
 - **The button is rendered inside the layer, as its last row.** Tab reaches it after the layer's own controls, a screen
-  reader finds it, and a press on it does not count as a press outside, so the layer stays open. A `trigger` of your own
-  is behind the layer and cannot be used, so the round button stands in for it until the layer closes. It is not
+  reader finds it, and a press on it does not count as a press outside, so the layer stays open. It is not
   `fixed`: a dialog or a drawer is positioned with a transform, so `fixed` would be measured from its box and land on
   its footer. It is an ordinary item of the layer, so it has a place of its own and covers nothing. A right placement
   aligns it to the right, a left one to the left (with auto margins), and every placement puts it last (also
   `top-*`), after what the layer holds when the button is put in; `className` is not applied. While a tool hides the
   panel (a screen capture) the button stays, invisible and out of the tab order, so the layer keeps its size.
+- **An `"inline"` button, or a `trigger` of your own, does not keep its place.** It is behind the layer and cannot be
+  used, so while the layer is open it leaves the page (the header or toolbar it sat in is one button shorter) and the
+  round button stands in for it as the layer's last row, on the side its `placement` names: the right for `"inline"`
+  (as for `"bottom-right"`) and for a `trigger` with no `placement`, the left for a `trigger` with a left placement. It
+  comes back where you rendered it when the layer closes.
 - **The panel opens above the layer** (one `z-index` higher) and keeps focus. `Esc` closes the panel first and the layer
   with the next press. On a narrow screen the panel is a sheet that opens above the layer, as any dialog opened from a
   dialog does.
@@ -186,6 +192,57 @@ saved twice. `onRetry` answers the same way: `{ failed }` with what still failed
 
 An app that does not use files can keep `(draft, images)` and `(ref, images)`: the extra argument is an empty array.
 
+### Refused, not failed
+
+An entry of `failed` is a `File` or a `{ file, reason }`, and the two can be mixed in one list. `reason` is `"failed"`
+(the same as a plain `File`) or `"refused"`:
+
+| Entry | Means | The panel |
+| --- | --- | --- |
+| A `File`, or `{ file, reason: "failed" }` | It may go through another time: the network, a timeout, a server error. | In the failed thumbnails or rows, offered again by **Retry**. |
+| `{ file, reason: "refused" }` | It was turned away and would be again: a firewall in front of the API that answers 403 with a page of its own, a type or a size the server does not take. | Under `labels.refused` ("Refused, so trying again will not help."), as thumbnails and rows of their own. **Retry** never offers it again. |
+
+- **Retry stays while one thing has `"failed"`.** When all that is left was refused, there is no Retry: only **Done**.
+- `onRetry` gets only the failed ones, and may answer refused entries too: they move under the refused text, and a
+  retry that leaves only refused things shows no "try again" error. Focus, which was on Retry, goes to the refused
+  text.
+- **Screen readers.** The heading has focus when the view opens, and the refused text is its description, so the
+  reason a file or an image is not retried is read on arrival. The refused lists are named by the refused text followed by the name of their failed
+  counterpart (`attachments`, `filesList`), so the two differ.
+- The heading stays `partlyFailed`, or `partlyFailedFiles` when a file is among what did not upload, failed or refused.
+- Which answers count as refused is the app's call; the launcher never sees the response. Mark only an answer that a
+  second try cannot change.
+
+```tsx
+import type { FeedbackFailedUpload } from "@ayasofyazilim-clomerce/ui/custom/feedback-launcher";
+
+type NotUploaded = File | FeedbackFailedUpload;
+
+/** `null` when it uploaded; what to put in `failed` when it did not. */
+async function upload(itemId: string, file: File): Promise<NotUploaded | null> {
+  let response: Response;
+  try {
+    response = await postFile(itemId, file); // your own fetch
+  } catch {
+    return file; // the network: another try may work
+  }
+  if (response.ok) return null;
+  // A 403 that is not the API's own JSON comes from something in front of it, which will refuse the file again.
+  const isJson = response.headers.get("content-type")?.includes("json");
+  if (response.status === 403 && !isJson) return { file, reason: "refused" };
+  return file;
+}
+
+// A type guard of its own, so the filter narrows on any TypeScript version.
+function notUploaded(entry: NotUploaded | null): entry is NotUploaded {
+  return entry !== null;
+}
+
+// In onSubmit and onRetry: collect what did not upload.
+const results = await Promise.all([...images, ...files].map((file) => upload(itemId, file)));
+return { ref: itemId, failed: results.filter(notUploaded) };
+```
+
 ## Attaching files
 
 Files are the other things people send with feedback besides pictures: a PDF, a log, a CSV, a note in Markdown. The
@@ -215,7 +272,7 @@ launcher only collects them; the app uploads them after the item exists, as it d
   a picture goes to the strip, a file of an accepted type goes to the list, anything else is refused with the reason.
   Dropping a PDF on a panel without `acceptedFileTypes` is refused as before.
 - **Names are the person's own.** A row shows the file's name from the person's computer, before it is sent. After the
-  item is saved the launcher shows a name only in the failed rows of the Retry view. If your service keeps no names, do not
+  item is saved the launcher shows a name only in the rows of what did not upload (failed or refused). If your service keeps no names, do not
   show one in a list of files after the upload either.
 - **Keyboard and screen readers.** The button is a real button named "Attach a file" with a tooltip; Enter and Space open
   the picker. The list has a name, each row has a remove button named after its file, and after a removal focus moves to
@@ -323,8 +380,8 @@ The library ships the two tools a feedback form usually wants: a **Snip** tool t
 
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `onSubmit` | `(draft, images, files) => Promise<{ ref?, failed? } \| void>` | required | See above. `draft` is `{ title, text, visibility, details }`, trimmed; the title comes from the first line of the text, and `details` is `[]` without tools that add text. `files` is `[]` without `acceptedFileTypes`. |
-| `onRetry` | `(ref, images, files) => Promise<{ ref?, failed? } \| void>` | | Uploads the failed images and files to the saved item. |
+| `onSubmit` | `(draft, images, files) => Promise<{ ref?, failed? } \| void>` | required | See above. `draft` is `{ title, text, visibility, details }`, trimmed; the title comes from the first line of the text, and `details` is `[]` without tools that add text. `files` is `[]` without `acceptedFileTypes`. Each entry of `failed` is a `File` or a `{ file, reason: "failed" \| "refused" }`. |
+| `onRetry` | `(ref, images, files) => Promise<{ ref?, failed? } \| void>` | | Uploads the failed images and files to the saved item; never the refused ones. |
 | `labels` | `Partial<FeedbackLauncherLabels>` | English | Every text; see below. |
 | `context` | `ReactNode` | | The page chip's value, already written. |
 | `visibilityOptions` | `{ value, label, description?, icon? }[]` | | Two or more to show the chip. |
@@ -342,7 +399,7 @@ The library ships the two tools a feedback form usually wants: a **Snip** tool t
 | `attachmentActions` | `FeedbackAttachmentAction[]` | | |
 | `maxVisibleTools` | `number` | `3` | "Add image" counts; "Attach a file" does not. |
 | `placement` | `"bottom-right" \| "bottom-left" \| "top-right" \| "top-left" \| "inline"` | `"bottom-right"` (`"inline"` with `trigger`) | See above. |
-| `trigger` | `ReactElement` | round button | Your own button. |
+| `trigger` | `ReactElement` | round button | Your own button. With `modalLayers`, the round button takes its place while a modal layer is open. |
 | `panelSide`, `panelAlign` | `"top" \| "bottom" \| "left" \| "right"`, `"start" \| "center" \| "end"` | from `placement` | Where the panel opens. |
 | `icon` | `ReactNode` | speech bubble | The icon in the round button. |
 | `className` | `string` | | Merged into the round button, for example to make room for other floating buttons. Not applied in a modal layer. |
@@ -360,7 +417,9 @@ comment names (`imageCount`: images in the strip and the most allowed; `rejected
 `attachFile` (the button), `filesList` (the list's name), `fileCount` (`"{0}/{1} files"`), `removeFile` (`"Remove {0}"`),
 `rejectedFileType` (file name, then the accepted types), `rejectedFileSize` (file name, then the largest size),
 `tooManyFiles`, `dropHintFiles`, and two that replace the image-only texts when a file is among those that failed:
-`partlyFailedFiles` and `retryFailedFiles`. The image texts keep their words. The text box has no visible label, so `textField` is its accessible name
+`partlyFailedFiles` and `retryFailedFiles`. The image texts keep their words. `refused` is the text above what was
+refused; it describes the heading and, followed by `attachments` or `filesList`, names those lists (see "Refused, not
+failed"). The text box has no visible label, so `textField` is its accessible name
 and `textPlaceholder` is what it shows while empty; an empty `sendHint` leaves the keyboard hint out. A text that ends a line before a value carries its own punctuation
 (`page` is `"Page:"`, read before the page chip), and `actionOnFile` is the template of a thumbnail action's accessible name (`"{0}: {1}"`: the
 action's label, then the file name). The chip of a detail has `detailsGroup` (the list's name), `detailView`, `detailEdit`
@@ -395,6 +454,8 @@ component.
 - Calling `onSubmit` again from `onRetry`. Retry must only upload; the item is saved.
 - Resolving `failed` with copies of the files. Pass back the `File` objects you were given; a copy of a file is taken
   for an image.
+- Returning a file the server refused as a plain `File`. The person gets a Retry that is refused again; return
+  `{ file, reason: "refused" }`.
 - Uploading `files` through the image route (or the other way round). They are two lists with two limits: send each to
   the endpoint that takes it.
 - Passing `acceptedFileTypes` to a person who may not attach files, or to an app whose `onSubmit` ignores `files`: the
