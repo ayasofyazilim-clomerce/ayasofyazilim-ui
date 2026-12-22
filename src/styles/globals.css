@@ -1,9 +1,21 @@
 /*
  * Theme for @ayasofyazilim-clomerce/ui: design tokens, the dark variant, base
- * overrides and tw-animate-css. It does not import Tailwind; the app does:
+ * overrides and tw-animate-css.
+ *
+ * REQUIRED: this file does not import Tailwind. Import it from the app's CSS
+ * file, right after Tailwind:
  *
  *   @import "tailwindcss";
  *   @import "@ayasofyazilim-clomerce/ui/globals.css";
+ *
+ * On its own (no "tailwindcss" import, or imported from a .tsx file) the build
+ * fails with "Cannot apply unknown utility class". Imported before
+ * "tailwindcss", it builds, but the cascade layers come out in the wrong order
+ * and default borders take the text colour.
+ *
+ * It does not import Tailwind itself: Tailwind does not de-duplicate @import,
+ * so an app that imports "tailwindcss" too would get Preflight twice, and an
+ * app that leaves Preflight out would get it back.
  *
  * The app keeps its own @source lines for its own folders.
  */
