@@ -257,8 +257,9 @@ does not fall back to blue on its own, since an app may want its links in the br
 - An inverted menu takes the other mode's link colour, so it reads on the menu's surface. Setting `linkColor` fixes the
   inverted menu for a Neutral or named theme, which without it keeps the page's link colour there (about 3.4:1 in light
   mode and 3.2:1 in dark mode with the stylesheet's own). A custom theme already brings the other mode's.
-- The 4.5:1 is measured on the page and the card. On muted and selected rows a `linkColor` can fall below it (4.00:1 in
-  light mode and 3.78:1 in dark mode at worst).
+- The 4.5:1 is measured on the page and the card. A `linkColor` can fall below it on muted and selected rows (4.00:1 in
+  light mode and 3.74:1 in dark mode at worst, the latter with a custom base colour) and on the sidebar (4.30:1 in light
+  mode and 4.40:1 in dark mode at worst).
 - The filled header and rail have no link colour of their own: a `text-link` element placed there takes the page's.
 
 The saved shape: `linkColor` exists only as a valid hex (`#rgb` is widened, upper case lowered); `parseThemeConfig`
