@@ -82,7 +82,7 @@ without the notes file, and a host reader on another tenant's item have no link 
   shown once for each time the bar steps to it, when it is found (instantly for a person who asked for reduced motion); a
   page that draws the target again every moment does not pull the reader back after they have scrolled away. Only what the
   person can scroll moves (a scroller around the target, and the window): a box with `overflow: hidden` is left as it is, so
-  a target that only a script can bring into it is said not to be on the page.
+  a target that only a script can bring into it is said not to be on the page, and the page goes to that box.
 - **A note that is not on the page** says so and has no mark; the stored box is never drawn in its place. While the page may
   still be loading, "Looking for it on the page…" stands first (for `searchFor`), then "This is not on the page now. The page
   map in the item shows where it was." A note **made on another page** says "Made on another page (/reports), so it is not
