@@ -158,6 +158,14 @@ customRenderers: {
 - Return the button form as it is: inside your own `<div>` it loses the cell's padding (the grid drops the padding of a
   cell with a `div > button`).
 
+The linked and expand-row names of columns built from row data (`tanstack-table`'s `tanstackTableCreateColumnsByRowData`) have the
+same underline. In a cell that also shows a badge, only the name has it, so the badges are not underlined. The name's
+underline is then its own, and the cell's `classNames` do not restyle it:
+
+- `hover:no-underline` does not remove it.
+- With `underline`, the name shows two lines on hover and keyboard focus.
+- A `hover:decoration-*` colour does not colour it.
+
 ## Text and translations
 
 Every text the grid shows or reads to a screen reader is a resource key. Without `t` (and without a
