@@ -7,7 +7,7 @@ import {
   toErrorSchemaTree,
   valueAt,
   withoutMessages,
-} from "../custom/schema-form/utils/server-errors";
+} from "../custom/schema-form/utils/server-errors.internal";
 
 describe("parseMember", () => {
   it.each([

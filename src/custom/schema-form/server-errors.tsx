@@ -41,7 +41,7 @@ import {
   toErrorSchemaTree,
   valueAt,
   withoutMessages,
-} from "./utils/server-errors";
+} from "./utils/server-errors.internal";
 
 export const DEFAULT_SERVER_ERROR_LABELS: Required<SchemaFormServerErrorLabels> =
   {

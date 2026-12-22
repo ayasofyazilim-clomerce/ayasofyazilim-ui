@@ -1348,10 +1348,6 @@
         "types": "./dist/custom/schema-form/utils/schemas.d.ts",
         "default": "./dist/custom/schema-form/utils/schemas.js"
       },
-      "./custom/schema-form/utils/server-errors": {
-        "types": "./dist/custom/schema-form/utils/server-errors.d.ts",
-        "default": "./dist/custom/schema-form/utils/server-errors.js"
-      },
       "./custom/schema-form/utils/validation": {
         "types": "./dist/custom/schema-form/utils/validation.d.ts",
         "default": "./dist/custom/schema-form/utils/validation.js"
@@ -2048,7 +2044,6 @@
     "./custom/schema-form/utils": "./src/custom/schema-form/utils/index.ts",
     "./custom/schema-form/utils/schema-dependency": "./src/custom/schema-form/utils/schema-dependency.ts",
     "./custom/schema-form/utils/schemas": "./src/custom/schema-form/utils/schemas.ts",
-    "./custom/schema-form/utils/server-errors": "./src/custom/schema-form/utils/server-errors.ts",
     "./custom/schema-form/utils/validation": "./src/custom/schema-form/utils/validation.ts",
     "./custom/schema-form/widgets": "./src/custom/schema-form/widgets/index.tsx",
     "./custom/schema-form/widgets/boolean": "./src/custom/schema-form/widgets/boolean.tsx",
