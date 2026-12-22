@@ -155,6 +155,7 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [MonthCalendar](docs/components/month-calendar.md)
 - [Timeline](docs/components/timeline.md)
 - [ChangeList](docs/components/change-list.md)
+- [WhatsNew](docs/components/whats-new.md) (what changed in each version for an app's users, with optional read state)
 - [FeedbackLauncher](docs/components/feedback-launcher.md)
 - [FeedbackThread](docs/components/feedback-thread.md)
 - [FeedbackNotesView](docs/components/feedback-notes-view.md) (the notes sent with an item, as cards and a page map, and the reader of their text)
@@ -168,6 +169,9 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [HtmlContent](docs/components/html-content.md)
 - [RichTextEditor](docs/components/rich-text-editor.md)
 - [FileUploader](docs/components/file-uploader.md)
+- [ErrorComponent](docs/components/error-component.md) (a page area that could not load, and the session-expired view)
+- [NotFoundComponent](docs/components/not-found-component.md) (a record that does not exist, inside the app's frame)
+- [FormReadyComponent](docs/components/form-ready.md) (a form covered by a message while something it needs is missing)
 
 ## Using the source in a monorepo
 
