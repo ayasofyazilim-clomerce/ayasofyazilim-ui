@@ -13,6 +13,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@ayasofyazilim-clomerce/ui/components/empty";
+import { CopyButton } from "@ayasofyazilim-clomerce/ui/custom/copy-button";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Clock, House, LogIn, RefreshCw, TriangleAlert } from "lucide-react";
 import Link from "next/link";
@@ -38,6 +39,14 @@ export type ErrorComponentLabels = {
   sessionExpiredDescription?: string;
   /** The link to `loginHref` once the session has ended. Default: "Log in again" */
   logIn?: string;
+  /** Before the id of `reference`. Default: "Request ID" */
+  requestId?: string;
+  /** The button that copies the request id. Default: "Copy request ID" */
+  copyRequestId?: string;
+  /** The same button when there is a code and no request id. Default: "Copy error code" */
+  copyCode?: string;
+  /** The button's name right after copying. Default: "Copied" */
+  copied?: string;
 };
 
 export const DEFAULT_ERROR_COMPONENT_LABELS: Required<ErrorComponentLabels> = {
@@ -51,6 +60,10 @@ export const DEFAULT_ERROR_COMPONENT_LABELS: Required<ErrorComponentLabels> = {
   sessionExpiredDescription:
     "For your security, you have been signed out. Log in again to continue.",
   logIn: "Log in again",
+  requestId: "Request ID",
+  copyRequestId: "Copy request ID",
+  copyCode: "Copy error code",
+  copied: "Copied",
 };
 
 // A label passed as `undefined` (a missing translation) keeps its default.
@@ -69,6 +82,10 @@ function errorComponentLabels(
     sessionExpiredDescription:
       labels?.sessionExpiredDescription ?? d.sessionExpiredDescription,
     logIn: labels?.logIn ?? d.logIn,
+    requestId: labels?.requestId ?? d.requestId,
+    copyRequestId: labels?.copyRequestId ?? d.copyRequestId,
+    copyCode: labels?.copyCode ?? d.copyCode,
+    copied: labels?.copied ?? d.copied,
   };
 }
 
@@ -76,6 +93,14 @@ function errorComponentLabels(
 export type ErrorComponentSignOut = (options: {
   redirectTo: string;
 }) => Promise<unknown>;
+
+/** What a user can hand to support to find this error. */
+export type ErrorComponentReference = {
+  /** The error's code, such as `Orders:0042`. */
+  code?: string | null;
+  /** The id of the failed request in the server's logs. */
+  requestId?: string | null;
+};
 
 export type ErrorComponentProps = {
   /** What went wrong, shown under the title. */
@@ -100,8 +125,47 @@ export type ErrorComponentProps = {
   signOutHref?: string;
   /** Permissions the user lacks, shown as badges. */
   missingPolicies?: string[];
+  /**
+   * Shown in one line under the buttons, with a button that copies the request
+   * id (the code when there is no id). Nothing shows when both are empty, or
+   * once the session has ended.
+   */
+  reference?: ErrorComponentReference;
   className?: string;
 };
+
+function ReferenceLine({
+  reference,
+  text,
+}: {
+  reference: ErrorComponentReference | undefined;
+  text: Required<ErrorComponentLabels>;
+}) {
+  const { code, requestId } = reference ?? {};
+  const copied = requestId || code;
+  if (!copied) return null;
+  return (
+    <div
+      className="text-muted-foreground flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs"
+      data-testid="error-component-reference"
+    >
+      {code ? <code className="min-w-0 wrap-anywhere">{code}</code> : null}
+      {requestId ? (
+        <span className="min-w-0 wrap-anywhere">
+          {text.requestId} <code>{requestId}</code>
+        </span>
+      ) : null}
+      <CopyButton
+        value={copied}
+        labels={{
+          copy: requestId ? text.copyRequestId : text.copyCode,
+          copied: text.copied,
+        }}
+        className="size-6 shrink-0"
+      />
+    </div>
+  );
+}
 
 /**
  * A full-area error view: the message, "Try again" and "Go home", or, with
@@ -117,6 +181,7 @@ export function ErrorComponent({
   loginHref = "/login",
   signOutHref,
   missingPolicies,
+  reference,
   className,
 }: ErrorComponentProps) {
   const text = errorComponentLabels(labels);
@@ -219,6 +284,9 @@ export function ErrorComponent({
               </Link>
             ) : null}
           </div>
+          {sessionExpired ? null : (
+            <ReferenceLine reference={reference} text={text} />
+          )}
         </EmptyContent>
         {signOutHref && !sessionExpired ? (
           <Link
