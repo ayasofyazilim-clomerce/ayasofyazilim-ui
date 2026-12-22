@@ -96,7 +96,7 @@ function threeNotes(page: Page): PageNote[] {
 function replay(notes: PageNote[], props: Partial<PageNotesReplayProps> = {}) {
   const onClose = jest.fn();
   const view = render(
-    <PageNotesReplay notes={notes} searchFor={300} onClose={onClose} {...props} />
+    <PageNotesReplay notes={notes} searchFor={3000} onClose={onClose} {...props} />
   );
   return { onClose, ...view };
 }
@@ -279,7 +279,7 @@ describe("PageNotesReplay: where each note is", () => {
     const page = buildPage();
     const notes = threeNotes(page);
     page.save.remove();
-    replay([notes[0] as PageNote]);
+    replay([notes[0] as PageNote], { searchFor: 300 });
     const status = () =>
       document.querySelector('[data-slot="page-notes-replay-status"]');
     expect(status()).toHaveTextContent(L.searching);
@@ -442,7 +442,7 @@ describe("PageNotesReplay: what the page hides is not marked", () => {
 
   it("draws no mark on a target a collapsed section hides, and says it is not on the page", async () => {
     const { advanced } = foldedPage();
-    replay([noteOf(1, "Why is this here?", describeElement(advanced))]);
+    replay([noteOf(1, "Why is this here?", describeElement(advanced))], { searchFor: 300 });
     await waitFor(() =>
       expect(document.querySelector('[data-slot="page-notes-replay-status"]')).toHaveTextContent(
         L.missing

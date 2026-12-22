@@ -335,8 +335,11 @@ export function PageNotesReplay({
 
     const wanted = (entry: Entry, at: number) => {
       if (!entry.here || entry.live) return false;
-      if (!entry.tried || Date.now() - entry.since < searchFor) return true;
-      return at === indexRef.current && Date.now() - entry.lastTry >= entry.retry;
+      const young = Date.now() - entry.since < searchFor;
+      // The others stop with `searchFor`, however many were not looked at yet (on a big page a look is slow): they are looked
+      // for when the bar steps to them. The shown note is always looked for once, then now and then.
+      if (at !== indexRef.current) return young;
+      return !entry.tried || young || Date.now() - entry.lastTry >= entry.retry;
     };
 
     const schedule = () => {

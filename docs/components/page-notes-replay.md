@@ -88,7 +88,7 @@ without the notes file, and a host reader on another tenant's item have no link 
   or a class, style or `hidden` attribute; about twice a second at most, and less often on a page where a look is slow) and
   when something that was found leaves the page, as a single-page app replaces it. A piece of text whose words change under
   the mark is treated the same way: its mark goes, and the replay looks for the quoted words again. When `searchFor` is
-  over, only the shown note is looked for again, after a pause that doubles (1, 2, 4, 8 seconds) and only when the page
+  over, only the shown note is looked for again (a note that was not looked at yet waits until the bar steps to it), after a pause that doubles (1, 2, 4, 8 seconds) and only when the page
   changes; stepping to a note starts over.
 - **It ends** with Close, with Escape (the page does not hear that key), when `signal` is aborted, when the page changes its
   path (at once where the browser says so with `popstate` or the Navigation API, else within half a second), or when the page
