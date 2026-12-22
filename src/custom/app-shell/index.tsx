@@ -1044,12 +1044,12 @@ const MAKES_ROOM = {
  * The flex-shrink of a crumb with `between` crumbs between it and the page,
  * 10000 times that of the next one. Browsers keep it as a 32-bit float (up to
  * 3.4e38) and multiply it by the crumb's width; WebKit appears to multiply by
- * the missing space as well. So it stops at 1e27, which leaves room for a label
- * thousands of pixels wide: from the sixth crumb before the page on, they
- * shrink together.
+ * the missing space as well. So it stops at 1e29, which leaves room for a label
+ * tens of thousands of pixels wide. Seven crumbs before the page still go one
+ * after the other; farther ones shrink together with the seventh.
  */
 function crumbShrink(between: number) {
-  return { "--crumb-shrink": Math.min(1e7 * 1e4 ** between, 1e27) };
+  return { "--crumb-shrink": Math.min(1e7 * 1e4 ** between, 1e29) };
 }
 
 /**

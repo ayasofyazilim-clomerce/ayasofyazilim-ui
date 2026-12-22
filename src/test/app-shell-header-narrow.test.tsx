@@ -184,16 +184,16 @@ describe.each(["tree", "rail"] as const)(
           expect(item).toHaveClass("min-w-0", "shrink-(--crumb-shrink)");
           return Number(item.style.getPropertyValue("--crumb-shrink"));
         });
-        // The six nearest go one after the other. Farther ones share the
+        // The seven nearest go one after the other. Farther ones share the
         // largest factor: times a crumb's width and the missing space (WebKit)
         // it still fits a 32-bit float.
         expect(factors[7]).toBe(1e7);
         for (let i = 3; i < factors.length; i++) {
           expect((factors[i - 1] ?? 0) / (factors[i] ?? 1)).toBeCloseTo(1e4, 3);
         }
-        expect(factors[0]).toBe(factors[2]);
-        expect(factors[1]).toBe(factors[2]);
-        expect(factors[0]).toBeLessThan(1e28);
+        expect((factors[1] ?? 0) / (factors[2] ?? 1)).toBeCloseTo(100, 3);
+        expect(factors[0]).toBe(factors[1]);
+        expect(factors[0]).toBeLessThan(1e30);
       });
 
       it("shows a crumb and its separator together or not at all", () => {
