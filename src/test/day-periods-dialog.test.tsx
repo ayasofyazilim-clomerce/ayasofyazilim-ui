@@ -342,6 +342,35 @@ describe("DayPeriodsDialog", () => {
       off.remove();
     });
 
+    it("keeps focus that a wrapper passed to its child", async () => {
+      const wrapper = document.createElement("div");
+      const child = document.createElement("button");
+      wrapper.appendChild(child);
+      wrapper.focus = () => child.focus();
+      document.body.appendChild(wrapper);
+      const user = userEvent.setup();
+      render(<Host target={() => wrapper} />);
+      await user.click(screen.getByRole("button", { name: "Opener" }));
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(child).toHaveFocus());
+      wrapper.remove();
+    });
+
+    it("keeps focus on a target inside an open shadow root", async () => {
+      const host = document.createElement("div");
+      const shadow = host.attachShadow({ mode: "open" });
+      const inner = document.createElement("button");
+      shadow.appendChild(inner);
+      document.body.appendChild(host);
+      const user = userEvent.setup();
+      render(<Host target={() => inner} />);
+      await user.click(screen.getByRole("button", { name: "Opener" }));
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(shadow.activeElement).toBe(inner));
+      expect(screen.getByRole("button", { name: "Opener" })).not.toHaveFocus();
+      host.remove();
+    });
+
     it("keeps the default when it returns null", async () => {
       await closeAndCheck(() => null);
     });

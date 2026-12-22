@@ -497,7 +497,7 @@ export function DayStrip({
             data-slot="day-strip-track"
             className={cn(
               "flex h-8 w-full overflow-hidden rounded-md border select-none",
-              editable && brushKind !== undefined
+              editable && onValueChange && brushKind !== undefined
                 ? "cursor-crosshair touch-pan-y"
                 : "cursor-default",
             )}

@@ -151,12 +151,17 @@ export function DayPeriodsDialog({
           const remembered = returnFocus.current;
           returnFocus.current = null;
           // The page's choice first; when it cannot take focus (removed,
-          // disabled, hidden) fall back to the opener, never to the body.
+          // disabled, hidden) fall back to the opener. Focus is also kept
+          // when it landed inside the target (a wrapper that passes it to a
+          // child, an open shadow root). If the opener is gone too, as when
+          // a menu item opened the dialog, focus ends on the body.
           for (const target of [returnFocusTo?.(), remembered]) {
             if (!target?.isConnected) continue;
             event.preventDefault();
             target.focus();
-            if (document.activeElement === target) break;
+            const active = (target.getRootNode() as Document | ShadowRoot)
+              .activeElement;
+            if (active && target.contains(active)) break;
           }
         }}
         data-slot="day-periods-dialog"
