@@ -22,15 +22,16 @@ import type { FeedbackAttachmentTool } from "@ayasofyazilim-clomerce/ui/custom/f
 
 /**
  * The panel is put on `body`, above a modal layer that has made `body` inert. Radix keeps track of its layers per copy of
- * its `dismissable-layer` package, and an app often has two: the library takes `Dialog` and `Sheet` from
- * `@radix-ui/react-dialog` (and so does vaul) and `Popover` and `DropdownMenu` from the umbrella `radix-ui`, and the app's
- * lockfile can resolve those to different versions of it. Then the popover does not know that the dialog turned
+ * its `dismissable-layer` package, and an app often has two: the library takes `Popover` from the umbrella `radix-ui`, and
+ * `Dialog` and `Sheet` (`@radix-ui/react-dialog`, as vaul does), `AlertDialog` (`@radix-ui/react-alert-dialog`) and
+ * `DropdownMenu` (`@radix-ui/react-dropdown-menu`) from packages of their own, and the app's lockfile can resolve those to
+ * different versions of it. Then the popover does not know that the dialog turned
  * `pointer-events` off on `body` (the panel stays inert), the dialog does not know that the panel is a layer above it (a
  * press on a menu in the panel, or Escape, reaches the dialog as if it were the top one), and each focus trap pulls focus
  * back from the other.
  *
- * A test run installs one copy, so the two-copy case is made here: the launcher (with the popover, the menus and the alert
- * dialog that come from the umbrella) is loaded in an isolated module registry that shares only React. Everything here
+ * A test run installs one copy, so the two-copy case is made here: the launcher (with its popover, its menus and the alert
+ * dialog, which land on one copy in the app where this was seen) is loaded in an isolated module registry that shares only React. Everything here
  * drives the panel with user-event's pointer-events check ON (the other layer tests turn it off), at a desktop width.
  */
 
@@ -76,7 +77,7 @@ beforeAll(() => {
     jest.doMock("react/jsx-runtime", () => JsxRuntime);
     jest.doMock("react/jsx-dev-runtime", () => JsxDevRuntime);
     // The library's own Dialog, Sheet and Drawer take `@radix-ui/react-dialog` directly, so the launcher's sheet is in the
-    // dialog's copy, not the umbrella's: it is the popover, the menus and the alert dialog that are in the other one.
+    // dialog's copy, not the popover's: it is the popover, the menus and the alert dialog that are in the other one.
     jest.doMock("@ayasofyazilim-clomerce/ui/components/sheet", () => SheetModule);
     jest.doMock("@ayasofyazilim-clomerce/ui/components/dialog", () => DialogModule);
     /* eslint-disable @typescript-eslint/no-require-imports */

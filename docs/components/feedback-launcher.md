@@ -130,8 +130,8 @@ while a layer is open, as before.
   a sheet that opens above the layer, as any dialog opened from a dialog does. While a menu of the panel is open the
   panel is inert, as it is without a layer: a press on it closes the menu and does nothing else.
 - **It works where the layer and the panel are from different copies of Radix.** That is common: the library takes
-  `Dialog` and `Sheet` from `@radix-ui/react-dialog` (as vaul does) and `Popover` and `DropdownMenu` from the umbrella
-  `radix-ui`, and an app's lockfile can resolve them to different versions of Radix's `dismissable-layer`, each of which
+  `Popover` from the umbrella `radix-ui`, and `Dialog` and `Sheet` (`@radix-ui/react-dialog`, as vaul does), `AlertDialog`
+  and `DropdownMenu` from packages of their own, and an app's lockfile can resolve them to different versions of Radix's `dismissable-layer`, each of which
   knows only its own layers. The panel takes `pointer-events` for itself (the layer turned them off on `body`, where the
   panel is put, and the layer's copy does not tell the panel's), the layer does not take a press or focus on the panel
   as one outside it (for a menu of the panel the press is not stopped, which would leave the menu's own layer taking its
