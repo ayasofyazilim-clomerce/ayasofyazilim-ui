@@ -69,7 +69,7 @@ const overlayVariants = cva("absolute inset-0 z-[9] overflow-hidden", {
  * Shows its children (usually a form) behind a message while something they
  * need is missing, such as "There are no scopes yet" with a link to create
  * one. While covered, the children cannot be clicked, focused or read by
- * assistive technology. No client code: a server component can render it.
+ * assistive technology. Not a client module: a server component can render it.
  */
 export function FormReadyComponent({
   children,

@@ -1,6 +1,6 @@
 # NotFoundComponent
 
-`NotFoundComponent` from `@ayasofyazilim-clomerce/ui/custom/not-found-component` fills a page area with "Not found": an icon, a title, a description and a "Go home" link. It has no client code, so a server component can return it and it is part of the server HTML. It is built on `Empty` and `next/link`.
+`NotFoundComponent` from `@ayasofyazilim-clomerce/ui/custom/not-found-component` fills a page area with "Not found": an icon, a title, a description and a "Go home" link. It is not a client module, so a server component can return it and it is part of the server HTML. It is built on `Empty`, and the client components it renders (`next/link`, the lucide icons) are hydrated as usual.
 
 ## When to use
 

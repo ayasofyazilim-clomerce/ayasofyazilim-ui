@@ -1,6 +1,6 @@
 # FormReadyComponent
 
-`FormReadyComponent` from `@ayasofyazilim-clomerce/ui/custom/form-ready` shows its children (usually a form) dimmed behind a message while something the form needs is missing, such as "There are no categories yet" with a link to create one. It has no client code, so a server component can render it.
+`FormReadyComponent` from `@ayasofyazilim-clomerce/ui/custom/form-ready` shows its children (usually a form) dimmed behind a message while something the form needs is missing, such as "There are no categories yet" with a link to create one. It is not a client module, so a server component can render it.
 
 ## When to use
 

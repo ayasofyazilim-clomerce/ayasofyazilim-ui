@@ -41,8 +41,8 @@ export type NotFoundComponentProps = {
 
 /**
  * "Not found" for an area of a page, such as a record that does not exist,
- * inside the app's frame. No client code: a server component can return it,
- * so it is part of the server HTML. For a full-screen 404 page, use
+ * inside the app's frame. Not a client module: a server component can return
+ * it, so it is part of the server HTML. For a full-screen 404 page, use
  * `AwesomeNotFound`.
  */
 export function NotFoundComponent({
