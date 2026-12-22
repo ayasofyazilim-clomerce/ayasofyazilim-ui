@@ -282,6 +282,23 @@ describe.each(["tree", "rail"] as const)(
 );
 
 describe("AppShell header on a narrow screen (rail layout extras)", () => {
+  it("cuts headerContent before the brand from lg, so a logo keeps its room", () => {
+    const brand = () =>
+      header().querySelector('[data-slot="app-shell-brand"]') as HTMLElement;
+    const { unmount } = renderShell({
+      navLayout: "rail",
+      headerContent: <p className="truncate">A long message</p>,
+    });
+    // Between headerContent (1e7) and the page's last 56px (1000). Not from
+    // sm: there the page's name would lose its room to the brand.
+    expect(brand()).toHaveClass(GIVES_WAY_FIRST, "lg:shrink-10000");
+    expect(brand().className).not.toMatch(/(sm|md):shrink/);
+    unmount();
+
+    renderShell({ navLayout: "rail" });
+    expect(brand().className).not.toMatch(/lg:/);
+  });
+
   it("cuts the brand and the breadcrumb's slot first", () => {
     renderShell({ navLayout: "rail" });
     const brand = header().querySelector('[data-slot="app-shell-brand"]');

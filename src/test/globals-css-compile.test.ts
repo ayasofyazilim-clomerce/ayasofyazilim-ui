@@ -138,6 +138,7 @@ describe("globals.css compiled in an app", () => {
       "shrink-1000000000000",
       "shrink-10000000",
       "sm:grow-10000000",
+      "lg:shrink-10000",
       "sm:shrink-1000",
       "shrink-(--crumb-shrink)",
       "h-[1lh]",
@@ -148,6 +149,7 @@ describe("globals.css compiled in an app", () => {
     );
     expect(css).toMatch(/\.shrink-10000000 \{\s*flex-shrink: 10000000;\s*\}/);
     expect(css).toMatch(/flex-grow: 10000000;/);
+    expect(css).toMatch(/flex-shrink: 10000;/);
     expect(css).toMatch(/flex-shrink: 1000;/);
     expect(css).toMatch(/flex-shrink: var\(--crumb-shrink\);/);
     expect(css).toMatch(/height: 1lh;/);

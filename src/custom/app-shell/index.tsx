@@ -993,6 +993,8 @@ function AppShellNav({
  * the right-hand group's 1 that the group's share stays under a hundredth of
  * a pixel until the text is cut to nothing. Only then do `headerContent` and,
  * after it, the group shrink, so an app's control there can cut its own label.
+ * One exception: next to `headerContent`, from `lg`, the brand gives way after
+ * it (see `app-shell-brand`).
  * The shell's buttons and `headerStart` never shrink.
  */
 const GIVES_WAY_FIRST = "shrink-1000000000000";
@@ -2179,12 +2181,17 @@ export function AppShell({
               </PageListSheet>
             ) : null}
             {/* With headerStart, a phone header leaves the brand to the sheet,
-                so headerStart and the page name keep the room. */}
+                so headerStart and the page name keep the room. Next to wide
+                headerContent the brand would lose all its width, a logo with
+                it. From lg it gives way after headerContent instead, and before
+                the page's last 56px. Below lg there is no room for both the
+                brand and the page's name, and the name stays. */}
             <div
               data-slot="app-shell-brand"
               className={cn(
                 "min-w-0 items-center",
                 GIVES_WAY_FIRST,
+                headerContent && "lg:shrink-10000",
                 headerStartRow ? "hidden sm:flex" : "flex"
               )}
             >
