@@ -110,16 +110,17 @@ function invalidMoment(entry: ChangeListDatedEntry, cause?: unknown) {
  */
 function readMoment(entry: ChangeListDatedEntry): Date {
   const { dateTime } = entry;
-  if (typeof dateTime !== "string") {
-    const date = new Date(dateTime.getTime());
-    if (Number.isNaN(date.getTime())) throw invalidMoment(entry);
-    return date;
+  if (typeof dateTime === "string") {
+    try {
+      return parseAbsolute(dateTime, "UTC").toDate();
+    } catch (error) {
+      throw invalidMoment(entry, error);
+    }
   }
-  try {
-    return parseAbsolute(dateTime, "UTC").toDate();
-  } catch (error) {
-    throw invalidMoment(entry, error);
-  }
+  // Untyped JSON can bring a number, `null` or nothing; they get the same error as a bad string.
+  const time = dateTime instanceof Date ? dateTime.getTime() : Number.NaN;
+  if (Number.isNaN(time)) throw invalidMoment(entry);
+  return new Date(time);
 }
 
 /**

@@ -317,6 +317,22 @@ describe("groupChangesByDay", () => {
     }
   });
 
+  it("throws the same RangeError for a value outside the types, as untyped JSON can bring", () => {
+    const good = entry("good", "2026-12-16T14:12:00Z");
+    for (const bad of [0, 1765894320000, null, undefined, {}, true]) {
+      expect(() =>
+        groupChangesByDay(
+          [good, entry("bad", bad as unknown as string)],
+          { timeZone: "UTC" },
+        ),
+      ).toThrow(
+        new RangeError(
+          'groupChangesByDay: the dateTime of entry "bad" is not an ISO 8601 date-time with Z or an offset, or a valid Date',
+        ),
+      );
+    }
+  });
+
   it("throws for an unknown time zone, as Intl does", () => {
     expect(() =>
       groupChangesByDay([entry("a", "2026-12-16T14:12:00Z")], {
