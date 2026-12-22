@@ -944,6 +944,49 @@ describe("FeedbackNotesView: a note's picture", () => {
     ).toHaveLength(1);
   });
 
+  it("keeps the English picture text for a picture label passed as undefined", () => {
+    const { container } = render(
+      <FeedbackNotesView
+        labels={{ picture: undefined }}
+        pictures={[PICTURE]}
+        text={STANDARD}
+      />,
+    );
+    expect(
+      within(cardOf(container, 2)).getByRole("img", {
+        name: "The picture sent with note 2",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the English link words for an openPicture label passed as undefined", () => {
+    const { container } = render(
+      <FeedbackNotesView
+        labels={{ openPicture: undefined }}
+        pictures={[PICTURE]}
+        text={STANDARD}
+      />,
+    );
+    expect(within(cardOf(container, 2)).getByRole("link")).toHaveAccessibleName(
+      "The picture sent with note 2 Opens larger in a new tab",
+    );
+    expect(container.textContent).not.toContain("undefined");
+  });
+
+  it("keeps the English note name for a note label passed as undefined", () => {
+    const { container } = render(
+      <FeedbackNotesView
+        labels={{ note: undefined, kinds: { text: undefined } }}
+        pictures={[PICTURE]}
+        text={STANDARD}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: /^Note 2\s+Typo in the name\?/ }),
+    ).toBeInTheDocument();
+    expect(within(cardOf(container, 2)).getByText("Text")).toBeInTheDocument();
+  });
+
   it("takes the picture's text and the link's words from the labels", () => {
     render(
       <FeedbackNotesView

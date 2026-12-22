@@ -127,6 +127,13 @@ export interface FeedbackNotesViewProps {
   className?: string;
 }
 
+/** The keys an app set, without the ones it passed as `undefined`: those keep their English default. */
+function defined<T extends object>(values: T) {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value !== undefined),
+  ) as { [K in keyof T]?: Exclude<T[K], undefined> };
+}
+
 /** The map is at most this tall, in pixels; a narrow window is drawn narrower, not taller. */
 const MAP_MAX_HEIGHT = 240;
 
@@ -309,8 +316,8 @@ function FeedbackNotesView({
 }: FeedbackNotesViewProps) {
   const labels: FeedbackNotesViewLabels = {
     ...DEFAULT_LABELS,
-    ...labelsProp,
-    kinds: { ...DEFAULT_LABELS.kinds, ...labelsProp?.kinds },
+    ...defined(labelsProp ?? {}),
+    kinds: { ...DEFAULT_LABELS.kinds, ...defined(labelsProp?.kinds ?? {}) },
   };
   // Read once per array the app gives, not on every render (pointing at a card renders the view again).
   const pictureIndex = React.useMemo(() => indexPictures(pictures), [pictures]);
