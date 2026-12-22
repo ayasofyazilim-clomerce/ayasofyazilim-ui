@@ -12,7 +12,7 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react";
-import { Toolbar } from "radix-ui";
+import * as Toolbar from "radix-ui/toolbar";
 import * as React from "react";
 
 import { buttonVariants } from "@ayasofyazilim-clomerce/ui/components/button";
