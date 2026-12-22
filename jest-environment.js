@@ -49,7 +49,8 @@ module.exports = class CustomJSDOMEnvironment extends JSDOMEnvironment {
 
   async setup() {
     if (this.timeZone) {
-      this.previousTimeZone = process.env.TZ;
+      this.previousTZ = process.env.TZ;
+      this.previousZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       process.env.TZ = this.timeZone;
     }
     await super.setup();
@@ -63,8 +64,12 @@ module.exports = class CustomJSDOMEnvironment extends JSDOMEnvironment {
 
   async teardown() {
     if (this.timeZone) {
-      if (this.previousTimeZone === undefined) delete process.env.TZ;
-      else process.env.TZ = this.previousTimeZone;
+      // Deleting TZ alone does not bring the zone back everywhere: on Windows
+      // (Node 26) the process stays in the last zone it was given. Setting the
+      // zone it had before does, on Windows and Linux; then TZ is removed
+      // again if it was not set, which leaves the zone as it is.
+      process.env.TZ = this.previousTZ ?? this.previousZone;
+      if (this.previousTZ === undefined) delete process.env.TZ;
     }
     await super.teardown();
   }

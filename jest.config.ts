@@ -39,6 +39,9 @@ const config: Config = {
     "!src/**/*.d.ts",
     "!src/**/*.stories.{ts,tsx}",
     "!src/**/index.{ts,tsx}",
+    // Tests, their helpers and fixtures are not library code. A fixture can also
+    // be run as source in a fresh process, which coverage counters would break.
+    "!src/test/**",
   ],
   moduleFileExtensions: ["ts", "tsx", "js", "jsx", "json", "node"],
   testPathIgnorePatterns: ["/node_modules/", "/dist/"],

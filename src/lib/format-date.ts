@@ -12,6 +12,7 @@ export type Localization = {
 // behind UTC. A date-only value is a calendar day, not a moment.
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
+// Same contract as web-utils app-config/localization.ts; change both together, with test/format-to-localized-date.cases.ts there and src/test/format-to-localized-date.cases.ts here.
 export function formatToLocalizedDate({
   localization,
   date,
