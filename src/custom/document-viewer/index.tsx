@@ -62,6 +62,7 @@ export {
 export { ReachEndProvider, useReachEnd } from "./reach-end";
 export type { ReportReachEnd } from "./reach-end";
 export { LoadErrorProvider, useLoadError } from "./load-error";
+export type { ReportLoadError } from "./load-error";
 export { ReadProgressProvider, useReadProgress } from "./read-progress";
 export type { ReportReadProgress } from "./read-progress";
 
