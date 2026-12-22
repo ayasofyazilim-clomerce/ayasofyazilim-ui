@@ -143,11 +143,17 @@ export type AppShellProps = {
   /**
    * Rendered in the header right after the sidebar toggle, before the
    * breadcrumb (with a separator between them when there is one), in a
-   * `data-slot="app-shell-header-start"` row that does not shrink. Nothing
-   * renders when absent.
+   * `data-slot="app-shell-header-start"` row that does not shrink, on purpose:
+   * give a wide control here (a scope picker) its own maximum width and
+   * `truncate` on its label. Nothing renders when absent.
    */
   headerStart?: React.ReactNode;
-  /** Rendered in the header right after the breadcrumb, filling the space before `headerActions`. */
+  /**
+   * Rendered in the header right after the breadcrumb, filling the space before
+   * `headerActions`. The slot (`min-w-0 flex-1`) shrinks below its content, so a
+   * child that cannot shrink overlaps the next header button: give a link here
+   * `min-w-0`, its text `truncate` and its icon `shrink-0`.
+   */
   headerContent?: React.ReactNode;
   /**
    * Rendered on the right of the header, before the search button. The group
