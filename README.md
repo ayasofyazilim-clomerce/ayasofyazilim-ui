@@ -166,7 +166,6 @@ Primitives that used to hardcode English text ("Close", "Previous", "Toggle Side
 - [ErrorComponent](docs/components/error-component.md) (a page area that could not load, and the session-expired view)
 - [NotFoundComponent](docs/components/not-found-component.md) (a record that does not exist, inside the app's frame)
 - [FormReadyComponent](docs/components/form-ready.md) (a form covered by a message while something it needs is missing)
-- [toastOnSubmit](docs/components/toast-on-submit.md) (submitted values in a toast, for a form without an API yet)
 
 ## Using the source in a monorepo
 

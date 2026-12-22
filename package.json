@@ -1544,10 +1544,6 @@
         "types": "./dist/custom/timeline.d.ts",
         "default": "./dist/custom/timeline.js"
       },
-      "./custom/toast-on-submit": {
-        "types": "./dist/custom/toast-on-submit.d.ts",
-        "default": "./dist/custom/toast-on-submit.js"
-      },
       "./custom/tree": {
         "types": "./dist/custom/tree.d.ts",
         "default": "./dist/custom/tree.js"
@@ -2057,7 +2053,6 @@
     "./custom/theme-configurator": "./src/custom/theme-configurator/index.tsx",
     "./custom/theme-toggle": "./src/custom/theme-toggle.tsx",
     "./custom/timeline": "./src/custom/timeline.tsx",
-    "./custom/toast-on-submit": "./src/custom/toast-on-submit.tsx",
     "./custom/tree": "./src/custom/tree.tsx",
     "./custom/tscanify": "./src/custom/tscanify/index.ts",
     "./custom/tscanify/browser": "./src/custom/tscanify/browser.ts",
