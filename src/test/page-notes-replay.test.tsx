@@ -654,60 +654,90 @@ describe("PageNotesReplay: ending", () => {
   });
 
   describe("leaves nothing behind", () => {
-    type Wrapped = {
-      add: typeof window.addEventListener;
-      remove: typeof window.removeEventListener;
-    };
+    /** Keeps count of what is started and not ended: listeners, timers, frames and observers. */
     function watching() {
-      const open: string[] = [];
-      const targets: [EventTarget, Wrapped][] = [window, document].map((target) => [
-        target,
-        { add: target.addEventListener, remove: target.removeEventListener },
-      ]);
-      const names = new Map<unknown, number>();
-      const intervals = new Set<unknown>();
-      const setInterval = window.setInterval;
-      const clearInterval = window.clearInterval;
-      for (const [target, original] of targets) {
-        const id = names.size;
-        names.set(target, id);
-        target.addEventListener = ((type: string, listener: unknown, options?: unknown) => {
-          const capture = typeof options === "object" && options ? !!(options as { capture?: boolean }).capture : !!options;
-          open.push(`${id}:${type}:${capture}:${String(listener)}`);
-          return original.add.call(target, type, listener as EventListener, options as boolean);
-        }) as typeof window.addEventListener;
-        target.removeEventListener = ((type: string, listener: unknown, options?: unknown) => {
-          const capture = typeof options === "object" && options ? !!(options as { capture?: boolean }).capture : !!options;
-          const key = `${id}:${type}:${capture}:${String(listener)}`;
-          const at = open.indexOf(key);
-          if (at >= 0) open.splice(at, 1);
-          return original.remove.call(target, type, listener as EventListener, options as boolean);
-        }) as typeof window.removeEventListener;
+      const open = new Map<unknown, string>();
+      const undo: (() => void)[] = [];
+      const wrap = <T extends object, K extends keyof T>(target: T, key: K, make: (original: T[K]) => T[K]) => {
+        const own = Object.getOwnPropertyDescriptor(target, key);
+        const original = target[key];
+        Object.defineProperty(target, key, { configurable: true, writable: true, value: make(original) });
+        undo.push(() => {
+          if (own) Object.defineProperty(target, key, own);
+          else delete target[key];
+        });
+      };
+
+      const captures = (options: unknown) =>
+        typeof options === "object" && options ? !!(options as { capture?: boolean }).capture : !!options;
+      const ids = new Map<unknown, number>();
+      const idOf = (listener: unknown) => {
+        if (!ids.has(listener)) ids.set(listener, ids.size);
+        return ids.get(listener);
+      };
+      for (const [name, target] of [
+        ["window", window],
+        ["document", document],
+      ] as [string, EventTarget][]) {
+        wrap(target, "addEventListener", (original) => (type, listener, options) => {
+          const key = `${name}:${type}:${captures(options)}:${idOf(listener)}`;
+          if (type !== "selectionchange") open.set(key, `listener ${key}`);
+          original.call(target, type, listener, options);
+        });
+        wrap(target, "removeEventListener", (original) => (type, listener, options) => {
+          open.delete(`${name}:${type}:${captures(options)}:${idOf(listener)}`);
+          original.call(target, type, listener, options);
+        });
       }
-      window.setInterval = ((...args: Parameters<typeof setInterval>) => {
-        const id = setInterval(...args);
-        intervals.add(id);
-        return id;
-      }) as typeof window.setInterval;
-      window.clearInterval = ((id?: number) => {
-        intervals.delete(id);
-        return clearInterval(id);
-      }) as typeof window.clearInterval;
-      return {
-        open: () => open.filter((entry) => !entry.includes(":selectionchange:")),
-        intervals: () => intervals.size,
-        restore() {
-          for (const [target, original] of targets) {
-            target.addEventListener = original.add;
-            target.removeEventListener = original.remove;
+
+      const timers = window as unknown as Record<string, (...args: unknown[]) => unknown>;
+      for (const [start, stop, once] of [
+        ["setTimeout", "clearTimeout", true],
+        ["setInterval", "clearInterval", false],
+        ["requestAnimationFrame", "cancelAnimationFrame", true],
+      ] as const) {
+        wrap(timers, start, (original) => (callback, ...rest) => {
+          const id = original.call(
+            window,
+            (...args: unknown[]) => {
+              if (once) open.delete(`${start}:${String(id)}`);
+              return (callback as (...args: unknown[]) => unknown)(...args);
+            },
+            ...rest
+          );
+          open.set(`${start}:${String(id)}`, start);
+          return id;
+        });
+        wrap(timers, stop, (original) => (id) => {
+          open.delete(`${start}:${String(id)}`);
+          return original.call(window, id);
+        });
+      }
+
+      for (const name of ["MutationObserver", "ResizeObserver"] as const) {
+        const Original = window[name] as unknown as new (callback: unknown) => {
+          observe: (...args: unknown[]) => void;
+          disconnect: () => void;
+        };
+        class Watched extends Original {
+          observe(...args: unknown[]) {
+            open.set(this, name);
+            super.observe(...args);
           }
-          window.setInterval = setInterval;
-          window.clearInterval = clearInterval;
-        },
+          disconnect() {
+            open.delete(this);
+            super.disconnect();
+          }
+        }
+        wrap(window as unknown as Record<string, unknown>, name, () => Watched);
+      }
+      return {
+        open: () => Array.from(open.values()),
+        restore: () => undo.reverse().forEach((put) => put()),
       };
     }
 
-    const ways: [string, (view: { unmount: () => void }) => Promise<void> | void][] = [
+    const ways: [string, () => Promise<void> | void][] = [
       ["Close", () => void fireEvent.click(screen.getByRole("button", { name: L.close }))],
       ["Escape", () => void fireEvent.keyDown(document.body, { key: "Escape" })],
       [
@@ -721,17 +751,74 @@ describe("PageNotesReplay: ending", () => {
     ];
     it.each(ways)("after %s", async (_name, end) => {
       const page = buildPage();
+      const before = document.documentElement.outerHTML;
       const watch = watching();
       try {
-        const before = watch.open().length;
-        const { onClose, unmount } = replay(threeNotes(page));
+        const { onClose, unmount, container } = replay(threeNotes(page));
         await waitFor(() => expect(marks()).toHaveLength(2));
-        await end({ unmount });
+        expect(watch.open()).toEqual(
+          expect.arrayContaining(["setInterval", "MutationObserver", "ResizeObserver"])
+        );
+        await end();
         await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
         unmount();
+        // At once: what is only waited for would be gone by itself a moment later.
+        expect(watch.open()).toEqual([]);
+        container.remove();
+        // Nothing is put on the page, and nothing on it is changed.
+        expect(document.documentElement.outerHTML).toBe(before);
+      } finally {
+        watch.restore();
+      }
+    });
+
+    it("when it goes while the first look waits for its frame", () => {
+      const page = buildPage();
+      const watch = watching();
+      try {
+        const { unmount } = replay(threeNotes(page));
+        expect(watch.open()).toContain("requestAnimationFrame");
+        unmount();
+        expect(watch.open()).toEqual([]);
+      } finally {
+        watch.restore();
+      }
+    });
+
+    it("when it goes in the pause after a slow look", async () => {
+      const page = buildPage();
+      const notes = threeNotes(page);
+      let now = 0;
+      // Each look seems to take five seconds, so the pause after the first one does not end during the test.
+      const clock = jest.spyOn(performance, "now").mockImplementation(() => (now += 5000));
+      const watch = watching();
+      try {
+        const { unmount } = replay(notes);
+        await waitFor(() => expect(marks()).toHaveLength(1));
+        expect(watch.open()).toContain("setTimeout");
+        unmount();
+        expect(watch.open()).toEqual([]);
+      } finally {
+        watch.restore();
+        clock.mockRestore();
+      }
+    });
+
+    it("when it goes while a change of the page waits for the next round, and a scroll for its frame", async () => {
+      const page = buildPage();
+      const watch = watching();
+      try {
+        const { unmount } = replay(threeNotes(page));
+        await waitFor(() => expect(marks()).toHaveLength(2));
         await waitMs(50);
-        expect(watch.open().length).toBe(before);
-        expect(watch.intervals()).toBe(0);
+        const idle = watch.open();
+        expect(idle).not.toContain("setTimeout");
+        page.cancel.classList.add("changed");
+        await act(async () => undefined);
+        document.dispatchEvent(new Event("scroll"));
+        expect(watch.open()).toEqual(expect.arrayContaining(["setTimeout", "requestAnimationFrame"]));
+        unmount();
+        expect(watch.open()).toEqual([]);
       } finally {
         watch.restore();
       }
