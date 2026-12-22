@@ -50,6 +50,9 @@ export const used: [Folder, OnlyAType] = [folder, sibling];
   "src/hooks/named.ts": `export const named = "named";\n`,
 };
 
+// Every test starts Node processes, which are slow on a busy machine.
+jest.setTimeout(60_000);
+
 let dir: string;
 
 function write(files: Record<string, string>) {
