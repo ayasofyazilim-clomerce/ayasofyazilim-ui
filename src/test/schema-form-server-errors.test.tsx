@@ -354,7 +354,9 @@ describe("SchemaForm serverErrors", () => {
     });
 
     it("counts down in silence as errors clear, and leaves with the last", async () => {
-      render(
+      const { rerender } = render(<SchemaForm schema={schema} />);
+      await settle();
+      rerender(
         <SchemaForm
           schema={schema}
           serverErrors={[taken, { message: "No name", members: ["name"] }]}
@@ -985,8 +987,11 @@ describe("SchemaForm serverErrors", () => {
       click("items_0__moveDown");
       expect(summary()).toHaveAttribute("aria-live", "off");
       rerender(form([...lineErrors]));
+      await settle();
       expect(shown()).toHaveLength(2);
       expect(summary()).not.toHaveAttribute("aria-live");
+      type("items_0_name", "x");
+      expect(summary()).toHaveAttribute("aria-live", "off");
     });
 
     it("lists an error on two rows once, also after one of them was edited", () => {
@@ -1154,6 +1159,20 @@ describe("SchemaForm serverErrors", () => {
       expect(field("items_0_name")).toHaveValue("Screw");
       expect(shown()).toEqual([]);
       expect(inList()).toEqual(["First", "Last"]);
+    });
+
+    it("stays on its row when the app stops passing formData", () => {
+      const form = (formData?: object) => (
+        <SchemaForm
+          schema={schema}
+          formData={formData}
+          serverErrors={lineErrors}
+        />
+      );
+      const { rerender } = render(form({ items: rows }));
+      rerender(form());
+      expect(field("items_2_name")).toBeInTheDocument();
+      expect(shown()).toHaveLength(2);
     });
 
     it("checks the rows of an array inside a row", () => {
