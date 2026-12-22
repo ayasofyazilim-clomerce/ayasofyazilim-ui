@@ -3,7 +3,7 @@
  */
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { compile } from "tailwindcss";
+import { __unstable__loadDesignSystem, compile } from "tailwindcss";
 
 /**
  * Compiles an app's stylesheet with Tailwind's own `compile()`, the step
@@ -22,7 +22,18 @@ const CANDIDATES = [
   "dark:bg-card",
   "chrome-surface",
   "animate-in",
+  // The layout spacing tokens, and numeric classes a component sets on the same side.
+  "gap-2",
+  "gap-gutter",
+  "space-y-gutter",
+  "p-card",
+  "py-6",
+  "py-card-sm",
 ];
+const APP = `@import "tailwindcss";\n@import "${LIBRARY}";\n`;
+/** The library's stylesheet without its layout spacing block, as it was before the keys. */
+const LIBRARY_WITHOUT_SPACING = `${LIBRARY}#without-spacing`;
+const SPACING_BLOCK = /@theme \{[^}]*--spacing-[^}]*\}/;
 
 function packageStylesheet(name: string): string {
   const dir = join(ROOT, "node_modules", name);
@@ -31,6 +42,12 @@ function packageStylesheet(name: string): string {
 }
 
 async function loadStylesheet(id: string, base: string) {
+  if (id === LIBRARY_WITHOUT_SPACING) {
+    const content = readFileSync(GLOBALS, "utf8");
+    const without = content.replace(SPACING_BLOCK, "");
+    if (without === content) throw new Error("globals.css has no layout spacing block");
+    return { path: GLOBALS, base: dirname(GLOBALS), content: without };
+  }
   const file = id.startsWith(".")
     ? resolve(base, id)
     : id === LIBRARY
@@ -46,6 +63,45 @@ async function build(appCss: string, candidates = CANDIDATES): Promise<string> {
 
 function count(css: string, pattern: RegExp): number {
   return css.match(new RegExp(pattern.source, "g"))?.length ?? 0;
+}
+
+/** Where a rule starts in the output; fails the test when the rule is missing. */
+function position(css: string, rule: string): number {
+  const at = css.indexOf(rule);
+  expect(at).toBeGreaterThanOrEqual(0);
+  return at;
+}
+
+/**
+ * The classes an app already has, from Tailwind and the library's stylesheet
+ * (its colours make bg-card, border-card, inset-shadow-card …), whose CSS
+ * changes once `keys` join the spacing namespace. A key K adds `<utility>-K`
+ * for every spacing utility, so only a class ending in `-K` can be read again.
+ * They are compiled together, with and without the keys; when the utilities
+ * differ, each is compiled alone to name the ones that changed.
+ */
+const BEFORE = `@import "tailwindcss";\n@import "${LIBRARY_WITHOUT_SPACING}";\n`;
+let classesBefore: Promise<string[]> | undefined;
+
+async function reinterpreted(keys: string[]): Promise<{ checked: string[]; changed: string[] }> {
+  const withKeys = `${BEFORE}@theme {\n${keys.map((key) => `  --spacing-${key}: 1px;\n`).join("")}}\n`;
+  classesBefore ??= __unstable__loadDesignSystem(BEFORE, { base: ROOT, loadStylesheet }).then(
+    (system) => system.getClassList().map(([name]) => name),
+  );
+  const checked = (await classesBefore).filter((name) =>
+    keys.some((key) => name.endsWith(`-${key}`)),
+  );
+  const utilities = (css: string) => css.slice(css.indexOf("@layer utilities"));
+  if (utilities(await build(BEFORE, checked)) === utilities(await build(withKeys, checked))) {
+    return { checked, changed: [] };
+  }
+  const changed: string[] = [];
+  for (const name of checked) {
+    const before = utilities(await build(BEFORE, [name]));
+    const after = utilities(await build(withKeys, [name]));
+    if (before !== after) changed.push(name);
+  }
+  return { checked, changed };
 }
 
 describe("globals.css compiled in an app", () => {
@@ -89,4 +145,56 @@ describe("globals.css compiled in an app", () => {
       /Cannot apply unknown utility class/,
     );
   });
+});
+
+describe("globals.css layout spacing tokens", () => {
+  it("gives gap-gutter, space-y-gutter and the card insets their values", async () => {
+    const css = await build(APP);
+
+    expect(count(css, /--spacing-gutter: 0\.5rem;/)).toBe(1);
+    expect(count(css, /--spacing-card: 1\.5rem;/)).toBe(1);
+    expect(count(css, /--spacing-card-sm: 1rem;/)).toBe(1);
+    expect(css).toMatch(/\.gap-gutter \{\s*gap: var\(--spacing-gutter\);\s*\}/);
+    expect(css).toMatch(
+      /:where\(\.space-y-gutter > :not\(:last-child\)\) \{\s*--tw-space-y-reverse: 0;\s*margin-block-start: calc\(var\(--spacing-gutter\) \* var\(--tw-space-y-reverse\)\);\s*margin-block-end: calc\(var\(--spacing-gutter\) \* calc\(1 - var\(--tw-space-y-reverse\)\)\);\s*\}/,
+    );
+    expect(css).toMatch(/\.p-card \{\s*padding: var\(--spacing-card\);\s*\}/);
+    expect(css).toMatch(/\.py-card-sm \{\s*padding-block: var\(--spacing-card-sm\);\s*\}/);
+  });
+
+  it("puts a token after the numeric class on the same side, so it overrides a component's own", async () => {
+    const css = await build(APP);
+
+    expect(position(css, ".gap-2 {")).toBeLessThan(position(css, ".gap-gutter {"));
+    expect(position(css, ".py-6 {")).toBeLessThan(position(css, ".py-card-sm {"));
+  });
+
+  it("lets an app change a value in its own @theme", async () => {
+    expect(count(await build(APP), /--spacing-gutter: 0\.5rem;/)).toBe(1);
+
+    const css = await build(`${APP}@theme {\n  --spacing-gutter: 0.75rem;\n}\n`);
+
+    expect(count(css, /--spacing-gutter: 0\.75rem;/)).toBe(1);
+    expect(count(css, /--spacing-gutter: 0\.5rem;/)).toBe(0);
+    expect(css).toMatch(/\.gap-gutter \{\s*gap: var\(--spacing-gutter\);\s*\}/);
+  });
+
+  it("changes no class Tailwind or the library's colours already make", async () => {
+    const keys = [...readFileSync(GLOBALS, "utf8").matchAll(/^\s*--spacing-([a-z0-9-]+):/gm)].flatMap(
+      ([, key]) => (key ? [key] : []),
+    );
+    const { checked, changed } = await reinterpreted(keys);
+
+    expect(keys).toEqual(["gutter", "card", "card-sm"]);
+    // The library's colour classes that end in a key's name are compared.
+    expect(checked).toEqual(expect.arrayContaining(["bg-card", "border-card", "inset-shadow-card"]));
+    expect(changed).toEqual([]);
+  }, 30_000);
+
+  it("would catch a key that changes an existing class", async () => {
+    // Why the gap token is not "block": inline-block would also set inline-size.
+    expect((await reinterpreted(["block"])).changed).toEqual(["inline-block"]);
+    // A key named after a library colour class: inset-shadow-card would also set inset.
+    expect((await reinterpreted(["shadow-card"])).changed).toEqual(["inset-shadow-card"]);
+  }, 30_000);
 });

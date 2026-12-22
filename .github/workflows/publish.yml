@@ -12,9 +12,10 @@
 #
 # After a pushed tag is published, the release job creates the tag's GitHub
 # Release: title `ui <version>`, notes from that version's CHANGELOG.md section.
-# It is marked latest only when the tag is the newest `ui-v*` by version. Only
-# that job has `contents: write`, which creating a release needs; it never runs
-# for a manual run.
+# It is marked latest only when its version is the newest `x.y.z` among the
+# `ui-v*` tags; a tag with a suffix, such as `ui-v0.18.0-rc.1`, is never
+# latest. Only that job has `contents: write`, which creating a release needs;
+# it never runs for a manual run.
 name: Publish
 
 on:
