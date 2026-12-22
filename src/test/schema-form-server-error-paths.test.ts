@@ -140,54 +140,39 @@ describe("data and error schema helpers", () => {
 });
 
 describe("isSameRow", () => {
-  const same = (before: unknown, after: unknown, isRecalculated = false) =>
-    isSameRow(before, after, 0, isRecalculated);
+  const GUID = "00000000-0000-0000-0000-000000000000";
+  const A = { name: "A" };
+  const B = { name: "B" };
 
-  it("knows a row by its id", () => {
-    expect(same([{ id: 1, a: "x" }], [{ id: 1, a: "y" }])).toBe(true);
-    expect(same([{ id: 1, a: "x" }], [{ id: 2, a: "x" }])).toBe(false);
-    // Also when the app's answer to an edit moves it.
-    expect(
-      same([{ id: 1 }, { id: 2 }], [{ id: 2 }, { id: 1 }], true)
-    ).toBe(false);
+  it.each<[string, unknown[], unknown]>([
+    ["unchanged, without an id", [A, B], [A, { name: "Z" }]],
+    ["unchanged, with the id of another row", [{ id: 0, ...A }, { id: 0 }], [{ id: 0, ...A }, { id: 0, ...B }]],
+    ["an unchanged plain value", ["a", "a"], ["a", "c"]],
+    ["the same id, other values", [{ id: 1, ...A }, { id: 2 }], [{ id: 1, ...B }, { id: 2 }]],
+  ])("is the same row: %s", (_name, before, after) => {
+    expect(isSameRow(before, after, 0)).toBe(true);
   });
 
-  it("is not the same in an array of another length, or that is gone", () => {
-    expect(same([{ a: 1 }], [{ a: 1 }, {}])).toBe(false);
-    expect(same([{ a: 1 }], undefined)).toBe(false);
-  });
-
-  it("is the same when it only gained values, or kept one of its own", () => {
-    expect(same([{ a: "" }, {}], [{ a: "1" }, {}])).toBe(true);
-    expect(
-      same([{ a: "x", at: 1 }, { a: "y" }], [{ a: "x", at: 2 }, { a: "y" }])
-    ).toBe(true);
-  });
-
-  it("is in doubt without a value of its own, unless it was recalculated", () => {
-    const before = [{ kind: "k", n: 1 }, { kind: "k", n: 1 }];
-    const after = [{ kind: "k", n: 5 }, { kind: "k", n: 5 }];
-    expect(same(before, after)).toBe(false);
-    expect(same(before, after, true)).toBe(true);
-    // The unchanged value was another row's too, or is now.
-    const own = [{ k: 1, a: "x" }, { k: 2 }];
-    const shared = [{ k: 1, a: "z" }, { k: 1 }];
-    expect(same(own, shared)).toBe(false);
-    expect(same(shared, own)).toBe(false);
-  });
-
-  it("is another when a value came from another row, or went to one", () => {
-    // Renumbered: the unchanged number proves nothing.
-    expect(
-      same([{ n: 1, a: "x" }, { n: 2, a: "y" }], [{ n: 1, a: "y" }, { n: 2, a: "z" }], true)
-    ).toBe(false);
-    expect(
-      same([{ n: 1, a: "x" }, { n: 2, a: "y" }], [{ n: 1, a: "w" }, { n: 2, a: "x" }], true)
-    ).toBe(false);
-  });
-
-  it("knows a plain value only while it is unchanged", () => {
-    expect(same(["a", "b"], ["a", "c"])).toBe(true);
-    expect(same(["a", "b"], ["c", "b"], true)).toBe(false);
+  it.each<[string, unknown[], unknown]>([
+    ["replaced, one value coincides", [{ ...A, unit: "kg" }], [{ ...B, unit: "kg" }]],
+    ["an empty row that is filled", [{ name: "" }], [A]],
+    ["a new value in the row", [A], [{ ...A, total: 1 }]],
+    ["moved", [A, B], [B, A]],
+    ["moved plain values", ["a", "b"], ["b", "a"]],
+    ["moved, with ids", [{ id: 1 }, { id: 2 }], [{ id: 2 }, { id: 1 }]],
+    ["an id two rows have", [{ id: 1, ...A }, { id: 1, ...B }], [{ id: 1, ...B }, { id: 1, ...A }]],
+    ["an id two rows had", [{ id: 1, ...A }, { id: 1 }], [{ id: 1, ...B }, { id: 2 }]],
+    ["an id two rows have now", [{ id: 1, ...A }, { id: 2 }], [{ id: 1, ...B }, { id: 1 }]],
+    ["id 0", [{ id: 0, ...A }], [{ id: 0, ...B }]],
+    ["an empty id", [{ id: "", ...A }], [{ id: "", ...B }]],
+    ["one all-zero GUID", [{ id: GUID, ...A }], [{ id: GUID, ...B }]],
+    ["two all-zero GUIDs", [{ id: GUID, ...A }, { id: GUID, ...B }], [{ id: GUID, ...B }, { id: GUID, ...A }]],
+    ["saved since: id null to 5", [{ id: null, ...A }], [{ id: 5, ...A }]],
+    ["saved since: no id to 5", [A], [{ id: 5, ...A }]],
+    ["an id under another name", [{ Id: 1, ...A }], [{ Id: 1, ...B }]],
+    ["a longer array", [A], [A, B]],
+    ["no array any more", [A], undefined],
+  ])("is not known to be the same row: %s", (_name, before, after) => {
+    expect(isSameRow(before, after, 0)).toBe(false);
   });
 });

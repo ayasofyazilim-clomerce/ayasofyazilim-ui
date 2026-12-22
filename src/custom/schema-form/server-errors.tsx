@@ -87,8 +87,8 @@ type Entry = {
  * widgets, dependencies, `oneOf`, `ui:hideError` and an app's own templates
  * alike, and an error whose field has no slot is listed instead of lost.
  *
- * An error in an array row is on its field only while that row is surely the
- * same one. After that it is in the list, for good.
+ * An error in an array row is on its field only while that row is known to be
+ * the same one. After that it is in the list, for good.
  *
  * @internal
  */
@@ -101,8 +101,6 @@ export class ServerErrorStore {
   private data: unknown;
   /** A field just changed: RJSF's next report is about that. */
   private isEditing = false;
-  /** The user's change is reported: data in the same render answers it. */
-  private isAnswering = false;
   private version = 0;
   private view: ServerErrorsView | undefined;
   private listeners = new Set<() => void>();
@@ -193,18 +191,15 @@ export class ServerErrorStore {
       this.update();
     }
     // Anything else, such as `setFieldValue`, is the app's doing.
-    if (!isEdit) this.checkRows(event.formData, false);
+    if (!isEdit) this.checkRows(event.formData);
     this.data = event.formData;
-    this.isAnswering = isEdit;
   }
 
   /** The form's `formData`: what RJSF reported, or what the app made of it. */
   setData(formData: unknown) {
-    if (formData !== undefined && formData !== this.data) {
-      this.checkRows(formData, this.isAnswering);
-      this.data = formData;
-    }
-    this.isAnswering = false;
+    if (formData === undefined || formData === this.data) return;
+    this.checkRows(formData);
+    this.data = formData;
   }
 
   /**
@@ -217,7 +212,7 @@ export class ServerErrorStore {
   }
 
   /** The app changed the data: lists the errors of rows that may be others. */
-  private checkRows(after: unknown, isRecalculated: boolean) {
+  private checkRows(after: unknown) {
     for (const entry of this.entries) {
       const { path } = entry;
       const isMoved = path?.some((row, depth) => {
@@ -226,8 +221,7 @@ export class ServerErrorStore {
         return !isSameRow(
           valueAt(this.data, array),
           valueAt(after, array),
-          row,
-          isRecalculated
+          row
         );
       });
       if (isMoved) this.unplace(entry);

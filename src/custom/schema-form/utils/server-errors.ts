@@ -3,7 +3,6 @@ import {
   ERRORS_KEY,
   type ErrorSchema,
   type FieldPathList,
-  isObject,
 } from "@rjsf/utils";
 
 /**
@@ -95,54 +94,27 @@ export function valueAt(data: unknown, path: MemberPath): unknown {
   return current;
 }
 
-const isFilled = (value: unknown) =>
-  value !== undefined && value !== null && value !== "";
-
 /**
- * Whether the row at `index` is still the same row after the app (not the
- * user) changed the array. In doubt it is not: a wrong row must not be marked.
- *
- * A row with an `id` is known by it. Without one, the row is another as soon
- * as one of its values came from, or went to, another row. Otherwise it is the
- * same when it only gained values, when it kept one no other row has, or when
- * the change `isRecalculated`: the app's answer to what the user just typed.
+ * Whether the row at `index` is still the same one after the app (not the
+ * user) changed the array: the array is as long as before, and either nothing
+ * in the row changed or it has an `id` that no other row has. An `id` that is
+ * empty, 0 or an all-zero GUID is that of a row not saved yet, so it is none.
  */
 export function isSameRow(
   before: unknown,
   after: unknown,
-  index: number,
-  isRecalculated: boolean
+  index: number
 ): boolean {
   if (!Array.isArray(before) || !Array.isArray(after)) return false;
   if (before.length !== after.length) return false;
-  const was: unknown = before[index];
-  const now: unknown = after[index];
-  if (deepEquals(was, now)) return true;
-  if (!isObject(was) || !isObject(now)) return false;
-  const wasId = valueAt(was, ["id"]);
-  const nowId = valueAt(now, ["id"]);
-  if (isFilled(wasId) || isFilled(nowId)) return deepEquals(wasId, nowId);
-
-  let isReplaced = false;
-  let isRecognised = false;
-  for (const key of Object.keys({ ...was, ...now })) {
-    const old = valueAt(was, [key]);
-    const value = valueAt(now, [key]);
-    const isElsewhere = (rows: unknown[], wanted: unknown) =>
-      isFilled(wanted) &&
-      rows.some((row, i) => i !== index && deepEquals(valueAt(row, [key]), wanted));
-    if (!deepEquals(old, value)) {
-      if (isElsewhere(before, value) || isElsewhere(after, old)) return false;
-      isReplaced ||= isFilled(old);
-    } else if (
-      isFilled(old) &&
-      !isElsewhere(before, old) &&
-      !isElsewhere(after, old)
-    ) {
-      isRecognised = true;
-    }
-  }
-  return isRecalculated || isRecognised || !isReplaced;
+  if (deepEquals(before[index], after[index])) return true;
+  const id = valueAt(before, [index, "id"]);
+  if (!id || /^[0-]+$/.test(String(id))) return false;
+  const hasId = (row: unknown) => deepEquals(valueAt(row, ["id"]), id);
+  return (
+    hasId(after[index]) &&
+    [before, after].every((rows) => rows.filter(hasId).length === 1)
+  );
 }
 
 type ErrorNode = { [key: string]: ErrorNode | string[] | undefined };
