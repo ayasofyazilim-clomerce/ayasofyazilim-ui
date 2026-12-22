@@ -173,7 +173,7 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
   const store = useServerErrorStore();
   const handleChange = useCallback<NonNullable<typeof onChange>>(
     (event, id) => {
-      store.reportChange(event, id);
+      store.reportChange(event);
       onChange?.(event, id);
     },
     [store, onChange]

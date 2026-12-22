@@ -174,25 +174,20 @@ export class ServerErrorStore {
   }
 
   /** RJSF reported a change. */
-  reportChange(
-    event: Pick<IChangeEvent, "formData" | "errorSchema">,
-    id: string | undefined
-  ) {
-    const isEdit = this.isEditing;
+  reportChange({
+    formData,
+    errorSchema,
+  }: Pick<IChangeEvent, "formData" | "errorSchema">) {
+    // Without an edit it is the app's doing: `setFieldValue`, `reset`.
+    if (!this.isEditing) this.checkRows(formData);
     this.isEditing = false;
-    // `reset()` reports without a field id, after dropping every shown error.
-    if (
-      id === undefined &&
-      this.view?.markedFields &&
-      Object.keys(event.errorSchema ?? {}).length === 0
-    ) {
-      this.entries = [];
-      this.source = undefined;
-      this.update();
+    this.data = formData;
+    // RJSF took every error off the fields (`reset` does), ours too. It takes
+    // them again under a new reference, so the line stays true.
+    if (this.view?.errorSchema && !Object.keys(errorSchema ?? {}).length) {
+      this.view = { ...this.view, errorSchema: { ...this.view.errorSchema } };
+      this.notify();
     }
-    // Anything else, such as `setFieldValue`, is the app's doing.
-    if (!isEdit) this.checkRows(event.formData);
-    this.data = event.formData;
   }
 
   /** The form's `formData`: what RJSF reported, or what the app made of it. */
@@ -297,6 +292,10 @@ export class ServerErrorStore {
     if (deepEquals(next.errorSchema, this.view?.errorSchema))
       next.errorSchema = this.view?.errorSchema;
     this.view = isEmpty ? undefined : next;
+    this.notify();
+  }
+
+  private notify() {
     for (const listener of this.listeners) listener();
   }
 
