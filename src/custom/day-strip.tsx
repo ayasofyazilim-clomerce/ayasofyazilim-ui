@@ -294,7 +294,8 @@ export function DayStrip({
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     setAnchor(null);
-    if (!editable || brushKind === undefined) return;
+    // Without a handler a drag would draw and drop: do not look editable.
+    if (!editable || !onValueChange || brushKind === undefined) return;
     if (
       !event.isPrimary ||
       (event.pointerType === "mouse" && event.button !== 0)

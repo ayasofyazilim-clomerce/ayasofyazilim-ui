@@ -150,10 +150,13 @@ export function DayPeriodsDialog({
         onCloseAutoFocus={(event) => {
           const remembered = returnFocus.current;
           returnFocus.current = null;
-          const target = returnFocusTo?.() ?? remembered;
-          if (target?.isConnected) {
+          // The page's choice first; when it cannot take focus (removed,
+          // disabled, hidden) fall back to the opener, never to the body.
+          for (const target of [returnFocusTo?.(), remembered]) {
+            if (!target?.isConnected) continue;
             event.preventDefault();
             target.focus();
+            if (document.activeElement === target) break;
           }
         }}
         data-slot="day-periods-dialog"

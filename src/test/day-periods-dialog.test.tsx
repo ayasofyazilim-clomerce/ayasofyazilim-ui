@@ -300,4 +300,50 @@ describe("DayPeriodsDialog", () => {
     expect(onApply).toHaveBeenCalledTimes(1);
     expect(outer).not.toHaveBeenCalled();
   });
+
+  describe("returnFocusTo that cannot take focus", () => {
+    function Host({ target }: { target: () => HTMLElement | null }) {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Opener</button>
+          <button id="plain">Plain</button>
+          <DayPeriodsDialog
+            open={open}
+            onOpenChange={setOpen}
+            value={[]}
+            kinds={kinds}
+            onApply={() => {}}
+            returnFocusTo={target}
+          />
+        </>
+      );
+    }
+    const closeAndCheck = async (target: () => HTMLElement | null) => {
+      const user = userEvent.setup();
+      render(<Host target={target} />);
+      await user.click(screen.getByRole("button", { name: "Opener" }));
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Opener" })).toHaveFocus(),
+      );
+    };
+
+    it("falls back to the opener when the element was removed", async () => {
+      const gone = document.createElement("button");
+      await closeAndCheck(() => gone);
+    });
+
+    it("falls back to the opener when the element is disabled", async () => {
+      const off = document.createElement("button");
+      off.disabled = true;
+      document.body.appendChild(off);
+      await closeAndCheck(() => off);
+      off.remove();
+    });
+
+    it("keeps the default when it returns null", async () => {
+      await closeAndCheck(() => null);
+    });
+  });
 });

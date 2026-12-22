@@ -21,17 +21,22 @@ export const TONE_BACKGROUND: Record<DayStripTone, string> = {
 };
 
 // Six tones without the `destructive` token (an ordinary kind must not look like
-// an error), in the order the first kinds take them: up to five kinds stay at
-// 0.186 or more apart in OKLab, light and dark, the sixth (chart-1, an orange in
-// light) brings the closest pair to 0.139. warning and success are left out:
+// an error), in the order the first kinds take them. The order matters: worst
+// pair over light and dark and normal, deutan and protan vision, in OKLab, is
+// 0.379 for two kinds, 0.195 for three and 0.084 for four; from the fifth kind
+// on `info` and `chart-2` can look alike with red-green colour blindness (0.007
+// in dark), so five or more kinds that must be told apart need explicit tones.
+// With normal vision up to five kinds stay 0.186 or more apart, the sixth
+// (chart-1, an orange in light) brings the closest pair to 0.139. Do not
+// reorder without redoing that check. warning and success are left out:
 // chart-4 and chart-3 match warning in light and dark, and chart-2 matches
 // success in dark.
 const DEFAULT_TONES: DayStripTone[] = [
-  "info",
   "chart-4",
-  "chart-2",
-  "chart-3",
   "primary",
+  "chart-3",
+  "chart-2",
+  "info",
   "chart-1",
 ];
 
