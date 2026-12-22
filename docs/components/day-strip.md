@@ -173,7 +173,7 @@ scrolls.
 | `kinds` | `DayStripKind[]` | (required) | The empty kind is not offered: gaps mean it. |
 | `blockMinutes` | `15 \| 30 \| 60` | `30` | Times must sit on it. |
 | `children` | `ReactNode` | | Under the rows, before the buttons: a comment field, say. |
-| `returnFocusTo` | `() => HTMLElement \| null \| undefined` | | Where focus goes when the dialog closes. Default: what had focus when it opened. A dialog opened from a menu item needs it, because the menu has closed by then: return the menu's button. |
+| `returnFocusTo` | `() => HTMLElement \| null \| undefined` | | Where focus goes when the dialog closes. Default: what had focus when it opened. A dialog opened from a menu item needs it, because the menu has closed by then: return the menu's button. If that element is removed, disabled or cannot take focus, focus goes back to the opener; if the opener is gone too (a menu item), it ends on the page body. Focus that lands inside the element (a wrapper that passes it to a child, an open shadow root) counts as success. |
 | `labels` | `DayPeriodsDialogLabels` | English | Title, description, field names, buttons, `close`, `row` (a row's group name), `startPlaceholder`, `endPlaceholder` and `errors` per code. The rows start from the resolved day (overlaps resolved, as the strip shows it); a kind the list does not know shows its id and is reported on Apply. |
 
 Times are typed as text (`6:00`, `0600` and `06:00` all work; `24:00` ends the day). Apply checks every row and shows
