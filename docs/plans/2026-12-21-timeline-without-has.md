@@ -46,8 +46,9 @@ key).
    item's content), and the items of a nested Timeline, which marks its own. `TimelineItem` stays as on `main`.
 3. **The Timeline's `ref`.** The root needs the element, so the caller's `ref` (which reached the div through the
    spread props) is typed and merged with `useComposedRefs` from `radix-ui/internal` (already a dependency). It runs
-   React 19 ref cleanups. radix-ui's changelog calls that entry undocumented and unstable, so a 1.x minor may change
-   it, and an app could get that change on a fresh install before ui's checks do. It is in 1.4.3 (the lowest version
+   React 19 ref cleanups. That entry is undocumented, and radix-ui's changelog warns that its internal collection
+   APIs may change without a major version, so a 1.x minor may change the entry too, and an app could get that
+   change on a fresh install before ui's checks do. It is in 1.4.3 (the lowest version
    of the `^1.4.3` range) and in the locked 1.8.1; if it changes, the fallback is a few lines of our own that call
    each ref and its cleanup.
 4. **The guard.** `src/test/no-costly-has-selector.test.ts` compiles ui with Tailwind's postcss plugin in a child node
