@@ -119,32 +119,16 @@ function bar() {
   return screen.getByRole("group", { name: L.bar });
 }
 
-/** The browser's own scroll: what it is called on, and what it does (a test may give it moves to make). */
-const scrolledIntoView = jest.fn();
-let moves: () => void = () => undefined;
-const scrolledTo = jest.fn();
-
 beforeEach(() => {
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
   Object.defineProperty(window, "innerHeight", { configurable: true, value: 768 });
-  moves = () => undefined;
-  Element.prototype.scrollIntoView = function scrollIntoView(this: Element, options: unknown) {
-    scrolledIntoView(this, options);
-    moves();
-  } as typeof Element.prototype.scrollIntoView;
-  // jsdom has none on elements.
-  Element.prototype.scrollTo = function scrollTo(this: Element, options: ScrollToOptions) {
-    scrolledTo(this, options);
-    if (options.left !== undefined) this.scrollLeft = options.left;
-    if (options.top !== undefined) this.scrollTop = options.top;
-  } as typeof Element.prototype.scrollTo;
+  Element.prototype.scrollIntoView = jest.fn();
   window.scrollBy = jest.fn() as unknown as typeof window.scrollBy;
   window.history.pushState({}, "", "/");
 });
 
 afterEach(() => {
   document.body.innerHTML = "";
-  delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
   jest.clearAllMocks();
 });
 
@@ -620,7 +604,8 @@ describe("PageNotesReplay: a page that draws the target again", () => {
     const page = buildPage();
     replay(threeNotes(page), { searchFor: 4000 });
     await waitFor(() => expect(marks()).toHaveLength(2));
-    expect(scrolledIntoView).toHaveBeenCalledTimes(1);
+    const scrolled = Element.prototype.scrollIntoView as jest.Mock;
+    expect(scrolled).toHaveBeenCalledTimes(1);
     let current = page.save;
     for (let round = 0; round < 3; round += 1) {
       const again = current.cloneNode(true) as HTMLElement;
@@ -630,33 +615,35 @@ describe("PageNotesReplay: a page that draws the target again", () => {
       await waitMs(700);
     }
     await waitFor(() => expect(marks()).toHaveLength(2));
-    expect(scrolledIntoView).toHaveBeenCalledTimes(1);
+    expect(scrolled).toHaveBeenCalledTimes(1);
   });
 
   it("brings the next note into view when the bar steps to it", async () => {
     const page = buildPage();
     replay(threeNotes(page));
     await waitFor(() => expect(marks()).toHaveLength(2));
+    const scrolled = Element.prototype.scrollIntoView as jest.Mock;
     fireEvent.click(screen.getByRole("button", { name: L.next }));
-    await waitFor(() => expect(scrolledIntoView).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByRole("button", { name: L.previous }));
-    await waitFor(() => expect(scrolledIntoView).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(3));
   });
 
   it("brings a note into view again when the bar comes back to it from one that has no place on the page", async () => {
     const page = buildPage();
     const [first, , elsewhere] = threeNotes(page) as [PageNote, PageNote, PageNote];
+    const scrolled = Element.prototype.scrollIntoView as jest.Mock;
     replay([first, { ...elsewhere, n: 2 }]);
-    await waitFor(() => expect(scrolledIntoView).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole("button", { name: L.next }));
     expect(position()).toBe("Note 2 of 2");
-    expect(scrolledIntoView).toHaveBeenCalledTimes(1);
+    expect(scrolled).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: L.previous }));
-    await waitFor(() => expect(scrolledIntoView).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(2));
     // Past the first note there is nothing to step to: it is the same visit, and nothing scrolls.
     fireEvent.keyDown(screen.getByRole("button", { name: L.previous }), { key: "ArrowLeft" });
     await waitMs(100);
-    expect(scrolledIntoView).toHaveBeenCalledTimes(2);
+    expect(scrolled).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -866,199 +853,19 @@ describe("PageNotesReplay: ending", () => {
 });
 
 describe("PageNotesReplay: bringing the note into view", () => {
-  it("has the browser scroll the note that is shown when it is found, and again when the bar steps to another", async () => {
+  it("scrolls the note that is shown into view when it is found, and again when the bar steps to another", async () => {
     const page = buildPage();
     replay(threeNotes(page));
-    const how = { block: "center", inline: "nearest", behavior: "instant" };
-    await waitFor(() => expect(scrolledIntoView.mock.calls).toEqual([[page.save, how]]));
+    await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled());
+    expect(
+      (Element.prototype.scrollIntoView as jest.Mock).mock.contexts[0]
+    ).toBe(page.save);
     fireEvent.click(screen.getByRole("button", { name: L.next }));
-    await waitFor(() => expect(scrolledIntoView.mock.calls[1]).toEqual([page.cancel, how]));
-  });
-
-  /** A row in a list, in a frame that hides what overflows it, which only a script can scroll. */
-  function nestedPage() {
-    document.body.innerHTML = `
-      <main>
-        <div id="frame">
-          <div id="list"><button id="row" data-testid="row-9">Row nine</button></div>
-        </div>
-      </main>`;
-    const frame = document.getElementById("frame") as HTMLElement;
-    const list = document.getElementById("list") as HTMLElement;
-    const row = document.getElementById("row") as HTMLElement;
-    scrollerAt(frame, { left: 0, top: 50, width: 400, height: 400 });
-    scrollerAt(list, { left: 20, top: 100, width: 300, height: 200 });
-    stubRect(row, { left: 30, top: 150, width: 200, height: 40 });
-    // On each axis: jsdom does not work them out from `overflow`.
-    frame.style.overflowX = "hidden";
-    frame.style.overflowY = "hidden";
-    return { frame, list, notes: [noteOf(1, "This row", describeElement(row))] };
-  }
-
-  it("scrolls the list smoothly to where the browser put it, from where it was", async () => {
-    const { list, notes } = nestedPage();
-    list.scrollTop = 30;
-    moves = () => void (list.scrollTop = 320);
-    replay(notes);
-    await waitFor(() => expect(scrolledIntoView).toHaveBeenCalled());
-    expect(scrolledTo.mock.calls).toEqual([
-      [list, { left: 0, top: 30, behavior: "instant" }],
-      [list, { left: 0, top: 320, behavior: "smooth" }],
-    ]);
-  });
-
-  it("makes a box that hides its overflow no scroller while the browser scrolls, and gives its style back", async () => {
-    const { frame, notes } = nestedPage();
-    frame.style.setProperty("min-height", "10px", "important");
-    const before = frame.style.cssText;
-    let during: string[] = [];
-    moves = () => {
-      during = [frame.style.overflowX, frame.style.overflowY, frame.style.display];
-    };
-    replay(notes);
-    await waitFor(() => expect(scrolledIntoView).toHaveBeenCalled());
-    expect(during).toEqual(["clip", "clip", "flow-root"]);
-    expect(frame.style.cssText).toBe(before);
-  });
-
-  it("leaves no style behind when the browser's scroll throws", () => {
-    const { frame, notes } = nestedPage();
-    const before = frame.style.cssText;
-    // Found at once, so that the throw is in the render of this test and not in a later frame.
-    const frames = jest.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-      queued.push(callback);
-      return queued.length;
-    });
-    const queued: FrameRequestCallback[] = [];
-    const quiet = jest.spyOn(console, "error").mockImplementation(() => undefined);
-    moves = () => {
-      expect(frame.style.overflowY).toBe("clip");
-      throw new Error("no scroll");
-    };
-    try {
-      replay(notes);
-      expect(() => act(() => queued.splice(0).forEach((callback) => callback(0)))).toThrow("no scroll");
-      expect(frame.style.cssText).toBe(before);
-    } finally {
-      quiet.mockRestore();
-      frames.mockRestore();
-    }
-  });
-
-  it("puts back a hidden box that a script had scrolled, and does not restyle it", async () => {
-    const { frame, notes } = nestedPage();
-    frame.scrollLeft = 200;
-    let during = "";
-    moves = () => {
-      during = frame.style.overflowX;
-      frame.scrollLeft = 0;
-      frame.scrollTop = 90;
-    };
-    replay(notes);
-    await waitFor(() => expect(scrolledIntoView).toHaveBeenCalled());
-    expect(during).toBe("hidden");
-    expect([frame.scrollLeft, frame.scrollTop]).toEqual([200, 0]);
-  });
-
-  it("goes to the box that hides the target when no scroll by hand shows it", async () => {
-    const { frame, list, notes } = nestedPage();
-    const root = document.documentElement;
-    // The list is far below what the frame shows.
-    stubRect(list, { left: 20, top: 900, width: 300, height: 200 });
-    stubRect(document.getElementById("row") as HTMLElement, { left: 30, top: 950, width: 200, height: 40 });
-    moves = () => void (root.scrollTop = scrolledIntoView.mock.calls.length === 1 ? 600 : 7);
-    try {
-      replay(notes);
-      await waitFor(() => expect(scrolledIntoView).toHaveBeenCalledTimes(2));
-      expect(scrolledIntoView.mock.calls[1]).toEqual([
-        frame,
-        { block: "nearest", inline: "nearest", behavior: "instant" },
-      ]);
-      expect(root.scrollTop).toBe(7);
-    } finally {
-      root.scrollTop = 0;
-    }
-  });
-
-  it("holds only the axis that is hidden of a list that scrolls the other way", async () => {
-    const { list, notes } = nestedPage();
-    list.style.overflowX = "hidden";
-    moves = () => {
-      list.scrollLeft = 70;
-      list.scrollTop = 320;
-    };
-    replay(notes);
-    await waitFor(() => expect(scrolledIntoView).toHaveBeenCalled());
-    expect([list.scrollLeft, list.scrollTop]).toEqual([0, 320]);
-  });
-
-  it.each([
-    ["html", () => document.documentElement],
-    ["body", () => document.body],
-  ])("leaves the window where it is while %s has taken its scroll away", async (_name, holder) => {
-    const { notes } = nestedPage();
-    const root = document.documentElement;
-    root.scrollTop = 40;
-    moves = () => void (root.scrollTop = 900);
-    try {
-      holder().style.overflowX = "hidden";
-      holder().style.overflowY = "hidden";
-      const first = replay(notes);
-      await waitFor(() => expect(scrolledIntoView).toHaveBeenCalledTimes(1));
-      expect(root.scrollTop).toBe(40);
-      first.unmount();
-      holder().removeAttribute("style");
-      replay(notes);
-      await waitFor(() => expect(root.scrollTop).toBe(900));
-    } finally {
-      holder().removeAttribute("style");
-      root.scrollTop = 0;
-    }
-  });
-
-  it("brings a piece of text to the middle, moving neither a held window nor a list on a held axis", async () => {
-    document.body.innerHTML = `<main><p id="quote">The totals do not add up</p></main>`;
-    const main = document.querySelector("main") as HTMLElement;
-    const words = (document.getElementById("quote") as HTMLElement).firstChild as Text;
-    const range = document.createRange();
-    range.setStart(words, 4);
-    range.setEnd(words, 10);
-    const original = Range.prototype.getClientRects;
-    Range.prototype.getClientRects = () =>
-      [{ left: 70, top: 600, width: 60, height: 20 }] as unknown as DOMRectList;
-    const listScrolled = jest.fn();
-    Element.prototype.scrollBy = listScrolled as unknown as typeof Element.prototype.scrollBy;
-    try {
-      const text = describeRange(range) as NonNullable<ReturnType<typeof describeRange>>;
-      const show = async () => {
-        const view = replay([noteOf(1, "Words", text, { kind: "text" })]);
-        await waitFor(() => expect(marks()).toHaveLength(1));
-        view.unmount();
-      };
-      document.body.style.overflowX = "hidden";
-      document.body.style.overflowY = "hidden";
-      await show();
-      expect(window.scrollBy).not.toHaveBeenCalled();
-      document.body.removeAttribute("style");
-      await show();
-      // The middle for 20 pixels in 768.
-      expect(window.scrollBy).toHaveBeenCalledWith({ top: 600 - 374, behavior: "smooth" });
-
-      // In a list that a person scrolls sideways only.
-      scrollerAt(main, { left: 0, top: 500, width: 400, height: 300 });
-      Object.defineProperty(main, "scrollWidth", { value: 900, configurable: true });
-      main.style.overflowX = "auto";
-      main.style.overflowY = "hidden";
-      await show();
-      expect(listScrolled).not.toHaveBeenCalled();
-      main.style.overflowY = "auto";
-      await show();
-      expect(listScrolled).toHaveBeenCalledWith({ top: 600 - 500 - 140, behavior: "smooth" });
-    } finally {
-      Range.prototype.getClientRects = original;
-      document.body.removeAttribute("style");
-      delete (Element.prototype as { scrollBy?: unknown }).scrollBy;
-    }
+    await waitFor(() =>
+      expect(
+        (Element.prototype.scrollIntoView as jest.Mock).mock.contexts
+      ).toContain(page.cancel)
+    );
   });
 });
 

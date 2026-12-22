@@ -203,140 +203,14 @@ function centringDelta(rect: LiveRect, scroller: Element | null): number {
   return rect.top - view.top - gap;
 }
 
-/** Whether only a script can scroll what has this overflow. */
-const isHeld = (overflow: string) => overflow === "hidden" || overflow === "clip";
-
-/** The axes the page has taken the window's scroll away on, as it does behind a dialog. */
-function heldWindow(): { x: boolean; y: boolean } {
-  const root = window.getComputedStyle(document.documentElement);
-  const body = window.getComputedStyle(document.body);
-  // The window takes the overflow of `html`, or of `body` when `html` has none.
-  const none = (value: string) => value === "" || value === "visible";
-  const from = none(root.overflowX) && none(root.overflowY) ? body : root;
-  return { x: isHeld(from.overflowX), y: isHeld(from.overflowY) };
-}
-
-/** Something around the target that scrolls, where it was, and the axes on which it must stay there. */
-interface Held {
-  box: Element;
-  left: number;
-  top: number;
-  x: boolean;
-  y: boolean;
-}
-
-/** What is around an element and has more in it than it shows, as the page is drawn (through slots), and the window. */
-function boxesAround(element: Element): Held[] {
-  const root = document.scrollingElement ?? document.documentElement;
-  const held = (box: Element, axes: { x: boolean; y: boolean }): Held => ({
-    box,
-    left: box.scrollLeft,
-    top: box.scrollTop,
-    ...axes,
-  });
-  const boxes: Held[] = [];
-  const above = (node: Element): Element | null => {
-    if (node.assignedSlot) return node.assignedSlot;
-    const parent = node.parentNode;
-    return parent instanceof ShadowRoot ? parent.host : node.parentElement;
-  };
-  for (let node = above(element); node; node = above(node)) {
-    if (node === root || node === document.documentElement) continue;
-    if (node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth) continue;
-    const style = window.getComputedStyle(node);
-    boxes.push(held(node, { x: isHeld(style.overflowX), y: isHeld(style.overflowY) }));
-  }
-  boxes.push(held(root, heldWindow()));
-  return boxes;
-}
-
-/**
- * Makes a box that hides its overflow one that does not scroll at all, for the browser to pass over: `clip` cuts the same
- * and is no scroller. What `hidden` also does to the layout is kept: it holds floats and margins in, and lets a flex or grid
- * item be smaller than what is in it. Returns the function that puts the box's own inline style back.
- */
-function clipBox(box: HTMLElement | SVGElement): () => void {
-  const { style } = box;
-  const computed = window.getComputedStyle(box);
-  const wanted: [string, string][] = [
-    ["overflow-x", "clip"],
-    ["overflow-y", "clip"],
-  ];
-  if (computed.display === "block") wanted.push(["display", "flow-root"]);
-  if (computed.minWidth === "auto") wanted.push(["min-width", "0px"]);
-  if (computed.minHeight === "auto") wanted.push(["min-height", "0px"]);
-  const hadStyle = box.hasAttribute("style");
-  const before = wanted.map(
-    ([name]) => [name, style.getPropertyValue(name), style.getPropertyPriority(name)] as const
-  );
-  for (const [name, value] of wanted) style.setProperty(name, value, "important");
-  return () => {
-    for (const [name, value, priority] of before) {
-      if (value) style.setProperty(name, value, priority);
-      else style.removeProperty(name);
-    }
-    if (!hadStyle) box.removeAttribute("style");
-  };
-}
-
-/**
- * The browser's own `scrollIntoView`, without what it does to a box with `overflow: hidden` or a page whose scroll is taken
- * away: it scrolls those too, which shifts the page's layout, and the person cannot move it back. Such a box is no scroller
- * during the call (see `clipBox`), so the ones around it are scrolled for where the target really is. The call is instant:
- * where each scroller ends is read, all are put back, and each then goes there with `behavior`, except on an axis that is
- * held. Nothing is painted in between.
- */
-function scrollIntoViewByHand(
-  element: Element,
-  { behavior, ...where }: ScrollIntoViewOptions
-) {
-  const boxes = boxesAround(element);
-  const undo: (() => void)[] = [];
-  try {
-    for (const { box, left, top, x, y } of boxes) {
-      const styled = box instanceof HTMLElement || box instanceof SVGElement;
-      // One that a script has scrolled would lose its place as `clip`, and show the target elsewhere: it is only put back.
-      if (x && y && left === 0 && top === 0 && styled && box !== document.scrollingElement) {
-        undo.push(clipBox(box));
-      }
-    }
-    element.scrollIntoView?.({ ...where, behavior: "instant" });
-  } finally {
-    for (const put of undo) put();
-  }
-  const putBack = ({ box, left, top }: Pick<Held, "box" | "left" | "top">) => {
-    if (box.scrollLeft !== left || box.scrollTop !== top) {
-      box.scrollTo?.({ left, top, behavior: "instant" });
-    }
-  };
-  for (const { box, left, top, x, y } of boxes) {
-    putBack({ box, left: x ? left : box.scrollLeft, top: y ? top : box.scrollTop });
-  }
-  const ends = boxes.map(({ box }) => ({ box, left: box.scrollLeft, top: box.scrollTop }));
-  // The outermost box that hides its overflow, the window aside.
-  const hides = boxes.slice(0, -1).filter(({ x, y }) => x && y).pop();
-  const outOfSight = hides && !visibleRectOf({ kind: "element", element });
-  boxes.forEach(putBack);
-  if (outOfSight) {
-    // No scroll by hand shows the target: the page goes to the box that hides it, not to where it would be.
-    scrollIntoViewByHand(hides.box, { block: "nearest", inline: "nearest", behavior });
-    return;
-  }
-  boxes.forEach(({ box, left, top }, at) => {
-    const end = ends[at];
-    if (!end || (end.left === left && end.top === top)) return;
-    box.scrollTo?.({ left: end.left, top: end.top, behavior });
-  });
-}
-
-/** Brings the target into view, moving every scroller around it that the person can scroll, and the window. */
+/** Brings the target into view, moving every scroller around it. */
 function bringIntoView(live: LiveTarget) {
   const reduced =
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const behavior: ScrollBehavior = reduced ? "instant" : "smooth";
+  const behavior: ScrollBehavior = reduced ? "auto" : "smooth";
   if (live.kind === "element") {
-    scrollIntoViewByHand(live.element, { block: "center", inline: "nearest", behavior });
+    live.element.scrollIntoView?.({ block: "center", inline: "nearest", behavior });
     return;
   }
   const rect = windowRectOf(live);
@@ -353,15 +227,10 @@ function bringIntoView(live: LiveTarget) {
   // window scrolls, so it is right whether the scrolls are smooth or at once.
   const by = centringDelta(rect, scroller);
   // The scroller itself first, when it is not in view.
-  if (scroller) {
-    scrollIntoViewByHand(scroller, { block: "nearest", inline: "nearest", behavior });
-  }
+  scroller?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior });
   if (Math.abs(by) < 1) return;
-  if (!scroller) {
-    if (!heldWindow().y) window.scrollBy?.({ top: by, behavior });
-  } else if (!isHeld(window.getComputedStyle(scroller).overflowY)) {
-    scroller.scrollBy?.({ top: by, behavior });
-  }
+  if (scroller) scroller.scrollBy?.({ top: by, behavior });
+  else window.scrollBy?.({ top: by, behavior });
 }
 
 /**
