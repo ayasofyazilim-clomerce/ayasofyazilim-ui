@@ -85,6 +85,14 @@ jobs:
             exit 0
           fi
 
+          # The runner reads every line of stdout as a possible workflow
+          # command, and a file name is chosen by whoever opens the PR. So the
+          # file names are printed between stop-commands markers: a file named
+          # like a set-output command can't set docs_only. The token is random
+          # for each run.
+          # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#stopping-and-starting-workflow-commands
+          token="$(openssl rand -hex 16)"
+          echo "::stop-commands::${token}"
           count=0
           code=""
           while IFS= read -r -d '' file; do
@@ -97,12 +105,14 @@ jobs:
             esac
             printf '  %s\n' "$file"
           done < "$changed"
+          if [ -n "$code" ]; then
+            echo "${count} changed files, not only docs (${code} is not): running every check."
+          fi
+          echo "::${token}::"
 
           if [ "$count" -eq 0 ]; then
             echo "No changed files found: running every check."
-          elif [ -n "$code" ]; then
-            echo "${count} changed files, not only docs (${code} is not): running every check."
-          else
+          elif [ -z "$code" ]; then
             echo "${count} changed files, all docs: skipping install, lint, type-check, test and build."
             echo "docs_only=true" >> "$GITHUB_OUTPUT"
             {
