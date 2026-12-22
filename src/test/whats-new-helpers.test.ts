@@ -160,6 +160,29 @@ describe("unreadWhatsNew", () => {
     expect(unreadWhatsNew(entries, [])).toHaveLength(3);
     expect(unreadWhatsNew(entries, ["a", "b", "c", "gone"])).toEqual([]);
   });
+
+  it("with the list's releases, counts only the entries the list shows", () => {
+    const entries = [
+      entry("a", "1.0.0", "new"),
+      entry("b", WHATS_NEW_NEXT, "new"),
+      // A typo in the version: the list leaves it out.
+      entry("typo", "1.0.1", "fixed"),
+    ];
+    const listReleases = [{ version: "1.0.0", date: "2026-01-01" }];
+    // What "Mark all as read" reports: the ids the list shows.
+    const listed = groupWhatsNew(entries, listReleases).flatMap((group) =>
+      group.entries.map((e) => e.id),
+    );
+    expect(listed).toEqual(["b", "a"]);
+    expect(unreadWhatsNew(entries, listed, listReleases)).toEqual([]);
+    expect(
+      unreadWhatsNew(entries, [], listReleases).map((e) => e.id),
+    ).toEqual(["a", "b"]);
+    // Without the releases every entry counts, the one left out too.
+    expect(unreadWhatsNew(entries, listed).map((e) => e.id)).toEqual([
+      "typo",
+    ]);
+  });
 });
 
 describe("lib/whats-new on the server", () => {

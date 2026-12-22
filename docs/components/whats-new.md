@@ -135,7 +135,10 @@ export function WhatsNewWithReadState(props: Omit<WhatsNewProps, "readIds" | "on
 }
 ```
 
-For a count on the app's own link or button, `unreadWhatsNew(entries, readIds).length`.
+For a count on the app's own link or button, `unreadWhatsNew(entries, readIds, releases).length`, with the same
+`releases` as the list. Then only the entries the list shows are counted: an entry it leaves out (a typo in its
+`version`) is never in what "Mark all as read" reports, and without `releases` it would keep the count above zero for
+good.
 
 ## Props
 
@@ -190,7 +193,7 @@ From `@ayasofyazilim-clomerce/ui/lib/whats-new` (no `"use client"`, nothing impo
 | `groupWhatsNew(entries, releases)` | The entries under their version: `"next"` first, then each release with its `date`. Empty versions and entries of unknown versions are left out. Keeps the app's own entry type. |
 | `countWhatsNewKinds(entries)` | `{ new, improved, fixed }` counts. An entry with no kind is not counted. |
 | `latestWhatsNewVersion(entries, releases)` | The newest release with an entry, or `undefined`. |
-| `unreadWhatsNew(entries, readIds)` | The entries whose id is not in `readIds`. |
+| `unreadWhatsNew(entries, readIds, releases?)` | The entries whose id is not in `readIds`, in their order. With `releases` (the same as the list's), only the entries the list shows. |
 | `WHATS_NEW_NEXT`, `WHATS_NEW_KINDS` | `"next"`, and the kinds in the order they are counted. |
 | `WhatsNewItem`, `WhatsNewEntry`, `WhatsNewRelease`, `WhatsNewGroup`, `WhatsNewKind` | The types. `WhatsNewItem` is what the helpers need: `id`, `version`, `kind`. |
 
@@ -208,7 +211,7 @@ From `@ayasofyazilim-clomerce/ui/lib/whats-new` (no `"use client"`, nothing impo
 ## Left out on purpose
 
 - A trigger (a bell with a count that opens the list). Put the list in a `Sheet` or `ResponsiveSheet` and show
-  `unreadWhatsNew(...).length` on the app's own button.
+  `unreadWhatsNew(entries, readIds, releases).length` on the app's own button.
 - Marking one entry read, or marking all read when the list is shown. The app decides when to call its own store.
 - HTML entries. The words are text or React nodes.
 - Release notes in Markdown for a GitHub Release. They depend on how the app writes its words; build them in the app's

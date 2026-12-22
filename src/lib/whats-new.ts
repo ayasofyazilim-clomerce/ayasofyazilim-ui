@@ -113,13 +113,25 @@ export function latestWhatsNewVersion(
 }
 
 /**
- * The entries the user has not read: those whose id is not in `readIds`. An
- * app shows their count on its own link or button.
+ * The entries the user has not read: those whose id is not in `readIds`, in
+ * their order. An app shows their count on its own link or button.
+ *
+ * Pass the same `releases` as to the list: then only the entries the list
+ * shows are counted, and an entry it leaves out (its version is neither
+ * `WHATS_NEW_NEXT` nor a release) cannot keep the count up after "Mark all as
+ * read", which reports only the listed ids.
  */
-export function unreadWhatsNew<T extends Pick<WhatsNewItem, "id">>(
+export function unreadWhatsNew<T extends Pick<WhatsNewItem, "id" | "version">>(
   entries: readonly T[],
   readIds: readonly string[],
+  releases?: readonly WhatsNewRelease[],
 ): T[] {
   const read = new Set(readIds);
-  return entries.filter((entry) => !read.has(entry.id));
+  const versions = releases
+    ? new Set([WHATS_NEW_NEXT, ...releases.map((release) => release.version)])
+    : null;
+  return entries.filter(
+    (entry) =>
+      !read.has(entry.id) && (versions === null || versions.has(entry.version)),
+  );
 }
