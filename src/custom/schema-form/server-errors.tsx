@@ -102,6 +102,8 @@ export class ServerErrorStore {
   /** A field just changed: RJSF's next report is about that. */
   private isEditing = false;
   private version = 0;
+  /** The failure has reached its fields: what changes from now on is quiet. */
+  private isSettled = false;
   private view: ServerErrorsView | undefined;
   private listeners = new Set<() => void>();
   private isPlacing = false;
@@ -120,6 +122,7 @@ export class ServerErrorStore {
     if (source === this.source) return;
     this.source = source;
     this.version += 1;
+    this.isSettled = false;
     this.shownKeys = new Set();
     // This is response data, whatever its type says.
     this.entries = (source ?? []).flatMap((item, error) => {
@@ -237,7 +240,7 @@ export class ServerErrorStore {
 
   /** Fields come and go by the dozen in one commit: look once, after it. */
   private placeSoon() {
-    if (this.isPlacing || this.entries.length === 0) return;
+    if (this.isPlacing) return;
     this.isPlacing = true;
     queueMicrotask(() => {
       this.isPlacing = false;
@@ -247,6 +250,7 @@ export class ServerErrorStore {
         if (!entry.path && entry.member?.some((p) => typeof p === "number"))
           entry.member = undefined;
       }
+      this.isSettled = true;
     });
   }
 
@@ -280,7 +284,7 @@ export class ServerErrorStore {
     }
     const next: ServerErrorsView = {
       version: this.version,
-      quiet: this.view?.version === this.version,
+      quiet: this.isSettled,
       errorSchema: shown.length > 0 ? toErrorSchemaTree(shown) : undefined,
       markedFields: new Set(shown.map(({ path }) => JSON.stringify(path))).size,
       listed: [...listed.values()],
