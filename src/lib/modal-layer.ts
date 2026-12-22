@@ -84,6 +84,11 @@ const STOPPED_EVENTS = [
   "touchmove",
 ] as const;
 
+export type ShieldedEvent = (typeof STOPPED_EVENTS)[number];
+
+/** What a node that is a modal layer itself needs kept from the layer under it: focus, not presses. */
+export const FOCUS_EVENTS: readonly ShieldedEvent[] = ["focusin", "focusout"];
+
 export interface ShieldOptions {
   /**
    * The element React listens on for what is rendered into `node`: the container of the portal (`document.body` for a
@@ -96,6 +101,12 @@ export interface ShieldOptions {
    * a layer behaves as it does without one. Default `false`, for a node that is put inside a layer on purpose.
    */
   whileLayerOpen?: boolean;
+  /**
+   * Which of the events to stop. Default all five. A node that is a modal layer of its own (a sheet put above the layer)
+   * takes only `FOCUS_EVENTS`: a press in it has to reach the document, where its own layer clears its mark that the press
+   * was inside it, or the next press outside it (on its overlay) is taken for one inside and does not close it.
+   */
+  events?: readonly ShieldedEvent[];
 }
 
 /**
@@ -112,13 +123,13 @@ export interface ShieldOptions {
  */
 export function shieldFromModalLayer(
   node: Element,
-  { host = node, whileLayerOpen = false }: ShieldOptions = {}
+  { host = node, whileLayerOpen = false, events = STOPPED_EVENTS }: ShieldOptions = {}
 ): () => void {
   // The node is not a layer of its own, whatever it renders: only a layer put in the page counts.
   const active = () =>
     !whileLayerOpen ||
     findTopModalLayer(node.ownerDocument, (layer) => node.contains(layer)) !== null;
-  return shield((target) => node.contains(target), host, active);
+  return shield((target) => node.contains(target), host, active, events);
 }
 
 /**
@@ -130,20 +141,21 @@ export function shieldPortaledContent(
   covers: (target: Node) => boolean,
   host: Element = document.body
 ): () => void {
-  return shield(covers, host, () => true);
+  return shield(covers, host, () => true, STOPPED_EVENTS);
 }
 
 function shield(
   inside: (target: Node) => boolean,
   host: Element,
-  active: () => boolean
+  active: () => boolean,
+  events: readonly ShieldedEvent[]
 ): () => void {
   const stop = (event: Event) => {
     if (event.target instanceof Node && inside(event.target) && active()) {
       event.stopPropagation();
     }
   };
-  for (const name of STOPPED_EVENTS) {
+  for (const name of events) {
     host.addEventListener(name, stop, { passive: true });
   }
   const view = host.ownerDocument.defaultView;
@@ -159,44 +171,79 @@ function shield(
       event.stopPropagation();
     }
   };
-  view?.addEventListener("focusout", onFocusOut, true);
+  if (events.includes("focusout")) view?.addEventListener("focusout", onFocusOut, true);
   return () => {
-    for (const name of STOPPED_EVENTS) host.removeEventListener(name, stop);
+    for (const name of events) host.removeEventListener(name, stop);
     view?.removeEventListener("focusout", onFocusOut, true);
   };
 }
 
-const escapeClaims: Array<() => void> = [];
-let escapeView: Window | null = null;
+type EscapeClaim = {
+  close: () => void;
+  covers?: (target: EventTarget | null) => boolean;
+};
 
-function onEscapeKey(event: KeyboardEvent) {
-  if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
-  const close = escapeClaims[escapeClaims.length - 1];
-  if (!close) return;
-  // A layer asks `defaultPrevented` before it closes on Escape, so nothing below the claimed one hears the key.
-  event.preventDefault();
-  close();
+/** The claims on each window, latest last, and the one listener that serves them. */
+const escapeViews = new Map<
+  Window,
+  { claims: EscapeClaim[]; onKey: (event: KeyboardEvent) => void }
+>();
+
+function escapeListener(claims: EscapeClaim[]) {
+  return (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
+    for (let index = claims.length - 1; index >= 0; index--) {
+      const claim = claims[index];
+      if (!claim || (claim.covers && !claim.covers(event.target))) continue;
+      // A layer asks `defaultPrevented` before it closes on Escape (but runs its own `onEscapeKeyDown` first), so the key
+      // stops here: nothing under the claimed one hears it, whichever copy of Radix it is from.
+      event.preventDefault();
+      event.stopPropagation();
+      claim.close();
+      return;
+    }
+  };
+}
+
+export interface ClaimEscapeOptions {
+  /**
+   * Says whether a key pressed on `target` (where focus is: `body` when nothing has it) is the claim's to take. A key
+   * from anywhere else goes on as if there were no claim, so what is open above the claimed thing (a menu or popover of the
+   * page, put on `body`) closes first, as it would without it. Default: every key.
+   */
+  covers?: (target: EventTarget | null) => boolean;
+  /** The window to listen on. Default `window`. */
+  view?: Window;
 }
 
 /**
  * Makes `close` the one that Escape calls while it is claimed, for something put above a modal layer that the layer does
  * not know about, such as a popover or a menu of another copy of Radix than the layer's (each copy knows only its own
- * layers, so the layer would take itself for the top one and close). The latest claim is the top: Escape calls its
- * `close` and no layer under it closes. It runs before the layers listen, on the window, and leaves a key that is part of
- * composing text (IME) or that something already took alone. Returns the function that gives the claim up.
+ * layers, so the layer would take itself for the top one and close). The latest claim that covers the key is the top:
+ * Escape calls its `close` and nothing else hears the key, so no layer under it closes and none runs its own
+ * `onEscapeKeyDown`. It runs before the layers listen, on the window, and leaves a key that is part of composing text
+ * (IME) or that something already took alone. Returns the function that gives the claim up.
  */
-export function claimEscape(close: () => void, view: Window = window): () => void {
-  escapeClaims.push(close);
-  if (escapeClaims.length === 1) {
-    escapeView = view;
-    view.addEventListener("keydown", onEscapeKey, true);
+export function claimEscape(
+  close: () => void,
+  { covers, view = window }: ClaimEscapeOptions = {}
+): () => void {
+  let entry = escapeViews.get(view);
+  if (!entry) {
+    const claims: EscapeClaim[] = [];
+    entry = { claims, onKey: escapeListener(claims) };
+    escapeViews.set(view, entry);
+    view.addEventListener("keydown", entry.onKey, true);
   }
+  const { claims, onKey } = entry;
+  const claim: EscapeClaim = { close, covers };
+  claims.push(claim);
   return () => {
-    const index = escapeClaims.lastIndexOf(close);
-    if (index >= 0) escapeClaims.splice(index, 1);
-    if (escapeClaims.length === 0 && escapeView) {
-      escapeView.removeEventListener("keydown", onEscapeKey, true);
-      escapeView = null;
+    const index = claims.lastIndexOf(claim);
+    if (index >= 0) claims.splice(index, 1);
+    if (claims.length === 0 && escapeViews.get(view) === entry) {
+      view.removeEventListener("keydown", onKey, true);
+      escapeViews.delete(view);
     }
   };
 }

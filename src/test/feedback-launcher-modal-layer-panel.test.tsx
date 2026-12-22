@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 
 import * as AlertDialogModule from "@ayasofyazilim-clomerce/ui/components/alert-dialog";
 import * as DialogModule from "@ayasofyazilim-clomerce/ui/components/dialog";
+import * as DropdownMenuModule from "@ayasofyazilim-clomerce/ui/components/dropdown-menu";
 import {
   Drawer,
   DrawerContent,
@@ -34,6 +35,7 @@ import type { FeedbackAttachmentTool } from "@ayasofyazilim-clomerce/ui/custom/f
 
 const { Dialog, DialogContent, DialogDescription, DialogTitle } = DialogModule;
 const { Sheet, SheetContent, SheetDescription, SheetTitle } = SheetModule;
+const { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } = DropdownMenuModule;
 
 jest.setTimeout(90000);
 
@@ -84,6 +86,29 @@ beforeEach(() => {
   }) as unknown as typeof window.matchMedia;
 });
 
+/**
+ * Two focus traps that fight call `focus()` on each other until the stack overflows, and a test that has that to wait for
+ * hangs for minutes instead of failing. A test that calls `focus()` this often has such a fight: the call after the limit
+ * throws, which ends the fight, and the test fails.
+ */
+const FOCUS_CALL_LIMIT = 2000;
+let focusCalls = 0;
+const realFocus = HTMLElement.prototype.focus;
+beforeEach(() => {
+  focusCalls = 0;
+  HTMLElement.prototype.focus = function focus(this: HTMLElement, options?: FocusOptions) {
+    focusCalls += 1;
+    if (focusCalls > FOCUS_CALL_LIMIT) {
+      throw new Error("Focus is being pulled back and forth: two focus traps are fighting each other");
+    }
+    return realFocus.call(this, options);
+  };
+});
+afterEach(() => {
+  HTMLElement.prototype.focus = realFocus;
+  expect(focusCalls).toBeLessThanOrEqual(FOCUS_CALL_LIMIT);
+});
+
 const user = () => userEvent.setup({ delay: null });
 
 /** Radix listens for a press outside the layer after a tick. */
@@ -94,17 +119,35 @@ const settle = () =>
 
 type Kind = "dialog" | "alert-dialog" | "sheet" | "drawer";
 
-function Layer({ kind, modules, onOpenChange }: { kind: Kind; modules: Modules; onOpenChange: (open: boolean) => void }) {
+function Layer({
+  kind,
+  modules,
+  onOpenChange,
+  onEscapeKeyDown,
+}: {
+  kind: Kind;
+  modules: Modules;
+  onOpenChange: (open: boolean) => void;
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
+}) {
   const { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogCancel } =
     modules.AlertDialog;
   switch (kind) {
     case "dialog":
       return (
         <Dialog open onOpenChange={onOpenChange}>
-          <DialogContent>
+          <DialogContent onEscapeKeyDown={onEscapeKeyDown}>
             <DialogTitle>Record</DialogTitle>
             <DialogDescription>Details</DialogDescription>
             <button type="button">Edit record</button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button">App menu</button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem>App item</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </DialogContent>
         </Dialog>
       );
@@ -152,6 +195,7 @@ function Page({
   onOpenChange,
   onSubmit = jest.fn().mockResolvedValue(undefined),
   tools,
+  onLayerEscape,
   children,
 }: {
   kind: Kind;
@@ -159,6 +203,8 @@ function Page({
   onOpenChange: (open: boolean) => void;
   onSubmit?: () => Promise<void>;
   tools?: FeedbackAttachmentTool[];
+  /** The layer's own `onEscapeKeyDown` (a dialog only). */
+  onLayerEscape?: (event: KeyboardEvent) => void;
   children?: React.ReactNode;
 }) {
   const { FeedbackLauncher } = modules;
@@ -174,7 +220,7 @@ function Page({
         defaultVisibility="Private"
         attachmentTools={tools}
       />
-      <Layer kind={kind} modules={modules} onOpenChange={onOpenChange} />
+      <Layer kind={kind} modules={modules} onOpenChange={onOpenChange} onEscapeKeyDown={onLayerEscape} />
       {children}
     </>
   );
@@ -232,8 +278,13 @@ const escape = async () => {
     );
   });
 };
-async function openPanel(onOpenChange: jest.Mock, kind: Kind, modules: Modules) {
-  render(<Page kind={kind} modules={modules} onOpenChange={onOpenChange} />);
+async function openPanel(
+  onOpenChange: jest.Mock,
+  kind: Kind,
+  modules: Modules,
+  onLayerEscape?: (event: KeyboardEvent) => void
+) {
+  render(<Page kind={kind} modules={modules} onOpenChange={onOpenChange} onLayerEscape={onLayerEscape} />);
   await settle();
   const u = user();
   await u.click(await screen.findByRole("button", { name: "Send feedback" }));
@@ -304,6 +355,36 @@ describe.each([
     });
   });
 
+  describe("Escape and the layers around the panel", () => {
+    it("does not run the layer's own onEscapeKeyDown for the key that closes the panel", async () => {
+      const onOpenChange = jest.fn();
+      const onLayerEscape = jest.fn();
+      await openPanel(onOpenChange, "dialog", modules(), onLayerEscape);
+      await escape();
+      await panelGone();
+      expect(onLayerEscape).not.toHaveBeenCalled();
+      expect(onOpenChange).not.toHaveBeenCalled();
+      await escape();
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+      expect(onLayerEscape).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("the panel while one of its menus is open", () => {
+    it("is inert, as Radix makes it without a layer under it, and takes pointer events again when the menu closes", async () => {
+      const onOpenChange = jest.fn();
+      const { u } = await openPanel(onOpenChange, "dialog", modules());
+      const content = document.querySelector("[data-slot='popover-content']") as HTMLElement;
+      expect(content.style.pointerEvents).toBe("auto");
+      await u.click(menuButton());
+      await screen.findByRole("menu");
+      await waitFor(() => expect(content.style.pointerEvents).not.toBe("auto"));
+      await escape();
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      await waitFor(() => expect(content.style.pointerEvents).toBe("auto"));
+    });
+  });
+
   describe("a dialog that a tool opens without hiding the panel", () => {
     it("has the panel above it: Escape closes the panel, then the dialog, then the layer", async () => {
       const onOpenChange = jest.fn();
@@ -352,6 +433,43 @@ describe.each([
       await panelGone();
       expect(onOpenChange).not.toHaveBeenCalled();
     });
+  });
+
+  describe("on a narrow screen, in a dialog", () => {
+    beforeEach(() => {
+      viewportWidth = 375;
+    });
+
+    it("closes with the first press on the overlay, also after a press inside the sheet", async () => {
+      const onOpenChange = jest.fn();
+      const { u, text } = await openPanel(onOpenChange, "dialog", modules());
+      await u.click(text);
+      const overlays = Array.from(document.querySelectorAll<HTMLElement>("[data-slot='sheet-overlay']"));
+      const overlay = overlays[overlays.length - 1] as HTMLElement;
+      await u.click(overlay);
+      await panelGone();
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe("Escape and a menu of the page that opened in the layer after the panel, with one copy of Radix", () => {
+  // With two copies, which of the menu and the panel closes is Radix's to say, with the panel's claim as without it: the
+  // copies do not know each other's layers. With one, the menu is the top layer, as it is without the claim.
+  it("is left to a menu of the page that opened in the layer after the panel", async () => {
+    const onOpenChange = jest.fn();
+    const { u } = await openPanel(onOpenChange, "dialog", oneCopy);
+    await u.click(screen.getByRole("button", { name: "App menu" }));
+    await screen.findByRole("menuitem", { name: "App item" });
+    // Focus is in the menu, which is above the panel: it is what Escape closes, as it is without the panel's claim.
+    await escape();
+    await waitFor(() => expect(screen.queryByRole("menuitem", { name: "App item" })).toBeNull());
+    expect(await field()).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    // Focus is back on the menu's button, in the layer: the panel is the top one again.
+    await escape();
+    await panelGone();
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });
 
@@ -407,10 +525,11 @@ describe("the panel without a layer, or with `modalLayers` off", () => {
   });
 
   it("does not take `pointer-events` with the option off, even above a layer", async () => {
-    const { FeedbackLauncher } = oneCopy;
+    // With two copies the popover does not know the layer, so its content has none of its own unless the launcher gives it.
+    const { FeedbackLauncher } = twoCopies;
     render(
       <>
-        <FeedbackLauncher onSubmit={jest.fn().mockResolvedValue(undefined)} />
+        <FeedbackLauncher open onSubmit={jest.fn().mockResolvedValue(undefined)} />
         <Dialog open>
           <DialogContent>
             <DialogTitle>Record</DialogTitle>
@@ -419,7 +538,9 @@ describe("the panel without a layer, or with `modalLayers` off", () => {
         </Dialog>
       </>
     );
-    // The button stays on the page behind the layer; the panel is not used, so nothing of the panel is on the page.
-    expect(document.querySelector("[data-slot='popover-content']")).toBeNull();
+    await field();
+    const panel = document.querySelector("[data-slot='popover-content']") as HTMLElement;
+    expect(panel).toBeInTheDocument();
+    expect(panel.style.pointerEvents).toBe("");
   });
 });

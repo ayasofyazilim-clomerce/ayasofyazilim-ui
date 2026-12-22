@@ -109,7 +109,7 @@ A dialog or a drawer that is modal makes the rest of the page inert: the page be
 screen readers, cannot take focus, and a press outside closes the layer. The launcher sits in the page, so without help
 its button would be unusable exactly where people want to point: in a record's drawer.
 
-With `modalLayers` set, while a modal layer is open the launcher does three things, and nothing while none is open. Without
+With `modalLayers` set, while a modal layer is open the launcher does the following, and nothing while none is open. Without
 it (the default) the button stays on the page, behind the layer, and so does the select-on-page tool: both are unusable
 while a layer is open, as before.
 
@@ -127,14 +127,19 @@ while a layer is open, as before.
   comes back where you rendered it when the layer closes.
 - **The panel opens above the layer** (one `z-index` higher) and keeps focus. A menu in the panel opens above the panel.
   `Esc` closes the top one of the menu and the panel, and the layer with the press after. On a narrow screen the panel is
-  a sheet that opens above the layer, as any dialog opened from a dialog does.
+  a sheet that opens above the layer, as any dialog opened from a dialog does. While a menu of the panel is open the
+  panel is inert, as it is without a layer: a press on it closes the menu and does nothing else.
 - **It works where the layer and the panel are from different copies of Radix.** That is common: the library takes
   `Dialog` and `Sheet` from `@radix-ui/react-dialog` (as vaul does) and `Popover` and `DropdownMenu` from the umbrella
   `radix-ui`, and an app's lockfile can resolve them to different versions of Radix's `dismissable-layer`, each of which
   knows only its own layers. The panel takes `pointer-events` for itself (the layer turned them off on `body`, where the
   panel is put, and the layer's copy does not tell the panel's), the layer does not take a press or focus on the panel
-  or its menus as one outside it, and the launcher takes `Esc` for the panel and its menus, so the layer does not close
-  under them.
+  or its menus as one outside it (on a narrow screen, where the panel is a sheet, only its focus: a press on a sheet has
+  to reach the document for the sheet to close on a press outside it), and the launcher takes `Esc` for the panel and
+  its menus. The key is stopped at the window, so the layer does not close and its own `onEscapeKeyDown` does not run.
+  A key that comes from something else opened above the panel after it (a menu of your own page, put on `body`) is left
+  to that: with one copy of Radix it closes first, as it does without the launcher's claim; with two, which one closes
+  is up to the copies, as it is without the launcher.
 - **A layer that opens while the panel is open** brings the button and the panel above it, and the draft stays.
 
 Layers it knows: the library's `Dialog`, `AlertDialog`, `Sheet` and `Drawer`, a native `<dialog>` opened with
@@ -153,7 +158,7 @@ corner or beside the close button, covers footer buttons or the title.
 **Not covered:** a layer whose content is laid out in columns (`grid-cols-*`) or as a row (`flex-row`), where the
 button, as the last child, is in the next cell and not on a row of its own; a layer from another library that none of
 the layers listed above covers (a React Aria modal hides and traps with its own code), a layer that is not put on `body`, and a popover or menu of your own put above a layer of another copy of Radix (it needs
-the same three things as the panel: `pointer-events`, `shieldPortaledContent` and `claimEscape`). One effect on the page: when focus moves from the layer into the panel or into a
+what the panel has: `pointer-events` of its own, `shieldPortaledContent` and `claimEscape`). One effect on the page: when focus moves from the layer into the panel or into a
 tool's overlay, the layer's own `focusout` handlers (React's `onBlur`) do not run for that one move.
 
 ## What the panel does

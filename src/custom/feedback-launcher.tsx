@@ -50,6 +50,8 @@ import {
 } from "@ayasofyazilim-clomerce/ui/lib/feedback-compose";
 import {
   claimEscape,
+  FOCUS_EVENTS,
+  type ShieldedEvent,
   shieldFromModalLayer,
   shieldPortaledContent,
 } from "@ayasofyazilim-clomerce/ui/lib/modal-layer";
@@ -504,11 +506,15 @@ function isOwnPanel(layer: HTMLElement): boolean {
  * on the node. The shield takes hold when the node is attached, before an effect of what is in it runs: a popover takes
  * focus on mount, and a layer of another copy of Radix would pull that focus back if it were not shielded yet.
  */
-function useLayerShield(active: boolean, host: Element | null) {
+function useLayerShield(
+  active: boolean,
+  host: Element | null,
+  events?: readonly ShieldedEvent[]
+) {
   return React.useCallback(
     (node: HTMLElement | null) =>
-      active && node && host ? shieldFromModalLayer(node, { host }) : undefined,
-    [active, host]
+      active && node && host ? shieldFromModalLayer(node, { host, events }) : undefined,
+    [active, host, events]
   );
 }
 
@@ -525,15 +531,50 @@ function isPanelMenu(target: Node): boolean {
   return trigger?.closest(PANEL_SELECTOR) != null;
 }
 
-/** While `active`, Escape calls `close` and no layer under it closes (see `claimEscape`). */
-function useClaimedEscape(active: boolean, close: () => void) {
+/** Whether `target` is in the panel or in a menu opened from it: a key pressed there is meant for the panel. */
+function isInPanel(target: EventTarget | null): boolean {
+  if (!(target instanceof Node)) return false;
+  const element = target instanceof Element ? target : target.parentElement;
+  return isPanelMenu(target) || element?.closest(PANEL_SELECTOR) != null;
+}
+
+/**
+ * Whether Escape pressed on `target` is the panel's to take: it comes from the panel, its menus, the layer the panel is
+ * above, or from nowhere in particular (`body`). From anything else (a menu or popover of the page, opened above the panel
+ * after it, which is put on `body`) it is not: that closes first, as it does without the claim.
+ */
+function panelTakesEscape(target: EventTarget | null, layerElement: Element | null): boolean {
+  if (!(target instanceof Node)) return true;
+  if (isInPanel(target)) return true;
+  const doc = target.ownerDocument;
+  return (
+    doc === null ||
+    target === doc.body ||
+    target === doc.documentElement ||
+    (layerElement?.contains(target) ?? false)
+  );
+}
+
+/**
+ * While `active`, Escape pressed where `covers` says calls `close` and nothing else hears it, so no layer under it closes
+ * (see `claimEscape`). Without `covers` it takes every Escape.
+ */
+function useClaimedEscape(
+  active: boolean,
+  close: () => void,
+  covers?: (target: EventTarget | null) => boolean
+) {
   const closeRef = React.useRef(close);
+  const coversRef = React.useRef(covers);
   React.useEffect(() => {
     closeRef.current = close;
+    coversRef.current = covers;
   });
   React.useEffect(() => {
     if (!active) return undefined;
-    return claimEscape(() => closeRef.current());
+    return claimEscape(() => closeRef.current(), {
+      covers: (target) => coversRef.current?.(target) ?? true,
+    });
   }, [active]);
 }
 
@@ -541,7 +582,11 @@ function useClaimedEscape(active: boolean, close: () => void) {
  * The `z-index` for what the panel opens above itself while it is above a modal layer (its menus: they are put on `body`
  * and would sit under the panel), `null` otherwise. The menus also take Escape then (see `claimEscape`).
  */
-const InModalLayer = React.createContext<number | null>(null);
+const InModalLayer = React.createContext<{
+  zIndex: number;
+  /** Tells the launcher that one of the panel's menus is open (or not). */
+  setMenuOpen: (open: boolean) => void;
+} | null>(null);
 
 type Status =
   | { kind: "editing"; error?: string }
@@ -754,6 +799,13 @@ export function FeedbackLauncher({
   // under it pulling focus back from it, so it is shielded as the popover is.
   const anchorRef = useLayerShield(layered, layer?.element ?? null);
   const panelRef = useLayerShield(layered, body);
+  // The sheet is a modal layer of its own: only its focus is kept from the layer under it (see `ShieldOptions.events`).
+  const sheetRef = useLayerShield(layered, body, FOCUS_EVENTS);
+  const [panelMenuOpen, setPanelMenuOpen] = React.useState(false);
+  const modalLayerContext = React.useMemo(
+    () => (layer ? { zIndex: layer.zIndex + 2, setMenuOpen: setPanelMenuOpen } : null),
+    [layer]
+  );
 
   // All of the draft lives here, above the popover or the sheet, which unmount their content when closed.
   const [open = false, setOpen] = useControllableState<boolean>({
@@ -768,7 +820,9 @@ export function FeedbackLauncher({
     if (!layered || !body) return undefined;
     return shieldPortaledContent(isPanelMenu, body);
   }, [layered, body]);
-  useClaimedEscape(layered && open && !panelHidden, () => changeOpen(false));
+  useClaimedEscape(layered && open && !panelHidden, () => changeOpen(false), (target) =>
+    panelTakesEscape(target, layer?.element ?? null)
+  );
   const [text, setText] = React.useState("");
   const [visibility, setVisibility] = React.useState(initialVisibility);
   // `files` is the images in the strip. `attached` is what "Attach a file" added: its own list, with its own limit.
@@ -1299,7 +1353,7 @@ export function FeedbackLauncher({
       <Sheet key={layer?.key ?? 0} open={open} onOpenChange={changeOpen}>
         {inLayer(<SheetTrigger asChild>{trigger}</SheetTrigger>)}
         <ResponsiveSheetContent
-          ref={panelRef}
+          ref={sheetRef}
           breakpoint={breakpoint}
           closeLabel={labels.close}
           aria-describedby={undefined}
@@ -1307,7 +1361,7 @@ export function FeedbackLauncher({
           style={above}
           onOpenAutoFocus={focusTextField}
         >
-          <InModalLayer.Provider value={layer ? layer.zIndex + 2 : null}>{panel}</InModalLayer.Provider>
+          <InModalLayer.Provider value={modalLayerContext}>{panel}</InModalLayer.Provider>
         </ResponsiveSheetContent>
       </Sheet>
     );
@@ -1324,12 +1378,13 @@ export function FeedbackLauncher({
         aria-labelledby={headingId}
         className="z-40 max-h-[min(42rem,calc(100dvh-6rem))] w-96 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto p-0"
         // The layer turned `pointer-events` off on `body` and the popover is put there. Radix gives its own content
-        // `auto` only when it knows the layer, which a popover of another copy of Radix does not.
-        style={above ? { ...above, pointerEvents: "auto" } : undefined}
+        // `auto` only when it knows the layer, which a popover of another copy of Radix does not. While one of the panel's
+        // menus is open the panel is inert again, as Radix makes it (a press on it closes the menu and nothing more).
+        style={above ? { ...above, ...(panelMenuOpen ? {} : { pointerEvents: "auto" as const }) } : undefined}
         onOpenAutoFocus={focusTextField}
         {...outsideProps}
       >
-        <InModalLayer.Provider value={layer ? layer.zIndex + 2 : null}>{panel}</InModalLayer.Provider>
+        <InModalLayer.Provider value={modalLayerContext}>{panel}</InModalLayer.Provider>
       </PopoverContent>
     </Popover>
   );
@@ -1834,13 +1889,19 @@ function FormView({
 }: FeedbackPanelProps) {
   const textRef = React.useRef<HTMLTextAreaElement>(null);
   // A menu is controlled so that Escape, above a modal layer, closes it and nothing under it (see `claimEscape`).
-  const menuZIndex = React.useContext(InModalLayer);
-  const inLayer = menuZIndex !== null;
-  const menuStyle = menuZIndex === null ? undefined : { zIndex: menuZIndex };
+  const modalLayer = React.useContext(InModalLayer);
+  const inLayer = modalLayer !== null;
+  const menuStyle = modalLayer === null ? undefined : { zIndex: modalLayer.zIndex };
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [visibilityOpen, setVisibilityOpen] = React.useState(false);
-  useClaimedEscape(inLayer && moreOpen, () => setMoreOpen(false));
-  useClaimedEscape(inLayer && visibilityOpen, () => setVisibilityOpen(false));
+  useClaimedEscape(inLayer && moreOpen, () => setMoreOpen(false), isInPanel);
+  useClaimedEscape(inLayer && visibilityOpen, () => setVisibilityOpen(false), isInPanel);
+  const setLayerMenuOpen = modalLayer?.setMenuOpen;
+  const aMenuIsOpen = moreOpen || visibilityOpen;
+  React.useEffect(() => {
+    setLayerMenuOpen?.(aMenuIsOpen);
+    return () => setLayerMenuOpen?.(false);
+  }, [setLayerMenuOpen, aMenuIsOpen]);
   const sending = status.kind === "sending";
   const busy = sending || busyId !== null;
   const addedLength = detailsLength(details.map((held) => held.detail));
