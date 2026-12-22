@@ -802,6 +802,48 @@ describe("FeedbackNotesView: a note's picture", () => {
     }
   });
 
+  it("keeps the line as text when the app's lookup throws on a name, instead of taking the view down", () => {
+    for (const text of [STANDARD, SHORT]) {
+      const without = render(<FeedbackNotesView text={text} />);
+      const html = without.container.innerHTML;
+      without.unmount();
+
+      // A lookup an app could write: `files[name].url` fails for a name it does not have.
+      const files: Record<string, { url: string }> = {};
+      const resolvePicture = jest.fn((name: string) => {
+        const file = files[name] as { url: string };
+        return { thumbnailUrl: file.url, href: file.url };
+      });
+      const { container, unmount } = render(
+        <FeedbackNotesView resolvePicture={resolvePicture} text={text} />,
+      );
+      expect(resolvePicture).toHaveBeenCalledWith(NAME);
+      expect(container.innerHTML).toBe(html);
+      unmount();
+    }
+  });
+
+  it("uses the address it checked: each is read from what the app gives once", () => {
+    // An object whose `href` is another address the second time it is read.
+    const changing = () => {
+      let reads = 0;
+      return {
+        thumbnailUrl: "blob:thumbnail-2",
+        get href() {
+          reads += 1;
+          return reads === 1 ? "/files/2/full" : "javascript:alert(1)";
+        },
+      };
+    };
+    const { container } = render(
+      <FeedbackNotesView resolvePicture={changing} text={STANDARD} />,
+    );
+    expect(within(cardOf(container, 2)).getByRole("link")).toHaveAttribute(
+      "href",
+      "/files/2/full",
+    );
+  });
+
   it("looks only at the end of a note's last line, where the writer puts the picture", () => {
     // An app whose lookup finds every name: only the last line's `word: name` is asked for.
     const resolvePicture = jest.fn(() => PICTURE);

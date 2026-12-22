@@ -110,8 +110,8 @@ export interface FeedbackNotesViewProps {
    * the full picture. It is given the name as the note's last line has it (`picture: screenshot-20261219-101540.png`
    * gives `screenshot-20261219-101540.png`) and returns the picture's addresses, or `null` when the item has no such
    * file: the line then stays text. The name is the sender's text: look it up (in a `Map`), never make an address of it.
-   * It is called while the view renders, so it must be quick and must not throw. An address with another scheme than the
-   * ones `FeedbackNotesViewPicture` names is not used: the line stays text.
+   * It is called while the view renders, so it must be quick and should not throw; a throw counts as no picture. An
+   * address with another scheme than the ones `FeedbackNotesViewPicture` names is not used: the line stays text.
    */
   resolvePicture?: (name: string) => FeedbackNotesViewPicture | null;
   className?: string;
@@ -167,7 +167,7 @@ function pictureParts(line: string): { start: number; name: string }[] {
 /**
  * The picture a note names, when the app has it, and the note's lines without the part that named it. The writer puts a
  * note's picture last, so only its last line is looked at. `null` (the lines stay as they are) when there is no
- * `resolvePicture`, it finds nothing, or what it gives has an address the view does not use.
+ * `resolvePicture`, it finds nothing or throws, or what it gives has an address the view does not use.
  */
 function pictureOf(
   lines: readonly string[],
@@ -176,20 +176,26 @@ function pictureOf(
   const last = lines[lines.length - 1];
   if (!resolve || last === undefined) return null;
   for (const { start, name } of pictureParts(last)) {
-    const found = resolve(name);
+    // The name is the sender's text: a lookup that throws on it counts as no picture rather than taking the view down.
+    // Each address is read once, so the one that is checked is the one that is used.
+    let thumbnailUrl: unknown;
+    let href: unknown;
+    try {
+      const found = resolve(name);
+      thumbnailUrl = found?.thumbnailUrl;
+      href = found?.href;
+    } catch {
+      continue;
+    }
     if (
-      !found ||
-      !hasScheme(found.thumbnailUrl, IMAGE_SCHEMES) ||
-      !hasScheme(found.href, LINK_SCHEMES)
+      !hasScheme(thumbnailUrl, IMAGE_SCHEMES) ||
+      !hasScheme(href, LINK_SCHEMES)
     ) {
       continue;
     }
     const kept = lines.slice(0, -1);
     if (start > 0) kept.push(last.slice(0, start - PART_SEPARATOR.length));
-    return {
-      lines: kept,
-      picture: { thumbnailUrl: found.thumbnailUrl, href: found.href },
-    };
+    return { lines: kept, picture: { thumbnailUrl, href } };
   }
   return null;
 }
