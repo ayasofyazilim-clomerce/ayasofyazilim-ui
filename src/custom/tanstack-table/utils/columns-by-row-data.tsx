@@ -22,19 +22,14 @@ import { ComponentProps, JSX } from "react";
 import { useTanstackTableLabels } from "../labels";
 
 /** The underline of a linked or expand-row cell, on hover and keyboard focus. */
-const UNDERLINE = "hover:underline focus-visible:underline";
+const UNDERLINE =
+  "underline-offset-4 hover:underline focus-visible:underline";
 /**
- * With badges, the cell draws its own underline in no colour and the name draws the same line again, so the badges,
- * which are left as they are, show none.
- */
-const UNDERLINE_HIDDEN =
-  "group/record-cell hover:decoration-transparent focus-visible:decoration-transparent";
-/**
- * Takes the cell's decoration line while the cell is hovered or focused, so a class that turns the underline off there
- * reaches the name too. At rest it draws nothing of its own.
+ * With badges the cell has no underline of its own, which its badges would take; the name has it instead, while the
+ * cell is hovered or focused.
  */
 const NAME_UNDERLINE =
-  "flex underline-offset-4 decoration-current group-hover/record-cell:[text-decoration-line:inherit] group-focus-visible/record-cell:[text-decoration-line:inherit] [text-decoration-style:inherit] [text-decoration-thickness:inherit]";
+  "underline-offset-4 group-hover/record-cell:underline group-focus-visible/record-cell:underline";
 
 /** A row selection checkbox named by the table's `selectAll` or `selectRow` label. */
 function SelectionCheckbox({
@@ -133,9 +128,19 @@ export function createCell<T>(props: {
     });
     badged =
       underlined && position.before.length + position.after.length > 0;
-    // No span for an empty value: the cell's gap would count it.
-    if (badged && content) {
-      content = <span className={NAME_UNDERLINE}>{content}</span>;
+    // No span for an empty or blank value: the cell's gap would count it, where the text alone takes no room.
+    if (badged && (typeof content === "string" ? content.trim() : content)) {
+      content = (
+        <span
+          className={cn(
+            // An icon or a date is an element of its own, which only a flex box hands the underline on to.
+            typeof content !== "string" && "inline-flex",
+            NAME_UNDERLINE
+          )}
+        >
+          {content}
+        </span>
+      );
     }
     content = (
       <>
@@ -181,10 +186,7 @@ export function createCell<T>(props: {
     badged = false;
     content = custom.content(row.original, row);
   }
-  const underline = cn(
-    UNDERLINE,
-    badged ? UNDERLINE_HIDDEN : "underline-offset-4"
-  );
+  const underline = badged ? "group/record-cell" : UNDERLINE;
   if (!link || !linked) {
     if (expandRowTrigger) {
       return (

@@ -59,10 +59,14 @@ describe("record names in a column built from row data", () => {
     ).container;
   const badgeOf = (container: HTMLElement) =>
     container.querySelector('[data-slot="badge"]')!;
-  const hidden = [
-    "hover:decoration-transparent",
-    "focus-visible:decoration-transparent",
+  const nameUnderline = [
+    "underline-offset-4",
+    "group-hover/record-cell:underline",
+    "group-focus-visible/record-cell:underline",
   ];
+  /** A class of the cell's or the name's own that draws or styles an underline. */
+  const underlines = (el: Element) =>
+    classTokens(el).filter((token) => /underline|decoration/.test(token));
 
   describe.each([
     ["a link", { link }],
@@ -83,37 +87,52 @@ describe("record names in a column built from row data", () => {
       expect(element.parentElement).toBe(container.firstElementChild);
     });
 
-    it("draws the underline under the name only", () => {
+    it("underlines the name, not the cell, on the cell's hover and focus", () => {
       const container = cell({ ...form, badge: badge() });
-      const tokens = classTokens(container.firstElementChild!);
-      expect(tokens).toEqual(
-        expect.arrayContaining([
-          ...hidden,
-          "group/record-cell",
-          "hover:underline",
-        ]),
+      expect(underlines(container.firstElementChild!)).toEqual([]);
+      expect(classTokens(container.firstElementChild!)).toContain(
+        "group/record-cell",
       );
-      // It would be inherited by a badge's own underline.
-      expect(tokens).not.toContain("underline-offset-4");
-      expect(classTokens(screen.getByText("Record"))).toEqual(
-        expect.arrayContaining([
-          "underline-offset-4",
-          "decoration-current",
-          "group-hover/record-cell:[text-decoration-line:inherit]",
-          "group-focus-visible/record-cell:[text-decoration-line:inherit]",
-        ]),
+      const name = screen.getByText("Record");
+      expect(classTokens(name)).toEqual(nameUnderline);
+    });
+
+    it.each([
+      "block truncate max-w-40",
+      "line-clamp-1",
+    ])("keeps a text name inline under the cell's own %s", (classNames) => {
+      const container = cell({
+        ...form,
+        badge: badge(),
+        className: [{ className: classNames, conditions: [] }],
+      });
+      expect(classTokens(container.firstElementChild!)).toEqual(
+        expect.arrayContaining(classNames.split(" ")),
       );
+      const name = screen.getByText("Record");
+      expect(name.tagName).toBe("SPAN");
+      expect(classTokens(name).filter((t) => /flex|block/.test(t))).toEqual([]);
+    });
+
+    it("puts a name that is an element in an inline flex box", () => {
+      const Icon = () => <svg data-testid="icon" />;
+      cell({ ...form, badge: badge(), icon: { icon: Icon } });
+      const name = screen.getByTestId("icon").parentElement!.parentElement!;
+      expect(classTokens(name)).toEqual(["inline-flex", ...nameUnderline]);
     });
   });
 
-  it("adds no element for an empty value beside a badge", () => {
-    const container = cell({
-      link,
-      badge: badge(),
-      row: { ...row, getValue: () => "" } as unknown as Row<Item>,
-    });
-    expect(container.firstElementChild!.children).toHaveLength(1);
-  });
+  it.each(["", "   "])(
+    "adds no element for the value %j beside a badge",
+    (value) => {
+      const container = cell({
+        link,
+        badge: badge(),
+        row: { ...row, getValue: () => value } as unknown as Row<Item>,
+      });
+      expect(container.firstElementChild!.children).toHaveLength(1);
+    },
+  );
 
   it.each([
     ["has no link", {}],
@@ -129,20 +148,28 @@ describe("record names in a column built from row data", () => {
   ])("renders a badge cell as before when it %s", (_name, form) => {
     const container = cell({ ...form, badge: badge() });
     expect(badgeOf(container).innerHTML).toBe("New");
-    expect(container.querySelector("span.flex")).toBeNull();
+    expect(container.querySelector("[class*='record-cell']")).toBeNull();
     expect(container.textContent).toBe("NewRecord");
   });
 
-  it("keeps the whole link's underline when a faceted value replaces the badge", () => {
-    const container = cell({
-      link,
-      badge: badge(),
-      faceted: [{ value: "Record", label: "Faceted" }],
-    });
-    const tokens = classTokens(container.firstElementChild!);
-    expect(tokens).toContain("underline-offset-4");
-    expect(tokens).not.toContain(hidden[0]);
-  });
+  it.each([
+    [
+      "a faceted value",
+      { faceted: [{ value: "Record", label: "Faceted" }] },
+    ],
+    ["custom content", { custom: { content: () => "Custom" } }],
+  ])(
+    "keeps the whole link's underline when %s replaces the badge",
+    (_name, replacement) => {
+      const container = cell({ link, badge: badge(), ...replacement });
+      expect(badgeOf(container)).toBeNull();
+      expect(underlines(container.firstElementChild!)).toEqual([
+        "underline-offset-4",
+        "hover:underline",
+        "focus-visible:underline",
+      ]);
+    },
+  );
 
   it("underlines the expand-row button the same way", () => {
     render(
