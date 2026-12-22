@@ -1198,3 +1198,29 @@ describe("ThemeConfigurator", () => {
     });
   });
 });
+
+describe("ThemeConfigurator: linkColor", () => {
+  const value: ThemeConfig = {
+    ...DEFAULT_THEME_CONFIG,
+    theme: "custom",
+    customColor: "#14213d",
+    linkColor: "#1d4ed8",
+  };
+
+  it.each([
+    ["base-color", "Zinc"],
+    ["theme", "Blue"],
+    ["menu-color", "Inverted"],
+    ["header-and-rail", "Primary"],
+  ])("keeps it when %s changes", async (part, name) => {
+    const { user, onChange } = setup(value);
+    await choose(user, part === "header-and-rail" ? "chrome-color" : part, name);
+    expect(onChange.mock.calls[0]![0].linkColor).toBe("#1d4ed8");
+  });
+
+  it("keeps it on shuffle", async () => {
+    const { user, onChange } = setup(value);
+    await user.click(screen.getByTestId("theme-configurator-shuffle"));
+    expect(onChange.mock.calls[0]![0].linkColor).toBe("#1d4ed8");
+  });
+});

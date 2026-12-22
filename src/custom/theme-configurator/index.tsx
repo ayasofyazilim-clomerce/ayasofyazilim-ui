@@ -528,10 +528,11 @@ export function ThemeConfigurator({
     onChange(parseThemeConfig(next));
   };
   const shuffle = () => {
-    // The font, the header and rail, the card style and the sidebar stay: the app chose them.
+    // The font, the header and rail, the card style, the sidebar and the link colour stay: the app chose them.
     const next: ThemeConfig = {
       ...randomThemeConfig(),
       font: value.font,
+      ...(value.linkColor ? { linkColor: value.linkColor } : {}),
       ...(value.cardShadow ? { cardShadow: value.cardShadow } : {}),
       ...(value.cardBorder ? { cardBorder: value.cardBorder } : {}),
       ...(value.sidebarCollapse

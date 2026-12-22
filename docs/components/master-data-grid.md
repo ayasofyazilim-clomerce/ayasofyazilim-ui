@@ -119,6 +119,53 @@ Export headers: Excel and JSON use the `column.<id>` resource, else a string `he
 
 Inline editing of a `format: "date"` cell saves the picked day as `yyyy-MM-dd`, and a stored `yyyy-MM-dd` value opens on that day, whatever the browser's zone and `localStorage.tenantTimeZone` are. A `format: "date-time"` cell saves an ISO moment.
 
+## Record names (`RowLink`)
+
+`RowLink` from `@ayasofyazilim-clomerce/ui/custom/master-data-grid` draws a record's name so that it reads as a link:
+the `link` colour, medium weight, and an underline on hover and on keyboard focus. Return it from a column's
+`customRenderers` entry.
+
+As a link, to a record's own page. An arrow shows on hover (`icon` replaces it):
+
+```tsx
+customRenderers: {
+  name: ({ row }) => <RowLink href={`/orders/${row.original.id}`} label={row.original.name} />,
+}
+```
+
+As a button, for a row that opens a side panel: leave `href` out and pass `onClick`. It renders
+`<button type="button">` with the same look and no arrow, because nothing goes elsewhere (pass `icon` to draw one).
+`aria-haspopup`, `aria-expanded` and `aria-controls` go to the button.
+
+```tsx
+customRenderers: {
+  name: ({ row }) => (
+    <RowLink
+      label={row.original.name}
+      onClick={() => setOpenId(row.original.id)}
+      aria-haspopup="dialog"
+      aria-expanded={openId === row.original.id}
+    />
+  ),
+}
+```
+
+- `href` or `onClick` must be there; the types require one of them.
+- `linkCondition={false}` renders the name as plain text, in both forms.
+- `className` overrides the look: `font-normal` for the weight, `hover:no-underline focus-visible:no-underline` for the
+  underline. A plain `no-underline` does not remove the hover and focus underline.
+- A row click (`rowEvents.onRowClick`) is not reported for a click on the link or the button.
+- Return the button form as it is: inside your own `<div>` it loses the cell's padding (the grid drops the padding of a
+  cell with a `div > button`).
+
+The linked and expand-row names of columns built from row data (`tanstack-table`'s `tanstackTableCreateColumnsByRowData`) have the
+same underline. In a cell that also shows a badge, only the name has it, so the badges are not underlined. The name's
+underline is then its own, and the cell's `classNames` do not restyle it:
+
+- `hover:no-underline` does not remove it.
+- With `underline`, the name shows two lines on hover and keyboard focus.
+- A `hover:decoration-*` colour does not colour it.
+
 ## Text and translations
 
 Every text the grid shows or reads to a screen reader is a resource key. Without `t` (and without a

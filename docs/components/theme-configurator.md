@@ -156,7 +156,7 @@ Copy CSS is an icon button: `copyCss` and `copied` are its `aria-label` and tool
   not remember the earlier mode); pick Icons to get the icon rail back. See Sidebar.
 - **Font**: Default (the app's own font), then the `fonts` the app passes, grouped Sans, Mono and Serif, each name
   drawn in its own font. Font names are proper names and are not translated. See Fonts.
-- **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font, the header and rail with their highlight, the card style, the sidebar options, a custom base colour with its `customBaseColor`, and a custom theme with its `customColor` and `exactColor`), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
+- **Shuffle** calls `onChange` with a random valid config (it keeps the chosen font, the header and rail with their highlight, the card style, the sidebar options, `linkColor`, a custom base colour with its `customBaseColor`, and a custom theme with its `customColor` and `exactColor`), **Reset** with `DEFAULT_THEME_CONFIG`, and **Copy CSS**
   copies `themeConfigToCss(value)` to paste into an app's own `globals.css` (disabled for the default config, which
   needs no CSS).
 
@@ -173,7 +173,7 @@ brightness area, hue slider and a hex field).
 
 From that one colour `themeConfigToCss` sets `--primary`, `--primary-foreground`, `--sidebar-primary`,
 `--sidebar-primary-foreground` and `--link` in light and dark, plus `--chart-1` … `--chart-5` when Chart colour is
-Custom. Readability rules adjust the colour unless `exactColor` is on:
+Custom. Readability rules adjust the colour unless `exactColor` is on (links can also take a colour of their own, see Link colour):
 
 - In dark mode the primary is lightened until it reaches 3:1, and the link colour until it reaches 4.5:1, against the
   lighter of the dark page and the dark card, so both read on cards, popovers and the sidebar too.
@@ -234,6 +234,36 @@ With a custom base colour:
 The saved shape: `customBaseColor` exists only while `baseColor` is `"custom"` and must be a valid `#rrggbb` (`#rgb` is
 widened, upper case lowered). `parseThemeConfig` falls back to the default base colour when it is missing or invalid,
 and drops it under a named base colour. A config without it renders exactly as before.
+
+## Link colour
+
+`linkColor`, an optional `"#rrggbb"` in the config, sets the colour of links (`--link`, so every `text-link` element) on
+its own, whatever the theme is: Custom, Neutral or a named colour. Without it the link follows the theme (the custom
+colour, the accent's primary, or the stylesheet's own blue). The panel has no control for it: put it in the config, and
+the panel keeps it while the admin edits the rest (Reset drops it, as it drops everything).
+
+```ts
+{ ...DEFAULT_THEME_CONFIG, theme: "custom", customColor: "#14213d", linkColor: "#1d4ed8" }
+```
+
+**Use it when the brand colour is close to the text colour.** A very dark brand colour gives links that read well
+against the page but look like the text around them: `#14213d` is far above 4.5:1 on white and close to the body text.
+A good target is 3:1 between the link colour and `--foreground`, next to the 4.5:1 against the background. The library
+does not fall back to blue on its own, since an app may want its links in the brand colour.
+
+- In light mode it is darkened until it reaches 4.5:1 against the page, and in dark mode lightened until it reaches
+  4.5:1 against the lighter of the dark page and the dark card, as a custom colour is. `exactColor` is about the primary
+  and does not switch this off.
+- An inverted menu takes the other mode's link colour, so it reads on the menu's surface. Setting `linkColor` fixes the
+  inverted menu for a Neutral or named theme, which without it keeps the page's link colour there (about 3.4:1 in light
+  mode and 3.2:1 in dark mode with the stylesheet's own). A custom theme already brings the other mode's.
+- The 4.5:1 is measured on the page and the card. A `linkColor` can fall below it on muted and selected rows (4.00:1 in
+  light mode and 3.74:1 in dark mode at worst, the latter with a custom base colour) and on the sidebar (4.29:1 in light
+  mode and 4.40:1 in dark mode at worst).
+- The filled header and rail have no link colour of their own: a `text-link` element placed there takes the page's.
+
+The saved shape: `linkColor` exists only as a valid hex (`#rgb` is widened, upper case lowered); `parseThemeConfig`
+drops anything else. A config without it renders exactly as before.
 
 ## Header and rail colour
 
