@@ -1,9 +1,11 @@
 /**
  * The data of a `ChangeList` (`custom/change-list`), and `groupChangesByDay`, which puts a flat list of entries under a
  * heading per calendar day in the reader's time zone. No React and no "use client", so a server page can group the
- * entries and pass the days on. `Intl` does the time zones and the words; nothing here depends on a date library.
- * The one import is a type, so nothing of the client module it names is loaded.
+ * entries and pass the days on. `Intl` does the time zones and the words; `@internationalized/date` (already a
+ * dependency, with no React) reads the moments. The other import is a type, so nothing of the client module it names is
+ * loaded.
  */
+import { parseAbsolute } from "@internationalized/date";
 import type { TimelineTone } from "@ayasofyazilim-clomerce/ui/custom/timeline";
 
 /** One field an entry changed: its old and new value, already written for the reader. */
@@ -61,9 +63,10 @@ export interface ChangeListDay {
  */
 export interface ChangeListDatedEntry extends Omit<ChangeListEntry, "time" | "dateTime"> {
   /**
-   * When it happened: an ISO 8601 date-time (`2026-12-16T14:12:00Z`) or a `Date`. Give a string its offset or `Z`:
-   * `Date` reads one without as the runtime's local time. A date-only string (`2026-12-16`, `2026-12`) is a day, not a
-   * moment, and throws.
+   * When it happened: a valid `Date`, or an ISO 8601 date-time that ends in `Z` or an offset, as `parseAbsolute` from
+   * `@internationalized/date` reads it: `2026-12-16T14:12:00Z`, `2026-12-16T17:12:00.250+03:00`, `+0300` or `+03`.
+   * Anything else throws a `RangeError`: a date-time without an offset, a date alone, a day the month does not have, and
+   * text such as `12/16/2026`.
    */
   dateTime: string | Date;
   /** The time of day as the reader should see it. Default: the moment's time in `timeZone`, written with `timeFormat`. */
@@ -93,21 +96,30 @@ export interface GroupChangesByDayOptions {
 const DEFAULT_HEADING_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 const DEFAULT_TIME_FORMAT: Intl.DateTimeFormatOptions = { timeStyle: "short" };
 
-// `new Date("2026-12-16")` is UTC midnight: the evening before in every zone behind UTC. So are `2026-12` and `2026`.
-const DATE_ONLY = /^\d{4}(?:-\d{2}){0,2}$/;
+function invalidMoment(entry: ChangeListDatedEntry, cause?: unknown) {
+  return new RangeError(
+    `groupChangesByDay: the dateTime of entry "${entry.id}" is not an ISO 8601 date-time with Z or an offset, or a valid Date`,
+    { cause },
+  );
+}
 
+/**
+ * A string is read strictly, with `parseAbsolute`: `new Date(string)` takes "12/16/2026", "0" or 30 February and puts
+ * them on some day, and reads a date-time without an offset in the runtime's zone, which differs between a server and
+ * the browser. The zone passed to `parseAbsolute` only shapes its result; `toDate()` is the same instant in any zone.
+ */
 function readMoment(entry: ChangeListDatedEntry): Date {
   const { dateTime } = entry;
-  const date =
-    typeof dateTime === "string" && DATE_ONLY.test(dateTime.trim())
-      ? new Date(Number.NaN)
-      : new Date(dateTime);
-  if (Number.isNaN(date.getTime())) {
-    throw new RangeError(
-      `groupChangesByDay: the dateTime of entry "${entry.id}" is not a valid date-time`,
-    );
+  if (typeof dateTime !== "string") {
+    const date = new Date(dateTime.getTime());
+    if (Number.isNaN(date.getTime())) throw invalidMoment(entry);
+    return date;
   }
-  return date;
+  try {
+    return parseAbsolute(dateTime, "UTC").toDate();
+  } catch (error) {
+    throw invalidMoment(entry, error);
+  }
 }
 
 /**
@@ -117,8 +129,9 @@ function readMoment(entry: ChangeListDatedEntry): Date {
  * from the moment when it is left out, and `dateTime` becomes a string (a `Date` as its `toISOString()`, a string as
  * given).
  *
- * Throws a `RangeError` for an entry whose `dateTime` is not a valid date-time (and, as `Intl` does, for an unknown time
- * zone): an entry that cannot be placed is a bug in the data, and leaving it out would hide a change.
+ * Throws a `RangeError` that names the entry, with the parser's error as its `cause`, for a `dateTime` that is not an
+ * ISO 8601 date-time with `Z` or an offset, or not a valid `Date` (and, as `Intl` does, for an unknown time zone): an
+ * entry that cannot be placed is a bug in the data, and leaving it out would hide a change.
  */
 export function groupChangesByDay(
   entries: readonly ChangeListDatedEntry[],

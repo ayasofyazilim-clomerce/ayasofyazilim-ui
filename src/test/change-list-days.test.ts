@@ -32,7 +32,7 @@ describe("groupChangesByDay", () => {
     ).toHaveLength(1);
   });
 
-  it("is not a client module and imports nothing at runtime", () => {
+  it("is not a client module and imports only @internationalized/date at runtime", () => {
     // Every export of a "use client" module reaches a server component as a client reference, and calling one throws.
     // Jest ignores directives, so the source is read.
     const source = readFileSync(
@@ -40,7 +40,10 @@ describe("groupChangesByDay", () => {
       "utf8",
     );
     expect(source).not.toMatch(/^\s*["']use client["']/m);
-    expect(source).not.toMatch(/^\s*import\s+(?!type\s)/m);
+    const runtimeImports = [
+      ...source.matchAll(/^\s*import\s+(?!type\s)[^;]*?from\s+["']([^"']+)["']/gm),
+    ].map((match) => match[1]);
+    expect(runtimeImports).toEqual(["@internationalized/date"]);
   });
 
   it("puts a moment near midnight on the calendar day of the time zone", () => {
@@ -114,6 +117,34 @@ describe("groupChangesByDay", () => {
     ]);
   });
 
+  it("orders the days by date where a later moment falls on an earlier day", () => {
+    // Sitka took the American date in 1867: its clocks went from about UTC+15 to UTC-9, so 00:30Z was on the 19th and
+    // 01:00Z, half an hour later, on the 18th. Sorted by moment alone, the 18th would come first.
+    const entries = [
+      entry("before-the-change", "1867-10-19T00:30:00Z"),
+      entry("after-the-change", "1867-10-19T01:00:00Z"),
+    ];
+    expect(
+      shape(groupChangesByDay(entries, { timeZone: "America/Sitka" })),
+    ).toEqual([
+      ["1867-10-19", ["before-the-change"]],
+      ["1867-10-18", ["after-the-change"]],
+    ]);
+  });
+
+  it("orders two entries at the same clock time by the moment when clocks go back", () => {
+    // New York left daylight time at 02:00 on 1 November 2026, so 01:30 came twice: first EDT (-04:00), then EST.
+    const days = groupChangesByDay(
+      [
+        entry("edt", "2026-11-01T01:30:00-04:00"),
+        entry("est", "2026-11-01T01:30:00-05:00"),
+      ],
+      { timeZone: "America/New_York", locale: "en-GB" },
+    );
+    expect(shape(days)).toEqual([["2026-11-01", ["est", "edt"]]]);
+    expect(days[0]?.entries.map((e) => e.time)).toEqual(["01:30", "01:30"]);
+  });
+
   it("orders by the moment, not by the text, across offsets", () => {
     // 10:00+03:00 is 07:00Z, earlier than 08:00Z although its text sorts later.
     const entries = [
@@ -157,13 +188,7 @@ describe("groupChangesByDay", () => {
       {
         timeZone: "UTC",
         locale: "en-GB",
-        // A timeZone in a format is overruled by the option.
-        headingFormat: {
-          weekday: "long",
-          day: "numeric",
-          month: "long",
-          timeZone: "Asia/Tokyo",
-        },
+        headingFormat: { weekday: "long", day: "numeric", month: "long" },
         timeFormat: { hour: "2-digit", minute: "2-digit", second: "2-digit" },
       },
     );
@@ -172,6 +197,24 @@ describe("groupChangesByDay", () => {
       "14:12:00",
       "half past nine",
     ]);
+  });
+
+  it("writes headings and times in the timeZone option, not a zone inside a format", () => {
+    // 16:00Z is still the 16th in UTC but 01:00 on the 17th in Tokyo: a format's own zone would show.
+    const days = groupChangesByDay([entry("a", "2026-12-16T16:00:00Z")], {
+      timeZone: "UTC",
+      locale: "en-GB",
+      headingFormat: {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        timeZone: "Asia/Tokyo",
+      },
+      timeFormat: { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" },
+    });
+    expect(shape(days)).toEqual([["2026-12-16", ["a"]]]);
+    expect(days[0]?.heading).toBe("Wednesday 16 December");
+    expect(days[0]?.entries[0]?.time).toBe("16:00");
   });
 
   it("takes a Date, and gives the time element a string", () => {
@@ -212,25 +255,65 @@ describe("groupChangesByDay", () => {
     expect(groupChangesByDay([])).toEqual([]);
   });
 
-  it("throws for a moment that is not a valid date-time, naming the entry", () => {
+  it("takes an ISO 8601 date-time in each form with Z or an offset", () => {
+    const days = groupChangesByDay(
+      [
+        entry("z", "2026-12-16T14:12:00Z"),
+        entry("colon", "2026-12-16T17:11:00+03:00"),
+        entry("no-colon", "2026-12-16T17:10:00+0300"),
+        entry("hours-only", "2026-12-16T17:09+03"),
+        entry("fraction", "2026-12-16T14:08:00.250Z"),
+        entry("behind", "2026-12-16T09:07:00-05:00"),
+      ],
+      { timeZone: "UTC", locale: "en-GB" },
+    );
+    expect(shape(days)).toEqual([
+      ["2026-12-16", ["z", "colon", "no-colon", "hours-only", "fraction", "behind"]],
+    ]);
+    expect(days[0]?.entries.map((e) => e.time)).toEqual([
+      "14:12",
+      "14:11",
+      "14:10",
+      "14:09",
+      "14:08",
+      "14:07",
+    ]);
+  });
+
+  it("throws for a moment that is not an ISO date-time with an offset, naming the entry", () => {
     const good = entry("good", "2026-12-16T14:12:00Z");
     for (const bad of [
+      // `new Date` takes each of these and puts it on some day.
+      "2026-02-30T10:00:00Z", // 30 February
+      "12/16/2026",
+      "Dec 16 2026",
+      "2026/12/16",
+      "+002026-12-16",
+      "0",
+      // No offset: `new Date` reads it in the runtime's zone, which differs between a server and the browser.
+      "2026-12-16T10:00:00",
+      // A day, not a moment: `new Date` reads it as UTC midnight, the day before behind UTC.
+      "2026-12-16",
+      "2026-12",
       "not a date",
       "",
       "2026-13-45T10:00:00Z",
-      // A day, not a moment: `Date` would read it as UTC midnight, the day before behind UTC.
-      "2026-12-16",
-      "2026-12",
-      "2026",
       new Date(Number.NaN),
     ]) {
-      expect(() =>
-        groupChangesByDay([good, entry("bad", bad)], { timeZone: "UTC" }),
-      ).toThrow(
-        new RangeError(
-          'groupChangesByDay: the dateTime of entry "bad" is not a valid date-time',
-        ),
+      let thrown: unknown;
+      try {
+        groupChangesByDay([good, entry("bad", bad)], { timeZone: "UTC" });
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(RangeError);
+      expect((thrown as RangeError).message).toBe(
+        'groupChangesByDay: the dateTime of entry "bad" is not an ISO 8601 date-time with Z or an offset, or a valid Date',
       );
+      // A string's parser error comes along as the cause; an invalid Date has none.
+      if (typeof bad === "string") {
+        expect((thrown as RangeError).cause).toBeInstanceOf(Error);
+      }
     }
   });
 
