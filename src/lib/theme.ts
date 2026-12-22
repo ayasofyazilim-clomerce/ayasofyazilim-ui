@@ -115,6 +115,11 @@ export interface ThemeConfig {
   chromeColor?: ChromeColor;
   /** "#rrggbb": the filled chrome's highlight (the line under the header, the current entry). Only with "primary". */
   chromeHighlight?: string;
+  /**
+   * "#rrggbb": the colour of links (`--link`) in both modes, whatever `theme` is, shaded to 4.5:1 on the page (light)
+   * and on the lighter of the page and the card (dark). Without it the link follows the theme.
+   */
+  linkColor?: string;
   /** The `Card` shadow; present only when it is not "small", the stylesheet's own. */
   cardShadow?: CardShadow;
   /** The `Card` border; present only as "off". */
@@ -296,6 +301,7 @@ function oneOf<T extends string>(
  * is "default", an accent, or "custom" with a custom theme; anything else becomes "default".
  * `chromeColor` is kept only as "primary" (anything else is the default and is left out); `chromeHighlight` only with
  * it, and only as a valid hex (normalised like `customColor`).
+ * `linkColor` is kept only as a valid hex (normalised like `customColor`), with any theme.
  * `cardShadow` is kept only as "none", "medium" or "large", and `cardBorder` only as "off": "small" and "on" are the
  * stylesheet's own and are left out.
  * `sidebarCollapse` is kept only as "offcanvas" or "none", `sidebarVariant` only as "floating" or "inset", and
@@ -338,6 +344,7 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
     "small",
   );
   const chromeHighlight = normalizeHexColor(raw.chromeHighlight);
+  const linkColor = normalizeHexColor(raw.linkColor);
   const sidebarSide: SidebarSide = raw.sidebarSide === "right" ? "right" : "left";
   const collapse = oneOf<SidebarCollapse>(SIDEBAR_COLLAPSES, raw.sidebarCollapse, "icon");
   // A right sidebar's icons cannot stay put while it shrinks, so it never collapses to the icon rail.
@@ -380,6 +387,7 @@ export function parseThemeConfig(value: unknown): ThemeConfig {
           ...(chromeHighlight ? { chromeHighlight } : {}),
         }
       : {}),
+    ...(linkColor ? { linkColor } : {}),
     ...(cardShadow !== "small" ? { cardShadow } : {}),
     ...(raw.cardBorder === "off" ? { cardBorder: "off" as const } : {}),
     ...(sidebarCollapse !== "icon" ? { sidebarCollapse } : {}),
@@ -533,6 +541,7 @@ function modeDeclarations(
   config: ThemeConfig,
   mode: Mode,
   colours: CssVars,
+  linkShade: string | undefined,
 ): Declarations {
   const declarations: Declarations = [];
   // Skipped only for neutral on neutral (the stylesheet's own look): another base colour as its own Theme still sets its grays.
@@ -565,6 +574,13 @@ function modeDeclarations(
   }
   if (config.chromeColor === "primary") {
     declarations.push(...chromeDeclarations(config, mode, colours));
+  }
+  if (linkShade) {
+    // One `--link` per block: it replaces the custom colour's own, which `colours` may have brought.
+    return [
+      ...declarations.filter(([name]) => name !== "link"),
+      ["link", linkShade],
+    ];
   }
   return declarations;
 }
@@ -682,24 +698,36 @@ export function themeConfigToCss(config: ThemeConfig): string {
   const base = baseVars(parsed);
   // One shade search per call, not one per mode. Light mode measures against the page; dark mode against the lighter
   // of the page and the card (popovers and the sidebar share the card's colour), where the colours read worst.
+  const backgrounds = () => ({
+    light: base.light.background!,
+    dark: lighterColour(base.dark.background!, base.dark.card!),
+  });
   const custom =
     parsed.theme === "custom" && parsed.customColor
-      ? customColorVars(
-          parsed.customColor,
-          {
-            light: base.light.background!,
-            dark: lighterColour(base.dark.background!, base.dark.card!),
-          },
-          { exact: parsed.exactColor },
-        )
+      ? customColorVars(parsed.customColor, backgrounds(), {
+          exact: parsed.exactColor,
+        })
       : null;
   const colours: ModeVars = {
     light: effectiveVars(parsed, "light", base, custom),
     dark: effectiveVars(parsed, "dark", base, custom),
   };
+  // The link colour of its own, shaded as a custom colour's link is; `exactColor` is about the primary, so not passed.
+  const links = parsed.linkColor
+    ? customColorVars(parsed.linkColor, backgrounds())
+    : null;
+  if (links) {
+    // In `colours` too, so an inverted menu takes the other mode's link with the rest of its palette.
+    for (const { mode } of MODES) {
+      colours[mode] = { ...colours[mode], link: links[mode].link! };
+    }
+  }
   return [
     ...MODES.map(({ mode, selector }) =>
-      rule(selector, modeDeclarations(parsed, mode, colours[mode])),
+      rule(
+        selector,
+        modeDeclarations(parsed, mode, colours[mode], links?.[mode].link),
+      ),
     ),
     ...menuRules(parsed, colours),
     fontRule(parsed),
