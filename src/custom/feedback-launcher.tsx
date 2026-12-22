@@ -48,7 +48,11 @@ import {
   DETAIL_SEPARATOR,
   detailsLength,
 } from "@ayasofyazilim-clomerce/ui/lib/feedback-compose";
-import { shieldFromModalLayer } from "@ayasofyazilim-clomerce/ui/lib/modal-layer";
+import {
+  claimEscape,
+  shieldFromModalLayer,
+  shieldPortaledContent,
+} from "@ayasofyazilim-clomerce/ui/lib/modal-layer";
 import { cn, formatBytes } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import {
   matchesAcceptedFile,
@@ -480,6 +484,37 @@ function useLayerShield(active: boolean, host: Element | null) {
   return setNode;
 }
 
+/**
+ * A menu opened from the panel is put on `body`, so it is not inside the panel, but the trigger it belongs to is. Where
+ * the layer and the menu come from different copies of Radix, the layer does not know the menu is above it, so a press or
+ * focus on the menu has to be kept from it as for the panel (see `shieldPortaledContent`).
+ */
+function isPanelMenu(target: Node): boolean {
+  const element = target instanceof Element ? target : target.parentElement;
+  const menu = element?.closest("[role='menu']");
+  const triggerId = menu?.getAttribute("aria-labelledby");
+  const trigger = triggerId ? (element?.ownerDocument.getElementById(triggerId) ?? null) : null;
+  return trigger?.closest(PANEL_SELECTOR) != null;
+}
+
+/** While `active`, Escape calls `close` and no layer under it closes (see `claimEscape`). */
+function useClaimedEscape(active: boolean, close: () => void) {
+  const closeRef = React.useRef(close);
+  React.useEffect(() => {
+    closeRef.current = close;
+  });
+  React.useEffect(() => {
+    if (!active) return undefined;
+    return claimEscape(() => closeRef.current());
+  }, [active]);
+}
+
+/**
+ * The `z-index` for what the panel opens above itself while it is above a modal layer (its menus: they are put on `body`
+ * and would sit under the panel), `null` otherwise. The menus also take Escape then (see `claimEscape`).
+ */
+const InModalLayer = React.createContext<number | null>(null);
+
 type Status =
   | { kind: "editing"; error?: string }
   | { kind: "sending" }
@@ -665,6 +700,13 @@ export function FeedbackLauncher({
     onChange: onOpenChange,
   });
   const [panelHidden, setPanelHidden] = React.useState(false);
+  // The panel and its menus are put above a layer that may not know about them (another copy of Radix keeps its own list
+  // of layers): they keep the layer from taking a press, focus or Escape meant for them as its own.
+  React.useEffect(() => {
+    if (!layered || !body) return undefined;
+    return shieldPortaledContent(isPanelMenu, body);
+  }, [layered, body]);
+  useClaimedEscape(layered && open && !panelHidden, () => changeOpen(false));
   const [text, setText] = React.useState("");
   const [visibility, setVisibility] = React.useState(initialVisibility);
   // `files` is the images in the strip. `attached` is what "Attach a file" added: its own list, with its own limit.
@@ -1184,7 +1226,7 @@ export function FeedbackLauncher({
           style={above}
           onOpenAutoFocus={focusTextField}
         >
-          {panel}
+          <InModalLayer.Provider value={layer ? layer.zIndex + 2 : null}>{panel}</InModalLayer.Provider>
         </ResponsiveSheetContent>
       </Sheet>
     );
@@ -1200,11 +1242,13 @@ export function FeedbackLauncher({
         sideOffset={12}
         aria-labelledby={headingId}
         className="z-40 max-h-[min(42rem,calc(100dvh-6rem))] w-96 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto p-0"
-        style={above}
+        // The layer turned `pointer-events` off on `body` and the popover is put there. Radix gives its own content
+        // `auto` only when it knows the layer, which a popover of another copy of Radix does not.
+        style={above ? { ...above, pointerEvents: "auto" } : undefined}
         onOpenAutoFocus={focusTextField}
         {...outsideProps}
       >
-        {panel}
+        <InModalLayer.Provider value={layer ? layer.zIndex + 2 : null}>{panel}</InModalLayer.Provider>
       </PopoverContent>
     </Popover>
   );
@@ -1645,6 +1689,14 @@ function FormView({
   onSubmit,
 }: FeedbackPanelProps) {
   const textRef = React.useRef<HTMLTextAreaElement>(null);
+  // A menu is controlled so that Escape, above a modal layer, closes it and nothing under it (see `claimEscape`).
+  const menuZIndex = React.useContext(InModalLayer);
+  const inLayer = menuZIndex !== null;
+  const menuStyle = menuZIndex === null ? undefined : { zIndex: menuZIndex };
+  const [moreOpen, setMoreOpen] = React.useState(false);
+  const [visibilityOpen, setVisibilityOpen] = React.useState(false);
+  useClaimedEscape(inLayer && moreOpen, () => setMoreOpen(false));
+  useClaimedEscape(inLayer && visibilityOpen, () => setVisibilityOpen(false));
   const sending = status.kind === "sending";
   const busy = sending || busyId !== null;
   const addedLength = detailsLength(details.map((held) => held.detail));
@@ -1997,7 +2049,7 @@ function FormView({
               </React.Fragment>
             ))}
             {overflow.length > 0 ? (
-              <DropdownMenu>
+              <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
                 <DropdownMenuTrigger asChild>
                   <Button
                     type="button"
@@ -2009,7 +2061,7 @@ function FormView({
                     <MoreHorizontalIcon aria-hidden />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
+                <DropdownMenuContent align="start" style={menuStyle}>
                   {overflow.map((entry) => (
                     <React.Fragment key={entry.id}>
                       {entry.node(true)}
@@ -2022,7 +2074,7 @@ function FormView({
 
           <div className="ml-auto flex items-center gap-2">
             {options && chosen ? (
-              <DropdownMenu>
+              <DropdownMenu open={visibilityOpen} onOpenChange={setVisibilityOpen}>
                 <DropdownMenuTrigger asChild>
                   <Button
                     type="button"
@@ -2038,7 +2090,7 @@ function FormView({
                     <ChevronDownIcon aria-hidden />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+                <DropdownMenuContent align="end" style={menuStyle}>
                   <DropdownMenuLabel>{labels.visibility}</DropdownMenuLabel>
                   <DropdownMenuRadioGroup
                     value={chosen.value}

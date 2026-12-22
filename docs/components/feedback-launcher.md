@@ -119,14 +119,21 @@ while a layer is open, as before.
   aligns it to the right, a left one to the left (with auto margins), and every placement puts it last (also
   `top-*`), after what the layer holds when the button is put in; `className` is not applied. While a tool hides the
   panel (a screen capture) the button stays, invisible and out of the tab order, so the layer keeps its size.
-- **The panel opens above the layer** (one `z-index` higher) and keeps focus. `Esc` closes the panel first and the layer
-  with the next press. On a narrow screen the panel is a sheet that opens above the layer, as any dialog opened from a
-  dialog does.
+- **The panel opens above the layer** (one `z-index` higher) and keeps focus. A menu in the panel opens above the panel.
+  `Esc` closes the top one of the menu and the panel, and the layer with the press after. On a narrow screen the panel is
+  a sheet that opens above the layer, as any dialog opened from a dialog does.
+- **It works where the layer and the panel are from different copies of Radix.** That is common: the library takes
+  `Dialog` and `Sheet` from `@radix-ui/react-dialog` (as vaul does) and `Popover` and `DropdownMenu` from the umbrella
+  `radix-ui`, and an app's lockfile can resolve them to different versions of Radix's `dismissable-layer`, each of which
+  knows only its own layers. The panel takes `pointer-events` for itself (the layer turned them off on `body`, where the
+  panel is put, and the layer's copy does not tell the panel's), the layer does not take a press or focus on the panel
+  or its menus as one outside it, and the launcher takes `Esc` for the panel and its menus, so the layer does not close
+  under them.
 - **A layer that opens while the panel is open** brings the button and the panel above it, and the draft stays.
 
 Layers it knows: the library's `Dialog`, `AlertDialog`, `Sheet` and `Drawer`, a native `<dialog>` opened with
 `showModal()`, and anything with `aria-modal="true"`, found when it is put on `body` (where those put their layers).
-`findTopModalLayer` and `shieldFromModalLayer` (`lib/modal-layer`) and
+`findTopModalLayer`, `shieldFromModalLayer`, `shieldPortaledContent` and `claimEscape` (`lib/modal-layer`) and
 `useTopModalLayer` (`hooks/use-top-modal-layer`) are what it is made of, for a tool of your own.
 
 **Placement.** The row makes the layer taller by about 50 to 65 px (the button, a margin and the layer's own gap, so it
@@ -139,8 +146,8 @@ corner or beside the close button, covers footer buttons or the title.
 
 **Not covered:** a layer whose content is laid out in columns (`grid-cols-*`) or as a row (`flex-row`), where the
 button, as the last child, is in the next cell and not on a row of its own; a layer from another library that none of
-the layers listed above covers (a React Aria modal hides and traps with its own code), a layer that is not put on `body`, and two copies of Radix in one app (the layers of the two do not know
-each other, so `Esc` can close both). One effect on the page: when focus moves from the layer into the panel or into a
+the layers listed above covers (a React Aria modal hides and traps with its own code), a layer that is not put on `body`, and a popover or menu of your own put above a layer of another copy of Radix (it needs
+the same three things as the panel: `pointer-events`, `shieldPortaledContent` and `claimEscape`). One effect on the page: when focus moves from the layer into the panel or into a
 tool's overlay, the layer's own `focusout` handlers (React's `onBlur`) do not run for that one move.
 
 ## What the panel does

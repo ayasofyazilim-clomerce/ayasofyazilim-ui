@@ -118,22 +118,42 @@ export function shieldFromModalLayer(
   const active = () =>
     !whileLayerOpen ||
     findTopModalLayer(node.ownerDocument, (layer) => node.contains(layer)) !== null;
+  return shield((target) => node.contains(target), host, active);
+}
+
+/**
+ * `shieldFromModalLayer` for content that a component puts on `body` by itself, such as a menu or a popover opened from
+ * a node that is shielded: there is no node of its own to hold, so `covers` says which targets are the content's. It acts
+ * whether or not a layer is open. Returns the function that takes the shield away.
+ */
+export function shieldPortaledContent(
+  covers: (target: Node) => boolean,
+  host: Element = document.body
+): () => void {
+  return shield(covers, host, () => true);
+}
+
+function shield(
+  inside: (target: Node) => boolean,
+  host: Element,
+  active: () => boolean
+): () => void {
   const stop = (event: Event) => {
-    if (event.target instanceof Node && node.contains(event.target) && active()) {
+    if (event.target instanceof Node && inside(event.target) && active()) {
       event.stopPropagation();
     }
   };
   for (const name of STOPPED_EVENTS) {
     host.addEventListener(name, stop, { passive: true });
   }
-  const view = node.ownerDocument.defaultView;
+  const view = host.ownerDocument.defaultView;
   const onFocusOut = (event: FocusEvent) => {
     const to = event.relatedTarget;
     const from = event.target;
     if (
       to instanceof Node &&
-      node.contains(to) &&
-      !(from instanceof Node && node.contains(from)) &&
+      inside(to) &&
+      !(from instanceof Node && inside(from)) &&
       active()
     ) {
       event.stopPropagation();
@@ -143,5 +163,40 @@ export function shieldFromModalLayer(
   return () => {
     for (const name of STOPPED_EVENTS) host.removeEventListener(name, stop);
     view?.removeEventListener("focusout", onFocusOut, true);
+  };
+}
+
+const escapeClaims: Array<() => void> = [];
+let escapeView: Window | null = null;
+
+function onEscapeKey(event: KeyboardEvent) {
+  if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
+  const close = escapeClaims[escapeClaims.length - 1];
+  if (!close) return;
+  // A layer asks `defaultPrevented` before it closes on Escape, so nothing below the claimed one hears the key.
+  event.preventDefault();
+  close();
+}
+
+/**
+ * Makes `close` the one that Escape calls while it is claimed, for something put above a modal layer that the layer does
+ * not know about, such as a popover or a menu of another copy of Radix than the layer's (each copy knows only its own
+ * layers, so the layer would take itself for the top one and close). The latest claim is the top: Escape calls its
+ * `close` and no layer under it closes. It runs before the layers listen, on the window, and leaves a key that is part of
+ * composing text (IME) or that something already took alone. Returns the function that gives the claim up.
+ */
+export function claimEscape(close: () => void, view: Window = window): () => void {
+  escapeClaims.push(close);
+  if (escapeClaims.length === 1) {
+    escapeView = view;
+    view.addEventListener("keydown", onEscapeKey, true);
+  }
+  return () => {
+    const index = escapeClaims.lastIndexOf(close);
+    if (index >= 0) escapeClaims.splice(index, 1);
+    if (escapeClaims.length === 0 && escapeView) {
+      escapeView.removeEventListener("keydown", onEscapeKey, true);
+      escapeView = null;
+    }
   };
 }
