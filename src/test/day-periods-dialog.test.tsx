@@ -138,6 +138,21 @@ describe("DayPeriodsDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("names each row's group and the close button from labels", () => {
+    render(
+      <DayPeriodsDialog
+        open
+        onOpenChange={() => {}}
+        value={[{ start: 360, end: 720, kind: "focus" }]}
+        kinds={kinds}
+        onApply={() => {}}
+        labels={{ row: (n) => `Zeitraum ${n}`, close: "Schließen" }}
+      />
+    );
+    expect(screen.getByRole("group", { name: "Zeitraum 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Schließen" })).toBeInTheDocument();
+  });
+
   it("takes its texts from labels", () => {
     render(
       <DayPeriodsDialog

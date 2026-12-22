@@ -143,7 +143,7 @@ its time range and kind ("06:00 to 06:30, Focus"), and what a key painted is ann
 | Shift + any of those | Extend a range from where you started (`aria-selected`). |
 | Space / Enter | Paint the range, or the block, with the brush. |
 | Delete / Backspace | Clear the range, or the block, to the empty kind. |
-| Escape | Collapse the range. With no range it is left to the page, so a dialog around the strip still closes. During a drag it cancels the drag. |
+| Escape | Collapse the range (a pointer press on the strip does too). With no range it is left to the page, so a dialog around the strip still closes. During a drag it cancels the drag. |
 
 ## Pointer and touch
 
@@ -169,7 +169,7 @@ scrolls.
 | `kinds` | `DayStripKind[]` | (required) | The empty kind is not offered: gaps mean it. |
 | `blockMinutes` | `15 \| 30 \| 60` | `30` | Times must sit on it. |
 | `children` | `ReactNode` | | Under the rows, before the buttons: a comment field, say. |
-| `labels` | `DayPeriodsDialogLabels` | English | Title, description, field names, buttons, and `errors` per code. |
+| `labels` | `DayPeriodsDialogLabels` | English | Title, description, field names, buttons, `close`, `row` (a row's group name) and `errors` per code. |
 
 Times are typed as text (`6:00`, `0600` and `06:00` all work; `24:00` ends the day). Apply checks every row and shows
 the mistake under the field, with `aria-invalid` and `aria-describedby`: a time that is not a time (`invalid-time`), one

@@ -366,7 +366,49 @@ describe("DayStrip keyboard", () => {
     cell(47).focus();
     rerender(<DayStrip kinds={kinds} label="d" value={[]} brush="focus" blockMinutes={60} />);
     expect(track().querySelectorAll('[tabindex="0"]')).toHaveLength(1);
-    await user.keyboard("{Escape}");
+  });
+
+  it("ignores keys during a drag and clamps the range anchor on resize", async () => {
+    const user = userEvent.setup();
+    const onChange = jest.fn();
+    const { rerender } = render(
+      <DayStrip kinds={kinds} label="d" value={[]} brush="focus" onValueChange={onChange} />
+    );
+    sizeTrack();
+    fireEvent.pointerDown(cell(2), { clientX: x(2) });
+    cell(2).focus();
+    await user.keyboard("{Enter}");
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.pointerUp(track(), { clientX: x(2) });
+    cell(40).focus();
+    await user.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+    rerender(
+      <DayStrip kinds={kinds} label="d" value={[]} brush="focus" blockMinutes={60} onValueChange={onChange} />
+    );
+    const selected = Array.from(track().querySelectorAll('[aria-selected="true"]')).map((n) =>
+      Number(n.getAttribute("data-index"))
+    );
+    expect(selected.every((n) => n < 24)).toBe(true);
+  });
+
+  it("names the grid, and says it can select a range", () => {
+    render(<DayStrip kinds={kinds} label="Monday" value={[]} />);
+    expect(screen.getByRole("grid", { name: "Monday" })).toHaveAttribute("aria-multiselectable", "true");
+  });
+
+  it("keeps a range when focus leaves, so a kind can be picked next", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button>other</button>
+        <Harness brush={null} />
+      </>
+    );
+    cell(4).focus();
+    await user.keyboard("{Shift>}{ArrowRight}{/Shift}");
+    screen.getByText("other").focus();
+    expect(track().querySelectorAll('[aria-selected="true"]')).toHaveLength(2);
   });
 
   it("drops a range when a pointer press lands with no brush", async () => {
