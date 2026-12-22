@@ -90,9 +90,9 @@ describe("RowLink as a link: what it passes on", () => {
     );
   });
 
-  it("stays a link with an empty href", () => {
+  it("stays a link with an empty href, arrow included", () => {
     const { container } = render(<RowLink href="" label="Record" />);
-    expect(container.querySelector("a")).not.toBeNull();
+    expect(container.querySelector("a svg")).not.toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -192,9 +192,21 @@ interface PickedProps extends Pick<Props, "href" | "label"> {
 function Picked({ href, label }: PickedProps) {
   return <RowLink href={href} label={label} />;
 }
+/** A value that is "href or onClick" passes on as it is. */
+function Either(
+  props: { label: string } & (
+    | { href: string; onClick?: never }
+    | {
+        href?: never;
+        onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
+      }
+  ),
+) {
+  return <RowLink {...props} />;
+}
 export function rowLinkWrapperTypes(props: Props) {
   const href: string = props.href;
-  return [Spread, OneByOne, OwnProps, Picked, href];
+  return [Spread, OneByOne, OwnProps, Picked, Either, href];
 }
 
 /** Type-level checks of the two forms, run by `pnpm type-check`; never rendered. */

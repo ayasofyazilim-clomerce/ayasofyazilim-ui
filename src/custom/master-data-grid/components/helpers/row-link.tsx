@@ -42,9 +42,7 @@ const LOOK =
 
 // Two signatures, the link's last: `React.ComponentProps<typeof RowLink>` reads the last one, so a wrapper typed with
 // it keeps a required `href: string`, as before the button form.
-export function RowLink(
-  props: ButtonRowLinkProps & ConditionProps
-): React.JSX.Element;
+export function RowLink(props: RowLinkProps): React.JSX.Element;
 export function RowLink(
   props: AnchorRowLinkProps & ConditionProps
 ): React.JSX.Element;
