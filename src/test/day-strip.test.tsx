@@ -360,36 +360,39 @@ describe("DayStrip keyboard", () => {
     ]);
   });
 
-  it("keeps a tab stop when the block size grows, and ignores keys during a drag", async () => {
-    const user = userEvent.setup();
+  it("keeps a tab stop when the block size grows", () => {
     const { rerender } = render(<DayStrip kinds={kinds} label="d" value={[]} brush="focus" />);
     cell(47).focus();
     rerender(<DayStrip kinds={kinds} label="d" value={[]} brush="focus" blockMinutes={60} />);
     expect(track().querySelectorAll('[tabindex="0"]')).toHaveLength(1);
   });
 
-  it("ignores keys during a drag and clamps the range anchor on resize", async () => {
+  it("ignores keys during a drag and stops them scrolling the page", async () => {
     const user = userEvent.setup();
     const onChange = jest.fn();
-    const { rerender } = render(
+    render(
       <DayStrip kinds={kinds} label="d" value={[]} brush="focus" onValueChange={onChange} />
     );
     sizeTrack();
     fireEvent.pointerDown(cell(2), { clientX: x(2) });
-    cell(2).focus();
+    expect(fireEvent.keyDown(cell(2), { key: " " })).toBe(false);
+    expect(fireEvent.keyDown(cell(2), { key: "ArrowDown" })).toBe(false);
     await user.keyboard("{Enter}");
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.pointerUp(track(), { clientX: x(2) });
-    cell(40).focus();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("clamps the range anchor when the block size shrinks and grows back", async () => {
+    const user = userEvent.setup();
+    const props = { kinds, label: "d", value: [], brush: "focus" } as const;
+    const { rerender } = render(<DayStrip {...props} />);
+    await user.click(cell(40));
     await user.keyboard("{Shift>}{ArrowLeft}{/Shift}");
-    rerender(
-      <DayStrip kinds={kinds} label="d" value={[]} brush="focus" blockMinutes={60} onValueChange={onChange} />
-    );
-    const selected = Array.from(track().querySelectorAll('[aria-selected="true"]')).map((n) =>
-      Number(n.getAttribute("data-index"))
-    );
-    expect(selected.every((n) => n < 24)).toBe(true);
+    rerender(<DayStrip {...props} blockMinutes={60} />);
+    rerender(<DayStrip {...props} blockMinutes={30} />);
+    expect(track().querySelectorAll('[aria-selected="true"]').length).toBeLessThanOrEqual(1);
   });
 
   it("names the grid, and says it can select a range", () => {
@@ -405,9 +408,9 @@ describe("DayStrip keyboard", () => {
         <Harness brush={null} />
       </>
     );
-    cell(4).focus();
+    await user.click(cell(4));
     await user.keyboard("{Shift>}{ArrowRight}{/Shift}");
-    screen.getByText("other").focus();
+    await user.click(screen.getByText("other"));
     expect(track().querySelectorAll('[aria-selected="true"]')).toHaveLength(2);
   });
 
