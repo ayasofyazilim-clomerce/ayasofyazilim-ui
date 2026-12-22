@@ -778,6 +778,16 @@ describe("SchemaForm serverErrors", () => {
       expect(errorsOf("company_city")).toEqual([]);
     });
 
+    it("stays marked after reset() of a form without formData", () => {
+      const ref = createRef<Form>();
+      render(
+        <SchemaForm ref={ref as never} schema={schema} serverErrors={[taken]} />
+      );
+      act(() => ref.current!.reset());
+      expect(errorsOf("email")).toEqual(["This email is taken."]);
+      expect(summary()).toHaveTextContent("Check the marked field.");
+    });
+
     it("clears on an edit after arriving again, by exact case", () => {
       render(
         <SchemaForm

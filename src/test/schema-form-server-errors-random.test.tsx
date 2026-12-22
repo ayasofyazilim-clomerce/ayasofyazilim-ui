@@ -14,8 +14,13 @@ import {
  * its errors anew at many moments, and each could lose a mark without a word.
  * A failure prints the seed and the steps that led to it.
  */
-/** A few, for speed. Add more to look further: any number is a seed. */
-const SEEDS = [14, 15, 16, 17, 18];
+/**
+ * A few, for speed; any number is a seed. Another step changes what each seed
+ * does, so choose them again then. At least two of these fail without: the row
+ * check (16, 21), the errors handed over after a report (15, 23) or with new
+ * data (16, 21, 22), and the submitted rows (13, 22).
+ */
+const SEEDS = [2, 13, 15, 16, 21, 22, 23, 25];
 const STEPS = 10;
 
 type Data = {
@@ -47,13 +52,13 @@ const schemas = [
   makeSchema({ more: text }, ["more"]),
   makeSchema({}, ["code"]),
 ];
-const FAILURE: SchemaFormServerError[] = [
+const FAILURE = [
   { message: "SRV a", members: ["a"] },
   { message: "SRV b", members: ["b"] },
   { message: "SRV name", members: ["items[0].name"] },
   { message: "SRV size", members: ["items[1].size"] },
   { message: "SRV general", members: [] },
-];
+] satisfies SchemaFormServerError[];
 const record = (): Data => ({
   a: "1",
   b: "2",
@@ -90,6 +95,13 @@ async function play(seed: number, liveValidate: Props["liveValidate"]) {
   const isRecalculated = isSeeded && random(2) === 0;
   const isStrict = random(2) === 0;
 
+  const rowIds = () => ({
+    "SRV name": valueOf("items_0_id"),
+    "SRV size": valueOf("items_1_id"),
+  });
+  /** The rows the form was submitted with, when it was valid. */
+  let submitted: ReturnType<typeof rowIds> | undefined;
+
   const ref = createRef<Form>();
   let update: (change: (props: Props) => Props) => void = () => {};
   function App() {
@@ -106,6 +118,7 @@ async function play(seed: number, liveValidate: Props["liveValidate"]) {
         ref={ref as never}
         uiSchema={{ items: { "ui:options": { copyable: true } }, ...props.uiSchema }}
         onError={() => {}}
+        onSubmit={() => (submitted = rowIds())}
         onChange={(event) => {
           if (!isRecalculated) return;
           const data = event.formData as Data;
@@ -152,11 +165,11 @@ async function play(seed: number, liveValidate: Props["liveValidate"]) {
   /** The id of the row each row error is about. */
   let rowOf: Record<string, string | undefined> = {};
   let alert: HTMLElement | null = null;
-  const fail = async () => {
+  const fail = async (rows = rowIds()) => {
     settled = new Set();
     update((old) => ({ ...old, serverErrors: [...FAILURE] }));
     await settle();
-    rowOf = { "SRV name": valueOf("items_0_id"), "SRV size": valueOf("items_1_id") };
+    rowOf = rows;
     alert = line();
   };
   /** The user edits a field: what it shows is settled. */
@@ -193,7 +206,16 @@ async function play(seed: number, liveValidate: Props["liveValidate"]) {
     submit: () => fireEvent.click(screen.getByRole("button", { name: "Submit" })),
     reset: () => act(() => ref.current!.reset()),
     setFieldValue: (step) => act(() => ref.current!.setFieldValue("a", `s${step}`)),
-    "new failure": fail,
+    "new failure": () => fail(),
+    "submit, change rows, then the answer": async (step) => {
+      submitted = undefined;
+      change("code", "long");
+      steps.submit!(step);
+      const rowChanges = ["add a row", "remove row 0", "move row 0 down", "copy row 0", "edit row 0 size", "load", "blur"];
+      await steps[rowChanges[random(rowChanges.length)]!]!(step);
+      if (random(2)) await settle();
+      await fail(submitted);
+    },
     load: () => update(withLoad),
     schema: () => update((old) => ({ ...old, schema: schemas[random(4)] })),
     "schema and load": () =>
@@ -236,7 +258,7 @@ async function play(seed: number, liveValidate: Props["liveValidate"]) {
         problems.push(`${message} shows ${shown} times`);
       for (const { field } of at) {
         const row = /^items_(\d+)_/.exec(field)?.[1];
-        if (row === undefined ? field !== members?.[0] : valueOf(`items_${row}_id`) !== rowOf[message])
+        if (row === undefined ? field !== members[0] : valueOf(`items_${row}_id`) !== rowOf[message])
           problems.push(`${message} is on ${field}`);
       }
     }
