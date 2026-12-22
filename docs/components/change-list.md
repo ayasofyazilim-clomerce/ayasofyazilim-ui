@@ -16,10 +16,12 @@ list puts them under a heading per calendar day in the reader's time zone.
 
 ### Entries with their moments
 
-The usual way: pass the entries as they come, each with the moment it happened in `dateTime`, and the reader's time zone
-and locale. The list groups them by calendar day in that zone, newest day first and the newest entry first in a day,
-writes each heading with `Intl.DateTimeFormat(locale, { dateStyle: "medium" })` and each time of day with
-`{ timeStyle: "short" }`.
+In a client-only view (a drawer or tab the server does not render), pass the entries as they come, each with the moment
+it happened in `dateTime`, and the reader's time zone and locale. The list groups them by calendar day in that zone,
+newest day first and the newest entry first in a day, writes each heading with
+`Intl.DateTimeFormat(locale, { dateStyle: "medium" })` and each time of day with `{ timeStyle: "short" }`. On a page
+the server renders, group on the server instead and pass `days` (see
+[Grouping on the server](#grouping-on-the-server-or-with-other-formats)).
 
 ```tsx
 import { ChangeList } from "@ayasofyazilim-clomerce/ui/custom/change-list";
@@ -113,9 +115,14 @@ The props are plain data and the only client state is the fold toggle, so the li
 
 ### Grouping on the server, or with other formats
 
-`groupChangesByDay` is what `entries` uses. It is pure, with no React, and lives in a module without `"use client"`, so
-a server page can call it and pass `days` on. Import it from the `lib` path there: the copy that
-`custom/change-list` exports by name reaches a server component as a client reference, which cannot be called.
+**On a page the server renders, call `groupChangesByDay` on the server and pass `days`.** Each heading and time is then
+written once, on the server, and the browser shows those strings. With `entries` the list writes them twice, on the
+server and again in the browser, and two runtimes can disagree: another ICU version or another default zone and locale,
+and the text no longer matches at hydration.
+
+`groupChangesByDay` is what `entries` uses. It is pure, with no React, and lives in a module without `"use client"`.
+Import it from the `lib` path on the server: the copy that `custom/change-list` exports by name reaches a server
+component as a client reference, which cannot be called.
 
 ```tsx
 import { ChangeList } from "@ayasofyazilim-clomerce/ui/custom/change-list";
@@ -142,22 +149,33 @@ A day it makes has the date as `id` and `dateTime` (`2026-12-16`, the same in ev
 the locale. An entry keeps its fields. Its `time` is written from the moment when it is left out, and its `dateTime` is
 passed to the `time` element: a string as given, a `Date` as its `toISOString()`.
 
-**Pass `timeZone` and `locale` whenever the list is rendered on a server.** Without them the runtime's own are used. A
-server's zone is not the reader's, so the days would be the server's, and a client component rendered on both would
-not match on hydration.
+**Pass `timeZone` and `locale` whenever the grouping runs on a server.** Without them the runtime's own are used, and a
+server's zone is not the reader's: the days would be the server's.
 
-**A moment that is not a valid date-time throws** a `RangeError` that names the entry's `id`. An entry that cannot be
-placed on a day is a bug in the data, and leaving it out would hide a change from the history. A date-only string
-(`2026-12-16`, `2026-12`) counts as not valid: it is a day, not a moment, and `Date` would read it as UTC midnight, the
-day before in every zone behind UTC. Give a date-time string its offset or `Z`: `Date` reads one without as the runtime's local
-time.
+**What a moment may be.** A valid `Date`, or a string that `parseAbsolute` from `@internationalized/date` reads: an ISO
+8601 date-time that ends in `Z` or an offset.
+
+| Accepted | Refused, with a `RangeError` |
+| --- | --- |
+| `2026-12-16T14:12:00Z` | `2026-12-16T14:12:00`: no offset, so a server and the browser would read it in different zones |
+| `2026-12-16T17:12:00+03:00`, `+0300`, `+03` | `2026-12-16`, `2026-12`: a day, not a moment |
+| `2026-12-16T14:12:00.250Z`, `2026-12-16T14:12Z` | `2026-02-30T10:00:00Z`: a day the month does not have |
+| `+002026-12-16T14:12:00Z` (a six-digit year) | `12/16/2026`, `Dec 16 2026`, `2026/12/16`, `0`, an invalid `Date` |
+
+`new Date(string)` takes every string in the right-hand column and puts it on some day; this list refuses them, so a
+bad value is found instead of being shown on the wrong day.
+
+**A bad moment throws.** The `RangeError` names the entry's `id` and carries the parser's error as its `cause`. An entry
+that cannot be placed on a day is a bug in the data, and leaving it out would hide a change from the history. With
+`entries` the list throws while rendering, so the error reaches the nearest error boundary, as does an unknown
+`timeZone`.
 
 ## Props
 
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `entries` | `ChangeListDatedEntry[]` | none | Grouped by day with `groupChangesByDay`. Ignored when `days` is given. |
-| `timeZone` | `string` | the runtime's | For `entries`: the IANA zone whose days they go under. Pass it when rendering on a server. |
+| `entries` | `readonly ChangeListDatedEntry[]` | none | Grouped by day with `groupChangesByDay`. Ignored when `days` is given. A moment that is not an ISO date-time with `Z` or an offset, or a valid `Date`, makes the list throw while rendering, to the nearest error boundary. For a page the server renders, prefer `days` grouped on the server. |
+| `timeZone` | `string` | the runtime's | For `entries`: the IANA zone whose days they go under. An unknown zone makes the list throw while rendering, to the nearest error boundary. |
 | `locale` | `string` | the runtime's | For `entries`: the locale the headings and times are written for. |
 | `days` | `ChangeListDay[]` | none | In the order to show them. A day has `id`, `heading`, optional `dateTime` (`2026-12-16`) and `entries`. When given, even empty, it wins over `entries`: the days an app wrote are never replaced. |
 | `texts` | `Partial<ChangeListTexts>` | English | See below. Pass only what you translate. |
@@ -182,7 +200,7 @@ An entry in `entries` (`ChangeListDatedEntry`) has the same fields, with two dif
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `dateTime` | `string \| Date` | Required: when it happened, an ISO 8601 date-time with its offset or `Z` (`2026-12-16T14:12:00Z`), or a `Date`. The field the entry already had for the `time` element, so entries an app builds today group as they are. |
+| `dateTime` | `string \| Date` | Required: when it happened, an ISO 8601 date-time that ends in `Z` or an offset (`2026-12-16T14:12:00Z`), or a valid `Date`; see [what a moment may be](#grouping-on-the-server-or-with-other-formats). The field the entry already had for the `time` element, so entries an app builds today group as they are. |
 | `time` | `string` | Optional: left out, it is the moment's time of day in `timeZone`. |
 
 ## Texts
@@ -212,5 +230,10 @@ Every text is optional; the defaults are English.
 - Putting a pager inside the component's props. Page in the app and pass the pager as `footer`.
 - Reusing an entry or day `id`. They are React keys.
 - Grouping by day in the app with `new Date(…).toDateString()` or the like. That is the runtime's zone, a server's on a
-  server page; pass `entries` with `timeZone`, or call `groupChangesByDay`.
+  server page; call `groupChangesByDay` with `timeZone`, or pass `entries` with `timeZone` in a client-only view.
+- Passing `entries` on a page the server renders. The headings and times are written on the server and again in the
+  browser, and can differ at hydration; group on the server and pass `days`.
+- Passing moments without an offset (`2026-12-16T14:12:00`) or in a local format. They throw: with `entries`, while
+  rendering, to the nearest error boundary. So does an unknown `timeZone`. Send ISO date-times with `Z` from the API,
+  or convert them before passing them.
 - Passing both `days` and `entries`. `days` wins, so the entries are not shown.
