@@ -258,6 +258,20 @@ describe("TabLayout keeps the active tab in view", () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["end", "/t3", 298, 0, 34],
+    ["start", "/t2", 300, 102, 68],
+  ])(
+    "moves a tab that sticks out 2px at the %s",
+    (_, path, width, from, to) => {
+      rowWidth = width;
+      const { row, go } = open("/t1");
+      row.scrollLeft = from;
+      go(path);
+      expect(row.scrollLeft).toBe(to);
+    }
+  );
+
   it("measures from inside the row's border", () => {
     border = 2;
     const { row } = open("/t5");
@@ -340,6 +354,24 @@ describe("TabLayout keeps the active tab in view", () => {
     rowWidth = 200;
     resize(row);
     expect(row.scrollLeft).toBe(432);
+  });
+
+  it("counts a hand scroll of a few pixels", () => {
+    const { row } = open("/t5");
+    scroll(row, row.scrollLeft - 2);
+    tabWidth = 120;
+    resize(row);
+    expect(row.scrollLeft).toBe(230);
+  });
+
+  it("does not take a clamp after the content shrank for the person's", () => {
+    const { row } = open("/t6");
+    tabWidth = 90;
+    scroll(row, 240); // Clamped to the new end; the row's width is the same.
+    resize(row);
+    rowWidth = 200;
+    resize(row);
+    expect(row.scrollLeft).toBe(372);
   });
 
   it("notices a hand scroll after content changed size unobserved", () => {
