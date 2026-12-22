@@ -37,13 +37,17 @@ the first tab.
 
 A horizontal row scrolls, and keeps the active tab in view:
 
-- on mount (without animation), and when the active tab or the tabs change (smooth, unless the person asked for reduced
-  motion);
+- on mount, and when the active tab or the tabs' links change (a new label or badge alone is not a change of tabs);
 - when a size changes: the row is shown, resized or rotated, a font loads, a badge grows.
 
-It moves only as far as needed, leaves room for the next tab, and never scrolls the page or another ancestor. A tab
-already fully visible stays where it is. Once the person scrolls the row (wheel, touch or scrollbar), a size change no
-longer moves it; the next change of tab does. A tab reached with the keyboard is brought into view too.
+The row is moved at once, without animation. It moves only as far as needed, leaves room for the next tab, and never
+scrolls the page or another ancestor. A tab already fully visible stays where it is.
+
+Once the person has scrolled the row, a size change no longer moves it; the next change of tab does. That is any scroll
+that moves the row and that neither the component nor a change of size caused: wheel, touch, scrollbar, arrow keys, or
+Tab bringing a tab into view. A press or a swipe that leaves the row where it was does not count.
+
+A tab reached with the Tab key is brought into view. Focus that comes back with the window leaves the row alone.
 
 A server-rendered row is scrolled when React hydrates it, so before that it shows its first tabs.
 
