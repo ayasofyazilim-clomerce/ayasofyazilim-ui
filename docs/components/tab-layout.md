@@ -44,8 +44,9 @@ The row is moved at once, without animation. It moves only as far as needed, lea
 scrolls the page or another ancestor. A tab already fully visible stays where it is.
 
 Once the person has scrolled the row, a size change no longer moves it; the next change of tab does. That is any scroll
-that moves the row and that neither the component nor a change of size caused: wheel, touch, scrollbar, arrow keys, or
-Tab bringing a tab into view. A press or a swipe that leaves the row where it was does not count.
+that moves the row by more than a pixel and that neither the component nor a change of size caused: wheel, touch,
+scrollbar, arrow keys, or Tab bringing a tab into view. A press or a swipe that leaves the row where it was does not
+count.
 
 A tab reached with the Tab key is brought into view. Focus that comes back with the window leaves the row alone.
 
