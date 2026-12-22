@@ -124,7 +124,7 @@ describe("AppShell headerContent", () => {
        />
        <nav
          aria-label="Breadcrumb"
-         class="min-w-0 shrink-100000"
+         class="min-w-0 shrink-1000000000000"
          data-slot="breadcrumb"
        >
          <ol
@@ -241,7 +241,7 @@ describe("AppShell headerContent", () => {
     ).toBeTruthy();
     expect(content.parentElement).toHaveClass(
       "min-w-0",
-      "flex-1",
+      "flex-auto",
       "flex",
       "items-center",
       "gap-2",
