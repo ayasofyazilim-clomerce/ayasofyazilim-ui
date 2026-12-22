@@ -568,7 +568,7 @@ function modeDeclarations(
     if (config.cardBorder === "off") {
       declarations.push(["card-border-width", "0px"]);
     }
-    if (!linkShade && ACCENTS.some((accent) => accent === config.theme)) {
+    if (ACCENTS.some((accent) => accent === config.theme)) {
       declarations.push(["link", "var(--primary)"]);
     }
   }
