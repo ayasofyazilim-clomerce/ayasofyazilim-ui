@@ -122,8 +122,9 @@ while a layer is open, as before.
   panel (a screen capture) the button stays, invisible and out of the tab order, so the layer keeps its size.
 - **An `"inline"` button, or a `trigger` of your own, does not keep its place.** It is behind the layer and cannot be
   used, so while the layer is open it leaves the page (the header or toolbar it sat in is one button shorter) and the
-  round button stands in for it as the layer's last row, on the right, as for `"bottom-right"`. It comes back where you
-  rendered it when the layer closes.
+  round button stands in for it as the layer's last row, on the side its `placement` names: the right for `"inline"`
+  (as for `"bottom-right"`) and for a `trigger` with no `placement`, the left for a `trigger` with a left placement. It
+  comes back where you rendered it when the layer closes.
 - **The panel opens above the layer** (one `z-index` higher) and keeps focus. `Esc` closes the panel first and the layer
   with the next press. On a narrow screen the panel is a sheet that opens above the layer, as any dialog opened from a
   dialog does.

@@ -269,6 +269,16 @@ describe("where the button sits in a layer", () => {
     expect(inline.dataset.variant).toBe("ghost");
   });
 
+  it("puts the round button in for a `trigger` on the side its left placement names", async () => {
+    const trigger = <button type="button">Help</button>;
+    render(<Page launcher={{ trigger, placement: "bottom-left" }} />);
+    await screen.findByRole("button", { name: "Send feedback" });
+    expect(screen.queryByRole("button", { name: "Help" })).toBeNull();
+    expect(buttonIn().className).toMatch(/(^|\s)mr-auto(\s|$)/);
+    expect(buttonIn().className).not.toMatch(/(^|\s)ml-auto(\s|$)/);
+    expect((layerOf().lastElementChild as HTMLElement).dataset.slot).toBe("feedback-launcher-layer");
+  });
+
   it("lets `panelSide` decide where the panel opens, as outside a layer", async () => {
     render(<Page launcher={{ panelSide: "bottom" }} />);
     await settle();
