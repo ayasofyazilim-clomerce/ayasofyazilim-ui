@@ -71,7 +71,7 @@ pnpm add -D tailwindcss @tailwindcss/postcss
 
 ### `app/globals.css`
 
-**Required:** the library's stylesheet does not import Tailwind. The app imports `tailwindcss` first and the library's stylesheet right after it, both in the app's own CSS file:
+**Required:** import `tailwindcss` first and the library's stylesheet right after it, both in the app's own CSS file. The library's stylesheet does not import Tailwind itself:
 
 ```css
 @import "tailwindcss";
@@ -80,8 +80,8 @@ pnpm add -D tailwindcss @tailwindcss/postcss
 /* Your own @source lines, if any, go here. */
 ```
 
-- **Without `@import "tailwindcss"`**, or with the stylesheet imported from a `.tsx` file such as `app/layout.tsx`, the build fails with ``Cannot apply unknown utility class `p-0!` ``: Tailwind's default theme is missing.
-- **With the library's stylesheet before `tailwindcss`**, the build passes but the cascade layers come out in the wrong order (`base, utilities, theme, components`), so `@layer components` rules beat utilities. Keep `tailwindcss` first.
+- **Without `@import "tailwindcss"`**, or with the stylesheet imported from a `.tsx` file such as `app/layout.tsx`, the build fails with `Cannot apply unknown utility class` (the class it names varies, for example `p-0!` or `rounded-xs`): Tailwind's default theme is missing.
+- **With the library's stylesheet before `tailwindcss`**, the build passes but the cascade layers come out in the wrong order (`base, utilities, theme, components`), so `@layer components` rules beat utilities, and Preflight's reset overrides the library's base styles (default borders take the text colour). Keep `tailwindcss` first.
 
 The stylesheet leaves the import to the app because Tailwind does not de-duplicate `@import`: an app that also imports `tailwindcss` would get Preflight twice, and an app that imports Tailwind's parts without Preflight would get it back.
 

@@ -10,7 +10,8 @@
  *
  * On its own (no "tailwindcss" import, or imported from a .tsx file) the build
  * fails with "Cannot apply unknown utility class". Imported before
- * "tailwindcss", it builds, but the cascade layers come out in the wrong order.
+ * "tailwindcss", it builds, but the cascade layers come out in the wrong order
+ * and default borders take the text colour.
  *
  * It does not import Tailwind itself: Tailwind does not de-duplicate @import,
  * so an app that imports "tailwindcss" too would get Preflight twice, and an
