@@ -2379,9 +2379,9 @@ describe("FeedbackLauncher: images and files that were refused", () => {
   const REFUSED = "Refused, so trying again will not help.";
 
   /** What the refused lists hold, in order: an image by its alt text, a file by its name. */
-  function refusedNames(name = REFUSED) {
+  function refusedNames(text = REFUSED) {
     return screen
-      .queryAllByRole("list", { name })
+      .queryAllByRole("list", { name: (name) => name.startsWith(text) })
       .flatMap((list) => within(list).queryAllByRole("listitem"))
       .map(
         (row) =>
@@ -2482,6 +2482,36 @@ describe("FeedbackLauncher: images and files that were refused", () => {
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(onRetry).not.toHaveBeenCalled();
     expect(screen.getByLabelText("What happened?")).toHaveValue("");
+  });
+
+  it("reads why there is no Retry on arrival, and names the two refused lists apart", async () => {
+    await sendWith({ onRetry: jest.fn() }, ({ image: i, pdf }) => [
+      { file: i, reason: "refused" },
+      { file: pdf, reason: "refused" },
+    ]);
+    // The heading has focus when the view opens, and the refused text is its description, so it is read with it.
+    const heading = screen.getByText(
+      "Your feedback was saved, but some images or files could not be uploaded."
+    );
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(heading).toHaveAccessibleDescription(REFUSED);
+    // Each list has a name of its own, the refused text and then the name its failed counterpart has.
+    const images = screen.getByRole("list", { name: `${REFUSED} Attachments` });
+    const files = screen.getByRole("list", {
+      name: `${REFUSED} Attached files`,
+    });
+    await waitFor(() =>
+      expect(within(images).getByRole("img")).toHaveAttribute("alt", "shot.png")
+    );
+    expect(within(files).getByText("report.pdf")).toBeInTheDocument();
+  });
+
+  it("gives the heading no description when nothing was refused", async () => {
+    await sendWith({ onRetry: jest.fn() }, ({ pdf }) => [pdf]);
+    const heading = screen.getByText(
+      "Your feedback was saved, but some images or files could not be uploaded."
+    );
+    expect(heading).not.toHaveAttribute("aria-describedby");
   });
 
   it("still retries a plain File, and keeps one that a retry refuses out of the next retry", async () => {

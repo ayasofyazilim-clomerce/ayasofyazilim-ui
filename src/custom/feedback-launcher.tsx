@@ -302,8 +302,8 @@ export interface FeedbackLauncherLabels {
   /** Shown when `onRetry` rejects without a message of its own, or things still fail, and a file is among them. */
   retryFailedFiles: string;
   /**
-   * Above the images and files that were refused (`reason: "refused"`), which Retry does not offer again. It also
-   * names their lists.
+   * Above the images and files that were refused (`reason: "refused"`), which Retry does not offer again. It describes
+   * the heading, so it is read on arrival, and, followed by `attachments` or `filesList`, names their two lists.
    */
   refused: string;
   /** Unit names from bytes upwards, for the size in `rejectedSize` and `rejectedFileSize`. */
@@ -1519,6 +1519,9 @@ function PartialView({
   const headingRef = React.useRef<HTMLParagraphElement>(null);
   const refusedRef = React.useRef<HTMLParagraphElement>(null);
   const refusedId = React.useId();
+  const refusedImagesId = React.useId();
+  const refusedFilesId = React.useId();
+  const anyRefused = status.refused.length + status.refusedFiles.length > 0;
   React.useEffect(() => headingRef.current?.focus(), []);
   const showRetry =
     canRetry && status.failed.length + status.failedFiles.length > 0;
@@ -1533,7 +1536,13 @@ function PartialView({
   return (
     <div className="flex flex-col gap-4 px-4 pt-2 pb-4">
       <div role="status" className="flex flex-col gap-1">
-        <p ref={headingRef} tabIndex={-1} className="font-medium outline-none">
+        {/* The heading has focus on arrival; the refused text describes it, so it is read then, Retry or not. */}
+        <p
+          ref={headingRef}
+          tabIndex={-1}
+          aria-describedby={anyRefused ? refusedId : undefined}
+          className="font-medium outline-none"
+        >
           {anyFile ? labels.partlyFailedFiles : labels.partlyFailed}
         </p>
         <p className="text-muted-foreground text-sm break-words">
@@ -1556,7 +1565,7 @@ function PartialView({
           ))}
         </ul>
       ) : null}
-      {status.refused.length + status.refusedFiles.length > 0 ? (
+      {anyRefused ? (
         <div
           className="flex flex-col gap-2"
           data-slot="feedback-launcher-refused"
@@ -1569,8 +1578,18 @@ function PartialView({
           >
             {labels.refused}
           </p>
+          {/* Each list is named by the refused text and the name its failed counterpart has, so the two differ. */}
+          <span id={refusedImagesId} hidden>
+            {labels.attachments}
+          </span>
+          <span id={refusedFilesId} hidden>
+            {labels.filesList}
+          </span>
           {status.refused.length > 0 ? (
-            <ul className="flex flex-wrap gap-2" aria-labelledby={refusedId}>
+            <ul
+              className="flex flex-wrap gap-2"
+              aria-labelledby={`${refusedId} ${refusedImagesId}`}
+            >
               {status.refused.map((file) => (
                 <li key={fileKey(file)}>
                   <Thumbnail file={file} labels={labels} />
@@ -1579,7 +1598,10 @@ function PartialView({
             </ul>
           ) : null}
           {status.refusedFiles.length > 0 ? (
-            <ul className="flex flex-col gap-1.5" aria-labelledby={refusedId}>
+            <ul
+              className="flex flex-col gap-1.5"
+              aria-labelledby={`${refusedId} ${refusedFilesId}`}
+            >
               {status.refusedFiles.map((file) => (
                 <FileRow key={fileKey(file)} file={file} labels={labels} />
               ))}
