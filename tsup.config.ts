@@ -23,13 +23,14 @@ function copy(from: string, to: string) {
 
 export default defineConfig({
   // One output file per source module (no bundling), so every subpath export
-  // maps to its own file and "use client" directives stay per module.
+  // maps to its own file and "use client" directives stay per module. A
+  // `demo.tsx` is built too, because its parent module re-exports the demo;
+  // scripts/exports.mjs keeps it out of the exports map.
   entry: [
     "src/{aria,components,custom,hooks,lib}/**/*.{ts,tsx}",
     "!src/**/*.d.ts",
     "!src/**/*.{test,spec}.{ts,tsx}",
     "!src/**/__tests__/**",
-    "!src/**/demo.tsx",
   ],
   format: ["esm"],
   bundle: false,

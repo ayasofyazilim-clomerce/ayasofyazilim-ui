@@ -8,14 +8,22 @@
  *                                     if any `@ayasofyazilim-clomerce/ui/...` import in
  *                                     src or docs has no export entry
  *   node scripts/exports.mjs --dist   fail if a dist export target is missing,
- *                                     or if dist imports a package that is not
- *                                     a dependency or peer dependency
+ *                                     if dist imports a package that is not
+ *                                     a dependency or peer dependency, or if a
+ *                                     dist file imports a relative path that
+ *                                     dist does not have
  *
  * Top-level `exports` point at `src` so a workspace consumer can use the
  * package without a build. pnpm swaps in `publishConfig.exports` when it packs
  * or publishes, so the packed tarball points at the built `dist`.
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { builtinModules } from "node:module";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +32,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const pkgPath = join(root, "package.json");
 const NAME = "@ayasofyazilim-clomerce/ui";
 const MODULE_DIRS = ["aria", "components", "custom", "hooks", "lib"];
+// A `demo.tsx` is built into dist, because its parent module re-exports the
+// demo component, but it is not a subpath export of its own.
 const SKIP_FILE = /(\.d\.ts|\.(test|spec)\.tsx?|^demo\.tsx)$/;
 
 const toPosix = (p) => p.split(sep).join(posix.sep);
@@ -173,7 +183,16 @@ function checkDist() {
     const isDts = file.endsWith(".d.ts");
     if (!isDts && !file.endsWith(".js")) continue;
     for (const spec of specifiers(readFileSync(file, "utf8"))) {
-      if (spec.startsWith(".") || spec.startsWith("node:")) continue;
+      if (spec.startsWith(".")) {
+        // A consumer's bundler fails with "Module not found" on these.
+        if (!relativeTargetExists(file, spec, isDts)) {
+          errors.push(
+            `${toPosix(relative(root, file))} imports "${spec}", which dist does not have`,
+          );
+        }
+        continue;
+      }
+      if (spec.startsWith("node:")) continue;
       const name = packageOf(spec);
       if (name === NAME || builtins.has(name)) continue;
       const typesName = `@types/${name.replace(/^@/, "").replace("/", "__")}`;
@@ -193,6 +212,20 @@ function checkDist() {
   }
   errors.push(...seen.values());
   return errors;
+}
+
+const isFile = (p) => existsSync(p) && statSync(p).isFile();
+
+/**
+ * Whether a relative import in a dist file resolves to a file in dist, the way
+ * a bundler resolves the extensionless specifiers tsup and tsc emit.
+ */
+function relativeTargetExists(file, spec, isDts) {
+  const base = join(dirname(file), spec);
+  const candidates = isDts
+    ? [base, `${base}.d.ts`, join(base, "index.d.ts")]
+    : [base, `${base}.js`, join(base, "index.js")];
+  return candidates.some(isFile);
 }
 
 /** Module specifiers in emitted JS or declarations. */
