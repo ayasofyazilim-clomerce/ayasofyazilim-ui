@@ -1640,6 +1640,10 @@
         "types": "./dist/lib/accessible-name.d.ts",
         "default": "./dist/lib/accessible-name.js"
       },
+      "./lib/change-list-days": {
+        "types": "./dist/lib/change-list-days.d.ts",
+        "default": "./dist/lib/change-list-days.js"
+      },
       "./lib/chart-series-color": {
         "types": "./dist/lib/chart-series-color.d.ts",
         "default": "./dist/lib/chart-series-color.js"
@@ -2097,6 +2101,7 @@
     "./hooks/use-scroll": "./src/hooks/use-scroll.tsx",
     "./hooks/use-top-modal-layer": "./src/hooks/use-top-modal-layer.ts",
     "./lib/accessible-name": "./src/lib/accessible-name.ts",
+    "./lib/change-list-days": "./src/lib/change-list-days.ts",
     "./lib/chart-series-color": "./src/lib/chart-series-color.ts",
     "./lib/encode-image": "./src/lib/encode-image.ts",
     "./lib/feedback-compose": "./src/lib/feedback-compose.ts",
