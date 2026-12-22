@@ -21,6 +21,18 @@ import {
 import { ComponentProps, JSX } from "react";
 import { useTanstackTableLabels } from "../labels";
 
+/** The underline of a linked or expand-row cell, on hover and keyboard focus. */
+const UNDERLINE = "hover:underline focus-visible:underline";
+/**
+ * With badges, the cell draws its own underline in no colour and the name draws the same line again, so the badges,
+ * which are left as they are, show none.
+ */
+const UNDERLINE_HIDDEN =
+  "hover:decoration-transparent focus-visible:decoration-transparent";
+/** Follows the cell's decoration line, so a class that turns the cell's underline on or off reaches the name too. */
+const NAME_UNDERLINE =
+  "flex underline-offset-4 decoration-current [text-decoration-line:inherit] [text-decoration-style:inherit] [text-decoration-thickness:inherit]";
+
 /** A row selection checkbox named by the table's `selectAll` or `selectRow` label. */
 function SelectionCheckbox({
   labelKey,
@@ -92,6 +104,8 @@ export function createCell<T>(props: {
   const linked = !!link && testConditions(link.conditions, row);
   // Only a link and the expand-row button are underlined, so only their badges need keeping out of it.
   const underlined = linked || !!expandRowTrigger;
+  /** An underlined cell that shows badges. */
+  let badged = false;
   if (badge) {
     const position: { before: JSX.Element[]; after: JSX.Element[] } = {
       before: [],
@@ -107,23 +121,19 @@ export function createCell<T>(props: {
               className={item.badgeClassName}
               key={item.label}
             >
-              {underlined ? (
-                // An underline does not enter an inline-block. It sits inside the badge, not around it, so
-                // `badgeClassName` still places the badge in the cell; `inherit` keeps the badge's own decoration.
-                <span className="[text-decoration:inherit]">
-                  <span className="inline-block [text-decoration:inherit]">
-                    {item.label}
-                  </span>
-                </span>
-              ) : (
-                item.label
-              )}
+              {item.label}
             </Badge>
           );
         }
         return null;
       });
     });
+    badged =
+      underlined && position.before.length + position.after.length > 0;
+    // No span for an empty value: the cell's gap would count it.
+    if (badged && content) {
+      content = <span className={NAME_UNDERLINE}>{content}</span>;
+    }
     content = (
       <>
         {position.before}
@@ -139,6 +149,7 @@ export function createCell<T>(props: {
         row.getValue(accessorKey.toString()) === item.value
     );
     if (facetedItem) {
+      badged = false;
       content = (
         <div className={cn("flex items-center", facetedItem.className)}>
           {facetedItem.icon && (
@@ -163,7 +174,14 @@ export function createCell<T>(props: {
     })
     .join(" ");
 
-  if (custom) content = custom.content(row.original, row);
+  if (custom) {
+    badged = false;
+    content = custom.content(row.original, row);
+  }
+  const underline = cn(
+    UNDERLINE,
+    badged ? UNDERLINE_HIDDEN : "underline-offset-4"
+  );
   if (!link || !linked) {
     if (expandRowTrigger) {
       return (
@@ -172,7 +190,8 @@ export function createCell<T>(props: {
           onClick={row.getToggleExpandedHandler()}
           data-testid={`expand-row-${accessorKey.toString()}`}
           className={cn(
-            "font-medium text-link flex items-center gap-2 cursor-pointer underline-offset-4 hover:underline focus-visible:underline",
+            "font-medium text-link flex items-center gap-2 cursor-pointer",
+            underline,
             containerClassName
           )}
         >
@@ -197,7 +216,8 @@ export function createCell<T>(props: {
     <Link
       href={url}
       className={cn(
-        "font-medium text-link flex items-center gap-2 underline-offset-4 hover:underline focus-visible:underline",
+        "font-medium text-link flex items-center gap-2",
+        underline,
         containerClassName
       )}
     >
