@@ -129,16 +129,17 @@ while a layer is open, as before.
   `Esc` closes the top one of the menu and the panel, and the layer with the press after. On a narrow screen the panel is
   a sheet that opens above the layer, as any dialog opened from a dialog does. While a menu of the panel is open the
   panel is inert, as it is without a layer: a press on it closes the menu and does nothing else.
-- **It works where the layer and the panel are from different copies of Radix.** That is common: the library takes
-  `Popover` from the umbrella `radix-ui`, and `Dialog` and `Sheet` (`@radix-ui/react-dialog`, as vaul does), `AlertDialog`
-  and `DropdownMenu` from packages of their own, and an app's lockfile can resolve them to different versions of Radix's `dismissable-layer`, each of which
-  knows only its own layers. The panel takes `pointer-events` for itself (the layer turned them off on `body`, where the
-  panel is put, and the layer's copy does not tell the panel's), the layer does not take a press or focus on the panel
-  as one outside it (for a menu of the panel the press is not stopped, which would leave the menu's own layer taking its
-  next press outside for one inside; the dismissal that the layer's copy asks for is refused instead, and its focus is
-  kept as for the panel; on a narrow screen, where the panel is a sheet, only its focus is kept: a press on a sheet has to
-  reach the document for the sheet to close on a press outside it), and the launcher takes `Esc` for the panel (also with
-  focus on what holds it, such as the sheet's close button) and its menus. The key is stopped at the window, so the layer does not close and its own `onEscapeKeyDown` does not run.
+- **It works where the layer and the panel are from different copies of Radix.** That is common: the library takes `Popover`
+  from the umbrella `radix-ui`, and `Dialog` and `Sheet` (`@radix-ui/react-dialog`, as vaul does), `AlertDialog` and
+  `DropdownMenu` from packages of their own, and an app's lockfile can resolve them to different versions of Radix's
+  `dismissable-layer`, each of which knows only its own layers. The panel takes `pointer-events` for itself (the layer turned
+  them off on `body`, where the panel is put, and the layer's copy does not tell the panel's), the layer does not take a
+  press or focus on the panel as one outside it (for a menu of the panel the press is not stopped, which would leave the
+  menu's own layer taking its next press outside for one inside; the dismissal that the layer's copy asks for is refused
+  instead, and its focus is kept as for the panel; on a narrow screen, where the panel is a sheet, only its focus is kept: a
+  press on a sheet has to reach the document for the sheet to close on a press outside it), and the launcher takes `Esc` for
+  the panel (also with focus on what holds it, such as the sheet's close button) and its menus. The key is stopped at the
+  window, so the layer does not close and its own `onEscapeKeyDown` does not run.
   The key is the panel's only where it was pressed on the panel, its menus, the layer or `body`, and not while a popover,
   tooltip, hover card, menu or list of options of your page, put on `body` after the panel, is open (those are what Radix
   closes with `Esc` wherever focus is, such as an autocomplete that leaves focus in its input): with one copy of Radix

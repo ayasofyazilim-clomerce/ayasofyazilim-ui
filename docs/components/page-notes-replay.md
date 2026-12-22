@@ -99,11 +99,11 @@ without the notes file, and a host reader on another tenant's item have no link 
 
 Focus goes to the bar when it opens and back to where it was when it closes. Left and Right arrows step while focus is in the
 bar (the arrow keys of the page are never taken). The previous and next buttons stay focusable at the ends and say they are
-unavailable (`aria-disabled`). The sender's
-words take focus too, so the keyboard can scroll long ones in every browser; they are a group named by the note's position. A live region says the note's number, whether it is on the page, and its words each time the
-bar steps ("Note 2 of 5. Why two of these?"), and says so when a note is not there. Each part of it that does not end as a sentence gets `labels.sentenceEnd`
-(default `.`; pass `。`, or an empty text for none). The marks are hidden from assistive
-technology: the bar has the same words.
+unavailable (`aria-disabled`). The sender's words take focus too, so the keyboard can scroll long ones in every browser; they
+are a group named by the note's position. A live region says the note's number, whether it is on the page, and its words each
+time the bar steps ("Note 2 of 5. Why two of these?"), and says so when a note is not there. Each part of it that does not
+end as a sentence gets `labels.sentenceEnd` (default `.`; pass `。`, or an empty text for none). The marks are hidden from
+assistive technology: the bar has the same words.
 
 ## How a note is found again
 
