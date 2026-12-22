@@ -747,6 +747,24 @@ describe("DayStrip follow-ups", () => {
     expect(screen.getByText("300-450")).toBeInTheDocument();
   });
 
+  it("shows the paint cursor and touch handling only when it can paint", () => {
+    const { rerender } = render(
+      <DayStrip kinds={kinds} label="d" value={[]} brush="focus" />,
+    );
+    expect(track()).not.toHaveClass("cursor-crosshair");
+    expect(track()).not.toHaveClass("touch-pan-y");
+    rerender(
+      <DayStrip
+        kinds={kinds}
+        label="d"
+        value={[]}
+        brush="focus"
+        onValueChange={() => {}}
+      />,
+    );
+    expect(track()).toHaveClass("cursor-crosshair", "touch-pan-y");
+  });
+
   it("does not draw a drag when nobody listens", () => {
     render(<DayStrip kinds={kinds} label="d" value={[]} brush="focus" />);
     sizeTrack();

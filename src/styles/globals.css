@@ -24,9 +24,11 @@
 
 /*
  * Scans this package's modules for class names, relative to this file: src
- * in a workspace, dist when installed from the registry.
+ * in a workspace, dist when installed from the registry. The tests are left out:
+ * the classes they name are not for apps (a package from the registry has none).
  */
 @source "../**/*.{js,ts,tsx}";
+@source not "../test";
 
 @custom-variant dark (&:is(.dark *));
 

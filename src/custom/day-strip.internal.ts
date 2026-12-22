@@ -24,7 +24,7 @@ export const TONE_BACKGROUND: Record<DayStripTone, string> = {
 // an error), in the order the first kinds take them. The order matters: worst
 // pair over light and dark and normal, deutan and protan vision, in OKLab, is
 // 0.379 for two kinds, 0.195 for three and 0.084 for four; from the fifth kind
-// on `info` and `chart-2` can look alike with red-green colour blindness (0.007
+// on `info` and `chart-4` can look alike with red-green colour blindness (0.007
 // in dark), so five or more kinds that must be told apart need explicit tones.
 // With normal vision up to five kinds stay 0.186 or more apart, the sixth
 // (chart-1, an orange in light) brings the closest pair to 0.139. Do not
