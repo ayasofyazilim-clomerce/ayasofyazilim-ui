@@ -160,7 +160,7 @@ function revealTab(list: HTMLElement, tab: Element | null | undefined) {
   const box = list.getBoundingClientRect();
   const tabBox = tab.getBoundingClientRect();
   // Rects shrink while an ancestor is scaled (a dialog zooming in).
-  const scale = list.offsetWidth ? box.width / list.offsetWidth : 1;
+  const scale = box.width / list.offsetWidth;
   const start = (tabBox.left - box.left) / scale - list.clientLeft;
   const tabWidth = tabBox.width / scale;
   const end = start + tabWidth;
