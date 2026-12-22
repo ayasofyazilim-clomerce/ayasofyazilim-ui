@@ -6,8 +6,9 @@ import { AppShell, type AppShellProps } from "../custom/app-shell";
  * A narrow header (a 375px phone) runs out of room. jsdom does no layout, so
  * these tests pin the classes that decide what gives way: the brand and the
  * breadcrumb first (cut with an ellipsis, the full text still in the DOM),
- * then `headerContent`, then the right-hand group, so an app's control there can cut its own label;
- * the shell's own buttons and `headerStart` keep their size.
+ * then `headerContent`, then the right-hand group, so an app's control there
+ * can cut its own label; the shell's own buttons and `headerStart` keep their
+ * size.
  */
 
 jest.mock("../custom/app-shell/use-app-shell-navigate", () => ({
@@ -53,6 +54,8 @@ const PAGE = "A record name too long for a phone's header";
 
 /** The class that makes the header's text give way before anything else. */
 const GIVES_WAY_FIRST = "shrink-10000000";
+/** The class that keeps a place for the page's name from `sm` up. */
+const CRUMBS_MIN_WIDTH = "sm:min-w-14";
 /** The class that makes `headerContent` give way next, before the group. */
 const GIVES_WAY_SECOND = "shrink-100";
 
@@ -130,7 +133,22 @@ describe.each(["tree", "rail"] as const)(
       expectPageCutNotLost();
     });
 
-    it("gives headerContent the room it needs, after the text and before the group", () => {
+    it("keeps a place for the breadcrumb next to wide headerContent, from sm", () => {
+      renderShell({
+        navLayout,
+        headerContent: <p className="truncate">A long message</p>,
+      });
+      // In the rail the breadcrumb sits in a slot that shrinks as well.
+      const boxes =
+        navLayout === "rail" ? [crumbs(), crumbs().parentElement] : [crumbs()];
+      for (const box of boxes) {
+        expect(box).toHaveClass("min-w-0", CRUMBS_MIN_WIDTH, GIVES_WAY_FIRST);
+        // On a phone a minimum would push headerContent over the next button.
+        expect(box).not.toHaveClass("min-w-14");
+      }
+    });
+
+    it("gives headerContent its room after the text, before the group", () => {
       renderShell({ navLayout, headerContent: <a href="/customers">Back</a> });
       const slot = within(header()).getByRole("link", { name: "Back" })
         .parentElement as HTMLElement;

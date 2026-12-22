@@ -998,12 +998,22 @@ function AppShellNav({
 const GIVES_WAY_FIRST = "shrink-10000000";
 
 /**
+ * From `sm` the breadcrumb keeps a place for the page's name, however wide
+ * `headerContent` is: a long message or a row of tabs would cut it to nothing
+ * and leave its separators over that content. Below `sm` there is no room to
+ * spare: a minimum there puts `headerContent` over the next button again.
+ */
+const CRUMBS_MIN_WIDTH = "sm:min-w-14";
+
+/**
  * `headerContent` gives way second: after the text, and before the right-hand
  * group, whose fixed buttons would run past the screen's edge if both shrank
- * alike. The steps between the three keep each one's early share under a
- * pixel. The step from the text is the wider one: a tenth of a pixel lost here
- * already puts an ellipsis on a label that fits. The slot is `flex-auto`, not `flex-1`: a zero basis would leave it
- * nothing next to a long breadcrumb, with its content over the next button.
+ * alike. The group still takes a hundredth of the slot's share: a pixel or so
+ * for icon buttons, a few with a long fixed-size user name, all of it inside
+ * the header's own padding. The step from the text is the wider one: a tenth
+ * of a pixel lost here already puts an ellipsis on a label that fits. The slot
+ * is `flex-auto`, not `flex-1`: a zero basis would leave it nothing next to a
+ * long breadcrumb, with its content over the next button.
  */
 const GIVES_WAY_SECOND = "shrink-100";
 
@@ -1034,7 +1044,10 @@ function AppShellBreadcrumbs({
   const shorten = "block truncate";
   const { onNavigate } = useGuardedNavigation();
   return (
-    <Breadcrumb aria-label={label} className={cn("min-w-0", GIVES_WAY_FIRST)}>
+    <Breadcrumb
+      aria-label={label}
+      className={cn("min-w-0", CRUMBS_MIN_WIDTH, GIVES_WAY_FIRST)}
+    >
       <BreadcrumbList className="flex-nowrap">
         {crumbs.map((crumb, index) => {
           const isLast = index === lastIndex;
@@ -2121,7 +2134,9 @@ export function AppShell({
                   className="mx-1 hidden data-[orientation=vertical]:h-4 md:block"
                 />
                 {/* Below lg only the page shows, cut to the room left. */}
-                <div className={cn("flex min-w-0", GIVES_WAY_FIRST)}>
+                <div
+                  className={cn("flex min-w-0", CRUMBS_MIN_WIDTH, GIVES_WAY_FIRST)}
+                >
                   <AppShellBreadcrumbs
                     crumbs={breadcrumbs}
                     label={text.breadcrumb}
@@ -2141,8 +2156,9 @@ export function AppShell({
                 {headerContent}
               </div>
             ) : null}
-            {/* Shrinks after the text and headerContent. Last in the row, so a control here that
-                cannot shrink runs past the end as before, over nothing. */}
+            {/* Shrinks after the text and headerContent. Last in the row, so a
+                control here that cannot shrink runs past the end as before,
+                over nothing. */}
             <div className="ml-auto flex min-w-0 items-center gap-2">
               {headerActions}
               {searchButton}
