@@ -185,15 +185,37 @@ describe.each(["tree", "rail"] as const)(
           return Number(item.style.getPropertyValue("--crumb-shrink"));
         });
         // The seven nearest go one after the other. Farther ones share the
-        // largest factor: times a crumb's width and the missing space (WebKit)
-        // it still fits a 32-bit float.
+        // largest factor, which has to fit a 32-bit float.
         expect(factors[7]).toBe(1e7);
-        for (let i = 3; i < factors.length; i++) {
+        for (let i = 2; i < factors.length; i++) {
           expect((factors[i - 1] ?? 0) / (factors[i] ?? 1)).toBeCloseTo(1e4, 3);
         }
-        expect((factors[1] ?? 0) / (factors[2] ?? 1)).toBeCloseTo(100, 3);
         expect(factors[0]).toBe(factors[1]);
-        expect(factors[0]).toBeLessThan(1e30);
+        expect(factors[0]).toBeLessThan(1e32);
+      });
+
+      it("keeps a very short second crumb of eight while the first one shows", () => {
+        const labels = [
+          "Regions and branches",
+          "EU",
+          "Billing",
+          "Settings",
+          "North",
+          "Users and groups",
+          "Roles",
+          "Permissions",
+        ];
+        renderShell({
+          navLayout,
+          headerContent,
+          breadcrumbs: labels.map((label) => ({ label, href: `/${label}` })),
+        });
+        const [first = 0, second = 1] = items().map((item) =>
+          Number(item.style.getPropertyValue("--crumb-shrink"))
+        );
+        // At a hundred times the next one's factor, "EU" was gone while the
+        // farthest crumb still showed.
+        expect(first / second).toBeCloseTo(1e4, 3);
       });
 
       it("shows a crumb and its separator together or not at all", () => {

@@ -1044,12 +1044,14 @@ const MAKES_ROOM = {
  * The flex-shrink of a crumb with `between` crumbs between it and the page,
  * 10000 times that of the next one. Browsers keep it as a 32-bit float (up to
  * 3.4e38) and multiply it by the crumb's width; WebKit appears to multiply by
- * the missing space as well. So it stops at 1e29, which leaves room for a label
- * tens of thousands of pixels wide. Seven crumbs before the page still go one
- * after the other; farther ones shrink together with the seventh.
+ * the missing space as well. So it stops at 1e31: seven crumbs before the page
+ * go one after the other, and farther ones shrink together with the seventh. A
+ * lower cap would cut a very short crumb next to the farthest one too early.
+ * The accepted limit: in WebKit an extremely long label (500 wide letters, about
+ * 6,500px; 100 are fine) stops shrinking.
  */
 function crumbShrink(between: number) {
-  return { "--crumb-shrink": Math.min(1e7 * 1e4 ** between, 1e29) };
+  return { "--crumb-shrink": Math.min(1e7 * 1e4 ** between, 1e31) };
 }
 
 /**
