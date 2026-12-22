@@ -134,11 +134,11 @@ describe("globals.css compiled in an app", () => {
     // build (`shrink-1.5`) without an error, so a rename to one would only
     // show as a narrow header that no longer cuts its text first.
     const css = await build(`@import "tailwindcss";\n@import "${LIBRARY}";\n`, [
-      "shrink-100000",
+      "shrink-10000000",
       "shrink-100",
     ]);
 
-    expect(css).toMatch(/\.shrink-100000 \{\s*flex-shrink: 100000;\s*\}/);
+    expect(css).toMatch(/\.shrink-10000000 \{\s*flex-shrink: 10000000;\s*\}/);
     expect(css).toMatch(/\.shrink-100 \{\s*flex-shrink: 100;\s*\}/);
   });
 

@@ -52,7 +52,7 @@ beforeAll(() => {
 const PAGE = "A record name too long for a phone's header";
 
 /** The class that makes the header's text give way before anything else. */
-const GIVES_WAY_FIRST = "shrink-100000";
+const GIVES_WAY_FIRST = "shrink-10000000";
 /** The class that makes `headerContent` give way next, before the group. */
 const GIVES_WAY_SECOND = "shrink-100";
 

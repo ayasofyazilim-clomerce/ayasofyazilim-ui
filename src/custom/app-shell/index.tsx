@@ -995,13 +995,14 @@ function AppShellNav({
  * after it, the group shrink, so an app's control there can cut its own label.
  * The shell's buttons and `headerStart` never shrink.
  */
-const GIVES_WAY_FIRST = "shrink-100000";
+const GIVES_WAY_FIRST = "shrink-10000000";
 
 /**
  * `headerContent` gives way second: after the text, and before the right-hand
  * group, whose fixed buttons would run past the screen's edge if both shrank
  * alike. The steps between the three keep each one's early share under a
- * pixel. The slot is `flex-auto`, not `flex-1`: a zero basis would leave it
+ * pixel. The step from the text is the wider one: a tenth of a pixel lost here
+ * already puts an ellipsis on a label that fits. The slot is `flex-auto`, not `flex-1`: a zero basis would leave it
  * nothing next to a long breadcrumb, with its content over the next button.
  */
 const GIVES_WAY_SECOND = "shrink-100";
