@@ -151,9 +151,10 @@ export type AppShellProps = {
   headerContent?: React.ReactNode;
   /**
    * Rendered on the right of the header, before the search button. The group
-   * shrinks only after the brand and the breadcrumb are cut to nothing, so a
-   * control here can cut its own label (`min-w-0 shrink` on it, `truncate` on
-   * the label).
+   * shrinks only after the brand and the breadcrumb are cut to nothing. Then
+   * content here that can wrap or shrink gives way too (`shrink-0`, or
+   * `whitespace-nowrap` on text, keeps it as it is), and a control can cut its
+   * own label (`min-w-0 shrink` on it, `truncate` on the label).
    */
   headerActions?: React.ReactNode;
   commands?: AppShellCommand[];
