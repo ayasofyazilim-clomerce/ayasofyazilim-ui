@@ -64,6 +64,40 @@ describe("groupWhatsNew", () => {
     ]);
   });
 
+  it("follows the releases as given, not the versions' string order or the entries' order", () => {
+    // As strings "0.9.0" sorts after "0.10.0"; the entries name the versions
+    // in another order again.
+    const groups = groupWhatsNew(
+      [
+        entry("a", "0.9.0", "fixed"),
+        entry("b", "0.2.0", "new"),
+        entry("c", WHATS_NEW_NEXT, "new"),
+        entry("d", "0.10.0", "improved"),
+        entry("e", "0.9.0", "new"),
+        entry("f", "1.0.0", "new"),
+      ],
+      [
+        { version: "0.10.0", date: "2026-12-20" },
+        { version: "0.9.0", date: "2026-12-10" },
+        { version: "0.8.0", date: "2026-12-01" },
+        { version: "0.2.0", date: "2026-11-01" },
+      ],
+    );
+    expect(
+      groups.map((group) => [
+        group.version,
+        group.date,
+        group.entries.map((e) => e.id),
+      ]),
+    ).toEqual([
+      ["next", undefined, ["c"]],
+      ["0.10.0", "2026-12-20", ["d"]],
+      ["0.9.0", "2026-12-10", ["a", "e"]],
+      // 0.8.0 has no entries, and 1.0.0 is in no release.
+      ["0.2.0", "2026-11-01", ["b"]],
+    ]);
+  });
+
   it("keeps the app's own entry type and drops an entry of an unknown version", () => {
     const groups = groupWhatsNew(
       [entry("a", "9.9.9", "new"), entry("b", "0.1.0", "new")],
