@@ -344,7 +344,7 @@ export function TabLayout({
           <span
             role="tab"
             key={tab.href}
-            data-testid={tab.testId}
+            data-testid={tab.testId || undefined}
             aria-selected={tab.href === active}
             data-state={tab.href === active ? "active" : "inactive"}
             className={cn(

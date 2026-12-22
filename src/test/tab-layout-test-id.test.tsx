@@ -70,6 +70,13 @@ describe.each([
     expect(screen.getByTestId(testId)).toBe(screen.getByRole("tab", { name }));
   });
 
+  it("writes no attribute for an empty testId", () => {
+    const tabList = [{ href: "/overview", label: "Overview", testId: "" }];
+    expect(tabMarkup({ tabList, orientation, variant }).join("")).not.toContain(
+      "data-testid"
+    );
+  });
+
   it("adds that attribute and nothing else, and only to the tabs that have it", () => {
     const without = tabMarkup({
       tabList: tabs.map((tab) => ({ ...tab, testId: undefined })),
