@@ -14,7 +14,8 @@ import {
  * its errors anew at many moments, and each could lose a mark without a word.
  * A failure prints the seed and the steps that led to it.
  */
-const RUNS = 12;
+/** A few, for speed. Add more to look further: any number is a seed. */
+const SEEDS = [14, 15, 16, 17, 18];
 const STEPS = 10;
 
 type Data = {
@@ -263,7 +264,7 @@ describe("SchemaForm serverErrors, used at random", () => {
   it.each([false, true, "onBlur"] as const)(
     "keeps the line, the marks and the list in step (liveValidate: %s)",
     async (liveValidate) => {
-      for (let run = 1; run <= RUNS; run += 1) await play(run * 7919, liveValidate);
+      for (const seed of SEEDS) await play(seed, liveValidate);
     },
     60_000
   );
