@@ -1200,9 +1200,17 @@
         "types": "./dist/custom/not-found-component.d.ts",
         "default": "./dist/custom/not-found-component.js"
       },
+      "./custom/page-notes-marks": {
+        "types": "./dist/custom/page-notes-marks.d.ts",
+        "default": "./dist/custom/page-notes-marks.js"
+      },
       "./custom/page-notes-overlay": {
         "types": "./dist/custom/page-notes-overlay.d.ts",
         "default": "./dist/custom/page-notes-overlay.js"
+      },
+      "./custom/page-notes-replay": {
+        "types": "./dist/custom/page-notes-replay.d.ts",
+        "default": "./dist/custom/page-notes-replay.js"
       },
       "./custom/password-input": {
         "types": "./dist/custom/password-input.d.ts",
@@ -1403,6 +1411,10 @@
       "./custom/selectable": {
         "types": "./dist/custom/selectable.d.ts",
         "default": "./dist/custom/selectable.js"
+      },
+      "./custom/show-page-notes": {
+        "types": "./dist/custom/show-page-notes.d.ts",
+        "default": "./dist/custom/show-page-notes.js"
       },
       "./custom/star-rating": {
         "types": "./dist/custom/star-rating.d.ts",
@@ -1975,7 +1987,9 @@
     "./custom/multi-select": "./src/custom/multi-select.tsx",
     "./custom/navigation-guard": "./src/custom/navigation-guard.tsx",
     "./custom/not-found-component": "./src/custom/not-found-component.tsx",
+    "./custom/page-notes-marks": "./src/custom/page-notes-marks.tsx",
     "./custom/page-notes-overlay": "./src/custom/page-notes-overlay.tsx",
+    "./custom/page-notes-replay": "./src/custom/page-notes-replay.tsx",
     "./custom/password-input": "./src/custom/password-input.tsx",
     "./custom/phone-input": "./src/custom/phone-input.tsx",
     "./custom/relation-canvas": "./src/custom/relation-canvas/index.tsx",
@@ -2026,6 +2040,7 @@
     "./custom/section-layout-v2": "./src/custom/section-layout-v2.tsx",
     "./custom/select-tabs": "./src/custom/select-tabs.tsx",
     "./custom/selectable": "./src/custom/selectable.tsx",
+    "./custom/show-page-notes": "./src/custom/show-page-notes.tsx",
     "./custom/star-rating": "./src/custom/star-rating.tsx",
     "./custom/status-board": "./src/custom/status-board.tsx",
     "./custom/stepper": "./src/custom/stepper.tsx",
