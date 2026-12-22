@@ -1646,6 +1646,24 @@ describe("SchemaForm serverErrors", () => {
         expectMarked("0");
       });
 
+      it("compares only while the failure finds its fields", async () => {
+        const data = { items: makeRows(false) };
+        const { rerender } = render(<App data={data} />);
+        submit();
+        setErrors(answer);
+        await settle();
+        type("items_0_size", "x");
+        // A field that appears later makes the store look at the fields again.
+        const more = {
+          ...schema,
+          properties: { ...schema.properties, code: { type: "string" } },
+        } as RJSFSchema;
+        rerender(<App data={data} schema={more} />);
+        await settle();
+        expect(field("code")).toBeInTheDocument();
+        expectMarked("0");
+      });
+
       it("does not count a submit the form itself rejects", () => {
         const strict: RJSFSchema = {
           ...schema,
