@@ -170,7 +170,7 @@ const [serverErrors, setServerErrors] = useState<SchemaFormServerError[]>();
 - **Editing a field clears its error**, and only the user's edit does: not a value the app sets, recalculates or loads
   again. The line counts down with it, without being read out again, and goes away with the last marked field. Listed errors
   stay until the next `serverErrors`. Pass `undefined` when you load another record, and when you `reset()` the form:
-  a reset does not clear them.
+  a reset does not clear them, and while there are any, your own `extraErrors` come back after a reset too.
 - **Rows**: when the user adds, removes, copies or moves rows of an array, the errors in its rows go to the list, because a
   mark could end up on the wrong row. When the app changes the rows, an error stays on its field only if the array is as
   long as before and either nothing in the row changed or the row has an `id` that no other row has. An `id` that is empty,
@@ -185,8 +185,9 @@ const [serverErrors, setServerErrors] = useState<SchemaFormServerError[]>();
   server component can pass texts only).
 
 A custom `FieldTemplate` has to render its `errors` prop at all times, not only while there are errors (it draws nothing
-without any): that is how SchemaForm knows a field can show one. Errors of a field that doesn't are listed above the form. So are those of
-a field with its own `ui:FieldErrorTemplate` in the `uiSchema`, which SchemaForm can't follow; one passed in `templates` is fine.
+without any): that is how SchemaForm knows a field can show one. Errors of a field that doesn't are listed above the form.
+So are those of a field with its own `ui:FieldErrorTemplate` in the `uiSchema`, which SchemaForm can't follow; one passed
+in `templates` is fine.
 
 ## Widgets
 
