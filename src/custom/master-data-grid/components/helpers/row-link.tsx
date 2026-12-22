@@ -33,13 +33,21 @@ interface UnconditionalRowLinkProps {
   linkCondition?: never;
   icon?: LucideIcon;
 }
-type RowLinkProps = (AnchorRowLinkProps | ButtonRowLinkProps) &
-  (ConditionalRowLinkProps | UnconditionalRowLinkProps);
+type ConditionProps = ConditionalRowLinkProps | UnconditionalRowLinkProps;
+type RowLinkProps = (AnchorRowLinkProps | ButtonRowLinkProps) & ConditionProps;
 
 /** The underline is on hover and keyboard focus; it draws under the text, not under the arrow or the gap before it. */
 const LOOK =
   "text-link inline-flex gap-1 items-center group/link font-medium underline-offset-4 hover:underline focus-visible:underline";
 
+// Two signatures, the link's last: `React.ComponentProps<typeof RowLink>` reads the last one, so a wrapper typed with
+// it keeps a required `href: string`, as before the button form.
+export function RowLink(
+  props: ButtonRowLinkProps & ConditionProps
+): React.JSX.Element;
+export function RowLink(
+  props: AnchorRowLinkProps & ConditionProps
+): React.JSX.Element;
 export function RowLink(props: RowLinkProps) {
   const {
     label,
@@ -61,7 +69,9 @@ export function RowLink(props: RowLinkProps) {
   }
 
   // An arrow says "goes elsewhere", so the button has one only when the caller passes it.
-  const Icon = icon ?? (props.href === undefined ? undefined : ArrowRight);
+  // `icon={null}` draws none, so only `undefined` takes the default.
+  const Icon =
+    icon === undefined && props.href !== undefined ? ArrowRight : icon;
   const content = (
     <>
       {label}

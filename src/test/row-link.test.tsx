@@ -53,6 +53,58 @@ describe("RowLink as a link", () => {
   });
 });
 
+describe("RowLink as a link: what it passes on", () => {
+  it("calls onClick and sets data-testid", async () => {
+    const user = userEvent.setup();
+    const onClick = jest.fn((event: React.MouseEvent) => event.preventDefault());
+    render(
+      <RowLink
+        href="/x"
+        label="Record"
+        onClick={onClick}
+        data-testid="record"
+      />,
+    );
+    await user.click(screen.getByTestId("record"));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws its children after the label, in both forms and as plain text", () => {
+    render(
+      <>
+        <RowLink href="/x" label="First">
+          <span> one</span>
+        </RowLink>
+        <RowLink onClick={() => {}} label="Second">
+          <span> two</span>
+        </RowLink>
+        <RowLink href="/x" label="Third" linkCondition={false}>
+          <span data-testid="plain-child"> three</span>
+        </RowLink>
+      </>,
+    );
+    expect(screen.getByRole("link").textContent).toBe("First one");
+    expect(screen.getByRole("button").textContent).toBe("Second two");
+    expect(screen.getByTestId("plain-child").parentElement?.textContent).toBe(
+      "Third three",
+    );
+  });
+
+  it("stays a link with an empty href", () => {
+    const { container } = render(<RowLink href="" label="Record" />);
+    expect(container.querySelector("a")).not.toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("draws no arrow for icon={null}", () => {
+    const { container } = render(
+      <RowLink href="/x" label="Record" icon={null as never} />,
+    );
+    expect(container.querySelector("svg")).toBeNull();
+    expect(container.querySelector("a span")).toBeNull();
+  });
+});
+
 describe("RowLink as a button", () => {
   it("renders a button of type button with the link look and no arrow", () => {
     render(
@@ -66,6 +118,15 @@ describe("RowLink as a button", () => {
     );
     expect(button.querySelector("svg")).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("lets className override the look", () => {
+    render(
+      <RowLink onClick={() => {}} label="Record" className="font-normal" />,
+    );
+    const tokens = classTokens(screen.getByRole("button"));
+    expect(tokens).toContain("font-normal");
+    expect(tokens).not.toContain("font-medium");
   });
 
   it("draws the icon it is given", () => {
@@ -110,7 +171,33 @@ describe("RowLink as a button", () => {
   });
 });
 
-/** Type-level checks, run by `pnpm type-check`; never rendered. */
+/** Type-level checks of wrappers around `RowLink`, run by `pnpm type-check`; never rendered. */
+type Props = React.ComponentProps<typeof RowLink>;
+
+function Spread({ href, ...rest }: Props) {
+  return <RowLink href={href} {...rest} />;
+}
+function OneByOne({ href, label, onClick }: Props) {
+  return <RowLink href={href} label={label} onClick={onClick} />;
+}
+function OwnProps(props: {
+  href: Props["href"];
+  onClick?: Props["onClick"];
+}) {
+  return <RowLink href={props.href} label="a" onClick={props.onClick} />;
+}
+interface PickedProps extends Pick<Props, "href" | "label"> {
+  extra?: boolean;
+}
+function Picked({ href, label }: PickedProps) {
+  return <RowLink href={href} label={label} />;
+}
+export function rowLinkWrapperTypes(props: Props) {
+  const href: string = props.href;
+  return [Spread, OneByOne, OwnProps, Picked, href];
+}
+
+/** Type-level checks of the two forms, run by `pnpm type-check`; never rendered. */
 export function rowLinkTypes(flag: boolean) {
   return (
     <>
@@ -133,6 +220,16 @@ export function rowLinkTypes(flag: boolean) {
         }}
       />
       <RowLink label="a" linkCondition={flag} onClick={() => {}} />
+      <RowLink
+        label="a"
+        aria-haspopup="dialog"
+        aria-expanded={flag}
+        aria-controls="panel"
+        onClick={(event) => {
+          const button: HTMLButtonElement = event.currentTarget;
+          return button;
+        }}
+      />
       {/* @ts-expect-error neither href nor onClick */}
       <RowLink label="a" />
       {/* @ts-expect-error the panel's aria attributes belong to the button */}
