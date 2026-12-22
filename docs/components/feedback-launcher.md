@@ -145,9 +145,6 @@ while a layer is open, as before.
   that closes first, as it does without the launcher's claim; with two, which one closes is up to the copies, as it is
   without the launcher. Also with two copies, an `Esc` pressed while composing text (IME) is let through correctly, but
   Radix does not look at that, so the other copy's layer can close under the panel.
-- **Limit on a narrow screen:** the sheet keeps its focus from the layer under it, so its own focus trap no longer sees the
-  focus moves inside it. Tab and Shift+Tab still wrap, but a `focus()` call that moves focus to something behind the sheet
-  (a field of the layer that mounts late and takes focus on its own) is no longer pulled back into the sheet.
 - **A layer that opens while the panel is open** brings the button and the panel above it, and the draft stays.
 
 Layers it knows: the library's `Dialog`, `AlertDialog`, `Sheet` and `Drawer`, a native `<dialog>` opened with
@@ -163,7 +160,7 @@ with footer buttons, a long title, no close button and a tall layer that scrolls
 nothing in any of them. A drawer that opens from the bottom was not measured. A button that floats over the layer, at a
 corner or beside the close button, covers footer buttons or the title.
 
-**Not covered:** a layer whose content is laid out in columns (`grid-cols-*`) or as a row (`flex-row`), where the
+**Not covered:** on a narrow screen, a `focus()` call that moves focus to something behind the sheet (a field of the layer that mounts late and takes focus on its own) is not pulled back into the sheet: the sheet keeps its focus moves from the layer under it, and so from its own focus trap (Tab and Shift+Tab still wrap); a layer whose content is laid out in columns (`grid-cols-*`) or as a row (`flex-row`), where the
 button, as the last child, is in the next cell and not on a row of its own; a layer from another library that none of
 the layers listed above covers (a React Aria modal hides and traps with its own code), a layer that is not put on `body`, and a popover or menu of your own put above a layer of another copy of Radix (it needs
 what the panel has: `pointer-events` of its own, `shieldPortaledContent` and `claimEscape`). One effect on the page: when focus moves from the layer into the panel or into a
