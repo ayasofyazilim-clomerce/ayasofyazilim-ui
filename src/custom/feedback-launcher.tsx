@@ -48,7 +48,13 @@ import {
   DETAIL_SEPARATOR,
   detailsLength,
 } from "@ayasofyazilim-clomerce/ui/lib/feedback-compose";
-import { shieldFromModalLayer } from "@ayasofyazilim-clomerce/ui/lib/modal-layer";
+import {
+  claimEscape,
+  FOCUS_EVENTS,
+  type ShieldedEvent,
+  shieldFromModalLayer,
+  shieldPortaledContent,
+} from "@ayasofyazilim-clomerce/ui/lib/modal-layer";
 import { cn, formatBytes } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import {
   matchesAcceptedFile,
@@ -491,19 +497,136 @@ export interface FeedbackLauncherProps {
 
 /** The launcher's own panel is a layer when it is a sheet; it must not take itself for the layer to join. */
 const PANEL_SELECTOR = "[data-slot='feedback-launcher-panel']";
+/**
+ * What holds the panel (the popover's content, or the sheet) is the panel too for a key: Radix makes it focusable
+ * (`tabindex="-1"`), so a press on a blank part of the panel, or the sheet's own close button, leaves focus there, outside
+ * the panel's own wrapper.
+ */
+const PANEL_HOST_PROPS = { "data-feedback-launcher-host": "" } as const;
+const PANEL_HOST_SELECTOR = "[data-feedback-launcher-host]";
 function isOwnPanel(layer: HTMLElement): boolean {
   return layer.querySelector(PANEL_SELECTOR) !== null || layer.closest(PANEL_SELECTOR) !== null;
 }
 
-/** Shields `node` from the open modal layer while `active` (see `shieldFromModalLayer`); gives the ref to put on `node`. */
-function useLayerShield(active: boolean, host: Element | null) {
-  const [node, setNode] = React.useState<HTMLElement | null>(null);
-  React.useEffect(() => {
-    if (!active || !node || !host) return undefined;
-    return shieldFromModalLayer(node, { host });
-  }, [active, node, host]);
-  return setNode;
+/**
+ * Shields the node it is put on from the open modal layer while `active` (see `shieldFromModalLayer`); gives the ref to put
+ * on the node. The shield takes hold when the node is attached, before an effect of what is in it runs: a popover takes
+ * focus on mount, and a layer of another copy of Radix would pull that focus back if it were not shielded yet.
+ */
+function useLayerShield(
+  active: boolean,
+  host: Element | null,
+  events?: readonly ShieldedEvent[]
+) {
+  return React.useCallback(
+    (node: HTMLElement | null) =>
+      active && node && host ? shieldFromModalLayer(node, { host, events }) : undefined,
+    [active, host, events]
+  );
 }
+
+/**
+ * A menu opened from the panel is put on `body`, so it is not inside the panel, but the trigger it belongs to is. Where
+ * the layer and the menu come from different copies of Radix, the layer does not know the menu is above it, so a press or
+ * focus on the menu has to be kept from it as for the panel (see `shieldPortaledContent`).
+ */
+function isPanelMenu(target: Node): boolean {
+  const element = target instanceof Element ? target : target.parentElement;
+  const menu = element?.closest("[role='menu']");
+  const triggerId = menu?.getAttribute("aria-labelledby");
+  const trigger = triggerId ? (element?.ownerDocument.getElementById(triggerId) ?? null) : null;
+  return trigger?.closest(PANEL_SELECTOR) != null;
+}
+
+/** Whether `target` is in the panel or in a menu opened from it: a key pressed there is meant for the panel. */
+function isInPanel(target: EventTarget | null): boolean {
+  if (!(target instanceof Node)) return false;
+  const element = target instanceof Element ? target : target.parentElement;
+  return isPanelMenu(target) || element?.closest(`${PANEL_SELECTOR}, ${PANEL_HOST_SELECTOR}`) != null;
+}
+
+/** What the panel's menus are shielded from: not presses (see the effect that uses it). */
+const MENU_EVENTS: readonly ShieldedEvent[] = ["focusin", "focusout", "wheel", "touchmove"];
+/** The event that Radix's layers dispatch on the target of a press outside them, and close on unless it is prevented. */
+const OUTSIDE_PRESS_EVENT = "dismissableLayer.pointerDownOutside";
+
+/** What a page puts on `body` to float above what it is on: a popover, a tooltip, a hover card, a menu, a list of options. */
+const PAGE_LAYER_SELECTOR = "[data-radix-popper-content-wrapper], [role='menu'], [role='listbox']";
+
+/**
+ * Whether something of the page that floats (see `PAGE_LAYER_SELECTOR`) was put on `body` after the panel and is open.
+ * Radix closes the top of its layers with Escape, wherever focus is, so that is what the key is for, not the panel: an
+ * autocomplete or a tooltip leaves focus in the layer, and the panel must not close under it. The panel's own menus do not
+ * count (they are marked), and neither does a layer that opened before the panel or a modal one: the launcher puts the
+ * panel above those.
+ */
+function pageLayerOpenAfterPanel(doc: Document): boolean {
+  let top: Element | null = doc.querySelector(PANEL_HOST_SELECTOR);
+  while (top && top.parentElement !== doc.body) top = top.parentElement;
+  for (let sibling = top?.nextElementSibling ?? null; sibling; sibling = sibling.nextElementSibling) {
+    const found = sibling.matches(PAGE_LAYER_SELECTOR)
+      ? [sibling]
+      : Array.from(sibling.querySelectorAll(PAGE_LAYER_SELECTOR));
+    for (const layer of found) {
+      if (layer.closest(PANEL_HOST_SELECTOR) !== null || layer.querySelector(PANEL_HOST_SELECTOR) !== null) continue;
+      const state = (layer.hasAttribute("data-state") ? layer : layer.querySelector("[data-state]"))?.getAttribute("data-state");
+      if (state !== "closed") return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether Escape pressed on `target` is the panel's to take: it comes from the panel, its menus, the layer the panel is
+ * above, or from nowhere in particular (`body`). From anything else (a menu or popover of the page, opened above the panel
+ * after it, which is put on `body`) it is not: that closes first, as it does without the claim. The same when such a
+ * layer is open and focus stayed in the layer or on `body` (see `pageLayerOpenAfterPanel`).
+ */
+function panelTakesEscape(target: EventTarget | null, layerElement: Element | null): boolean {
+  if (!(target instanceof Node)) return true;
+  if (isInPanel(target)) return true;
+  const doc = target.ownerDocument;
+  if (doc !== null && pageLayerOpenAfterPanel(doc)) return false;
+  return (
+    doc === null ||
+    target === doc.body ||
+    target === doc.documentElement ||
+    (layerElement?.contains(target) ?? false)
+  );
+}
+
+/**
+ * While `active`, Escape pressed where `covers` says calls `close` and nothing else hears it, so no layer under it closes
+ * (see `claimEscape`). Without `covers` it takes every Escape.
+ */
+function useClaimedEscape(
+  active: boolean,
+  close: () => void,
+  covers?: (target: EventTarget | null) => boolean
+) {
+  const closeRef = React.useRef(close);
+  const coversRef = React.useRef(covers);
+  React.useEffect(() => {
+    closeRef.current = close;
+    coversRef.current = covers;
+  });
+  React.useEffect(() => {
+    if (!active) return undefined;
+    return claimEscape(() => closeRef.current(), {
+      covers: (target) => coversRef.current?.(target) ?? true,
+    });
+  }, [active]);
+}
+
+/**
+ * The `z-index` for what the panel opens above itself while it is above a modal layer (its menus: they are put on `body`
+ * and would sit under the panel), `null` otherwise. The menus also take Escape then (see `claimEscape`).
+ */
+const InModalLayer = React.createContext<{
+  zIndex: number;
+  /** Tells the launcher that one of the panel's menus is open (or not). */
+  setMenuOpen: (open: boolean) => void;
+} | null>(null);
 
 type Status =
   | { kind: "editing"; error?: string }
@@ -711,9 +834,18 @@ export function FeedbackLauncher({
   const layer = useTopModalLayer(modalLayers, isOwnPanel);
   const layered = layer !== null;
   const body = typeof document === "undefined" ? null : document.body;
-  // A popover is put on `body`, a button put inside the layer is rendered into it: React listens there for each.
+  // A popover (and the sheet, on a narrow screen) is put on `body`, a button put inside the layer is rendered into it:
+  // React listens there for each. The sheet is a layer of its own, and another copy of Radix than its own keeps the layer
+  // under it pulling focus back from it, so it is shielded as the popover is.
   const anchorRef = useLayerShield(layered, layer?.element ?? null);
   const panelRef = useLayerShield(layered, body);
+  // The sheet is a modal layer of its own: only its focus is kept from the layer under it (see `ShieldOptions.events`).
+  const sheetRef = useLayerShield(layered, body, FOCUS_EVENTS);
+  const [panelMenuOpen, setPanelMenuOpen] = React.useState(false);
+  const modalLayerContext = React.useMemo(
+    () => (layer ? { zIndex: layer.zIndex + 2, setMenuOpen: setPanelMenuOpen } : null),
+    [layer]
+  );
 
   // All of the draft lives here, above the popover or the sheet, which unmount their content when closed.
   const [open = false, setOpen] = useControllableState<boolean>({
@@ -722,6 +854,27 @@ export function FeedbackLauncher({
     onChange: onOpenChange,
   });
   const [panelHidden, setPanelHidden] = React.useState(false);
+  // The panel and its menus are put above a layer that may not know about them (another copy of Radix keeps its own list
+  // of layers): they keep the layer from taking a press, focus or Escape meant for them as its own.
+  React.useEffect(() => {
+    if (!layered || !body) return undefined;
+    const release = shieldPortaledContent(isPanelMenu, body, MENU_EVENTS);
+    // A press in a menu is not stopped (the menu's own layer clears its mark that the press was inside it on the document:
+    // a stopped press leaves the mark set, and the next press outside the menu would be taken for one inside it). What keeps
+    // the layer under it, of another copy of Radix, from closing is refusing the dismissal that its copy asks for.
+    const doc = body.ownerDocument;
+    const refuse = (event: Event) => {
+      if (event.target instanceof Node && isPanelMenu(event.target)) event.preventDefault();
+    };
+    doc.addEventListener(OUTSIDE_PRESS_EVENT, refuse, true);
+    return () => {
+      release();
+      doc.removeEventListener(OUTSIDE_PRESS_EVENT, refuse, true);
+    };
+  }, [layered, body]);
+  useClaimedEscape(layered && open && !panelHidden, () => changeOpen(false), (target) =>
+    panelTakesEscape(target, layer?.element ?? null)
+  );
   const [text, setText] = React.useState("");
   const [visibility, setVisibility] = React.useState(initialVisibility);
   // `files` is the images in the strip. `attached` is what "Attach a file" added: its own list, with its own limit.
@@ -1252,14 +1405,16 @@ export function FeedbackLauncher({
       <Sheet key={layer?.key ?? 0} open={open} onOpenChange={changeOpen}>
         {inLayer(<SheetTrigger asChild>{trigger}</SheetTrigger>)}
         <ResponsiveSheetContent
+          ref={sheetRef}
           breakpoint={breakpoint}
           closeLabel={labels.close}
           aria-describedby={undefined}
+          {...PANEL_HOST_PROPS}
           className="gap-0"
           style={above}
           onOpenAutoFocus={focusTextField}
         >
-          {panel}
+          <InModalLayer.Provider value={modalLayerContext}>{panel}</InModalLayer.Provider>
         </ResponsiveSheetContent>
       </Sheet>
     );
@@ -1274,12 +1429,16 @@ export function FeedbackLauncher({
         align={align}
         sideOffset={12}
         aria-labelledby={headingId}
+        {...PANEL_HOST_PROPS}
         className="z-40 max-h-[min(42rem,calc(100dvh-6rem))] w-96 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto p-0"
-        style={above}
+        // The layer turned `pointer-events` off on `body` and the popover is put there. Radix gives its own content
+        // `auto` only when it knows the layer, which a popover of another copy of Radix does not. While one of the panel's
+        // menus is open the panel is inert again, as Radix makes it (a press on it closes the menu and nothing more).
+        style={above ? { ...above, ...(panelMenuOpen ? {} : { pointerEvents: "auto" as const }) } : undefined}
         onOpenAutoFocus={focusTextField}
         {...outsideProps}
       >
-        {panel}
+        <InModalLayer.Provider value={modalLayerContext}>{panel}</InModalLayer.Provider>
       </PopoverContent>
     </Popover>
   );
@@ -1783,6 +1942,20 @@ function FormView({
   onSubmit,
 }: FeedbackPanelProps) {
   const textRef = React.useRef<HTMLTextAreaElement>(null);
+  // A menu is controlled so that Escape, above a modal layer, closes it and nothing under it (see `claimEscape`).
+  const modalLayer = React.useContext(InModalLayer);
+  const inLayer = modalLayer !== null;
+  const menuStyle = modalLayer === null ? undefined : { zIndex: modalLayer.zIndex };
+  const [moreOpen, setMoreOpen] = React.useState(false);
+  const [visibilityOpen, setVisibilityOpen] = React.useState(false);
+  useClaimedEscape(inLayer && moreOpen, () => setMoreOpen(false), isInPanel);
+  useClaimedEscape(inLayer && visibilityOpen, () => setVisibilityOpen(false), isInPanel);
+  const setLayerMenuOpen = modalLayer?.setMenuOpen;
+  const aMenuIsOpen = moreOpen || visibilityOpen;
+  React.useEffect(() => {
+    setLayerMenuOpen?.(aMenuIsOpen);
+    return () => setLayerMenuOpen?.(false);
+  }, [setLayerMenuOpen, aMenuIsOpen]);
   const sending = status.kind === "sending";
   const busy = sending || busyId !== null;
   const addedLength = detailsLength(details.map((held) => held.detail));
@@ -2135,7 +2308,7 @@ function FormView({
               </React.Fragment>
             ))}
             {overflow.length > 0 ? (
-              <DropdownMenu>
+              <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
                 <DropdownMenuTrigger asChild>
                   <Button
                     type="button"
@@ -2147,7 +2320,7 @@ function FormView({
                     <MoreHorizontalIcon aria-hidden />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
+                <DropdownMenuContent align="start" style={menuStyle} {...PANEL_HOST_PROPS}>
                   {overflow.map((entry) => (
                     <React.Fragment key={entry.id}>
                       {entry.node(true)}
@@ -2160,7 +2333,7 @@ function FormView({
 
           <div className="ml-auto flex items-center gap-2">
             {options && chosen ? (
-              <DropdownMenu>
+              <DropdownMenu open={visibilityOpen} onOpenChange={setVisibilityOpen}>
                 <DropdownMenuTrigger asChild>
                   <Button
                     type="button"
@@ -2176,7 +2349,7 @@ function FormView({
                     <ChevronDownIcon aria-hidden />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+                <DropdownMenuContent align="end" style={menuStyle} {...PANEL_HOST_PROPS}>
                   <DropdownMenuLabel>{labels.visibility}</DropdownMenuLabel>
                   <DropdownMenuRadioGroup
                     value={chosen.value}
