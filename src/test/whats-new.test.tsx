@@ -344,6 +344,27 @@ describe("WhatsNew", () => {
     expect(screen.queryByText("Unread")).toBeNull();
   });
 
+  it("keeps the unstyled counts a list and shows the keyboard where focus lands", () => {
+    render(
+      <WhatsNew
+        entries={entries}
+        onRead={jest.fn()}
+        readIds={[]}
+        releases={releases}
+      />,
+    );
+    // `list-none` drops the list role in Safari's VoiceOver: it is set again.
+    for (const summary of screen.getAllByRole("list", {
+      name: "Changes by kind",
+    })) {
+      expect(summary).toHaveAttribute("role", "list");
+    }
+    // The heading takes focus from "Mark all as read"; the ring shows it.
+    expect(
+      screen.getByRole("heading", { level: 2, name: "What's new" }),
+    ).toHaveClass("outline-none", "focus-visible:ring-2", "focus-visible:ring-ring");
+  });
+
   it("takes the read labels from props", () => {
     render(
       <WhatsNew

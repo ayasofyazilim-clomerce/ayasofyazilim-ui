@@ -281,7 +281,8 @@ function WhatsNew({
           {/* The basis lets the button wrap below on a narrow screen rather than squeeze the words. */}
           <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
             <Title
-              className="text-foreground m-0 text-xl font-semibold tracking-tight outline-none"
+              // "Mark all as read" moves focus here; the ring shows it to the keyboard.
+              className="text-foreground focus-visible:ring-ring m-0 rounded-sm text-xl font-semibold tracking-tight outline-none focus-visible:ring-2"
               id={titleId}
               ref={titleRef}
               tabIndex={-1}
@@ -355,10 +356,12 @@ function WhatsNew({
                   ) : null}
                 </div>
                 {kinds.length > 0 ? (
+                  // `list-none` takes the list's role away in some screen readers: it is put back.
                   <ul
                     aria-label={labels.summary}
                     className="m-0 flex list-none flex-wrap gap-1.5 p-0"
                     data-slot="whats-new-summary"
+                    role="list"
                   >
                     {kinds.map((kind) => (
                       <li key={kind}>

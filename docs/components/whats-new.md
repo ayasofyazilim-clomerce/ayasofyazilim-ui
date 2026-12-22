@@ -218,9 +218,10 @@ From `@ayasofyazilim-clomerce/ui/lib/whats-new` (no `"use client"`, nothing impo
 - The list is a region named by its heading. Each version has a heading one level below, then its day in a `time`
   element (or the note for the next version).
 - A version's entries are a `role="list"`. The indicator is decorative; the kind is said in words on the entry's chip.
-- The counts next to a version's heading are a list named by `labels.summary`, read as "New: 2".
+- The counts next to a version's heading are a list named by `labels.summary`, read as "New: 2". It has
+  `role="list"` set, since Safari's VoiceOver drops the role of a list styled without markers.
 - "Mark all as read" is a real button. Once pressed, focus moves to the list's heading, since the button goes away when
-  nothing is unread.
+  nothing is unread. The heading shows the focus ring when the keyboard pressed the button.
 - Colours come from the theme's tokens (`success`, `info`, `warning`, `primary`, `card`, `muted-foreground`), so light
   and dark both work.
 
