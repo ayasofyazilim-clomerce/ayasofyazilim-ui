@@ -611,3 +611,398 @@ describe("FeedbackNotesView: text that somebody wrote to break it", () => {
     expect(screen.getByText("Not on the map: 1, 2")).toBeInTheDocument();
   });
 });
+
+describe("FeedbackNotesView: a note's picture", () => {
+  const NAME = "screenshot-20261219-101540.png";
+  const PICTURE = {
+    name: NAME,
+    src: "blob:thumbnail-2",
+    href: "/files/2/full",
+  };
+
+  /** The same notes at the standard level: the picture has a line of its own, the last under note 2. */
+  const STANDARD = [
+    "Notes (2) · Orders · /en/orders · 1440x900",
+    "",
+    '1. "Date looks wrong" [element 300,76 120x24]',
+    '   - cell "29 Dec 2026", column "Due date", in the table "Orders"',
+    '2. "Typo in the name?" [text 20,380 140x20]',
+    '   - the text "Delivery address"',
+    `   - picture: ${NAME}`,
+  ].join("\n");
+
+  /** At the shortest level: the picture ends the note's only line. */
+  const SHORT = [
+    "Notes (2) · Orders · /en/orders · 1440x900",
+    '1. "Date looks wrong" [element 300,76 120x24] — cell "29 Dec 2026"',
+    `2. "Typo in the name?" [text 20,380 140x20] — the text "Delivery address" · picture: ${NAME}`,
+  ].join("\n");
+
+  /** What the view draws for a text with no pictures given. */
+  const htmlWithout = (text: string) => {
+    const { container, unmount } = render(<FeedbackNotesView text={text} />);
+    const html = container.innerHTML;
+    unmount();
+    return html;
+  };
+
+  it("shows the picture a note names as a lazy thumbnail that links to the full picture in a new tab", () => {
+    const { container } = render(
+      <FeedbackNotesView pictures={[PICTURE]} text={STANDARD} />,
+    );
+    const card = cardOf(container, 2);
+    const link = within(card).getByRole("link");
+    expect(link).toHaveAccessibleName(
+      "The picture sent with note 2 Opens larger in a new tab",
+    );
+    expect(link).toHaveAttribute("href", "/files/2/full");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(link).toHaveAttribute("data-slot", "feedback-notes-view-picture");
+
+    const img = within(link).getByRole("img", {
+      name: "The picture sent with note 2",
+    });
+    expect(img).toHaveAttribute("src", "blob:thumbnail-2");
+    expect(img).toHaveAttribute("loading", "lazy");
+
+    // The picture is on the card, not in the fold: note 2 has no other line to fold, so it has no fold.
+    expect(within(card).queryByText(`picture: ${NAME}`)).toBeNull();
+    expect(card.querySelector("details")).toBeNull();
+    expect(
+      within(card).getByText('the text "Delivery address"'),
+    ).toBeInTheDocument();
+    // Note 1 names no picture.
+    expect(within(cardOf(container, 1)).queryByRole("link")).toBeNull();
+  });
+
+  it("takes the picture off the end of a note's only line at the shortest level, and keeps the rest of the line", () => {
+    const { container } = render(
+      <FeedbackNotesView pictures={[PICTURE]} text={SHORT} />,
+    );
+    const card = cardOf(container, 2);
+    expect(
+      within(card).getByRole("img", { name: "The picture sent with note 2" }),
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByText('the text "Delivery address"'),
+    ).toBeInTheDocument();
+    expect(within(card).queryByText(new RegExp(NAME))).toBeNull();
+  });
+
+  it("links to the thumbnail's own address when the picture has no href", () => {
+    const { container } = render(
+      <FeedbackNotesView
+        pictures={[{ name: NAME, src: "/files/2" }]}
+        text={STANDARD}
+      />,
+    );
+    const link = within(cardOf(container, 2)).getByRole("link");
+    expect(link).toHaveAttribute("href", "/files/2");
+    expect(within(link).getByRole("img")).toHaveAttribute("src", "/files/2");
+  });
+
+  it("names the picture with its alt when the app gives one, and with the label when it does not", () => {
+    const { container, rerender } = render(
+      <FeedbackNotesView
+        pictures={[{ ...PICTURE, alt: "The address field, underlined" }]}
+        text={STANDARD}
+      />,
+    );
+    expect(within(cardOf(container, 2)).getByRole("link")).toHaveAccessibleName(
+      "The address field, underlined Opens larger in a new tab",
+    );
+    expect(
+      screen.getByRole("img", { name: "The address field, underlined" }),
+    ).toBeInTheDocument();
+
+    // An empty alt would leave the link without a name: the label is used.
+    rerender(
+      <FeedbackNotesView pictures={[{ ...PICTURE, alt: " " }]} text={STANDARD} />,
+    );
+    expect(
+      screen.getByRole("img", { name: "The picture sent with note 2" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the first of two pictures with the same name", () => {
+    const { container } = render(
+      <FeedbackNotesView
+        pictures={[
+          { name: NAME, src: "blob:first" },
+          { name: NAME, src: "blob:second" },
+        ]}
+        text={STANDARD}
+      />,
+    );
+    expect(
+      within(cardOf(container, 2)).getByRole("img"),
+    ).toHaveAttribute("src", "blob:first");
+  });
+
+  it("lets the first picture of a name decide even when its address is not used: the line stays text", () => {
+    render(
+      <FeedbackNotesView
+        pictures={[
+          { name: NAME, src: "javascript:alert(1)" },
+          { name: NAME, src: "blob:second" },
+        ]}
+        text={STANDARD}
+      />,
+    );
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.getByText(`picture: ${NAME}`)).toBeInTheDocument();
+  });
+
+  it("matches nothing with a picture that has an empty name", () => {
+    const text = [
+      "Notes (1) · T · /p · 800x600",
+      "",
+      '1. "x" [area 1,2 30x40]',
+      "   - area 30x40 at 1,2",
+      "   - picture: ",
+    ].join("\n");
+    const { container } = render(
+      <FeedbackNotesView pictures={[{ name: "", src: "blob:x" }]} text={text} />,
+    );
+    expect(container.querySelector("img, a")).toBeNull();
+    expect(container.innerHTML).toBe(htmlWithout(text));
+  });
+
+  it("is a tab stop with a visible focus ring, and lights the note's box like the rest of the card", () => {
+    const { container } = render(
+      <FeedbackNotesView pictures={[PICTURE]} text={STANDARD} />,
+    );
+    const link = within(cardOf(container, 2)).getByRole("link");
+    expect(link).not.toHaveAttribute("tabindex");
+    expect(link.className).toContain("focus-visible:ring-[3px]");
+    fireEvent.focus(link);
+    expect(cardOf(container, 2)).toHaveAttribute("data-active", "true");
+    expect(boxOf(container, 2)).toHaveAttribute("data-active", "true");
+  });
+
+  it("draws exactly what it draws without pictures when none has the name a note gives", () => {
+    for (const text of [STANDARD, SHORT]) {
+      const html = htmlWithout(text);
+      for (const pictures of [[], [{ ...PICTURE, name: "other.png" }]]) {
+        const { container, unmount } = render(
+          <FeedbackNotesView pictures={pictures} text={text} />,
+        );
+        expect(container.innerHTML).toBe(html);
+        expect(container.querySelector("img, a")).toBeNull();
+        unmount();
+      }
+    }
+  });
+
+  it("keeps the picture's line as text when no pictures are given", () => {
+    const { container } = render(<FeedbackNotesView text={STANDARD} />);
+    const card = cardOf(container, 2);
+    expect(within(card).getByText("How to find it (1)")).toBeInTheDocument();
+    expect(within(card).getByText(`picture: ${NAME}`)).toBeInTheDocument();
+    expect(container.querySelector("img, a")).toBeNull();
+  });
+
+  it("keeps a name somebody wrote to break it as text: the item has no such picture", () => {
+    const hostile = '<img src=x onerror=alert(1)>" · javascript:alert(1)';
+    const text = [
+      "Notes (1) · T · /p · 800x600",
+      "",
+      '1. "x" [area 1,2 30x40]',
+      "   - area 30x40 at 1,2",
+      `   - picture: ${hostile}`,
+    ].join("\n");
+    const { container } = render(
+      <FeedbackNotesView pictures={[PICTURE]} text={text} />,
+    );
+    expect(container.querySelector("img, a, [onerror]")).toBeNull();
+    expect(screen.getByText(`picture: ${hostile}`)).toBeInTheDocument();
+  });
+
+  it("does not use an address with a scheme that could run, show a page or leave the app: the line stays text", () => {
+    const refused: { src: string; href?: string }[] = [
+      { src: "blob:t", href: "javascript:alert(1)" },
+      { src: "blob:t", href: " JavaScript:alert(1)" },
+      { src: "blob:t", href: "java\tscript:alert(1)" },
+      {
+        src: "blob:t",
+        href: "data:text/html,<script>alert(1)</script>",
+      },
+      { src: "blob:t", href: "vbscript:msgbox(1)" },
+      { src: "blob:t", href: "" },
+      { src: "javascript:alert(1)", href: "/full" },
+      { src: "   ", href: "/full" },
+      { src: "http://[bad", href: "/full" },
+      // A link is never `data:`, so a `data:` thumbnail needs an href of its own.
+      { src: "data:image/png;base64,iVBORw0KGgo=" },
+    ];
+    for (const picture of refused) {
+      const { container, unmount } = render(
+        <FeedbackNotesView
+          pictures={[{ name: NAME, ...picture }]}
+          text={STANDARD}
+        />,
+      );
+      expect(container.querySelector("img, a")).toBeNull();
+      expect(screen.getByText(`picture: ${NAME}`)).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("uses http(s), blob and relative addresses, and a data: thumbnail", () => {
+    const used: { src: string; href: string }[] = [
+      {
+        src: "https://files.example/t.png",
+        href: "https://files.example/f.png",
+      },
+      {
+        src: "data:image/png;base64,iVBORw0KGgo=",
+        href: "blob:full",
+      },
+      { src: "thumbs/2.png", href: "./full/2.png" },
+    ];
+    for (const picture of used) {
+      const { container, unmount } = render(
+        <FeedbackNotesView
+          pictures={[{ name: NAME, ...picture }]}
+          text={STANDARD}
+        />,
+      );
+      const link = within(cardOf(container, 2)).getByRole("link");
+      expect(link).toHaveAttribute("href", picture.href);
+      expect(within(link).getByRole("img")).toHaveAttribute(
+        "src",
+        picture.src,
+      );
+      unmount();
+    }
+  });
+
+  it("uses the address it checked: each value is read from the picture once", () => {
+    // A picture whose `href` is another address the second time it is read.
+    let reads = 0;
+    const changing = {
+      name: NAME,
+      src: "blob:thumbnail-2",
+      get href() {
+        reads += 1;
+        return reads === 1 ? "/files/2/full" : "javascript:alert(1)";
+      },
+    };
+    const { container } = render(
+      <FeedbackNotesView pictures={[changing]} text={STANDARD} />,
+    );
+    expect(within(cardOf(container, 2)).getByRole("link")).toHaveAttribute(
+      "href",
+      "/files/2/full",
+    );
+  });
+
+  it("looks only at the end of a note's last line, where the writer puts the picture", () => {
+    const text = [
+      "Notes (1) · T · /p · 800x600",
+      "",
+      '1. "x" [element 1,2 30x40]',
+      "   - picture: early.png",
+      '   - under the heading "Totals"',
+    ].join("\n");
+    const { container } = render(
+      <FeedbackNotesView
+        pictures={[{ name: "early.png", src: "blob:early" }]}
+        text={text}
+      />,
+    );
+    expect(container.querySelector("img, a")).toBeNull();
+    expect(screen.getByText("picture: early.png")).toBeInTheDocument();
+  });
+
+  it("does not read the picture's labels when no picture is shown, so a label left undefined does not break the view", () => {
+    // An app that spreads its own labels object can pass a key as undefined; it only matters once a picture is shown.
+    const labels = { picture: undefined, openPicture: undefined };
+    const { container } = render(
+      <FeedbackNotesView labels={labels} text={STANDARD} />,
+    );
+    expect(cardOf(container, 2)).not.toBeNull();
+    expect(screen.getByText(`picture: ${NAME}`)).toBeInTheDocument();
+  });
+
+  it("names the link by what is in it, so no separator of its own comes between the picture's text and the link's words", () => {
+    const { container } = render(
+      <FeedbackNotesView
+        pictures={[{ ...PICTURE, alt: "The address field, underlined." }]}
+        text={STANDARD}
+      />,
+    );
+    const link = within(cardOf(container, 2)).getByRole("link");
+    expect(link).not.toHaveAttribute("aria-label");
+    expect(link).toHaveAccessibleName(
+      "The address field, underlined. Opens larger in a new tab",
+    );
+    // The words are in the card once: in the link, for screen readers.
+    expect(
+      within(cardOf(container, 2)).getAllByText("Opens larger in a new tab"),
+    ).toHaveLength(1);
+  });
+
+  it("keeps the English picture text for a picture label passed as undefined", () => {
+    const { container } = render(
+      <FeedbackNotesView
+        labels={{ picture: undefined }}
+        pictures={[PICTURE]}
+        text={STANDARD}
+      />,
+    );
+    expect(
+      within(cardOf(container, 2)).getByRole("img", {
+        name: "The picture sent with note 2",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the English link words for an openPicture label passed as undefined", () => {
+    const { container } = render(
+      <FeedbackNotesView
+        labels={{ openPicture: undefined }}
+        pictures={[PICTURE]}
+        text={STANDARD}
+      />,
+    );
+    expect(within(cardOf(container, 2)).getByRole("link")).toHaveAccessibleName(
+      "The picture sent with note 2 Opens larger in a new tab",
+    );
+    expect(container.textContent).not.toContain("undefined");
+  });
+
+  it("keeps the English note name for a note label passed as undefined", () => {
+    const { container } = render(
+      <FeedbackNotesView
+        labels={{ note: undefined, kinds: { text: undefined } }}
+        pictures={[PICTURE]}
+        text={STANDARD}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: /^Note 2\s+Typo in the name\?/ }),
+    ).toBeInTheDocument();
+    expect(within(cardOf(container, 2)).getByText("Text")).toBeInTheDocument();
+  });
+
+  it("takes the picture's text and the link's words from the labels", () => {
+    render(
+      <FeedbackNotesView
+        labels={{
+          picture: "Not {0} ile gönderilen resim",
+          openPicture: "Yeni sekmede büyük açılır",
+        }}
+        pictures={[PICTURE]}
+        text={STANDARD}
+      />,
+    );
+    expect(screen.getByRole("link")).toHaveAccessibleName(
+      "Not 2 ile gönderilen resim Yeni sekmede büyük açılır",
+    );
+    expect(
+      screen.getByRole("img", { name: "Not 2 ile gönderilen resim" }),
+    ).toBeInTheDocument();
+  });
+});

@@ -115,7 +115,7 @@ import {
 } from "@ayasofyazilim-clomerce/ui/custom/master-data-grid";
 ```
 
-Client components carry `"use client"`; `getGridUrlParams` and `formatToLocalizedDate` (from `lib/format-date`) can be called from a server component.
+Client components carry `"use client"`; `getGridUrlParams`, `formatToLocalizedDate` (from `lib/format-date`) and `groupChangesByDay` (from `lib/change-list-days`) can be called from a server component.
 
 ### PDF worker
 
@@ -185,12 +185,14 @@ The stylesheet adds three keys to Tailwind's spacing scale, so every spacing and
 - [MonthCalendar](docs/components/month-calendar.md)
 - [Timeline](docs/components/timeline.md)
 - [ChangeList](docs/components/change-list.md)
+- [WhatsNew](docs/components/whats-new.md) (what changed in each version for an app's users, with optional read state)
 - [FeedbackLauncher](docs/components/feedback-launcher.md)
 - [FeedbackThread](docs/components/feedback-thread.md)
 - [FeedbackNotesView](docs/components/feedback-notes-view.md) (the notes sent with an item, as cards and a page map, and the reader of their text)
 - [Feedback image tools](docs/components/feedback-image-tools.md) (snip and draw for the launcher)
 - [Page notes](docs/components/page-notes.md) (point at an element, text or area of a page, and describe it in words)
 - [Select on page](docs/components/feedback-select-tool.md) (the feedback tool that makes notes on the live page, with an optional picture)
+- [Show on page](docs/components/page-notes-replay.md) (put an item's notes back on the page they were made on, one at a time)
 - [ImageMarkupEditor](docs/components/image-markup-editor.md)
 - [ScreenSnip](docs/components/screen-snip.md)
 - [StatusBoard](docs/components/status-board.md)
@@ -198,6 +200,9 @@ The stylesheet adds three keys to Tailwind's spacing scale, so every spacing and
 - [HtmlContent](docs/components/html-content.md)
 - [RichTextEditor](docs/components/rich-text-editor.md)
 - [FileUploader](docs/components/file-uploader.md)
+- [ErrorComponent](docs/components/error-component.md) (a page area that could not load, and the session-expired view)
+- [NotFoundComponent](docs/components/not-found-component.md) (a record that does not exist, inside the app's frame)
+- [FormReadyComponent](docs/components/form-ready.md) (a form covered by a message while something it needs is missing)
 
 ## Using the source in a monorepo
 
@@ -245,6 +250,7 @@ pnpm build        # tsup (JS) + tsc (declarations) + a check of dist
 1. Bump `version` in `package.json` and add a `CHANGELOG.md` entry.
 2. Push a tag `ui-v<version>` (for example `ui-v0.2.0`).
 3. The `Publish` workflow installs, lints, type-checks, tests, builds, packs and publishes to GitHub Packages with the workflow's `GITHUB_TOKEN`. No secret is needed. Running the workflow by hand does everything except the publish.
+4. After the publish, the workflow creates the tag's GitHub Release, `ui <version>`, with that version's `CHANGELOG.md` section as its notes. It is marked latest when its version is the newest `x.y.z` among the `ui-v*` tags; a tag with a suffix, such as `ui-v0.18.0-rc.1`, is never marked latest. If the version has no dated `CHANGELOG.md` section, the package is still published but the release job fails and creates nothing.
 
 Always publish with pnpm (the workflow does): the npm CLI ignores `publishConfig.exports` and would publish the `src` entry points. `publishConfig.registry` sends the package to GitHub Packages. The package's visibility (private, internal or public) and which repositories may read it are set on the package's settings page on GitHub, not in `package.json`.
 

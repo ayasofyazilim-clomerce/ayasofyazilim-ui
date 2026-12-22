@@ -48,7 +48,7 @@
   },
   "dependencies": {
     "@ayasofyazilim-clomerce/schema-form-core": "workspace:^",
-    "@headless-tree/core": "^1.5.1",
+    "@headless-tree/core": "^1.7.0",
     "@headless-tree/react": "^1.5.1",
     "@hookform/resolvers": "5.2.2",
     "@internationalized/date": "^3.10.0",
@@ -120,7 +120,7 @@
     "react-day-picker": "^9.11.1",
     "react-doc-viewer": "^0.1.15",
     "react-dropzone": "^14.3.8",
-    "react-hook-form": "^7.68.0",
+    "react-hook-form": "^7.88.0",
     "react-leaflet": "^5.0.0",
     "react-leaflet-markercluster": "5.0.0-rc.0",
     "react-pdf": "^10.2.0",
@@ -792,6 +792,10 @@
         "types": "./dist/custom/email-input/types.d.ts",
         "default": "./dist/custom/email-input/types.js"
       },
+      "./custom/error-component": {
+        "types": "./dist/custom/error-component.d.ts",
+        "default": "./dist/custom/error-component.js"
+      },
       "./custom/feedback-image-tools": {
         "types": "./dist/custom/feedback-image-tools.d.ts",
         "default": "./dist/custom/feedback-image-tools.js"
@@ -831,6 +835,10 @@
       "./custom/filter-component/fields/multi-select": {
         "types": "./dist/custom/filter-component/fields/multi-select.d.ts",
         "default": "./dist/custom/filter-component/fields/multi-select.js"
+      },
+      "./custom/form-ready": {
+        "types": "./dist/custom/form-ready.d.ts",
+        "default": "./dist/custom/form-ready.js"
       },
       "./custom/html-content": {
         "types": "./dist/custom/html-content.d.ts",
@@ -1188,9 +1196,21 @@
         "types": "./dist/custom/navigation-guard.d.ts",
         "default": "./dist/custom/navigation-guard.js"
       },
+      "./custom/not-found-component": {
+        "types": "./dist/custom/not-found-component.d.ts",
+        "default": "./dist/custom/not-found-component.js"
+      },
+      "./custom/page-notes-marks": {
+        "types": "./dist/custom/page-notes-marks.d.ts",
+        "default": "./dist/custom/page-notes-marks.js"
+      },
       "./custom/page-notes-overlay": {
         "types": "./dist/custom/page-notes-overlay.d.ts",
         "default": "./dist/custom/page-notes-overlay.js"
+      },
+      "./custom/page-notes-replay": {
+        "types": "./dist/custom/page-notes-replay.d.ts",
+        "default": "./dist/custom/page-notes-replay.js"
       },
       "./custom/password-input": {
         "types": "./dist/custom/password-input.d.ts",
@@ -1392,6 +1412,10 @@
         "types": "./dist/custom/selectable.d.ts",
         "default": "./dist/custom/selectable.js"
       },
+      "./custom/show-page-notes": {
+        "types": "./dist/custom/show-page-notes.d.ts",
+        "default": "./dist/custom/show-page-notes.js"
+      },
       "./custom/star-rating": {
         "types": "./dist/custom/star-rating.d.ts",
         "default": "./dist/custom/star-rating.js"
@@ -1560,6 +1584,10 @@
         "types": "./dist/custom/webcam.d.ts",
         "default": "./dist/custom/webcam.js"
       },
+      "./custom/whats-new": {
+        "types": "./dist/custom/whats-new.d.ts",
+        "default": "./dist/custom/whats-new.js"
+      },
       "./hooks/use-callback-ref": {
         "types": "./dist/hooks/use-callback-ref.d.ts",
         "default": "./dist/hooks/use-callback-ref.js"
@@ -1611,6 +1639,10 @@
       "./lib/accessible-name": {
         "types": "./dist/lib/accessible-name.d.ts",
         "default": "./dist/lib/accessible-name.js"
+      },
+      "./lib/change-list-days": {
+        "types": "./dist/lib/change-list-days.d.ts",
+        "default": "./dist/lib/change-list-days.js"
       },
       "./lib/chart-series-color": {
         "types": "./dist/lib/chart-series-color.d.ts",
@@ -1695,6 +1727,10 @@
       "./lib/validate-attachments": {
         "types": "./dist/lib/validate-attachments.d.ts",
         "default": "./dist/lib/validate-attachments.js"
+      },
+      "./lib/whats-new": {
+        "types": "./dist/lib/whats-new.d.ts",
+        "default": "./dist/lib/whats-new.js"
       },
       "./lib/zod": {
         "types": "./dist/lib/zod.d.ts",
@@ -1853,6 +1889,7 @@
     "./custom/email-input": "./src/custom/email-input/index.tsx",
     "./custom/email-input/email": "./src/custom/email-input/email.tsx",
     "./custom/email-input/types": "./src/custom/email-input/types.ts",
+    "./custom/error-component": "./src/custom/error-component.tsx",
     "./custom/feedback-image-tools": "./src/custom/feedback-image-tools.tsx",
     "./custom/feedback-launcher": "./src/custom/feedback-launcher.tsx",
     "./custom/feedback-notes-view": "./src/custom/feedback-notes-view.tsx",
@@ -1863,6 +1900,7 @@
     "./custom/filter-component/fields/async-select": "./src/custom/filter-component/fields/async-select.tsx",
     "./custom/filter-component/fields/date": "./src/custom/filter-component/fields/date.tsx",
     "./custom/filter-component/fields/multi-select": "./src/custom/filter-component/fields/multi-select.tsx",
+    "./custom/form-ready": "./src/custom/form-ready.tsx",
     "./custom/html-content": "./src/custom/html-content.tsx",
     "./custom/icons": "./src/custom/icons/index.tsx",
     "./custom/icons/ai-providers": "./src/custom/icons/ai-providers.tsx",
@@ -1952,7 +1990,10 @@
     "./custom/mrz-camera-scanner/ocr": "./src/custom/mrz-camera-scanner/ocr.ts",
     "./custom/multi-select": "./src/custom/multi-select.tsx",
     "./custom/navigation-guard": "./src/custom/navigation-guard.tsx",
+    "./custom/not-found-component": "./src/custom/not-found-component.tsx",
+    "./custom/page-notes-marks": "./src/custom/page-notes-marks.tsx",
     "./custom/page-notes-overlay": "./src/custom/page-notes-overlay.tsx",
+    "./custom/page-notes-replay": "./src/custom/page-notes-replay.tsx",
     "./custom/password-input": "./src/custom/password-input.tsx",
     "./custom/phone-input": "./src/custom/phone-input.tsx",
     "./custom/relation-canvas": "./src/custom/relation-canvas/index.tsx",
@@ -2003,6 +2044,7 @@
     "./custom/section-layout-v2": "./src/custom/section-layout-v2.tsx",
     "./custom/select-tabs": "./src/custom/select-tabs.tsx",
     "./custom/selectable": "./src/custom/selectable.tsx",
+    "./custom/show-page-notes": "./src/custom/show-page-notes.tsx",
     "./custom/star-rating": "./src/custom/star-rating.tsx",
     "./custom/status-board": "./src/custom/status-board.tsx",
     "./custom/stepper": "./src/custom/stepper.tsx",
@@ -2045,6 +2087,7 @@
     "./custom/tscanify/tscanify-browser": "./src/custom/tscanify/tscanify-browser.ts",
     "./custom/tscanify/types": "./src/custom/tscanify/types.ts",
     "./custom/webcam": "./src/custom/webcam.tsx",
+    "./custom/whats-new": "./src/custom/whats-new.tsx",
     "./hooks/use-callback-ref": "./src/hooks/use-callback-ref.ts",
     "./hooks/use-controllable-state": "./src/hooks/use-controllable-state.ts",
     "./hooks/use-copy-to-clipboard": "./src/hooks/use-copy-to-clipboard.ts",
@@ -2058,6 +2101,7 @@
     "./hooks/use-scroll": "./src/hooks/use-scroll.tsx",
     "./hooks/use-top-modal-layer": "./src/hooks/use-top-modal-layer.ts",
     "./lib/accessible-name": "./src/lib/accessible-name.ts",
+    "./lib/change-list-days": "./src/lib/change-list-days.ts",
     "./lib/chart-series-color": "./src/lib/chart-series-color.ts",
     "./lib/encode-image": "./src/lib/encode-image.ts",
     "./lib/feedback-compose": "./src/lib/feedback-compose.ts",
@@ -2079,6 +2123,7 @@
     "./lib/theme-palettes": "./src/lib/theme-palettes.ts",
     "./lib/utils": "./src/lib/utils.ts",
     "./lib/validate-attachments": "./src/lib/validate-attachments.ts",
+    "./lib/whats-new": "./src/lib/whats-new.ts",
     "./lib/zod": "./src/lib/zod.ts"
   }
 }

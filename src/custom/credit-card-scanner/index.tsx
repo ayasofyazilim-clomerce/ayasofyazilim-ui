@@ -1238,4 +1238,4 @@ export function CreditCardScanner({
   );
 }
 
-export * from "./demo";
+export { CreditCardScannerDemo } from "./demo";
