@@ -145,6 +145,13 @@ while a layer is open, as before.
   that closes first, as it does without the launcher's claim; with two, which one closes is up to the copies, as it is
   without the launcher. Also with two copies, an `Esc` pressed while composing text (IME) is let through correctly, but
   Radix does not look at that, so the other copy's layer can close under the panel.
+- **The layer's own outside handlers** (`onPointerDownOutside`, `onFocusOutside`, `onInteractOutside`) do not run for a
+  press or focus on the panel, nor for focus on a menu of the panel. A press on a menu of the panel does run
+  `onPointerDownOutside` and `onInteractOutside` when the layer is from another copy of Radix, with
+  `event.defaultPrevented` already `true`: Radix does not close the layer then, and a handler of yours that closes it
+  should look at that first. On a narrow screen, where the panel is a sheet, a press on it is not stopped: a layer of
+  another copy than the sheet's runs those two for it, with nothing prevented, and closes unless your handler prevents it
+  (the library's `AlertDialog` always does).
 - **A layer that opens while the panel is open** brings the button and the panel above it, and the draft stays.
 
 Layers it knows: the library's `Dialog`, `AlertDialog`, `Sheet` and `Drawer`, a native `<dialog>` opened with

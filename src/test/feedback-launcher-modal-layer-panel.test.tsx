@@ -667,6 +667,53 @@ describe("Escape and a menu of the page that opened in the layer after the panel
   });
 });
 
+describe.each([
+  ["one copy of Radix", oneCopy],
+  ["two copies of Radix", undefined],
+])("the layer's own handlers for what is outside it, with %s", (_name, fixed) => {
+  async function openAbove() {
+    const { FeedbackLauncher } = fixed ?? twoCopies;
+    const pointer = jest.fn();
+    const focus = jest.fn();
+    const interact = jest.fn();
+    render(
+      <>
+        <FeedbackLauncher onSubmit={jest.fn().mockResolvedValue(undefined)} modalLayers />
+        <Dialog open>
+          <DialogContent
+            onPointerDownOutside={pointer}
+            onFocusOutside={focus}
+            onInteractOutside={interact}
+          >
+            <DialogTitle>Record</DialogTitle>
+            <DialogDescription>Details</DialogDescription>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+    await settle();
+    const u = user();
+    // The handlers are heard: a press on the layer's overlay is outside it.
+    await u.click(document.querySelector("[data-slot='dialog-overlay']") as HTMLElement);
+    await settle();
+    expect(pointer).toHaveBeenCalledTimes(1);
+    expect(interact).toHaveBeenCalled();
+    for (const handler of [pointer, focus, interact]) handler.mockClear();
+    await u.click(await screen.findByRole("button", { name: "Send feedback" }));
+    return { u, text: await field(), pointer, focus, interact };
+  }
+
+  it("does not run them for a press or focus on the panel", async () => {
+    const { u, text, pointer, focus, interact } = await openAbove();
+    await u.click(text);
+    await settle();
+    expect(text).toHaveFocus();
+    expect(pointer).not.toHaveBeenCalled();
+    expect(focus).not.toHaveBeenCalled();
+    expect(interact).not.toHaveBeenCalled();
+  });
+});
+
 describe("the stacking of the panel and its menus above a layer", () => {
   it("puts the panel one above the layer and a menu of the panel one above the panel", async () => {
     const { FeedbackLauncher } = oneCopy;
