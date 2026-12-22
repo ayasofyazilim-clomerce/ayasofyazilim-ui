@@ -333,6 +333,15 @@ describe("TabLayout keeps the active tab in view", () => {
     expect(row.scrollLeft).toBe(432);
   });
 
+  it("does not take a clamp of under a pixel for the person's", () => {
+    const { row } = open("/t6");
+    // The row widened by less than a pixel: its rounded sizes are unchanged.
+    scroll(row, row.scrollLeft - 0.5);
+    rowWidth = 200;
+    resize(row);
+    expect(row.scrollLeft).toBe(432);
+  });
+
   it("notices a hand scroll after content changed size unobserved", () => {
     const { row } = open("/t5");
     tabWidth = 110;

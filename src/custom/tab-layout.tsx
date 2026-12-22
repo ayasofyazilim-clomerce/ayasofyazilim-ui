@@ -222,7 +222,11 @@ function useActiveTabInView(
     // the person's: wheel, touch, scrollbar or keys.
     const onScroll = () => {
       if (size !== sizeNow()) note();
-      else if (list.scrollLeft !== left) scrolledByHand.current = true;
+      // The sizes are whole numbers and `scrollLeft` is not: a clamp of under a
+      // pixel can leave them as they were.
+      else if (Math.abs(list.scrollLeft - left) > 1) {
+        scrolledByHand.current = true;
+      }
     };
     // `focusin` also fires when the window gets focus back, or on a click, and
     // moving the row then would undo a scroll or lose the click. So the row
