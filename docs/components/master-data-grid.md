@@ -155,6 +155,8 @@ customRenderers: {
 - `className` overrides the look: `font-normal` for the weight, `hover:no-underline focus-visible:no-underline` for the
   underline. A plain `no-underline` does not remove the hover and focus underline.
 - A row click (`rowEvents.onRowClick`) is not reported for a click on the link or the button.
+- Return the button form as it is: inside your own `<div>` it loses the cell's padding (the grid drops the padding of a
+  cell with a `div > button`).
 
 ## Text and translations
 
