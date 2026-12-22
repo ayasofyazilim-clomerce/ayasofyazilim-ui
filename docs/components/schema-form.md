@@ -101,6 +101,8 @@ const { path } = sectioned;
 | `fieldDependencies` | none | `{ [field]: { HIDES?: Rule[], REQUIRES?: Rule[] } }` with `Rule = { when(value), targets, fieldCondition? }`: hide or require other fields from one field's value. Hidden fields are removed from the submitted data. A field in a nested object (a form section) is a dotted path, `"validity.kind"`, and so are its targets, `["validity.months"]`: they must be in the same object, because JSON Schema `dependencies` act on one object; a target elsewhere is ignored with a console warning |
 | `runtimeDependencyConfig` | none | `{ [objectPath]: { triggerFields, requiredFields, minFilledCount = 2, errorMessage = "Required", emptyChecks?, removeFromSubmit? } }`: a nested object stays optional until `minFilledCount` trigger fields are filled, then all `requiredFields` are required. Follows the live value. With `removeFromSubmit`, an untriggered object is dropped from the submitted data |
 | `errorMessages` | none (the validator's English) | Texts for the validation messages by keyword, for example `{ required: "Bu alan zorunlu", minimum: "En az {limit}" }`. `{param}` takes the error's params as the validator returns them (`{limit}`, `{missingProperty}`, `{format}`, `{pattern}`), `{title}` the field's title; a function gets the error. Keywords not listed keep the validator's text. See [Validation messages](#validation-messages) |
+| `serverErrors` | none | `{ message, members }[]`: what the backend rejected, shown on the fields. See [Server errors](#server-errors) |
+| `serverErrorLabels` | English | Texts of the line above the form: `notSaved`, `checkField`, `checkFields` |
 
 ## Validation messages
 
@@ -127,6 +129,48 @@ errors, all of them stay: the form never submits data the validator rejected.
 [ajv-i18n](https://ajv.js.org/packages/ajv-i18n) can translate the validator's messages through
 `customizeValidator(options, localizer)` from `@rjsf/validator-ajv8`, passed as `validator`, for the languages it
 ships. `errorMessages` works for any language and needs no extra package.
+
+## Server errors
+
+Pass what the backend rejected as `serverErrors`, and each message shows under its field:
+
+```tsx
+const [serverErrors, setServerErrors] = useState<SchemaFormServerError[]>();
+
+<SchemaForm
+  schema={schema}
+  serverErrors={serverErrors}
+  serverErrorLabels={{
+    notSaved: t.NotSaved, // "Couldn't save."
+    checkField: t.CheckField, // "Couldn't save. Check the marked field."
+    checkFields: t.CheckFields, // "Couldn't save. Check the {count} marked fields."
+  }}
+  onSubmit={async ({ formData }) => {
+    const response = await save(formData);
+    // [{ message: "The Name field is required.", members: ["items[0].Name"] }]
+    setServerErrors(response.ok ? undefined : response.validationErrors);
+  }}
+/>;
+```
+
+- **Members** are paths such as `email`, `company.registerNumber` or `items[0].name`. A leading `$.` is dropped and case is
+  ignored; when two fields differ only by case, the exact one wins. An error with several members marks each of them.
+- **The line above the form** is an alert, so screen readers read it out. It counts the marked fields, not the messages.
+  An error with no member, or whose field is unknown, filtered out, hidden or hides its errors, is listed below the line.
+- **Editing a field clears its error.** The line counts down with it, without being read out again, and goes away with the
+  last marked field. Listed errors stay until the next `serverErrors`. `reset()` clears marked and listed errors together
+  (with no field marked, pass `undefined` instead).
+- **Rows** keep their errors when rows are added, removed, copied or moved with the array's buttons. When the rows are
+  replaced another way (`setFieldValue`, a new `formData`), their errors clear, because it can't be known which row is which.
+- **They never block a submit**, whatever `extraErrorsBlockSubmit` says; that flag stays about your own `extraErrors`, which
+  can be used along with them.
+- **A new array brings its errors in again.** An array with equal content counts as new only after a submit, so building it
+  inline is fine. A form saved without `onSubmit` must pass `undefined` in between.
+- **Labels** take `{count}` anywhere in the text, or a function `(count) => string` for a language with more plural forms (a
+  server component can pass texts only).
+
+A custom `FieldTemplate` has to render its `errors` prop at all times, not only while there are errors (it draws nothing
+without any): that is how SchemaForm knows a field can show one. Errors of a field that doesn't are listed above the form.
 
 ## Widgets
 
