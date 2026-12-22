@@ -61,7 +61,8 @@ describe("NotFoundComponent", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("renders to HTML without client code, so a server component can return it", () => {
+  // react-server-components.test.tsx shows it calls no client hook.
+  it("is not a client module and renders to HTML", () => {
     const html = renderToStaticMarkup(
       <NotFoundComponent labels={{ title: "Missing" }} />
     );

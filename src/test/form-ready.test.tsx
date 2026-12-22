@@ -106,7 +106,8 @@ describe("FormReadyComponent", () => {
     }
   });
 
-  it("is not a client module, so a server component can render it", () => {
+  // react-server-components.test.tsx shows it calls no client hook.
+  it("is not a client module", () => {
     const source = readFileSync(
       join(__dirname, "..", "custom", "form-ready.tsx"),
       "utf8"
