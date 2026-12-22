@@ -198,7 +198,9 @@ function checkDist() {
       if (name === NAME || builtins.has(name)) continue;
       const typesName = `@types/${name.replace(/^@/, "").replace("/", "__")}`;
       let problem;
-      if (!isDts && !allowed.has(name)) {
+      if (spec === "radix-ui") {
+        problem = "loads every primitive, also in server modules: import `radix-ui/<name>`";
+      } else if (!isDts && !allowed.has(name)) {
         problem = "is not a dependency or peer";
       } else if (isDts && !allowed.has(name) && !allowed.has(typesName)) {
         problem = `is not a dependency or peer (nor is ${typesName})`;

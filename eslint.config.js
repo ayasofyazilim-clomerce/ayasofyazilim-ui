@@ -45,6 +45,25 @@ export default [
     },
   },
   {
+    // Only a message in the editor (`only-warn` above): `pnpm type-check` fails
+    // on `@radix-ui/*`, and `pnpm build` on the root of `radix-ui`.
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(@radix-ui/.+|radix-ui)$",
+              message:
+                'Import the primitive from the umbrella\'s subpath: `import * as DialogPrimitive from "radix-ui/dialog"`.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // CommonJS config files (Jest, Babel, Metro, Tailwind) run in Node
     files: ["**/*.cjs", "packages/ui-native/example/*.config.js"],
     languageOptions: { sourceType: "commonjs", globals: { ...globals.node } },
