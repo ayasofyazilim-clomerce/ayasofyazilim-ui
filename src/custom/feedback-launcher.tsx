@@ -102,6 +102,20 @@ export interface FeedbackToolResult {
   details?: FeedbackDetail[];
 }
 
+/**
+ * Why an image or a file did not upload. `"failed"` may go through another time (the network, a server error), so
+ * Retry offers it again. `"refused"` was turned away and would be again (a 403 from a firewall, a type the server does
+ * not take), so it is shown as refused and never retried.
+ */
+export type FeedbackFailureReason = "failed" | "refused";
+
+/** An image or a file that did not upload, with the reason. */
+export interface FeedbackFailedUpload {
+  /** The same `File` object the launcher gave. */
+  file: File;
+  reason: FeedbackFailureReason;
+}
+
 /** What `onSubmit` and `onRetry` answer. Anything missing means "all went through". */
 export interface FeedbackSubmitResult {
   /**
@@ -111,9 +125,10 @@ export interface FeedbackSubmitResult {
   ref?: unknown;
   /**
    * The images and the files that did not upload, in one list. Pass back the same `File` objects you were given: the
-   * launcher tells a file from an image by the object, and takes anything it does not recognise for an image.
+   * launcher tells a file from an image by the object, and takes anything it does not recognise for an image. A plain
+   * `File` is `"failed"`; give `{ file, reason: "refused" }` for one that trying again cannot help.
    */
-  failed?: File[];
+  failed?: (File | FeedbackFailedUpload)[];
 }
 
 export interface FeedbackVisibilityOption {
@@ -283,10 +298,18 @@ export interface FeedbackLauncherLabels {
   tooManyFiles: string;
   /** Shown while files are dragged over the panel, when files can be attached. Replaces `dropHint` then. */
   dropHintFiles: string;
-  /** The item was saved and some images or files did not upload. Replaces `partlyFailed` when a file failed. */
+  /**
+   * The item was saved and some images or files did not upload. Replaces `partlyFailed` when a file is among them,
+   * failed or refused.
+   */
   partlyFailedFiles: string;
   /** Shown when `onRetry` rejects without a message of its own, or things still fail, and a file is among them. */
   retryFailedFiles: string;
+  /**
+   * Above the images and files that were refused (`reason: "refused"`), which Retry does not offer again. It describes
+   * the heading, so it is read on arrival, and, followed by `attachments` or `filesList`, names their two lists.
+   */
+  refused: string;
   /** Unit names from bytes upwards, for the size in `rejectedSize` and `rejectedFileSize`. */
   sizeUnits: readonly string[];
 }
@@ -344,6 +367,7 @@ export const DEFAULT_FEEDBACK_LAUNCHER_LABELS: FeedbackLauncherLabels = {
   partlyFailedFiles:
     "Your feedback was saved, but some images or files could not be uploaded.",
   retryFailedFiles: "The images or files could not be uploaded. Try again.",
+  refused: "Refused, so trying again will not help.",
   sizeUnits: ["Bytes", "KB", "MB", "GB", "TB"],
 };
 
@@ -361,10 +385,10 @@ export type FeedbackLauncherPlacement =
 export interface FeedbackLauncherProps {
   /**
    * Called once with what was typed, the images and the files. Resolve when the item is saved. Resolve with `failed`
-   * images or files when the item saved but some of them did not upload; reject when nothing saved (the draft is kept
-   * and the person can send again). A rejection's `message` is shown to the person when it is an `Error` with one; word
-   * it for them. `files` is the list from "Attach a file", and `[]` when there are none or the app passed no
-   * `acceptedFileTypes`.
+   * images or files when the item saved but some of them did not upload, as `{ file, reason: "refused" }` for one that
+   * trying again cannot help; reject when nothing saved (the draft is kept and the person can send again). A
+   * rejection's `message` is shown to the person when it is an `Error` with one; word it for them. `files` is the list
+   * from "Attach a file", and `[]` when there are none or the app passed no `acceptedFileTypes`.
    */
   onSubmit: (
     draft: FeedbackDraft,
@@ -372,8 +396,9 @@ export interface FeedbackLauncherProps {
     files: File[]
   ) => Promise<FeedbackSubmitResult | void>;
   /**
-   * Uploads the images and files that failed to the item `onSubmit` saved, with the `ref` it resolved. Retry never calls
-   * `onSubmit` again, so the item is never saved twice. Without it the Retry button is not shown.
+   * Uploads the images and files that failed to the item `onSubmit` saved, with the `ref` it resolved; the refused ones
+   * are not given again. Retry never calls `onSubmit` again, so the item is never saved twice. Without it, or when all
+   * that is left was refused, the Retry button is not shown.
    */
   onRetry?: (
     ref: unknown,
@@ -523,10 +548,14 @@ type Status =
       kind: "partial";
       title: string;
       ref: unknown;
-      /** The images that did not upload. */
+      /** The images that did not upload, which Retry offers again. */
       failed: File[];
-      /** The files that did not upload. */
+      /** The files that did not upload, which Retry offers again. */
       failedFiles: File[];
+      /** The images that were refused: shown, never retried. */
+      refused: File[];
+      /** The files that were refused: shown, never retried. */
+      refusedFiles: File[];
       retrying: boolean;
       error?: string;
     };
@@ -607,19 +636,47 @@ function toolOutput(
   return { files: files ?? [], details };
 }
 
+/** `{ file, reason }` and not a `File`: a `File` has no `file`. */
+function isFailedUpload(
+  entry: File | FeedbackFailedUpload
+): entry is FeedbackFailedUpload {
+  const { file } = entry as Partial<FeedbackFailedUpload>;
+  return typeof file === "object" && file !== null;
+}
+
 /**
  * What the app said failed, told apart: a file is one of the files that were sent, anything else is an image (which is
- * what an app that knows nothing of files returns).
+ * what an app that knows nothing of files returns). A plain `File`, or any reason but `"refused"`, is `"failed"`; a
+ * `File` listed as refused anywhere is refused.
  */
 function splitFailed(
-  failed: File[],
+  failed: readonly (File | FeedbackFailedUpload)[],
   sentFiles: readonly File[]
-): { images: File[]; files: File[] } {
+): { images: File[]; files: File[]; refused: File[]; refusedFiles: File[] } {
+  const reasons = new Map<File, FeedbackFailureReason>();
+  for (const entry of failed) {
+    const file = isFailedUpload(entry) ? entry.file : entry;
+    const refused = isFailedUpload(entry) && entry.reason === "refused";
+    if (refused || !reasons.has(file)) {
+      reasons.set(file, refused ? "refused" : "failed");
+    }
+  }
   const known = new Set(sentFiles);
+  const pick = (reason: FeedbackFailureReason, isFile: boolean) =>
+    Array.from(reasons)
+      .filter(([file, why]) => why === reason && known.has(file) === isFile)
+      .map(([file]) => file);
   return {
-    images: failed.filter((file) => !known.has(file)),
-    files: failed.filter((file) => known.has(file)),
+    images: pick("failed", false),
+    files: pick("failed", true),
+    refused: pick("refused", false),
+    refusedFiles: pick("refused", true),
   };
+}
+
+/** `a` and then what `b` adds, each `File` once. */
+function union(a: readonly File[], b: readonly File[]): File[] {
+  return Array.from(new Set([...a, ...b]));
 }
 
 let fileKeySeed = 0;
@@ -994,7 +1051,8 @@ export function FeedbackLauncher({
   }
 
   function changeOpen(next: boolean) {
-    // A finished send starts clean the next time. A saved item with failed images is kept, for Retry.
+    // A finished send starts clean the next time. A saved item with failed images is kept, for Retry, and one with
+    // refused images is kept until Done, so the person can still read what was refused.
     if (!next && status.kind === "sent") resetDraft();
     setOpen(next);
   }
@@ -1018,14 +1076,22 @@ export function FeedbackLauncher({
       const sentFiles = [...attachedRef.current];
       const result = await onSubmit(draft, [...filesRef.current], sentFiles);
       const failed = splitFailed(result?.failed ?? [], sentFiles);
+      const notUploaded = [
+        failed.images,
+        failed.files,
+        failed.refused,
+        failed.refusedFiles,
+      ].some((list) => list.length > 0);
       setStatus(
-        failed.images.length + failed.files.length > 0
+        notUploaded
           ? {
               kind: "partial",
               title: draft.title,
               ref: result?.ref,
               failed: failed.images,
               failedFiles: failed.files,
+              refused: failed.refused,
+              refusedFiles: failed.refusedFiles,
               retrying: false,
             }
           : { kind: "sent", title: draft.title }
@@ -1043,6 +1109,8 @@ export function FeedbackLauncher({
   async function retry() {
     if (status.kind !== "partial" || status.retrying || !onRetry) return;
     const current = status;
+    // Only what failed is tried again; what was refused would be refused again.
+    if (current.failed.length + current.failedFiles.length === 0) return;
     setStatus({ ...current, retrying: true, error: undefined });
     try {
       const result = await onRetry(
@@ -1051,18 +1119,25 @@ export function FeedbackLauncher({
         current.failedFiles
       );
       const left = splitFailed(result?.failed ?? [], current.failedFiles);
+      const refused = union(current.refused, left.refused);
+      const refusedFiles = union(current.refusedFiles, left.refusedFiles);
+      const stillFailing = left.images.length + left.files.length > 0;
       setStatus(
-        left.images.length + left.files.length > 0
+        stillFailing || refused.length + refusedFiles.length > 0
           ? {
               ...current,
               ref: result?.ref ?? current.ref,
               failed: left.images,
               failedFiles: left.files,
+              refused,
+              refusedFiles,
               retrying: false,
-              error:
-                left.files.length > 0
+              // With nothing left to retry there is nothing to try again: the refused text says why.
+              error: stillFailing
+                ? left.files.length > 0
                   ? labels.retryFailedFiles
-                  : labels.retryFailed,
+                  : labels.retryFailed
+                : undefined,
             }
           : { kind: "sent", title: current.title }
       );
@@ -1486,14 +1561,33 @@ function PartialView({
   status: Extract<Status, { kind: "partial" }>;
 }) {
   const headingRef = React.useRef<HTMLParagraphElement>(null);
+  const refusedRef = React.useRef<HTMLParagraphElement>(null);
+  const refusedId = React.useId();
+  const refusedImagesId = React.useId();
+  const refusedFilesId = React.useId();
+  const anyRefused = status.refused.length + status.refusedFiles.length > 0;
   React.useEffect(() => headingRef.current?.focus(), []);
+  const showRetry =
+    canRetry && status.failed.length + status.failedFiles.length > 0;
+  // A retry whose last failed things come back refused takes the Retry button away while it has focus: the refused
+  // text, which says why, gets it.
+  const hadRetry = React.useRef(showRetry);
+  React.useEffect(() => {
+    if (hadRetry.current && !showRetry) refusedRef.current?.focus();
+    hadRetry.current = showRetry;
+  }, [showRetry]);
+  const anyFile = status.failedFiles.length + status.refusedFiles.length > 0;
   return (
     <div className="flex flex-col gap-4 px-4 pt-2 pb-4">
       <div role="status" className="flex flex-col gap-1">
-        <p ref={headingRef} tabIndex={-1} className="font-medium outline-none">
-          {status.failedFiles.length > 0
-            ? labels.partlyFailedFiles
-            : labels.partlyFailed}
+        {/* The heading has focus on arrival; the refused text describes it, so it is read then, Retry or not. */}
+        <p
+          ref={headingRef}
+          tabIndex={-1}
+          aria-describedby={anyRefused ? refusedId : undefined}
+          className="font-medium outline-none"
+        >
+          {anyFile ? labels.partlyFailedFiles : labels.partlyFailed}
         </p>
         <p className="text-muted-foreground text-sm break-words">
           {fill(labels.sentDescription, status.title)}
@@ -1515,6 +1609,50 @@ function PartialView({
           ))}
         </ul>
       ) : null}
+      {anyRefused ? (
+        <div
+          className="flex flex-col gap-2"
+          data-slot="feedback-launcher-refused"
+        >
+          <p
+            id={refusedId}
+            ref={refusedRef}
+            tabIndex={-1}
+            className="text-sm outline-none"
+          >
+            {labels.refused}
+          </p>
+          {/* Each list is named by the refused text and the name its failed counterpart has, so the two differ. */}
+          <span id={refusedImagesId} hidden>
+            {labels.attachments}
+          </span>
+          <span id={refusedFilesId} hidden>
+            {labels.filesList}
+          </span>
+          {status.refused.length > 0 ? (
+            <ul
+              className="flex flex-wrap gap-2"
+              aria-labelledby={`${refusedId} ${refusedImagesId}`}
+            >
+              {status.refused.map((file) => (
+                <li key={fileKey(file)}>
+                  <Thumbnail file={file} labels={labels} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {status.refusedFiles.length > 0 ? (
+            <ul
+              className="flex flex-col gap-1.5"
+              aria-labelledby={`${refusedId} ${refusedFilesId}`}
+            >
+              {status.refusedFiles.map((file) => (
+                <FileRow key={fileKey(file)} file={file} labels={labels} />
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
       {status.error ? (
         <p role="alert" className="text-destructive text-sm">
           {status.error}
@@ -1529,7 +1667,7 @@ function PartialView({
         >
           {labels.done}
         </Button>
-        {canRetry ? (
+        {showRetry ? (
           <Button type="button" disabled={status.retrying} onClick={onRetry}>
             {status.retrying ? (
               <>

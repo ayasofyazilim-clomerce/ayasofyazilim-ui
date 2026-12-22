@@ -988,6 +988,16 @@ function AppShellNav({
 }
 
 /**
+ * When the header row runs out of room, its text gives way first: the brand
+ * and the breadcrumb, cut with an ellipsis. Their flex-shrink is so far above
+ * the right-hand group's 1 that the group's share stays under a hundredth of
+ * a pixel until the text is cut to nothing. Only then does the group shrink,
+ * so an app's control there can cut its own label. The shell's buttons and
+ * `headerStart` never shrink.
+ */
+const GIVES_WAY_FIRST = "shrink-100000";
+
+/**
  * From which breakpoint the crumbs before the current page show. The tree
  * layout shows them from `sm`. The rail layout's header also holds the brand
  * and the user menu, so there they show from `lg` and shorten with an ellipsis
@@ -1014,7 +1024,7 @@ function AppShellBreadcrumbs({
   const shorten = "block truncate";
   const { onNavigate } = useGuardedNavigation();
   return (
-    <Breadcrumb aria-label={label} className="min-w-0">
+    <Breadcrumb aria-label={label} className={cn("min-w-0", GIVES_WAY_FIRST)}>
       <BreadcrumbList className="flex-nowrap">
         {crumbs.map((crumb, index) => {
           const isLast = index === lastIndex;
@@ -2005,6 +2015,8 @@ export function AppShell({
       }}
     />
   );
+  // It does not shrink: in the middle of the row, a wrapper that did would let
+  // a control that cannot (a Button) spill over the items after it.
   const headerStartRow = hasContent(headerStart) ? (
     <div
       data-slot="app-shell-header-start"
@@ -2076,6 +2088,7 @@ export function AppShell({
               data-slot="app-shell-brand"
               className={cn(
                 "min-w-0 items-center",
+                GIVES_WAY_FIRST,
                 headerStartRow ? "hidden sm:flex" : "flex"
               )}
             >
@@ -2098,7 +2111,7 @@ export function AppShell({
                   className="mx-1 hidden data-[orientation=vertical]:h-4 md:block"
                 />
                 {/* Below lg only the page shows, cut to the room left. */}
-                <div className="flex min-w-0">
+                <div className={cn("flex min-w-0", GIVES_WAY_FIRST)}>
                   <AppShellBreadcrumbs
                     crumbs={breadcrumbs}
                     label={text.breadcrumb}
@@ -2113,7 +2126,9 @@ export function AppShell({
                 {headerContent}
               </div>
             ) : null}
-            <div className="ml-auto flex shrink-0 items-center gap-2">
+            {/* Shrinks after the text. Last in the row, so a control here that
+                cannot shrink runs past the end as before, over nothing. */}
+            <div className="ml-auto flex min-w-0 items-center gap-2">
               {headerActions}
               {searchButton}
               {userMenu}
@@ -2279,7 +2294,8 @@ export function AppShell({
                 {headerContent}
               </div>
             ) : null}
-            <div className="ml-auto flex shrink-0 items-center gap-2">
+            {/* Shrinks after the breadcrumb (see the rail layout's). */}
+            <div className="ml-auto flex min-w-0 items-center gap-2">
               {headerActions}
               {searchButton}
             </div>

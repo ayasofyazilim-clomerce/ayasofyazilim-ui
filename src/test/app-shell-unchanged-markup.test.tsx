@@ -10,12 +10,16 @@ import { AppShell, type AppShellNavGroup } from "../custom/app-shell";
  * diff here means a flat nav renders differently: the change has to go, not
  * the snapshot.
  *
- * Two approved changes since:
+ * Three approved changes since:
  * - The primitive's `SidebarContent` lets the icon rail scroll
  *   (`overflow-x-hidden` and a hidden scrollbar instead of `overflow-hidden`),
  *   for every sidebar, flat navs included.
  * - A crumb before the page cuts its own text (`block truncate`), so a
  *   squeezed header no longer runs one crumb over the next.
+ * - A narrow header gives way in order: the breadcrumb first
+ *   (`shrink-100000`), then the right-hand group (`min-w-0` instead of
+ *   `shrink-0`), so a phone's header fits when an app's control there can
+ *   cut its own label.
  *
  * Two normalisations keep the strings exact but stable:
  * - React's `useId` values (`_r_3_`) count up across every render in the file,
@@ -180,7 +184,7 @@ describe("AppShell: markup without the opt-in nav features", () => {
 </button>
 <div data-orientation="vertical" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px mr-2 data-[orientation=vertical]:h-4">
 </div>
-<nav aria-label="Breadcrumb" data-slot="breadcrumb" class="min-w-0">
+<nav aria-label="Breadcrumb" data-slot="breadcrumb" class="min-w-0 shrink-100000">
 <ol data-slot="breadcrumb-list" class="text-muted-foreground flex items-center gap-1.5 text-sm wrap-break-word sm:gap-2.5 flex-nowrap">
 <li data-slot="breadcrumb-item" class="items-center gap-1.5 min-w-0 hidden sm:inline-flex">
 <span class="block truncate">Workspace</span>
@@ -197,7 +201,7 @@ describe("AppShell: markup without the opt-in nav features", () => {
 </ol>
 </nav>
 <h1 class="sr-only">Playground</h1>
-<div class="ml-auto flex shrink-0 items-center gap-2">
+<div class="ml-auto flex min-w-0 items-center gap-2">
 <button data-slot="button" data-variant="outline" data-size="sm" class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5 text-muted-foreground" type="button" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
 <svg aria-hidden="true" class="size-4" data-lucide="SearchIcon" data-testid="lucide-search-icon">
 <path d="M0 0">
