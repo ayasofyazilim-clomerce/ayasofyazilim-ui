@@ -339,7 +339,8 @@ export function DayStrip({
     if (brushKind === undefined) return;
     const next = paintRange(committed, from, to, brushKind);
     commit(next);
-    if (!sameValue(next, committed)) {
+    // Nobody listens without a handler, so nothing was painted to announce.
+    if (onValueChange && !sameValue(next, committed)) {
       const { from: start, to: end } = range(from, to);
       setMessage(
         text.painted({
