@@ -2367,6 +2367,36 @@ describe("FeedbackLauncher: files that fail to upload", () => {
     expect(onRetry).toHaveBeenCalledWith(1, [shot], []);
   });
 
+  it("shows a File listed twice in `failed` once, and gives it to onRetry once", async () => {
+    const consoleError = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    try {
+      const onRetry = jest.fn().mockResolvedValue(undefined);
+      const { user, image: shot, pdf } = await sendWith(
+        { onRetry },
+        ({ image: i, pdf: p }) => [p, p, i, i]
+      );
+      await waitFor(() =>
+        expect(thumbnails().map((img) => img.getAttribute("alt"))).toEqual([
+          "shot.png",
+        ])
+      );
+      expect(fileNames()).toEqual(["report.pdf"]);
+      const duplicateKeys = consoleError.mock.calls.filter((args) =>
+        args.some((arg) => String(arg).includes("same key"))
+      );
+      expect(duplicateKeys).toEqual([]);
+
+      await user.click(screen.getByRole("button", { name: "Retry" }));
+      await screen.findByText("Thank you, we got it");
+      expect(onRetry).toHaveBeenCalledTimes(1);
+      expect(onRetry).toHaveBeenCalledWith({ itemId: 9 }, [shot], [pdf]);
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
   it("drops the failed files with Done and starts a clean draft", async () => {
     const { user } = await sendWith({ onRetry: jest.fn() }, ({ pdf }) => [pdf]);
     await user.click(screen.getByRole("button", { name: "Done" }));
