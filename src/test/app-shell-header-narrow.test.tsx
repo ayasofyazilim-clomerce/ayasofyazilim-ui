@@ -6,7 +6,7 @@ import { AppShell, type AppShellProps } from "../custom/app-shell";
  * A narrow header (a 375px phone) runs out of room. jsdom does no layout, so
  * these tests pin the classes that decide what gives way: the brand and the
  * breadcrumb first (cut with an ellipsis, the full text still in the DOM),
- * then the right-hand group, so an app's control there can cut its own label;
+ * then `headerContent`, then the right-hand group, so an app's control there can cut its own label;
  * the shell's own buttons and `headerStart` keep their size.
  */
 
@@ -53,6 +53,8 @@ const PAGE = "A record name too long for a phone's header";
 
 /** The class that makes the header's text give way before anything else. */
 const GIVES_WAY_FIRST = "shrink-100000";
+/** The class that makes `headerContent` give way next, before the group. */
+const GIVES_WAY_SECOND = "shrink-100";
 
 function renderShell(props: Partial<AppShellProps> = {}) {
   return render(
@@ -126,6 +128,23 @@ describe.each(["tree", "rail"] as const)(
       renderShell({ navLayout });
       expect(crumbs()).toHaveClass("min-w-0", GIVES_WAY_FIRST);
       expectPageCutNotLost();
+    });
+
+    it("gives headerContent the room it needs, after the text and before the group", () => {
+      renderShell({ navLayout, headerContent: <a href="/customers">Back</a> });
+      const slot = within(header()).getByRole("link", { name: "Back" })
+        .parentElement as HTMLElement;
+      expect(slot.parentElement).toBe(header());
+      // A content basis: with flex-1's zero basis, a long breadcrumb left the
+      // slot 0px and its content over the next button.
+      expect(slot).toHaveClass("flex", "min-w-0", "flex-auto", GIVES_WAY_SECOND);
+      expect(slot).not.toHaveClass("flex-1");
+      // Clipping would cut its controls' focus rings.
+      expect(slot.className).not.toMatch(/overflow-/);
+      expect(crumbs()).toHaveClass(GIVES_WAY_FIRST);
+      const group = search().parentElement as HTMLElement;
+      expect(slot.nextElementSibling).toBe(group);
+      expect(group.className).not.toMatch(/(^| )shrink/);
     });
 
     it("keeps the shell's buttons and headerStart at their size", () => {

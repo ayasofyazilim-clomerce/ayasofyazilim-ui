@@ -991,11 +991,20 @@ function AppShellNav({
  * When the header row runs out of room, its text gives way first: the brand
  * and the breadcrumb, cut with an ellipsis. Their flex-shrink is so far above
  * the right-hand group's 1 that the group's share stays under a hundredth of
- * a pixel until the text is cut to nothing. Only then does the group shrink,
- * so an app's control there can cut its own label. The shell's buttons and
- * `headerStart` never shrink.
+ * a pixel until the text is cut to nothing. Only then do `headerContent` and,
+ * after it, the group shrink, so an app's control there can cut its own label.
+ * The shell's buttons and `headerStart` never shrink.
  */
 const GIVES_WAY_FIRST = "shrink-100000";
+
+/**
+ * `headerContent` gives way second: after the text, and before the right-hand
+ * group, whose fixed buttons would run past the screen's edge if both shrank
+ * alike. The steps between the three keep each one's early share under a
+ * pixel. The slot is `flex-auto`, not `flex-1`: a zero basis would leave it
+ * nothing next to a long breadcrumb, with its content over the next button.
+ */
+const GIVES_WAY_SECOND = "shrink-100";
 
 /**
  * From which breakpoint the crumbs before the current page show. The tree
@@ -2122,11 +2131,16 @@ export function AppShell({
             ) : null}
             {pageTitle ? <h1 className="sr-only">{pageTitle}</h1> : null}
             {headerContent ? (
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+              <div
+                className={cn(
+                  "flex min-w-0 flex-auto items-center gap-2",
+                  GIVES_WAY_SECOND
+                )}
+              >
                 {headerContent}
               </div>
             ) : null}
-            {/* Shrinks after the text. Last in the row, so a control here that
+            {/* Shrinks after the text and headerContent. Last in the row, so a control here that
                 cannot shrink runs past the end as before, over nothing. */}
             <div className="ml-auto flex min-w-0 items-center gap-2">
               {headerActions}
@@ -2290,11 +2304,16 @@ export function AppShell({
             ) : null}
             {pageTitle ? <h1 className="sr-only">{pageTitle}</h1> : null}
             {headerContent ? (
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+              <div
+                className={cn(
+                  "flex min-w-0 flex-auto items-center gap-2",
+                  GIVES_WAY_SECOND
+                )}
+              >
                 {headerContent}
               </div>
             ) : null}
-            {/* Shrinks after the breadcrumb (see the rail layout's). */}
+            {/* Shrinks after headerContent (see the rail layout's). */}
             <div className="ml-auto flex min-w-0 items-center gap-2">
               {headerActions}
               {searchButton}

@@ -241,7 +241,7 @@ describe("AppShell headerContent", () => {
     ).toBeTruthy();
     expect(content.parentElement).toHaveClass(
       "min-w-0",
-      "flex-1",
+      "flex-auto",
       "flex",
       "items-center",
       "gap-2",

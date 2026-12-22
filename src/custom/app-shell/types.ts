@@ -147,11 +147,19 @@ export type AppShellProps = {
    * renders when absent.
    */
   headerStart?: React.ReactNode;
-  /** Rendered in the header right after the breadcrumb, filling the space before `headerActions`. */
+  /**
+   * Rendered in the header right after the breadcrumb, filling the space
+   * before `headerActions`. In a narrow header it gets the room its content
+   * needs: the brand and the breadcrumb are cut first, then this slot shrinks,
+   * then the right-hand group. Let a link here shrink with it: `min-w-0 shrink`
+   * on the link, `truncate` on its text, `shrink-0` on its icon. Give a field a
+   * fixed width such as `w-40`, or it can cut the current page to nothing on a
+   * phone.
+   */
   headerContent?: React.ReactNode;
   /**
    * Rendered on the right of the header, before the search button. The group
-   * shrinks only after the brand and the breadcrumb are cut to nothing. Then
+   * shrinks only after the brand, the breadcrumb and `headerContent`. Then
    * content here that can wrap or shrink gives way too (`shrink-0`, or
    * `whitespace-nowrap` on text, keeps it as it is), and a control can cut its
    * own label: `shrink`, a minimum width that fits its padding and avatar or

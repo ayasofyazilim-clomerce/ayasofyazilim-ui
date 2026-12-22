@@ -128,16 +128,18 @@ describe("globals.css compiled in an app", () => {
     );
   });
 
-  it("builds the class AppShell's header text gives way with", async () => {
-    // GIVES_WAY_FIRST in src/custom/app-shell/index.tsx, pinned in the markup by
+  it("builds the classes AppShell's header gives way in order with", async () => {
+    // GIVES_WAY_FIRST and GIVES_WAY_SECOND in src/custom/app-shell/index.tsx, pinned in the markup by
     // app-shell-header-narrow.test.tsx. Tailwind skips a candidate it cannot
     // build (`shrink-1.5`) without an error, so a rename to one would only
     // show as a narrow header that no longer cuts its text first.
     const css = await build(`@import "tailwindcss";\n@import "${LIBRARY}";\n`, [
       "shrink-100000",
+      "shrink-100",
     ]);
 
     expect(css).toMatch(/\.shrink-100000 \{\s*flex-shrink: 100000;\s*\}/);
+    expect(css).toMatch(/\.shrink-100 \{\s*flex-shrink: 100;\s*\}/);
   });
 
   it("fails the build, instead of compiling without Tailwind, when the app does not import tailwindcss", async () => {
