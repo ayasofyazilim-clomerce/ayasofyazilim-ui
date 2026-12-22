@@ -44,6 +44,10 @@ export type DayPeriodsDialogLabels = {
   kindPlaceholder?: string;
   add?: string;
   remove?: (row: number) => string;
+  /** The name of a row's group, for screen readers. */
+  row?: (row: number) => string;
+  /** The dialog's close button. */
+  close?: string;
   cancel?: string;
   apply?: string;
   /** Shown when there are no rows: the day is empty. */
@@ -76,6 +80,8 @@ const DEFAULT_LABELS = {
   kindPlaceholder: "Pick a kind",
   add: "Add period",
   remove: (row: number) => `Remove period ${row}`,
+  row: (row: number) => `Period ${row}`,
+  close: "Close",
   cancel: "Cancel",
   apply: "Apply",
   empty: "No periods: the whole day is empty.",
@@ -118,6 +124,7 @@ export function DayPeriodsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         data-slot="day-periods-dialog"
+        closeLabel={text.close}
         className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
       >
         <DialogHeader>
@@ -277,6 +284,8 @@ function DayPeriodsForm({
               key={row.id}
               data-row-id={row.id}
               data-slot="day-periods-row"
+              role="group"
+              aria-label={text.row(index + 1)}
               className="grid grid-cols-[1fr_1fr_auto] items-start gap-2 sm:grid-cols-[1fr_1fr_1.5fr_auto]"
             >
               <Field
@@ -406,9 +415,9 @@ function Field({
   const errorId = `${fieldId}-error`;
   return (
     <div className={cn("grid gap-1", className)}>
-      <span aria-hidden className="text-muted-foreground text-xs">
+      <label htmlFor={fieldId} className="text-muted-foreground text-xs">
         {label}
-      </span>
+      </label>
       {children({
         id: fieldId,
         "aria-label": label,

@@ -240,6 +240,15 @@ describe("validatePeriodRows", () => {
     ).toEqual([]);
   });
 
+  it("lists a row's errors start, end, kind", () => {
+    expect(
+      codes([
+        { start: "06:00", end: "18:00", kind: "a" },
+        { start: "08:00", end: "09:00", kind: "" },
+      ])
+    ).toEqual(["1:start:overlap", "1:kind:missing-kind"]);
+  });
+
   it("flags every row that overlaps an earlier, longer one", () => {
     expect(
       codes([

@@ -3,8 +3,9 @@
  * since 00:00 and `end` up to 1440. Server-safe (no React, no "use client").
  *
  * A day value is sorted, does not overlap, and has no period of the empty
- * kind: a gap means "the empty kind". Every helper that returns periods returns
- * that shape.
+ * kind: a gap means "the empty kind". `paintPeriods`, `blocksToPeriods` and
+ * `validatePeriodRows` return that shape. `mergePeriods` only sorts and joins:
+ * give it periods that do not overlap (use `paintPeriods` to add one).
  */
 
 export const MINUTES_PER_DAY = 1440;
@@ -274,7 +275,8 @@ export function validatePeriodRows(
     furthestEnd = Math.max(furthestEnd, current.end);
   }
   if (errors.length > 0) {
-    errors.sort((a, b) => a.row - b.row);
+    const order = { start: 0, end: 1, kind: 2 };
+    errors.sort((a, b) => a.row - b.row || order[a.field] - order[b.field]);
     return { periods: null, errors };
   }
   return {

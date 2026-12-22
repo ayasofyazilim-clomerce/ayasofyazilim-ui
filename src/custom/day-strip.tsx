@@ -316,6 +316,7 @@ export function DayStrip({
   }, [editable, endDrag]);
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    setAnchor(null);
     if (!editable || brushKind === undefined) return;
     if (
       !event.isPrimary ||
@@ -378,6 +379,11 @@ export function DayStrip({
     if (drag.current?.pointerId === event.pointerId) endDrag();
   };
 
+  React.useEffect(() => {
+    setActive((current) => Math.min(current, count - 1));
+    setAnchor((current) => (current === null ? null : Math.min(current, count - 1)));
+  }, [count]);
+
   const paintSelection = (kind: string | undefined) => {
     if (readOnly) {
       setMessage(text.readOnly);
@@ -391,6 +397,7 @@ export function DayStrip({
     const next = paintRange(committed, first, active, kind);
     const { from, to } = range(first, active);
     setAnchor(null);
+    if (sameValue(next, committed)) return;
     commit(next);
     setMessage(
       text.painted({
@@ -403,6 +410,7 @@ export function DayStrip({
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (drag.current) return;
     const moveTo = (index: number) => {
       const next = clamp(index, 0, count - 1);
       if (event.shiftKey) setAnchor((current) => current ?? active);
@@ -489,7 +497,10 @@ export function DayStrip({
             ref={trackRef}
             role="grid"
             dir="ltr"
-            aria-label={label}
+            aria-multiselectable
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setAnchor(null);
+            }}
             aria-readonly={readOnly || undefined}
             aria-disabled={disabled || undefined}
             data-slot="day-strip-track"
@@ -531,7 +542,7 @@ export function DayStrip({
                     className={cn(
                       "relative min-w-0 flex-1 border-l outline-none motion-reduce:transition-none",
                       "transition-colors focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                      "aria-selected:z-10 aria-selected:ring-2 aria-selected:ring-foreground aria-selected:ring-inset",
+                      "aria-selected:z-10 focus-visible:ring-[3px] aria-selected:ring-2 aria-selected:ring-foreground aria-selected:ring-inset",
                       index === 0
                         ? "border-l-transparent"
                         : index % perHour === 0

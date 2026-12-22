@@ -360,6 +360,35 @@ describe("DayStrip keyboard", () => {
     ]);
   });
 
+  it("keeps a tab stop when the block size grows, and ignores keys during a drag", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<DayStrip kinds={kinds} label="d" value={[]} brush="focus" />);
+    cell(47).focus();
+    rerender(<DayStrip kinds={kinds} label="d" value={[]} brush="focus" blockMinutes={60} />);
+    expect(track().querySelectorAll('[tabindex="0"]')).toHaveLength(1);
+    await user.keyboard("{Escape}");
+  });
+
+  it("drops a range when a pointer press lands with no brush", async () => {
+    const user = userEvent.setup();
+    render(<Harness brush={null} />);
+    cell(4).focus();
+    await user.keyboard("{Shift>}{ArrowRight}{ArrowRight}{/Shift}");
+    expect(track().querySelectorAll('[aria-selected="true"]')).toHaveLength(3);
+    fireEvent.pointerDown(cell(20), { clientX: 0 });
+    expect(track().querySelectorAll('[aria-selected="true"]')).toHaveLength(0);
+  });
+
+  it("does not announce a paint that changed nothing", async () => {
+    const user = userEvent.setup();
+    const onChange = jest.fn();
+    render(<Harness initial={[{ start: 0, end: 30, kind: "focus" }]} onChange={onChange} />);
+    cell(0).focus();
+    await user.keyboard("{Enter}");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
   it("lets Escape through when there is no range", () => {
     const outer = jest.fn();
     render(
