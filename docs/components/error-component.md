@@ -49,7 +49,10 @@ import { useParams } from "next/navigation";
 import { useTranslations } from "@/i18n"; // the app's own texts
 
 export function AppError(
-  props: Pick<ErrorComponentProps, "message" | "signOut" | "showHomeButton">
+  props: Pick<
+    ErrorComponentProps,
+    "message" | "signOut" | "showHomeButton" | "missingPolicies"
+  >
 ) {
   const { lang } = useParams<{ lang: string }>();
   const t = useTranslations();
@@ -59,11 +62,32 @@ export function AppError(
       homeHref={`/${lang}`}
       loginHref={`/${lang}/login`}
       signOutHref={`/${lang}/logout`}
-      labels={{ title: t.SomethingWentWrong, tryAgain: t.TryAgain, goHome: t.GoHome }}
+      labels={{
+        title: t.SomethingWentWrong,
+        unknownError: t.UnknownError,
+        tryAgain: t.TryAgain,
+        goHome: t.GoHome,
+        signOut: t.SignOut,
+        // Not shown: the missing-permissions list's name for screen readers.
+        missingPolicies: t.MissingPermissions,
+        sessionExpiredTitle: t["SessionExpired.Title"],
+        sessionExpiredDescription: t["SessionExpired.Description"],
+        logIn: t.LogInAgain,
+      }}
     />
   );
 }
 ```
+
+## Moving from the template's components
+
+For an app that kept its own copy of this view, as the app template did:
+
+- The sign-out link is opt-in: it shows only with `signOutHref`. The template's view showed it by default, so pass `signOutHref` to keep it.
+- A label falls back to English only when it is `undefined`; an empty string stays empty.
+- The routes default to `homeHref="/"` and `loginHref="/login"`. An app with a language segment passes its own, such as `` homeHref={`/${lang}`} `` and `` loginHref={`/${lang}/login`} ``.
+- "Log in again" is now a link to `loginHref`, not a `router.push`.
+- `labels.missingPolicies` is new: pass a translation, or screen readers read the list's name in English.
 
 ## Props
 
