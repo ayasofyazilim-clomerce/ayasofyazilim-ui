@@ -28,10 +28,13 @@ const UNDERLINE = "hover:underline focus-visible:underline";
  * which are left as they are, show none.
  */
 const UNDERLINE_HIDDEN =
-  "hover:decoration-transparent focus-visible:decoration-transparent";
-/** Follows the cell's decoration line, so a class that turns the cell's underline on or off reaches the name too. */
+  "group/record-cell hover:decoration-transparent focus-visible:decoration-transparent";
+/**
+ * Takes the cell's decoration line while the cell is hovered or focused, so a class that turns the underline off there
+ * reaches the name too. At rest it draws nothing of its own.
+ */
 const NAME_UNDERLINE =
-  "flex underline-offset-4 decoration-current [text-decoration-line:inherit] [text-decoration-style:inherit] [text-decoration-thickness:inherit]";
+  "flex underline-offset-4 decoration-current group-hover/record-cell:[text-decoration-line:inherit] group-focus-visible/record-cell:[text-decoration-line:inherit] [text-decoration-style:inherit] [text-decoration-thickness:inherit]";
 
 /** A row selection checkbox named by the table's `selectAll` or `selectRow` label. */
 function SelectionCheckbox({

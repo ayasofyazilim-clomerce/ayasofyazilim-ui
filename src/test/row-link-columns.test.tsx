@@ -87,7 +87,11 @@ describe("record names in a column built from row data", () => {
       const container = cell({ ...form, badge: badge() });
       const tokens = classTokens(container.firstElementChild!);
       expect(tokens).toEqual(
-        expect.arrayContaining([...hidden, "hover:underline"]),
+        expect.arrayContaining([
+          ...hidden,
+          "group/record-cell",
+          "hover:underline",
+        ]),
       );
       // It would be inherited by a badge's own underline.
       expect(tokens).not.toContain("underline-offset-4");
@@ -95,7 +99,8 @@ describe("record names in a column built from row data", () => {
         expect.arrayContaining([
           "underline-offset-4",
           "decoration-current",
-          "[text-decoration-line:inherit]",
+          "group-hover/record-cell:[text-decoration-line:inherit]",
+          "group-focus-visible/record-cell:[text-decoration-line:inherit]",
         ]),
       );
     });
