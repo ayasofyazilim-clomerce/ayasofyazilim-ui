@@ -710,7 +710,7 @@ describe("DayStrip follow-ups", () => {
     expect(document.querySelector(".bg-destructive")).toBeNull();
   });
 
-  it("clamps a period that runs past midnight and reports minutes in painted", async () => {
+  it("shows a period that runs past midnight to the end and reports minutes in painted", async () => {
     const painted = jest.fn(
       ({ startMinutes, endMinutes }: { startMinutes: number; endMinutes: number }) =>
         `${startMinutes}-${endMinutes}`,
@@ -766,5 +766,21 @@ describe("DayStrip follow-ups", () => {
     cell(0).focus();
     await user.keyboard(" ");
     expect(screen.queryByText(/Painted/)).not.toBeInTheDocument();
+  });
+
+  it("announces nothing for a drag when nobody listens", () => {
+    render(<DayStrip kinds={kinds} label="d" value={[]} brush="focus" />);
+    sizeTrack();
+    fireEvent.pointerDown(track(), { clientX: x(10), pointerId: 1, buttons: 1 });
+    fireEvent.pointerMove(track(), { clientX: x(14), pointerId: 1, buttons: 1 });
+    fireEvent.pointerUp(track(), { clientX: x(14), pointerId: 1 });
+    expect(screen.queryByText(/Painted/)).not.toBeInTheDocument();
+  });
+
+  it("gives the first five default kinds tones other than the error colour and the orange", () => {
+    const five: DayStripKind[] = ["a", "b", "c", "d", "e"].map((id) => ({ id, label: id }));
+    render(<DayStripLegend kinds={five} value={null} onValueChange={() => {}} />);
+    expect(document.querySelector(".bg-destructive")).toBeNull();
+    expect(document.querySelector(".bg-chart-1")).toBeNull();
   });
 });

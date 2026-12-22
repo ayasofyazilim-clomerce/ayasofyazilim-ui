@@ -131,7 +131,7 @@ shift when it changes) and its `summary`. The ruler has to leave the same room: 
 pass an empty element of that width as `trailing`, as in the example. With a label column to the left, put the ruler
 and the strips in one grid so they share its columns.
 
-A drag is painted on the value as it is when the pointer is released, so a value that arrives during a drag is kept; it ends if the brush, the block size or the strip's editable state changes. Kinds without a `tone` take six tones that stay apart in light and dark (none of them red, so an ordinary kind does not look like an error); give a tone to use more, or `destructive` for a kind that should look like one. Tones are theme tokens, so light and dark work: `primary`, `success`, `warning`, `info`, `destructive`, `muted` and
+A drag is painted on the value as it is when the pointer is released, so a value that arrives during a drag is kept; it ends if the brush, the block size or the strip's editable state changes. Kinds without a `tone` take six tones that stay apart in light and dark (none is the `destructive` token, so an ordinary kind does not look like an error; the sixth, an orange in light, is the closest to it); give a tone to use more, or `destructive` for a kind that should look like one. Tones are theme tokens, so light and dark work: `primary`, `success`, `warning`, `info`, `destructive`, `muted` and
 `chart-1` to `chart-5`.
 
 ## Keyboard
@@ -173,7 +173,8 @@ scrolls.
 | `kinds` | `DayStripKind[]` | (required) | The empty kind is not offered: gaps mean it. |
 | `blockMinutes` | `15 \| 30 \| 60` | `30` | Times must sit on it. |
 | `children` | `ReactNode` | | Under the rows, before the buttons: a comment field, say. |
-| `labels` | `DayPeriodsDialogLabels` | English | Title, description, field names, buttons, `close`, `row` (a row's group name), `startPlaceholder`, `endPlaceholder` and `errors` per code. When it closes, focus goes back to what had it when it opened; `returnFocusTo` (a function that returns an element) names another place, which a dialog opened from a menu item needs, because the menu has closed by then. The rows start from the resolved day (overlaps resolved, as the strip shows it); a kind the list does not know shows its id and is reported on Apply. |
+| `returnFocusTo` | `() => HTMLElement \| null \| undefined` | | Where focus goes when the dialog closes. Default: what had focus when it opened. A dialog opened from a menu item needs it, because the menu has closed by then: return the menu's button. |
+| `labels` | `DayPeriodsDialogLabels` | English | Title, description, field names, buttons, `close`, `row` (a row's group name), `startPlaceholder`, `endPlaceholder` and `errors` per code. The rows start from the resolved day (overlaps resolved, as the strip shows it); a kind the list does not know shows its id and is reported on Apply. |
 
 Times are typed as text (`6:00`, `0600` and `06:00` all work; `24:00` ends the day). Apply checks every row and shows
 the mistake under the field, with `aria-invalid` and `aria-describedby`: a time that is not a time (`invalid-time`), one
@@ -187,7 +188,7 @@ means an empty day. Apply checks every row, so a row that is off the block size 
 | --- | --- |
 | `parseTime(text, { allowMidnight })` / `formatTime(minutes)` | `HH:mm` and minutes since 00:00. |
 | `periodsToBlocks(periods, blockMinutes, emptyKind)` / `blocksToPeriods(blocks, …)` | One kind per block, and back. |
-| `mergePeriods(periods, emptyKind?)` | Sort, drop the empty kind, join neighbours of one kind. |
+| `mergePeriods(periods, emptyKind?)` | Sort, resolve overlaps (a later period wins; one of the empty kind clears what is before it and is dropped), join neighbours of one kind. |
 | `paintPeriods(periods, start, end, kind, emptyKind?)` | Put a kind on a range of minutes. |
 | `minutesPerKind(periods, emptyKind?)` | Totals; gaps counted under `emptyKind` when given. |
 | `isOnGrid(periods, blockMinutes)` | Whether every time sits on the block size. |

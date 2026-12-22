@@ -20,17 +20,18 @@ export const TONE_BACKGROUND: Record<DayStripTone, string> = {
   "chart-5": "bg-chart-5",
 };
 
-// Six tones with no red (an ordinary fifth kind must not look like an error),
-// in the order the first kinds take them. Closest pair in OKLab, light and dark:
-// 0.139. warning and success are left out: chart-4 and chart-3 match warning in
+// Six tones without the `destructive` token (an ordinary kind must not look like
+// an error), in the order the first kinds take them: up to five kinds stay at
+// 0.186 or more apart in OKLab, light and dark, the sixth (chart-1, an orange in
+// light) brings the closest pair to 0.139. warning and success are left out: chart-4 and chart-3 match warning in
 // light and dark, and chart-2 matches success in dark.
 const DEFAULT_TONES: DayStripTone[] = [
   "info",
-  "chart-1",
   "chart-4",
   "chart-2",
   "chart-3",
   "primary",
+  "chart-1",
 ];
 
 export type ResolvedDayStripKind = DayStripKind & { tone: DayStripTone };
