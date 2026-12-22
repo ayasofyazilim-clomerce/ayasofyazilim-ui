@@ -155,18 +155,43 @@ const [serverErrors, setServerErrors] = useState<SchemaFormServerError[]>();
 
 - **Keep the array in state**, as above, or memoise it. Its reference identifies the failure: a new array is a new failure,
   also with equal content, and the same array is the same failure. With `serverErrors={result?.errors.map(toServerError)}`
-  every render is a new failure: errors the user has edited away come back, and the line is read out again. Do
-  the mapping where you store the result, or in a `useMemo`:
+  every render is a new failure: errors the user has edited away come back, row errors go to whichever row is at
+  that index by then, and the line is read out again. Do the mapping where you store the result, or in a `useMemo`:
 
   ```tsx
   const serverErrors = useMemo(() => result?.errors.map(toServerError), [result]);
   ```
 
-- **Members** are paths such as `email`, `company.registerNumber` or `items[0].name`. A leading `$.` is dropped and case is
-  ignored; when two fields differ only by case, the exact one wins. An error with several members marks each of them.
+- **Members** are paths from the root of the form's data. Case is ignored; when two fields differ only by case, the exact
+  one wins. An error with several members marks each of them. A path in another shape is not guessed at:
+
+  | Marked | Listed above the form |
+  | --- | --- |
+  | `TaxNo`, `company.registerNumber` | `input.taxNo` (a prefix the form does not have) |
+  | `Items[0].Name`, `$.items[0].name` | `items.0.name`, `/items/0/name` |
+  | `tags[0]` | `['taxNo']` |
+
+  A map of messages by path, as ASP.NET Core's validation problem has it, becomes `serverErrors` like this:
+
+  ```tsx
+  // errors: { "Items[0].Name": ["The Name field is required."] }
+  Object.entries(errors).flatMap(([member, messages]) => messages.map((message) => ({ message, members: [member] })));
+  ```
+
 - **The line above the form** is an alert, so screen readers read it out. It counts the marked fields, not the messages.
   An error with no member, or whose field is unknown, filtered out, hidden or hides its errors, is listed below the line.
-  An error with a blank message marks nothing.
+  An error with a blank or missing message marks nothing.
+- **Scroll to the line** on a long form, where it can be off screen when the answer arrives:
+
+  ```tsx
+  useEffect(() => {
+    // On the next frame: the line is drawn just after this effect.
+    requestAnimationFrame(() =>
+      document.querySelector("[data-testid=schema-form-server-errors]")?.scrollIntoView({ block: "center" })
+    );
+  }, [serverErrors]);
+  ```
+
 - **Editing a field clears its error**, and only the user's edit does: not a value the app sets, recalculates or loads
   again. The line counts down with it, without being read out again, and goes away with the last marked field. Listed errors
   stay until the next `serverErrors`. Pass `undefined` when you load another record, and when you `reset()` the form:
@@ -175,7 +200,13 @@ const [serverErrors, setServerErrors] = useState<SchemaFormServerError[]>();
   mark could end up on the wrong row. When the app changes the rows, an error stays on its field only if the array is as
   long as before and either nothing in the row changed or the row has an `id` that no other row has. An `id` that is empty,
   0 or an all-zero GUID does not count. So give rows an `id` if your `onChange` recalculates values in them: without one,
-  the row's errors go to the list at the first key.
+  the row's errors go to the list at the first key. A custom field that reports two values in one event does the same to
+  the other errors of its row.
+- **Rows that change during the save**: an index such as `items[0]` is about the rows that were submitted. SchemaForm
+  remembers them at `onSubmit`, and lists the errors of rows that are not the same any more when the first `serverErrors`
+  after it arrive, by the rule above: a row without an `id` that was edited meanwhile is listed too. It knows the last
+  submit only, so don't let the user submit again while saving. If you save without a submit of the form (your own button
+  and state), the rows on screen when the errors arrive count: disable the form while saving, or the wrong row may be marked.
 - **Your own row errors**: in a form without `formData`, a client-side error in a row can show on the row's old position
   after rows were removed or moved and a server error was then cleared, until the next validation. RJSF merges its own
   errors again when `extraErrors` changes, and those still have the old positions.
