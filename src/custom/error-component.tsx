@@ -154,9 +154,9 @@ function ReferenceLine({
       ) : null}
       {/* One box, so that the button stays next to what it copies. */}
       <div className="flex min-w-0 items-center gap-1">
-        <span className="min-w-0 wrap-anywhere">
+        <span className="min-w-0 text-wrap">
           {requestId ? `${text.requestId} ` : null}
-          <code>{copied}</code>
+          <code className="break-all">{copied}</code>
         </span>
         <CopyButton
           value={copied}
