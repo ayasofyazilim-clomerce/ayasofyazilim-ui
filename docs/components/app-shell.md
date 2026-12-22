@@ -106,7 +106,7 @@ export function Frame({
 | `breadcrumbs`         | `AppShellBreadcrumb[]`                        | none              | `{ label, href? }`. The last crumb is the current page (`aria-current="page"`, never a link); the others are links when they have an `href`. Below `sm` only the last one shows. To build the trail from the nav and the path, see [Breadcrumbs](breadcrumbs.md).                                                                              |
 | `pageTitle`           | `string`                                      | none              | A visually hidden `<h1>` in the header.                                                                                                                                                                                                                       |
 | `headerStart`         | `ReactNode`                                   | none              | Rendered in the header right after the sidebar toggle and its separator, before the breadcrumb, in a `data-slot="app-shell-header-start"` row that does not shrink (`flex shrink-0 items-center gap-2`). A vertical separator follows it when there are breadcrumbs. Use it for a short control such as a scope picker. Nothing renders when absent. |
-| `headerContent`       | `ReactNode`                                   | none              | Rendered in the header right after the breadcrumb, in a `min-w-0 flex-auto` flex container that fills the space before `headerActions`. When the row runs out of room it keeps the width its content needs while the brand and the breadcrumb are cut, then shrinks before the right-hand group. Nothing renders when absent. See [A narrow header](#a-narrow-header).                                                                                             |
+| `headerContent`       | `ReactNode`                                   | none              | Rendered in the header right after the breadcrumb, in a `min-w-0 flex-auto` flex container that fills the space before `headerActions`. When the row runs out of room it keeps the width its content needs while the brand and the breadcrumb are cut, on a desktop too, then shrinks before the right-hand group. Give content that truncates or scrolls `w-0 grow`. Nothing renders when absent. See [A narrow header](#a-narrow-header).                                                                                             |
 | `headerActions`       | `ReactNode`                                   | none              | Right side of the header, before the search button. Shrinks only after the brand, the breadcrumb and `headerContent`; then content in it that can wrap or shrink gives way too (`shrink-0`, or `whitespace-nowrap` on text, keeps it as it is). See [A narrow header](#a-narrow-header). |
 | `commands`            | `AppShellCommand[]`                           | `[]`              | `{ id, label, group, icon?, keywords?, onSelect }`. Listed in ⌘K after the nav groups, grouped by `group` in first-seen order. `keywords` are extra search terms.                                                                                             |
 | `defaultOpen`         | `boolean`                                     | `true`            | The sidebar's state on the first render, server included.                                                                                                                                                                                                     |
@@ -221,9 +221,9 @@ With many top-level modules the full sidebar takes too much of a laptop or table
 
 ### A narrow header
 
-A 375px phone leaves the header about 340px. When its row runs out of room, it gives way in this order:
+A 375px phone leaves the header about 340px, and long content can fill a desktop header too. When the row runs out of room, it gives way in this order, at any screen width:
 
-1. **The text**: the breadcrumb and, in the rail layout, `brand`, cut with an ellipsis. The page's crumb keeps its full text in the DOM for screen readers, and `pageTitle` stays in the hidden `<h1>`.
+1. **The text**: the breadcrumb and, in the rail layout, `brand`, cut with an ellipsis. The page's crumb keeps its full text in the DOM for screen readers, and `pageTitle` stays in the hidden `<h1>`. From 640px (`sm`) the breadcrumb keeps at least 56px; below that it can be cut to nothing.
 2. **`headerContent`**, which until then keeps the width its content needs. What is in it has to be able to shrink too (see below).
 3. **The group on the right**: `headerActions`, the search button and, in the rail layout, `userMenu`. Once `headerContent` has given way too, the group shrinks, and content in it that can wrap or shrink gives way too: a plain `<button>` whose label is not `whitespace-nowrap` wraps to a second line, and an `Input` (it has `min-w-0`) narrows. `Button`, `Badge` and the `LanguageSwitcher` trigger are `whitespace-nowrap` and keep their size. To keep such content as it is, put `shrink-0` on it, or `whitespace-nowrap` on text. A control of yours there can also cut its own label (see below).
 
@@ -251,10 +251,18 @@ A link in `headerContent`, such as a way back to a list, needs `min-w-0 shrink`,
 </Link>
 ```
 
-Two limits of `headerContent` on a phone:
+Content that truncates or scrolls, such as a one-line message or a row of tabs, needs `w-0 grow`. Its full, uncut width would otherwise count as the room it needs. With `w-0 grow` it takes only the room the breadcrumb leaves:
 
-- **Wide content can cut the current page to nothing**, because the breadcrumb gives way first. Give a field a fixed width, such as `<Input className="w-40" />`, instead of its default `w-full`, and keep a link's text short.
-- **A control on the right that can shrink still squeezes the slot.** `headerContent` gives way before it, so next to a wide user button or an `Input` in `headerActions` the slot can shrink to nothing, and its content then lies over the next button. Keep the right-hand group small there.
+```tsx
+<p className="w-0 grow truncate">{message}</p>
+<div className="flex w-0 grow gap-1 overflow-x-auto">{tabs}</div>
+```
+
+Limits of `headerContent`:
+
+- **Wide content cuts the breadcrumb, on a desktop too**, because the breadcrumb gives way first. From 640px it keeps 56px: enough for a short page name on its own, but in a trail of two or more crumbs only an ellipsis or nothing may be left of the current page. On a phone it can be cut to nothing. Use `w-0 grow` as above, give a field a fixed width such as `<Input className="w-40" />` instead of its default `w-full`, and keep a link's text short.
+- **A control on the right that can shrink still squeezes the slot.** `headerContent` gives way before it, so below 1024px (`lg`), next to a wide user button or an `Input` in `headerActions`, the slot can shrink to nothing, and its content then lies over the next button. Keep the right-hand group small there.
+- **A logo in `brand` that cannot shrink runs over what follows it** (rail layout) once the brand's slot is cut, and `headerContent` makes that happen more often. Let the logo shrink (`min-w-0` instead of `shrink-0`, with `object-contain` on an image), or keep the header's content short.
 
 The shell's own buttons (the sidebar toggle, 28px; the page-list and search buttons, 32px tall) and `headerStart` keep their size. A part that cannot shrink still runs past the screen's edge, so keep the header's parts small below 640px (`sm`): an avatar-only user button, and a language switch in the user menu rather than next to it.
 

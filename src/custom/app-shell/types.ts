@@ -149,12 +149,13 @@ export type AppShellProps = {
   headerStart?: React.ReactNode;
   /**
    * Rendered in the header right after the breadcrumb, filling the space
-   * before `headerActions`. In a narrow header it gets the room its content
-   * needs: the brand and the breadcrumb are cut first, then this slot shrinks,
-   * then the right-hand group. Let a link here shrink with it: `min-w-0 shrink`
-   * on the link, `truncate` on its text, `shrink-0` on its icon. Give a field a
-   * fixed width such as `w-40`, or it can cut the current page to nothing on a
-   * phone.
+   * before `headerActions`. When the row runs out of room, at any screen width,
+   * it gets the room its content needs: the brand and the breadcrumb are cut
+   * first, then this slot shrinks, then the right-hand group. Let a link here
+   * shrink with it: `min-w-0 shrink` on the link, `truncate` on its text,
+   * `shrink-0` on its icon. Wide content cuts the breadcrumb, on a desktop too:
+   * give content that truncates or scrolls `w-0 grow`, so it takes only the
+   * room left over, and a field a fixed width such as `w-40`.
    */
   headerContent?: React.ReactNode;
   /**
