@@ -89,9 +89,14 @@ jobs:
           # command, and a file name is chosen by whoever opens the PR. So the
           # file names are printed between stop-commands markers: a file named
           # like a set-output command can't set docs_only. The token is random
-          # for each run.
+          # for each run. Without a 32-character token (openssl failed or
+          # printed nothing), no file name is printed and every check runs.
           # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#stopping-and-starting-workflow-commands
-          token="$(openssl rand -hex 16)"
+          token="$(openssl rand -hex 16)" || token=""
+          if [ "${#token}" -ne 32 ]; then
+            echo "Can't make a stop-commands token: running every check."
+            exit 0
+          fi
           echo "::stop-commands::${token}"
           count=0
           code=""
