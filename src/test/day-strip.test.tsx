@@ -667,3 +667,161 @@ describe("DayStrip review fixes", () => {
     expect(tones).not.toContain("bg-chart-5");
   });
 });
+
+describe("DayStrip follow-ups", () => {
+  it("shows an empty period over a period as a gap", () => {
+    render(
+      <DayStrip
+        kinds={kinds}
+        label="d"
+        value={[
+          { start: 0, end: 1440, kind: "focus" },
+          { start: 600, end: 720, kind: "free" },
+        ]}
+      />,
+    );
+    expect(cell(19)).toHaveAttribute("data-kind", "focus");
+    expect(cell(20)).toHaveAttribute("data-kind", "free");
+    expect(cell(23)).toHaveAttribute("data-kind", "free");
+    expect(cell(24)).toHaveAttribute("data-kind", "focus");
+  });
+
+  it("numbers the hour labels with hourLabel", () => {
+    render(
+      <DayStrip
+        kinds={kinds}
+        label="d"
+        value={[]}
+        showHours
+        hourLabel={(hour) => `h${hour}`}
+      />,
+    );
+    expect(screen.getByText("h0")).toBeInTheDocument();
+    expect(screen.getByText("h23")).toBeInTheDocument();
+    expect(screen.queryByText("00")).not.toBeInTheDocument();
+  });
+
+  it("gives six kinds default tones and none of them is the error colour", () => {
+    const many: DayStripKind[] = ["a", "b", "c", "d", "e", "f"].map((id) => ({
+      id,
+      label: id,
+    }));
+    render(<DayStripLegend kinds={many} value={null} onValueChange={() => {}} />);
+    expect(document.querySelector(".bg-destructive")).toBeNull();
+  });
+
+  it("shows a period that runs past midnight to the end and reports minutes in painted", async () => {
+    const painted = jest.fn(
+      ({ startMinutes, endMinutes }: { startMinutes: number; endMinutes: number }) =>
+        `${startMinutes}-${endMinutes}`,
+    );
+    const user = userEvent.setup();
+    render(
+      <Harness
+        initial={[{ start: 1380, end: 2000, kind: "meeting" }]}
+        labels={{ painted }}
+      />,
+    );
+    expect(cell(47)).toHaveAttribute("data-kind", "meeting");
+    cell(5).focus();
+    await user.keyboard(" ");
+    expect(painted).toHaveBeenCalledWith(
+      expect.objectContaining({ startMinutes: 150, endMinutes: 180, kind: "Focus" }),
+    );
+    expect(screen.getByText("150-180")).toBeInTheDocument();
+  });
+
+  it("reports the minutes of a dragged range in painted", () => {
+    const painted = ({
+      startMinutes,
+      endMinutes,
+    }: {
+      startMinutes: number;
+      endMinutes: number;
+    }) => `${startMinutes}-${endMinutes}`;
+    render(<Harness labels={{ painted }} />);
+    sizeTrack();
+    fireEvent.pointerDown(track(), { clientX: x(10), pointerId: 1, buttons: 1 });
+    fireEvent.pointerMove(track(), { clientX: x(14), pointerId: 1, buttons: 1 });
+    fireEvent.pointerUp(track(), { clientX: x(14), pointerId: 1 });
+    expect(screen.getByText("300-450")).toBeInTheDocument();
+  });
+
+  it("does not draw a drag when nobody listens", () => {
+    render(<DayStrip kinds={kinds} label="d" value={[]} brush="focus" />);
+    sizeTrack();
+    fireEvent.pointerDown(track(), { clientX: x(10), pointerId: 1, buttons: 1 });
+    fireEvent.pointerMove(track(), { clientX: x(14), pointerId: 1, buttons: 1 });
+    expect(cell(12)).toHaveAttribute("data-kind", "free");
+  });
+
+  it("gives the first default kinds the pinned tones in order", () => {
+    const six: DayStripKind[] = ["a", "b", "c", "d", "e", "f"].map((id) => ({ id, label: id }));
+    render(<DayStripLegend kinds={six} value={null} onValueChange={() => {}} />);
+    const tones = Array.from(document.querySelectorAll("[data-slot='day-strip-swatch']"))
+      .map((n) => /bg-(chart-\d|primary|info)\b/.exec(n.className)?.[1])
+      .filter(Boolean);
+    expect(tones.slice(0, 6)).toEqual(["chart-4", "primary", "chart-3", "chart-2", "info", "chart-1"]);
+  });
+
+  it("draws a drag over existing periods and joins them on release", () => {
+    const onChange = jest.fn();
+    render(
+      <Harness
+        initial={[
+          { start: 420, end: 510, kind: "meeting" },
+          { start: 600, end: 660, kind: "meeting" },
+        ]}
+        onChange={onChange}
+        brush="focus"
+      />,
+    );
+    sizeTrack();
+    fireEvent.pointerDown(track(), { clientX: x(10), pointerId: 1, buttons: 1 });
+    fireEvent.pointerMove(track(), { clientX: x(14), pointerId: 1, buttons: 1 });
+    expect(cell(13)).toHaveAttribute("data-kind", "focus");
+    expect(cell(14)).toHaveAttribute("data-kind", "focus");
+    // Outside the range, the existing periods stay while the drag is drawn.
+    expect(cell(15)).toHaveAttribute("data-kind", "meeting");
+    expect(cell(20)).toHaveAttribute("data-kind", "meeting");
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.pointerUp(track(), { clientX: x(14), pointerId: 1 });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0]![0]).toEqual([
+      { start: 300, end: 450, kind: "focus" },
+      { start: 450, end: 510, kind: "meeting" },
+      { start: 600, end: 660, kind: "meeting" },
+    ]);
+  });
+
+  it("does not paint a disabled strip with the keyboard", () => {
+    const onChange = jest.fn();
+    render(<Harness disabled onChange={onChange} />);
+    fireEvent.keyDown(cell(0), { key: " " });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("announces nothing when nobody listens", async () => {
+    const user = userEvent.setup();
+    render(<DayStrip kinds={kinds} label="d" value={[]} brush="focus" />);
+    cell(0).focus();
+    await user.keyboard(" ");
+    expect(screen.queryByText(/Painted/)).not.toBeInTheDocument();
+  });
+
+  it("announces nothing for a drag when nobody listens", () => {
+    render(<DayStrip kinds={kinds} label="d" value={[]} brush="focus" />);
+    sizeTrack();
+    fireEvent.pointerDown(track(), { clientX: x(10), pointerId: 1, buttons: 1 });
+    fireEvent.pointerMove(track(), { clientX: x(14), pointerId: 1, buttons: 1 });
+    fireEvent.pointerUp(track(), { clientX: x(14), pointerId: 1 });
+    expect(screen.queryByText(/Painted/)).not.toBeInTheDocument();
+  });
+
+  it("gives the first five default kinds tones other than the error colour and the orange", () => {
+    const five: DayStripKind[] = ["a", "b", "c", "d", "e"].map((id) => ({ id, label: id }));
+    render(<DayStripLegend kinds={five} value={null} onValueChange={() => {}} />);
+    expect(document.querySelector(".bg-destructive")).toBeNull();
+    expect(document.querySelector(".bg-chart-1")).toBeNull();
+  });
+});
