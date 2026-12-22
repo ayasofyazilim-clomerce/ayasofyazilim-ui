@@ -998,12 +998,45 @@ function AppShellNav({
 const GIVES_WAY_FIRST = "shrink-10000000";
 
 /**
- * From `sm` the breadcrumb keeps a place for the page's name, however wide
- * `headerContent` is: a long message or a row of tabs would cut it to nothing
- * and leave its separators over that content. Below `sm` there is no room to
- * spare: a minimum there puts `headerContent` over the next button again.
+ * How the breadcrumb gives way to `headerContent` from `sm` up, so that a long
+ * message or a row of tabs leaves the page's name readable: the crumbs before
+ * the page go first, and only then is the page's name cut, down to the
+ * breadcrumb's minimum. Below `sm` only the page shows, with no minimum: there
+ * is no room to spare on a phone.
+ *
+ * Each crumb before the page holds its own separator here, so neither is left
+ * without the other. The two go together once there is no room for a letter:
+ * they are one item (`content`) that then wraps to a second line, which the
+ * crumb's fixed height clips. The empty `before:` item makes it wrap. A link
+ * reached with the keyboard comes back, in the room of the page's name, while
+ * it has the focus.
  */
-const CRUMBS_MIN_WIDTH = "sm:min-w-14";
+const MAKES_ROOM = {
+  list: "sm:gap-0",
+  crumb:
+    "group/crumb h-5 flex-wrap gap-0 overflow-clip shrink-10000000 before:h-5 has-[a:focus-visible]:flex-nowrap has-[a:focus-visible]:overflow-visible has-[a:focus-visible]:shrink",
+  content: "flex min-w-0 max-w-max grow basis-13 items-center",
+  separator:
+    "flex w-8.5 shrink-0 justify-center overflow-hidden group-has-[a:focus-visible]/crumb:shrink-10000000 [&>svg]:size-3.5 [&>svg]:shrink-0",
+  page: "sm:shrink-100",
+} as const;
+
+/** The longest name, in characters, that `crumbsMinWidth` keeps whole. */
+const SHORT_NAME = 8;
+
+/**
+ * The breadcrumb's minimum next to `headerContent`: 56px, or all of a short
+ * name that stands alone, so no empty space follows it.
+ */
+function crumbsMinWidth(crumbs: AppShellBreadcrumb[]) {
+  const [first] = crumbs;
+  return crumbs.length === 1 &&
+    first &&
+    !first.pending &&
+    first.label.length <= SHORT_NAME
+    ? "sm:min-w-min"
+    : "sm:min-w-14";
+}
 
 /**
  * `headerContent` gives way second: after the text, and before the right-hand
@@ -1024,18 +1057,27 @@ const GIVES_WAY_SECOND = "shrink-100";
  * when the header runs out of room.
  */
 const CRUMB_TRAIL_FROM = {
-  sm: { item: "hidden sm:inline-flex", separator: "hidden sm:block" },
-  lg: { item: "hidden lg:inline-flex", separator: "hidden lg:block" },
+  sm: {
+    item: "hidden sm:inline-flex",
+    separator: "hidden sm:block",
+  },
+  lg: {
+    item: "hidden lg:inline-flex",
+    separator: "hidden lg:block",
+  },
 } as const;
 
 function AppShellBreadcrumbs({
   crumbs,
   label,
   trailFrom = "sm",
+  makesRoom,
 }: {
   crumbs: AppShellBreadcrumb[];
   label: string;
   trailFrom?: keyof typeof CRUMB_TRAIL_FROM;
+  /** `headerContent` is there to make room for. */
+  makesRoom: boolean;
 }) {
   const lastIndex = crumbs.length - 1;
   const trail = CRUMB_TRAIL_FROM[trailFrom];
@@ -1046,37 +1088,63 @@ function AppShellBreadcrumbs({
   return (
     <Breadcrumb
       aria-label={label}
-      className={cn("min-w-0", CRUMBS_MIN_WIDTH, GIVES_WAY_FIRST)}
+      className={cn(
+        "min-w-0",
+        makesRoom && crumbsMinWidth(crumbs),
+        GIVES_WAY_FIRST
+      )}
     >
-      <BreadcrumbList className="flex-nowrap">
+      <BreadcrumbList
+        className={cn("flex-nowrap", makesRoom && MAKES_ROOM.list)}
+      >
         {crumbs.map((crumb, index) => {
           const isLast = index === lastIndex;
+          const name = crumb.pending ? (
+            // A record's name still on its way: keep its place.
+            <Skeleton
+              aria-hidden="true"
+              data-slot="breadcrumb-pending"
+              className="h-4 w-24"
+            />
+          ) : isLast ? (
+            <BreadcrumbPage className="block truncate">
+              {crumb.label}
+            </BreadcrumbPage>
+          ) : crumb.href ? (
+            <BreadcrumbLink asChild className={shorten}>
+              <Link href={crumb.href} onNavigate={onNavigate(crumb.href)}>
+                {crumb.label}
+              </Link>
+            </BreadcrumbLink>
+          ) : (
+            <span className={shorten}>{crumb.label}</span>
+          );
           return (
             <React.Fragment key={`${index}-${crumb.label}`}>
-              {index > 0 ? (
+              {index > 0 && !makesRoom ? (
                 <BreadcrumbSeparator className={trail.separator} />
               ) : null}
               {/* Below `sm` only the page itself is shown. */}
-              <BreadcrumbItem className={cn("min-w-0", !isLast && trail.item)}>
-                {crumb.pending ? (
-                  // A record's name still on its way: keep its place.
-                  <Skeleton
-                    aria-hidden="true"
-                    data-slot="breadcrumb-pending"
-                    className="h-4 w-24"
-                  />
-                ) : isLast ? (
-                  <BreadcrumbPage className="block truncate">
-                    {crumb.label}
-                  </BreadcrumbPage>
-                ) : crumb.href ? (
-                  <BreadcrumbLink asChild className={shorten}>
-                    <Link href={crumb.href} onNavigate={onNavigate(crumb.href)}>
-                      {crumb.label}
-                    </Link>
-                  </BreadcrumbLink>
+              <BreadcrumbItem
+                className={cn(
+                  "min-w-0",
+                  !isLast && trail.item,
+                  makesRoom && (isLast ? MAKES_ROOM.page : MAKES_ROOM.crumb)
+                )}
+              >
+                {makesRoom && !isLast ? (
+                  <span className={MAKES_ROOM.content}>
+                    {name}
+                    <span
+                      aria-hidden="true"
+                      data-slot="breadcrumb-separator"
+                      className={MAKES_ROOM.separator}
+                    >
+                      <ChevronRightIcon />
+                    </span>
+                  </span>
                 ) : (
-                  <span className={shorten}>{crumb.label}</span>
+                  name
                 )}
               </BreadcrumbItem>
             </React.Fragment>
@@ -2135,12 +2203,17 @@ export function AppShell({
                 />
                 {/* Below lg only the page shows, cut to the room left. */}
                 <div
-                  className={cn("flex min-w-0", CRUMBS_MIN_WIDTH, GIVES_WAY_FIRST)}
+                  className={cn(
+                    "flex min-w-0",
+                    headerContent && crumbsMinWidth(breadcrumbs),
+                    GIVES_WAY_FIRST
+                  )}
                 >
                   <AppShellBreadcrumbs
                     crumbs={breadcrumbs}
                     label={text.breadcrumb}
                     trailFrom="lg"
+                    makesRoom={Boolean(headerContent)}
                   />
                 </div>
               </>
@@ -2317,7 +2390,11 @@ export function AppShell({
               </>
             ) : null}
             {hasBreadcrumbs ? (
-              <AppShellBreadcrumbs crumbs={breadcrumbs} label={text.breadcrumb} />
+              <AppShellBreadcrumbs
+                crumbs={breadcrumbs}
+                label={text.breadcrumb}
+                makesRoom={Boolean(headerContent)}
+              />
             ) : null}
             {pageTitle ? <h1 className="sr-only">{pageTitle}</h1> : null}
             {headerContent ? (

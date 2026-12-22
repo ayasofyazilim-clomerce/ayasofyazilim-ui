@@ -54,8 +54,6 @@ const PAGE = "A record name too long for a phone's header";
 
 /** The class that makes the header's text give way before anything else. */
 const GIVES_WAY_FIRST = "shrink-10000000";
-/** The class that keeps a place for the page's name from `sm` up. */
-const CRUMBS_MIN_WIDTH = "sm:min-w-14";
 /** The class that makes `headerContent` give way next, before the group. */
 const GIVES_WAY_SECOND = "shrink-100";
 
@@ -133,19 +131,68 @@ describe.each(["tree", "rail"] as const)(
       expectPageCutNotLost();
     });
 
-    it("keeps a place for the breadcrumb next to wide headerContent, from sm", () => {
-      renderShell({
-        navLayout,
-        headerContent: <p className="truncate">A long message</p>,
-      });
+    describe("next to headerContent, from sm", () => {
+      const headerContent = <p className="truncate">A long message</p>;
       // In the rail the breadcrumb sits in a slot that shrinks as well.
-      const boxes =
+      const boxes = () =>
         navLayout === "rail" ? [crumbs(), crumbs().parentElement] : [crumbs()];
-      for (const box of boxes) {
-        expect(box).toHaveClass("min-w-0", CRUMBS_MIN_WIDTH, GIVES_WAY_FIRST);
-        // On a phone a minimum would push headerContent over the next button.
-        expect(box).not.toHaveClass("min-w-14");
-      }
+
+      it("keeps 56px of the breadcrumb, but not on a phone", () => {
+        renderShell({ navLayout, headerContent });
+        for (const box of boxes()) {
+          expect(box).toHaveClass("min-w-0", "sm:min-w-14", GIVES_WAY_FIRST);
+          // A minimum there would push headerContent over the next button.
+          expect(box).not.toHaveClass("min-w-14");
+        }
+      });
+
+      it("keeps a short name that stands alone whole, with no space after", () => {
+        renderShell({
+          navLayout,
+          headerContent,
+          breadcrumbs: [{ label: "Home" }],
+        });
+        for (const box of boxes()) {
+          expect(box).toHaveClass("sm:min-w-min");
+          expect(box).not.toHaveClass("sm:min-w-14");
+        }
+      });
+
+      it("cuts the crumbs before the page first, each with its separator", () => {
+        renderShell({ navLayout, headerContent });
+        const [first, page, ...rest] = within(crumbs()).getAllByRole("listitem");
+        expect(rest).toHaveLength(0);
+        expect(page).toHaveClass("min-w-0", "sm:shrink-100");
+        expect(first).toHaveClass("min-w-0", "shrink-10000000");
+        // One item in a clipped line: the link and its separator show or go
+        // together.
+        expect(first).toHaveClass("h-5", "flex-wrap", "overflow-clip");
+        const link = within(crumbs()).getByRole("link", { name: "Customers" });
+        expect(first?.children).toHaveLength(1);
+        expect(link.parentElement).toBe(first?.firstElementChild);
+        const separator = link.nextElementSibling;
+        expect(separator).toHaveAttribute("data-slot", "breadcrumb-separator");
+        expect(separator).toHaveAttribute("aria-hidden", "true");
+        // With the focus the link comes back, and its ring is not clipped.
+        expect(first).toHaveClass(
+          "has-[a:focus-visible]:flex-nowrap",
+          "has-[a:focus-visible]:overflow-visible",
+          "has-[a:focus-visible]:shrink"
+        );
+        expect(link).toHaveAttribute("href", "/customers");
+        expectPageCutNotLost();
+      });
+
+      it("leaves the breadcrumb as it is without headerContent", () => {
+        renderShell({ navLayout });
+        for (const box of boxes()) {
+          expect(box?.className).not.toMatch(/sm:min-w-/);
+        }
+        const separator = crumbs().querySelector(
+          '[data-slot="breadcrumb-separator"]'
+        );
+        expect(separator?.parentElement?.tagName).toBe("OL");
+      });
     });
 
     it("gives headerContent its room after the text, before the group", () => {

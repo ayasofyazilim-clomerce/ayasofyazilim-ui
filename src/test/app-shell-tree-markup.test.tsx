@@ -16,8 +16,7 @@ import { AppShell, type AppShellNavGroup } from "../custom/app-shell";
  * - A narrow header gives way in order: the breadcrumb first
  *   (`shrink-10000000`), then the right-hand group (`min-w-0` instead of
  *   `shrink-0`), so a phone's header fits when an app's control there can
- *   cut its own label. From `sm` the breadcrumb keeps a place for the
- *   page's name (`sm:min-w-14`).
+ *   cut its own label.
  *
  * React's `useId` values become `_r_ID_`, and a newline goes between
  * adjacent tags (see `app-shell-unchanged-markup.test.tsx`).
@@ -196,7 +195,7 @@ describe("AppShell: the default tree layout", () => {
 </div>
 <div data-orientation="vertical" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px mr-2 data-[orientation=vertical]:h-4">
 </div>
-<nav aria-label="Breadcrumb" data-slot="breadcrumb" class="min-w-0 sm:min-w-14 shrink-10000000">
+<nav aria-label="Breadcrumb" data-slot="breadcrumb" class="min-w-0 shrink-10000000">
 <ol data-slot="breadcrumb-list" class="text-muted-foreground flex items-center gap-1.5 text-sm wrap-break-word sm:gap-2.5 flex-nowrap">
 <li data-slot="breadcrumb-item" class="items-center gap-1.5 min-w-0 hidden sm:inline-flex">
 <span class="block truncate">Reports</span>
@@ -324,7 +323,7 @@ describe("AppShell: the default tree layout", () => {
 </div>
 <div data-orientation="vertical" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px mr-2 data-[orientation=vertical]:h-4">
 </div>
-<nav aria-label="Breadcrumb" data-slot="breadcrumb" class="min-w-0 sm:min-w-14 shrink-10000000">
+<nav aria-label="Breadcrumb" data-slot="breadcrumb" class="min-w-0 shrink-10000000">
 <ol data-slot="breadcrumb-list" class="text-muted-foreground flex items-center gap-1.5 text-sm wrap-break-word sm:gap-2.5 flex-nowrap">
 <li data-slot="breadcrumb-item" class="items-center gap-1.5 min-w-0 hidden sm:inline-flex">
 <span class="block truncate">Reports</span>
