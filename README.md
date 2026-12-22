@@ -179,6 +179,7 @@ The stylesheet adds three keys to Tailwind's spacing scale, so every spacing and
 - [ThemeConfigurator](docs/components/theme-configurator.md)
 - [Breadcrumbs](docs/components/breadcrumbs.md)
 - [PageSidebar](docs/components/page-sidebar.md)
+- [TabLayout](docs/components/tab-layout.md) (link tabs; a wide row keeps the active tab in view)
 - [InlineColorPicker](docs/components/inline-color-picker.md)
 - [NavigationGuard](docs/components/navigation-guard.md)
 - [ResponsiveSheet](docs/components/responsive-sheet.md)
