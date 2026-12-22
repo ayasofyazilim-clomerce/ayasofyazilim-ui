@@ -18,15 +18,33 @@ import { TabLayout } from "@ayasofyazilim-clomerce/ui/custom/tab-layout";
 </Suspense>;
 ```
 
-| Prop          | What                                                                              |
-| ------------- | --------------------------------------------------------------------------------- |
-| `tabList`     | `label`, `href`, and optionally `icon` (shown below `md`), `badge` and `disabled` |
-| `children`    | the page of the active tab                                                        |
-| `orientation` | `"horizontal"` (default) or `"vertical"`                                          |
-| `variant`     | `"default"` or `"simple"`                                                         |
-| `classNames`  | per orientation: `tabs`, `tabList`, `tabTrigger`, `tabContent`                    |
+| Prop          | What                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| `tabList`     | `label`, `href`, and optionally `icon` (shown below `md`), `badge`, `disabled` and `testId` |
+| `children`    | the page of the active tab                                                                  |
+| `orientation` | `"horizontal"` (default) or `"vertical"`                                                    |
+| `variant`     | `"default"` or `"simple"`                                                                   |
+| `classNames`  | per orientation: `tabs`, `tabList`, `tabTrigger`, `tabContent`                              |
 
 It reads the URL with `useSearchParams`, so Next.js needs a `Suspense` boundary above it on a prerendered page.
+
+## A stable anchor for a tab
+
+A tab's label can change (a badge count joins it) or appear elsewhere on the page. `testId` gives page notes ("Show on
+page") and tests something that stays:
+
+```tsx
+{ label: "Files", href: "/item/files", badge: <Badge>2</Badge>, testId: "item-tab-files" }
+```
+
+It is written as `data-testid` on the `role="tab"` element, so the whole tab is the anchor, also when the tab is
+disabled. There is no default: a tab without `testId` has no `data-testid`.
+
+- Keep it stable: the same in every release and language, with no counts and no names that change.
+- Keep it unique on the page: with the same id on two elements, neither can be told from the other.
+
+A page note finds the tab again by its `testId` when the note is on the tab itself. A note on something inside the tab
+(its link, text or badge) must also find the same words again, so a new label or count there loses it.
 
 ## The active tab
 
