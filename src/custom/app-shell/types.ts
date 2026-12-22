@@ -157,9 +157,9 @@ export type AppShellProps = {
    * the crumbs before the page go first, the farthest one first, then the
    * page's name down to 56px (nothing on a phone, or where even that does not
    * fit). To keep the trail, give content that truncates or scrolls
-   * `w-0 min-w-40 grow`: it takes the room left over, and the minimum keeps it
-   * from ending at 0px next to a long trail. Give a field a fixed width such as
-   * `w-40`.
+   * `w-0 grow lg:min-w-40`: it takes the room left over, and the minimum keeps
+   * it from ending at 0px next to a long trail on a desktop. Below `lg` it still
+   * can. Give a field a fixed width such as `w-40`.
    */
   headerContent?: React.ReactNode;
   /**
