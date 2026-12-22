@@ -33,6 +33,10 @@ export interface FeedbackNotesViewLabels {
   howToFind: string;
   /** The link on a card, shown when the app gives `onShow`. */
   showOnPage: string;
+  /** The text of a note's picture (its `alt`), and the start of its link's name; `{0}` is the note's number. */
+  picture: string;
+  /** Said after `picture` in the link's name: where the link goes. */
+  openPicture: string;
   /** The kind of a note, from the token: the only word of a card that is not the sender's. */
   kinds: Record<ParsedNoteKind, string>;
 }
@@ -49,6 +53,8 @@ const DEFAULT_LABELS: FeedbackNotesViewLabels = {
   otherPage: "Made on another page: {0}",
   howToFind: "How to find it ({0})",
   showOnPage: "Show on page ›",
+  picture: "The picture sent with note {0}",
+  openPicture: "Opens larger in a new tab",
   kinds: { element: "Element", text: "Text", area: "Area" },
 };
 
@@ -62,6 +68,25 @@ const KIND_BADGE: Record<ParsedNoteKind, "info" | "success" | "warning"> = {
 export type FeedbackNotesViewLabelsInput = Partial<
   Omit<FeedbackNotesViewLabels, "kinds">
 > & { kinds?: Partial<FeedbackNotesViewLabels["kinds"]> };
+
+/**
+ * A picture sent with the item, for `pictures`: a note that names it shows it. Plain data, so a Server Component can pass
+ * it. Both addresses are the app's; the view fetches neither.
+ */
+export interface FeedbackNotesViewPicture {
+  /** The file's name, as a note's `picture:` line has it (`screenshot-20261219-101540.png`). An empty name matches none. */
+  name: string;
+  /** The thumbnail: the `src` of its `<img>`. An `http(s):`, `blob:`, `data:` or relative address. */
+  src: string;
+  /**
+   * Where the thumbnail's link goes, in a new tab: the full picture. An `http(s):`, `blob:` or relative address (`//host/…`
+   * is relative too, and another host); never `data:`, so a `data:` `src` needs an `href` of its own. Default: `src`.
+   * A raster picture only: an SVG opened as a page of the app's origin runs its scripts there.
+   */
+  href?: string;
+  /** The thumbnail's text, and the start of its link's name. Default: `labels.picture` with the note's number. */
+  alt?: string;
+}
 
 export interface FeedbackNotesViewProps {
   /**
@@ -91,11 +116,131 @@ export interface FeedbackNotesViewProps {
    * block's first note (the ones with no `path` of their own).
    */
   canShow?: (note: ParsedPageNote) => boolean;
+  /**
+   * The pictures sent with the item (its raster image files), by name. A note whose last line names one
+   * (`picture: screenshot-20261219-101540.png`) shows it as a thumbnail on its card, linking to the full picture in a
+   * new tab; a note that names none keeps the line as text. The first picture with a name wins. One whose address has
+   * another scheme than `FeedbackNotesViewPicture` allows is not used: the line stays text. Build it from the item's own
+   * files, never from the names in the notes: the sender wrote those.
+   */
+  pictures?: readonly FeedbackNotesViewPicture[];
   className?: string;
+}
+
+/** The keys an app set, without the ones it passed as `undefined`: those keep their English default. */
+function defined<T extends object>(values: T) {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value !== undefined),
+  ) as { [K in keyof T]?: Exclude<T[K], undefined> };
 }
 
 /** The map is at most this tall, in pixels; a narrow window is drawn narrower, not taller. */
 const MAP_MAX_HEIGHT = 240;
+
+/** Between the parts of a line: the shortest level puts ` · picture: <name>` at the end of a note's only line. */
+const PART_SEPARATOR = " \u00b7 ";
+/** Between the word for "picture" (the sender's translation, so it is not read) and the name. */
+const NAME_SEPARATOR = ": ";
+
+/** The schemes a picture's link may have. A relative address reads as the page's own scheme. */
+const LINK_SCHEMES: ReadonlySet<string> = new Set(["http:", "https:", "blob:"]);
+/** The schemes a thumbnail may have: also `data:`, because an `<img>` runs nothing. */
+const IMAGE_SCHEMES: ReadonlySet<string> = new Set([...LINK_SCHEMES, "data:"]);
+/** Only for reading the scheme of a relative address: it is never fetched. */
+const RELATIVE_BASE = "https://relative.invalid/";
+
+/**
+ * Whether an address has one of the schemes, read the way the browser reads it (`URL` takes out the tabs, line breaks
+ * and leading spaces that would hide a `javascript:`). An empty address would be the page itself, so it is none.
+ */
+function hasScheme(url: unknown, schemes: ReadonlySet<string>): url is string {
+  if (typeof url !== "string" || url.trim() === "") return false;
+  try {
+    return schemes.has(new URL(url, RELATIVE_BASE).protocol);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Where a picture's name may be in a note's last line, last first: after the line's last ` · ` (the shortest level),
+ * then the whole line (a line of its own at the other levels). The word before `: ` is the sender's translation of
+ * "picture" (`PageNotesWords.picture`) and is not read; that word must not hold ` · ` or `: `, or the name is not found.
+ * Two places at most, so a long line costs two lookups.
+ */
+function pictureParts(line: string): { start: number; name: string }[] {
+  const dot = line.lastIndexOf(PART_SEPARATOR);
+  const starts = dot === -1 ? [0] : [dot + PART_SEPARATOR.length, 0];
+  const parts: { start: number; name: string }[] = [];
+  for (const start of starts) {
+    const colon = line.indexOf(NAME_SEPARATOR, start);
+    if (colon <= start) continue;
+    if (line.slice(start, colon).includes(PART_SEPARATOR)) continue;
+    const name = line.slice(colon + NAME_SEPARATOR.length);
+    if (name !== "") parts.push({ start, name });
+  }
+  return parts;
+}
+
+/** A picture the view will show: its addresses checked, `alt` only when the app gave one. */
+interface ShownPicture {
+  src: string;
+  href: string;
+  alt: string | null;
+}
+
+/**
+ * The app's pictures by name. Each value is read once, so the one that is checked is the one that is used. The first
+ * picture with a name wins, even when its address is not used (`null`: its name then shows no picture); an empty name,
+ * or a name that is no string, is left out.
+ */
+function indexPictures(
+  pictures: readonly FeedbackNotesViewPicture[] | undefined,
+): Map<string, ShownPicture | null> {
+  const index = new Map<string, ShownPicture | null>();
+  for (const picture of pictures ?? []) {
+    if (!picture || typeof picture !== "object") continue;
+    // Read as `unknown`: plain JavaScript, or data from a server, may give anything.
+    const name: unknown = picture.name;
+    if (typeof name !== "string" || name === "" || index.has(name)) continue;
+    const src: unknown = picture.src;
+    const link: unknown = picture.href;
+    const alt: unknown = picture.alt;
+    const href = link ?? src;
+    index.set(
+      name,
+      hasScheme(src, IMAGE_SCHEMES) && hasScheme(href, LINK_SCHEMES)
+        ? {
+            src,
+            href,
+            alt: typeof alt === "string" && alt.trim() !== "" ? alt : null,
+          }
+        : null,
+    );
+  }
+  return index;
+}
+
+/**
+ * The picture a note names, when the app has it, and the note's lines without the part that named it. The writer puts a
+ * note's picture last, so only its last line is looked at. `null` (the lines stay as they are) when there are no
+ * pictures, none has the name, or the one that has it has an address the view does not use.
+ */
+function pictureOf(
+  lines: readonly string[],
+  pictures: ReadonlyMap<string, ShownPicture | null>,
+): { lines: string[]; picture: ShownPicture } | null {
+  const last = lines[lines.length - 1];
+  if (pictures.size === 0 || last === undefined) return null;
+  for (const { start, name } of pictureParts(last)) {
+    const picture = pictures.get(name);
+    if (!picture) continue;
+    const kept = lines.slice(0, -1);
+    if (start > 0) kept.push(last.slice(0, start - PART_SEPARATOR.length));
+    return { lines: kept, picture };
+  }
+  return null;
+}
 
 interface Placed {
   index: number;
@@ -155,7 +300,8 @@ function NumberBadge({ n, className }: { n: number; className?: string }) {
  *
  * It takes the text (or the notes `parsePageNotesText` read) and its labels as props, fetches nothing and knows no
  * backend. Every string in it was written by whoever sent the feedback, so every string is drawn as text: no HTML, and no
- * link made of anything the sender wrote. It draws nothing for a text that holds no notes: show that text as it is.
+ * link made of anything the sender wrote. A note's picture is shown only when the app's `pictures` has a picture of its
+ * name: the addresses are the app's. It draws nothing for a text that holds no notes: show that text as it is.
  */
 function FeedbackNotesView({
   text,
@@ -165,13 +311,16 @@ function FeedbackNotesView({
   onSelect,
   onShow,
   canShow,
+  pictures,
   className,
 }: FeedbackNotesViewProps) {
   const labels: FeedbackNotesViewLabels = {
     ...DEFAULT_LABELS,
-    ...labelsProp,
-    kinds: { ...DEFAULT_LABELS.kinds, ...labelsProp?.kinds },
+    ...defined(labelsProp ?? {}),
+    kinds: { ...DEFAULT_LABELS.kinds, ...defined(labelsProp?.kinds ?? {}) },
   };
+  // Read once per array the app gives, not on every render (pointing at a card renders the view again).
+  const pictureIndex = React.useMemo(() => indexPictures(pictures), [pictures]);
   const parsed = React.useMemo(
     () =>
       notesProp !== undefined
@@ -351,7 +500,13 @@ function FeedbackNotesView({
       >
         {parsed.notes.map((note, index) => {
           const on = lit(index);
-          const [what, ...how] = note.lines;
+          // A picture the app has comes out of the lines and onto the card, where it is seen without opening the fold.
+          const found = pictureOf(note.lines, pictureIndex);
+          const [what, ...how] = found ? found.lines : note.lines;
+          // Only made for a picture that is shown: without one, the picture's labels are not read at all.
+          const pictureText = found
+            ? (found.picture.alt ?? fillTemplate(labels.picture, note.n))
+            : "";
           return (
             <li
               className={cn(
@@ -410,6 +565,26 @@ function FeedbackNotesView({
                 <p className="text-muted-foreground m-0 text-xs break-all">
                   {fillTemplate(labels.otherPage, note.path)}
                 </p>
+              ) : null}
+              {found ? (
+                /* The link is named by what is in it: the picture's alt, then where the link goes. No separator is put
+                   between them, so a translation words both as it likes. */
+                <a
+                  className="focus-visible:ring-ring/50 bg-muted/40 block w-fit max-w-full overflow-hidden rounded-md border outline-none focus-visible:ring-[3px]"
+                  data-slot="feedback-notes-view-picture"
+                  href={found.picture.href}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  {/* A fixed height, so the card does not grow when the picture arrives; the alt shows if it does not. */}
+                  <img
+                    alt={pictureText}
+                    className="block h-24 w-auto max-w-full object-contain"
+                    loading="lazy"
+                    src={found.picture.src}
+                  />
+                  <span className="sr-only"> {labels.openPicture}</span>
+                </a>
               ) : null}
               {how.length > 0 ? (
                 <details
