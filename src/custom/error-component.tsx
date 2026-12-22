@@ -146,23 +146,27 @@ function ReferenceLine({
   if (!copied) return null;
   return (
     <div
-      className="text-muted-foreground flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs"
+      className="text-muted-foreground flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs"
       data-testid="error-component-reference"
     >
-      {code ? <code className="min-w-0 wrap-anywhere">{code}</code> : null}
-      {requestId ? (
-        <span className="min-w-0 wrap-anywhere">
-          {text.requestId} <code>{requestId}</code>
-        </span>
+      {code && requestId ? (
+        <code className="min-w-0 wrap-anywhere">{code}</code>
       ) : null}
-      <CopyButton
-        value={copied}
-        labels={{
-          copy: requestId ? text.copyRequestId : text.copyCode,
-          copied: text.copied,
-        }}
-        className="size-6 shrink-0"
-      />
+      {/* One box, so that the button stays next to what it copies. */}
+      <div className="flex min-w-0 items-center gap-1">
+        <span className="min-w-0 wrap-anywhere">
+          {requestId ? `${text.requestId} ` : null}
+          <code>{copied}</code>
+        </span>
+        <CopyButton
+          value={copied}
+          labels={{
+            copy: requestId ? text.copyRequestId : text.copyCode,
+            copied: text.copied,
+          }}
+          className="size-6 shrink-0"
+        />
+      </div>
     </div>
   );
 }
@@ -284,10 +288,10 @@ export function ErrorComponent({
               </Link>
             ) : null}
           </div>
-          {sessionExpired ? null : (
-            <ReferenceLine reference={reference} text={text} />
-          )}
         </EmptyContent>
+        {sessionExpired ? null : (
+          <ReferenceLine reference={reference} text={text} />
+        )}
         {signOutHref && !sessionExpired ? (
           <Link
             href={signOutHref}
