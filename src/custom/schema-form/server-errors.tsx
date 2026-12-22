@@ -355,15 +355,17 @@ export function ServerErrorsProvider({
   templates?: Partial<TemplatesType>;
   children: ReactNode;
 }) {
-  const value = useMemo<Tracking>(() => {
-    return {
-      store,
-      FieldErrorTemplate: (templates?.FieldErrorTemplate ??
-        Templates.FieldErrorTemplate) as ComponentType<FieldErrorProps>,
-      SchemaField: (fields?.SchemaField ??
-        getDefaultRegistry().fields.SchemaField) as ComponentType<FieldProps>,
-    };
-  }, [store, fields, templates]);
+  const current = {
+    FieldErrorTemplate: (templates?.FieldErrorTemplate ??
+      Templates.FieldErrorTemplate) as ComponentType<FieldErrorProps>,
+    SchemaField: (fields?.SchemaField ??
+      getDefaultRegistry().fields.SchemaField) as ComponentType<FieldProps>,
+  };
+  // As RJSF does with its registry: a component written inline is another
+  // function on every render, and passing it on would remount every field.
+  const [components, setComponents] = useState(current);
+  if (!deepEquals(components, current)) setComponents(current);
+  const value = useMemo(() => ({ store, ...components }), [store, components]);
   return <TrackingContext value={value}>{children}</TrackingContext>;
 }
 
