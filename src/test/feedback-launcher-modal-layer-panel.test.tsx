@@ -22,15 +22,16 @@ import type { FeedbackAttachmentTool } from "@ayasofyazilim-clomerce/ui/custom/f
 
 /**
  * The panel is put on `body`, above a modal layer that has made `body` inert. Radix keeps track of its layers per copy of
- * its `dismissable-layer` package, and an app often has two: the library takes `Dialog` and `Sheet` from
- * `@radix-ui/react-dialog` (and so does vaul) and `Popover` and `DropdownMenu` from the umbrella `radix-ui`, and the app's
- * lockfile can resolve those to different versions of it. Then the popover does not know that the dialog turned
+ * its `dismissable-layer` package, and an app often has two: the library takes `Popover` from the umbrella `radix-ui`, and
+ * `Dialog` and `Sheet` (`@radix-ui/react-dialog`, as vaul does), `AlertDialog` (`@radix-ui/react-alert-dialog`) and
+ * `DropdownMenu` (`@radix-ui/react-dropdown-menu`) from packages of their own, and the app's lockfile can resolve those to
+ * different versions of it. Then the popover does not know that the dialog turned
  * `pointer-events` off on `body` (the panel stays inert), the dialog does not know that the panel is a layer above it (a
  * press on a menu in the panel, or Escape, reaches the dialog as if it were the top one), and each focus trap pulls focus
  * back from the other.
  *
- * A test run installs one copy, so the two-copy case is made here: the launcher (with the popover, the menus and the alert
- * dialog that come from the umbrella) is loaded in an isolated module registry that shares only React. Everything here
+ * A test run installs one copy, so the two-copy case is made here: the launcher (with its popover, its menus and the alert
+ * dialog, which land on one copy in the app where this was seen) is loaded in an isolated module registry that shares only React. Everything here
  * drives the panel with user-event's pointer-events check ON (the other layer tests turn it off), at a desktop width.
  */
 
@@ -76,7 +77,7 @@ beforeAll(() => {
     jest.doMock("react/jsx-runtime", () => JsxRuntime);
     jest.doMock("react/jsx-dev-runtime", () => JsxDevRuntime);
     // The library's own Dialog, Sheet and Drawer take `@radix-ui/react-dialog` directly, so the launcher's sheet is in the
-    // dialog's copy, not the umbrella's: it is the popover, the menus and the alert dialog that are in the other one.
+    // dialog's copy, not the popover's: it is the popover, the menus and the alert dialog that are in the other one.
     jest.doMock("@ayasofyazilim-clomerce/ui/components/sheet", () => SheetModule);
     jest.doMock("@ayasofyazilim-clomerce/ui/components/dialog", () => DialogModule);
     /* eslint-disable @typescript-eslint/no-require-imports */
@@ -598,6 +599,54 @@ describe("Escape and a popover of the page that opened after the panel and left 
   });
 });
 
+describe.each([
+  ["one copy of Radix", oneCopy],
+  ["two copies of Radix", undefined],
+])("Escape and a layer that the page keeps on `body` after the panel, with %s", (_name, fixed) => {
+  const modules = () => fixed ?? twoCopies;
+
+  /** A list of options that a page's own widget puts on `body` and keeps there, hidden while it is closed. */
+  function keepList(hide: (list: HTMLElement) => void): HTMLElement {
+    const list = document.createElement("div");
+    list.setAttribute("role", "listbox");
+    list.textContent = "Kept list";
+    hide(list);
+    document.body.append(list);
+    return list;
+  }
+  let list: HTMLElement | null = null;
+  afterEach(() => list?.remove());
+
+  it.each<[string, (list: HTMLElement) => void]>([
+    ["display: none", (kept) => (kept.style.display = "none")],
+    ["visibility: hidden", (kept) => (kept.style.visibility = "hidden")],
+    ["the hidden attribute", (kept) => (kept.hidden = true)],
+  ])("closes the panel, not the layer, when that one is not drawn (%s)", async (_how, hide) => {
+    const onOpenChange = jest.fn();
+    await openPanel(onOpenChange, "dialog", modules());
+    list = keepList(hide);
+    act(() => screen.getByRole("button", { name: "Edit record" }).focus());
+    await escape();
+    await panelGone();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("does not take the key while that one is drawn, `aria-hidden` or not", async () => {
+    await openPanel(jest.fn(), "dialog", modules());
+    // The panel's claim would stop the key at the window: one that is not taken gets to the document.
+    const heard = jest.fn();
+    document.addEventListener("keydown", heard, true);
+    try {
+      list = keepList((kept) => kept.setAttribute("aria-hidden", "true"));
+      act(() => screen.getByRole("button", { name: "Edit record" }).focus());
+      await escape();
+      expect(heard).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener("keydown", heard, true);
+    }
+  });
+});
+
 describe("Escape and a menu of the page that opened in the layer after the panel, with one copy of Radix", () => {
   // With two copies, which of the menu and the panel closes is Radix's to say, with the panel's claim as without it: the
   // copies do not know each other's layers. With one, the menu is the top layer, as it is without the claim.
@@ -615,6 +664,53 @@ describe("Escape and a menu of the page that opened in the layer after the panel
     await escape();
     await panelGone();
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+});
+
+describe.each([
+  ["one copy of Radix", oneCopy],
+  ["two copies of Radix", undefined],
+])("the layer's own handlers for what is outside it, with %s", (_name, fixed) => {
+  async function openAbove() {
+    const { FeedbackLauncher } = fixed ?? twoCopies;
+    const pointer = jest.fn();
+    const focus = jest.fn();
+    const interact = jest.fn();
+    render(
+      <>
+        <FeedbackLauncher onSubmit={jest.fn().mockResolvedValue(undefined)} modalLayers />
+        <Dialog open>
+          <DialogContent
+            onPointerDownOutside={pointer}
+            onFocusOutside={focus}
+            onInteractOutside={interact}
+          >
+            <DialogTitle>Record</DialogTitle>
+            <DialogDescription>Details</DialogDescription>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+    await settle();
+    const u = user();
+    // The handlers are heard: a press on the layer's overlay is outside it.
+    await u.click(document.querySelector("[data-slot='dialog-overlay']") as HTMLElement);
+    await settle();
+    expect(pointer).toHaveBeenCalledTimes(1);
+    expect(interact).toHaveBeenCalled();
+    for (const handler of [pointer, focus, interact]) handler.mockClear();
+    await u.click(await screen.findByRole("button", { name: "Send feedback" }));
+    return { u, text: await field(), pointer, focus, interact };
+  }
+
+  it("does not run them for a press or focus on the panel", async () => {
+    const { u, text, pointer, focus, interact } = await openAbove();
+    await u.click(text);
+    await settle();
+    expect(text).toHaveFocus();
+    expect(pointer).not.toHaveBeenCalled();
+    expect(focus).not.toHaveBeenCalled();
+    expect(interact).not.toHaveBeenCalled();
   });
 });
 

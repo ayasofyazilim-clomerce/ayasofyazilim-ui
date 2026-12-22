@@ -240,6 +240,16 @@ A control that cuts its own label, such as a user button with an avatar and a na
 
 The shell's own buttons (the sidebar toggle, 28px; the page-list and search buttons, 32px tall) and `headerStart` keep their size. A part that cannot shrink still runs past the screen's edge, so keep the header's parts small below 640px (`sm`): an avatar-only user button, and a language switch in the user menu rather than next to it.
 
+**`headerStart` never shrinks, on purpose**, in both layouts, so a wide control there (a scope picker) pushes the rest of the header out. Give it a maximum width of its own, and `truncate` on its label:
+
+```tsx
+headerStart={
+  <Button variant="outline" size="sm" className="max-w-32 sm:max-w-56">
+    <span className="truncate">{scopeName}</span>
+  </Button>
+}
+```
+
 ## Sidebar options
 
 Three props change how the sidebar behaves. Each defaults to today's behaviour. An app usually takes them from its

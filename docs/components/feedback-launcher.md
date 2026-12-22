@@ -129,22 +129,30 @@ while a layer is open, as before.
   `Esc` closes the top one of the menu and the panel, and the layer with the press after. On a narrow screen the panel is
   a sheet that opens above the layer, as any dialog opened from a dialog does. While a menu of the panel is open the
   panel is inert, as it is without a layer: a press on it closes the menu and does nothing else.
-- **It works where the layer and the panel are from different copies of Radix.** That is common: the library takes
-  `Dialog` and `Sheet` from `@radix-ui/react-dialog` (as vaul does) and `Popover` and `DropdownMenu` from the umbrella
-  `radix-ui`, and an app's lockfile can resolve them to different versions of Radix's `dismissable-layer`, each of which
-  knows only its own layers. The panel takes `pointer-events` for itself (the layer turned them off on `body`, where the
-  panel is put, and the layer's copy does not tell the panel's), the layer does not take a press or focus on the panel
-  as one outside it (for a menu of the panel the press is not stopped, which would leave the menu's own layer taking its
-  next press outside for one inside; the dismissal that the layer's copy asks for is refused instead, and its focus is
-  kept as for the panel; on a narrow screen, where the panel is a sheet, only its focus is kept: a press on a sheet has to
-  reach the document for the sheet to close on a press outside it), and the launcher takes `Esc` for the panel (also with
-  focus on what holds it, such as the sheet's close button) and its menus. The key is stopped at the window, so the layer does not close and its own `onEscapeKeyDown` does not run.
+- **It works where the layer and the panel are from different copies of Radix.** That is common: the library takes `Popover`
+  from the umbrella `radix-ui`, and `Dialog` and `Sheet` (`@radix-ui/react-dialog`, as vaul does), `AlertDialog` and
+  `DropdownMenu` from packages of their own, and an app's lockfile can resolve them to different versions of Radix's
+  `dismissable-layer`, each of which knows only its own layers. The panel takes `pointer-events` for itself (the layer turned
+  them off on `body`, where the panel is put, and the layer's copy does not tell the panel's), the layer does not take a
+  press or focus on the panel as one outside it (for a menu of the panel the press is not stopped, which would leave the
+  menu's own layer taking its next press outside for one inside; the dismissal that the layer's copy asks for is refused
+  instead, and its focus is kept as for the panel; on a narrow screen, where the panel is a sheet, only its focus is kept: a
+  press on a sheet has to reach the document for the sheet to close on a press outside it), and the launcher takes `Esc` for
+  the panel (also with focus on what holds it, such as the sheet's close button) and its menus. The key is stopped at the
+  window, so the layer does not close and its own `onEscapeKeyDown` does not run.
   The key is the panel's only where it was pressed on the panel, its menus, the layer or `body`, and not while a popover,
   tooltip, hover card, menu or list of options of your page, put on `body` after the panel, is open (those are what Radix
   closes with `Esc` wherever focus is, such as an autocomplete that leaves focus in its input): with one copy of Radix
   that closes first, as it does without the launcher's claim; with two, which one closes is up to the copies, as it is
   without the launcher. Also with two copies, an `Esc` pressed while composing text (IME) is let through correctly, but
   Radix does not look at that, so the other copy's layer can close under the panel.
+- **The layer's own outside handlers** (`onPointerDownOutside`, `onFocusOutside`, `onInteractOutside`) do not run for a
+  press or focus on the panel, nor for focus on a menu of the panel. A press on a menu of the panel does run
+  `onPointerDownOutside` and `onInteractOutside` when the layer is from another copy of Radix, with
+  `event.defaultPrevented` already `true`: Radix does not close the layer then, and a handler of yours that closes it
+  should look at that first. On a narrow screen, where the panel is a sheet, a press on it is not stopped: a layer of
+  another copy than the sheet's runs those two for it, with nothing prevented, and closes unless your handler prevents it
+  (the library's `AlertDialog` always does).
 - **A layer that opens while the panel is open** brings the button and the panel above it, and the draft stays.
 
 Layers it knows: the library's `Dialog`, `AlertDialog`, `Sheet` and `Drawer`, a native `<dialog>` opened with

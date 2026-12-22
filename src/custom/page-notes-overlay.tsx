@@ -1123,7 +1123,9 @@ export function PageNotesOverlay({
 
   // ----- Drawing ------------------------------------------------------------------------------------------------------------
 
+  // The box to write in is placed by where the target is; the frame is drawn only on what the page shows of it.
   const draftRect = draft?.live ? windowRectOf(draft.live) : null;
+  const draftShown = draft?.live ? visibleRectOf(draft.live) : null;
   const pointedRect = pointed && pointed.isConnected ? pointed.getBoundingClientRect() : null;
   const dragBox = drag ? boxFromPoints(drag.start, drag.end) : null;
   const help =
@@ -1161,9 +1163,9 @@ export function PageNotesOverlay({
             />
           );
         })}
-        {draft && draftRect ? (
+        {draft && draftShown ? (
           <Frame
-            rect={draftRect}
+            rect={draftShown}
             rects={draft.live ? textRectsOf(draft.live) : []}
             tone="draft"
           />

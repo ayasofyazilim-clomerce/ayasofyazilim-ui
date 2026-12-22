@@ -6,7 +6,8 @@ import {
   PageNotesOverlay,
   type PageNotesOverlayProps,
 } from "@ayasofyazilim-clomerce/ui/custom/page-notes-overlay";
-import type { PageNotesData } from "@ayasofyazilim-clomerce/ui/lib/page-notes";
+import { describePage, pathOf, type PageNotesData } from "@ayasofyazilim-clomerce/ui/lib/page-notes";
+import { describeArea } from "@ayasofyazilim-clomerce/ui/lib/page-anchors";
 import { NotThisTabError } from "@ayasofyazilim-clomerce/ui/lib/region-capture";
 
 const supportedMock = jest.fn();
@@ -390,6 +391,123 @@ describe("PageNotesOverlay: the notes of an earlier visit get their marks back",
       ).find((candidate) => candidate.textContent === "1");
       expect(mark?.style.top).toBe("30px");
     });
+  });
+});
+
+describe("PageNotesOverlay: its marks are cut to what the page shows", () => {
+  /** What is drawn on the page: the frames and tints (without the number's dot) and the numbers. */
+  function drawn() {
+    const layer = document.querySelector("[data-page-notes-overlay] > div[aria-hidden]") as HTMLElement;
+    const boxes = Array.from(layer.children).filter((node): node is HTMLElement => node instanceof HTMLElement);
+    const isNumber = (node: HTMLElement) => node.dataset.slot === "page-notes-mark-number";
+    return {
+      frames: boxes
+        .filter((node) => !isNumber(node))
+        .map(({ style }) => [style.left, style.top, style.width, style.height].map((value) => Number.parseFloat(value))),
+      numbers: boxes.filter(isNumber).map((node) => node.textContent),
+    };
+  }
+  const redraw = () => act(() => void document.dispatchEvent(new Event("scroll")));
+
+  /** The page's `main` as a list that hides what overflows it, 100 px high from 90 down. */
+  function inList() {
+    const page = buildPage();
+    const main = document.querySelector("main") as HTMLElement;
+    main.style.overflowY = "auto";
+    stubRect(main, { left: 50, top: 90, width: 600, height: 100 });
+    return { ...page, main };
+  }
+
+  it("cuts the mark of a note, and takes it away when the list has scrolled past it", async () => {
+    const { save } = inList();
+    overlay();
+    pageClick(save);
+    writeNote("cut me");
+    pressAdd();
+    expect(drawn()).toEqual({ frames: [[100, 100, 200, 40]], numbers: ["1"] });
+    stubRect(save, { left: 100, top: 70, width: 200, height: 40 });
+    redraw();
+    await waitFor(() => expect(drawn()).toEqual({ frames: [[100, 90, 200, 20]], numbers: ["1"] }));
+    stubRect(save, { left: 100, top: 20, width: 200, height: 40 });
+    redraw();
+    await waitFor(() => expect(drawn()).toEqual({ frames: [], numbers: [] }));
+  });
+
+  it("draws no mark for an area whose scroller has no box, and lists it as gone", async () => {
+    document.body.innerHTML = `<main><div id="pane"><p id="p">Body</p></div></main>`;
+    const pane = document.getElementById("pane") as HTMLElement;
+    pane.style.overflowY = "auto";
+    Object.defineProperty(pane, "scrollHeight", { configurable: true, value: 900 });
+    Object.defineProperty(pane, "clientHeight", { configurable: true, value: 300 });
+    stubRect(pane, { left: 100, top: 50, width: 400, height: 300 });
+    hitTarget = document.getElementById("p");
+    const anchor = describeArea({ x: 110, y: 60, w: 200, h: 100 }, document);
+    expect(anchor.scroller).toBe("#pane");
+    const note = {
+      v: 1,
+      n: 1,
+      note: "this part",
+      kind: "area",
+      url: pathOf(window.location.href),
+      anchor,
+      at: "2026-12-21T10:00:01.000Z",
+    } as PageNotesData["notes"][number];
+    overlay({ initial: { v: 1, page: describePage(), notes: [note] } });
+    expect(drawn()).toEqual({ frames: [[110, 60, 200, 100]], numbers: ["1"] });
+    fireEvent.click(screen.getByRole("button", { name: /Notes \(1\)/ }));
+    expect(screen.queryByText(new RegExp(L.gone))).toBeNull();
+    // The tab it is in is closed.
+    stubRect(pane, { left: 0, top: 0, width: 0, height: 0 });
+    redraw();
+    await waitFor(() => expect(drawn()).toEqual({ frames: [], numbers: [] }));
+    expect(screen.getByText(new RegExp(L.gone))).toBeInTheDocument();
+  });
+
+  it("cuts the frame of the note being written, and draws none once its target is out of view", async () => {
+    const { save } = inList();
+    overlay();
+    pageClick(save);
+    stubRect(save, { left: 100, top: 70, width: 200, height: 40 });
+    redraw();
+    await waitFor(() => expect(drawn().frames).toEqual([[100, 90, 200, 20]]));
+    stubRect(save, { left: 100, top: 20, width: 200, height: 40 });
+    redraw();
+    await waitFor(() => expect(drawn().frames).toEqual([]));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("draws nothing for a note being written on text that has scrolled out of view", async () => {
+    document.body.innerHTML = `<main><p id="quote">The totals do not add up on this page</p></main>`;
+    const main = document.querySelector("main") as HTMLElement;
+    main.style.overflowY = "auto";
+    stubRect(main, { left: 50, top: 90, width: 600, height: 100 });
+    const words = (document.getElementById("quote") as HTMLElement).firstChild as Text;
+    let top = 100;
+    const original = Range.prototype.getClientRects;
+    Range.prototype.getClientRects = () => [{ left: 70, top, width: 60, height: 20 }] as unknown as DOMRectList;
+    try {
+      overlay();
+      fireEvent.click(screen.getByRole("radio", { name: L.text }));
+      const range = document.createRange();
+      range.setStart(words, 4);
+      range.setEnd(words, 10);
+      act(() => {
+        const selection = document.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        document.dispatchEvent(new Event("selectionchange"));
+      });
+      const add = screen.getByRole("button", { name: L.noteOnSelection });
+      await waitFor(() => expect(add).toBeEnabled());
+      fireEvent.click(add);
+      expect(drawn().frames).toEqual([[70, 100, 60, 20]]);
+      top = 20;
+      redraw();
+      await waitFor(() => expect(drawn().frames).toEqual([]));
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+    } finally {
+      Range.prototype.getClientRects = original;
+    }
   });
 });
 
