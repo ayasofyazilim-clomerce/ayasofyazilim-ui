@@ -123,6 +123,17 @@ describe("countWhatsNewKinds", () => {
     ).toEqual({ new: 2, improved: 0, fixed: 1 });
     expect(WHATS_NEW_KINDS).toEqual(["new", "improved", "fixed"]);
   });
+
+  it("skips a kind it does not know, as untyped JSON can carry", () => {
+    const unknown = [{ kind: "removed" }, { kind: "toString" }] as unknown as {
+      kind: WhatsNewKind;
+    }[];
+    expect(countWhatsNewKinds([{ kind: "new" }, ...unknown])).toEqual({
+      new: 1,
+      improved: 0,
+      fixed: 0,
+    });
+  });
 });
 
 describe("latestWhatsNewVersion", () => {

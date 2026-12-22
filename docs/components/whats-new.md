@@ -175,7 +175,7 @@ An entry (`WhatsNewEntry`):
 | --- | --- | --- |
 | `id` | `string` | Unique in the list; the read state keys on it. |
 | `version` | `string` | A release's `version`, or `"next"`. An entry of any other version is left out. |
-| `kind` | `"new" \| "improved" \| "fixed"` | Optional. Sets the colour, the icon and the chip, and is counted next to the version's heading. |
+| `kind` | `"new" \| "improved" \| "fixed"` | Optional. Sets the colour, the icon and the chip, and is counted next to the version's heading. Any other value (from untyped JSON) looks like no kind. |
 | `title` | `ReactNode` | The line. Text or inline nodes such as a link; an HTML string is shown as text, never parsed. |
 | `body` | `ReactNode` | Optional, under the line. |
 | `area` | `ReactNode` | Optional. The part of the app it is about, shown as a grey chip. |
@@ -207,7 +207,7 @@ From `@ayasofyazilim-clomerce/ui/lib/whats-new` (no `"use client"`, nothing impo
 | Export | What it does |
 | --- | --- |
 | `groupWhatsNew(entries, releases)` | The entries under their version: `"next"` first, then each release with its `date`. Empty versions and entries of unknown versions are left out. Keeps the app's own entry type. |
-| `countWhatsNewKinds(entries)` | `{ new, improved, fixed }` counts. An entry with no kind is not counted. |
+| `countWhatsNewKinds(entries)` | `{ new, improved, fixed }` counts. An entry with no kind, or one of another kind, is not counted. |
 | `latestWhatsNewVersion(entries, releases)` | The newest release with an entry, or `undefined`. |
 | `unreadWhatsNew(entries, readIds, releases?)` | The entries whose id is not in `readIds`, in their order. With `releases` (the same as the list's), only the entries the list shows. |
 | `WHATS_NEW_NEXT`, `WHATS_NEW_KINDS` | `"next"`, and the kinds in the order they are counted. |

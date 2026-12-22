@@ -84,7 +84,10 @@ export function groupWhatsNew<T extends WhatsNewItem>(
   return groups.filter((group) => group.entries.length > 0);
 }
 
-/** How many entries there are of each kind. An entry with no kind is not counted. */
+/**
+ * How many entries there are of each kind. An entry with no kind, or with a
+ * kind not in `WHATS_NEW_KINDS` (untyped JSON can carry any), is not counted.
+ */
 export function countWhatsNewKinds(
   entries: readonly Pick<WhatsNewItem, "kind">[],
 ): Record<WhatsNewKind, number> {
@@ -94,7 +97,9 @@ export function countWhatsNewKinds(
     fixed: 0,
   };
   for (const entry of entries) {
-    if (entry.kind) counts[entry.kind] += 1;
+    if (entry.kind && WHATS_NEW_KINDS.includes(entry.kind)) {
+      counts[entry.kind] += 1;
+    }
   }
   return counts;
 }

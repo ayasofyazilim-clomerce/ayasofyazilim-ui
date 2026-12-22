@@ -169,6 +169,37 @@ describe("WhatsNew", () => {
     expect(welcome.querySelector('[data-slot="whats-new-kind"]')).toBeNull();
   });
 
+  it("gives an entry of a kind it does not know the plain look", () => {
+    // Entries read from untyped JSON can carry any kind.
+    const unknown = { kind: "removed" } as unknown as Pick<WhatsNewEntry, "kind">;
+    render(
+      <WhatsNew
+        entries={[
+          { id: "a", version: "next", title: "Gone for good.", ...unknown },
+          { id: "b", version: "next", kind: "new", title: "Arrived." },
+        ]}
+        releases={[]}
+      />,
+    );
+    const item = screen
+      .getByText("Gone for good.")
+      .closest('[data-slot="whats-new-entry"]') as HTMLElement;
+    const indicator = item.querySelector('[data-slot="timeline-indicator"]');
+    expect(indicator).toHaveAttribute("data-tone", "muted");
+    expect(indicator?.querySelector("svg")).toHaveAttribute(
+      "data-lucide",
+      "Megaphone",
+    );
+    expect(item.querySelector('[data-slot="whats-new-kind"]')).toBeNull();
+    // Only the kinds it knows are counted.
+    const summary = screen.getByRole("list", { name: "Changes by kind" });
+    expect(
+      within(summary)
+        .getAllByRole("listitem")
+        .map((listItem) => listItem.textContent),
+    ).toEqual(["New: 1"]);
+  });
+
   it("shows an HTML string as text and renders React nodes", () => {
     render(
       <WhatsNew

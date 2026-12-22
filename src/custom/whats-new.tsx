@@ -140,10 +140,14 @@ function Entry({
   labels: WhatsNewLabels;
   unread: boolean;
 }) {
-  const { tone, Icon } = entry.kind
-    ? KINDS[entry.kind]
+  // Entries from untyped JSON can carry any kind: one it does not know looks
+  // like an entry with none.
+  const kind =
+    entry.kind && WHATS_NEW_KINDS.includes(entry.kind) ? entry.kind : undefined;
+  const { tone, Icon } = kind
+    ? KINDS[kind]
     : { tone: "muted" as const, Icon: Megaphone };
-  const hasChips = unread || Boolean(entry.kind) || Boolean(entry.area);
+  const hasChips = unread || Boolean(kind) || Boolean(entry.area);
 
   return (
     <TimelineItem
@@ -161,9 +165,7 @@ function Entry({
           {unread ? (
             <Badge data-slot="whats-new-unread">{labels.unread}</Badge>
           ) : null}
-          {entry.kind ? (
-            <KindChip kind={entry.kind} label={labels.kinds[entry.kind]} />
-          ) : null}
+          {kind ? <KindChip kind={kind} label={labels.kinds[kind]} /> : null}
           {entry.area ? (
             <Badge data-slot="whats-new-area" variant="gray">
               {entry.area}
