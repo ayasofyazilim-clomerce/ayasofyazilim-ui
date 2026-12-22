@@ -6,6 +6,8 @@ import {
   ErrorComponent,
 } from "../custom/error-component";
 
+// Shared by every test: jest.setup.ts runs jest.clearAllMocks() before each
+// one, so the call counts below do not depend on the order.
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockRefresh = jest.fn();
