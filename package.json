@@ -48,7 +48,7 @@
   },
   "dependencies": {
     "@ayasofyazilim-clomerce/schema-form-core": "workspace:^",
-    "@headless-tree/core": "^1.5.1",
+    "@headless-tree/core": "^1.7.0",
     "@headless-tree/react": "^1.5.1",
     "@hookform/resolvers": "5.2.2",
     "@internationalized/date": "^3.10.0",
@@ -120,7 +120,7 @@
     "react-day-picker": "^9.11.1",
     "react-doc-viewer": "^0.1.15",
     "react-dropzone": "^14.3.8",
-    "react-hook-form": "^7.68.0",
+    "react-hook-form": "^7.88.0",
     "react-leaflet": "^5.0.0",
     "react-leaflet-markercluster": "5.0.0-rc.0",
     "react-pdf": "^10.2.0",

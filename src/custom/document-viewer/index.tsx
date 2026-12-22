@@ -14,7 +14,38 @@ import { LoadErrorProvider } from "./load-error";
 import { ReadProgressProvider } from "./read-progress";
 import CustomPDFRenderer from "./renderers/pdf";
 
-export * from "react-doc-viewer";
+export {
+  BMPRenderer,
+  DocViewerRenderers,
+  HTMLRenderer,
+  ImageProxyRenderer,
+  JPGRenderer,
+  MSDocRenderer,
+  MSGRenderer,
+  PDFRenderer,
+  PNGRenderer,
+  TIFFRenderer,
+  TXTRenderer,
+  arrayBufferFileLoader,
+  binaryStringFileLoader,
+  dataURLFileLoader,
+  defaultFileLoader,
+  textFileLoader,
+} from "react-doc-viewer";
+export type {
+  DocRenderer,
+  DocRendererProps,
+  DocViewerProps,
+  FileLoaderComplete,
+  FileLoaderFuncProps,
+  FileLoaderFunction,
+  IConfig,
+  IDocument,
+  IHeaderConfig,
+  IHeaderOverride,
+  IStyledProps,
+  ITheme,
+} from "react-doc-viewer";
 export {
   DEFAULT_DOCUMENT_VIEWER_LABELS,
   DocumentViewerLabelsProvider,
