@@ -260,7 +260,7 @@ Content that truncates or scrolls, such as a one-line message or a row of tabs, 
 
 Limits of `headerContent`:
 
-- **Wide content cuts the breadcrumb, on a desktop too**, because the breadcrumb gives way first. From 640px it keeps 56px: enough for a short page name on its own, but in a trail of two or more crumbs only an ellipsis or nothing may be left of the current page. On a phone it can be cut to nothing. Use `w-0 grow` as above, give a field a fixed width such as `<Input className="w-40" />` instead of its default `w-full`, and keep a link's text short.
+- **Wide content cuts the breadcrumb, on a desktop too**, because the breadcrumb gives way first. From 640px it keeps 56px: enough for a short page name on its own, but in a trail of two crumbs only a letter or so of each may be left, and in a longer trail nothing. On a phone it can be cut to nothing. Use `w-0 grow` as above, give a field a fixed width such as `<Input className="w-40" />` instead of its default `w-full`, and keep a link's text short.
 - **A control on the right that can shrink still squeezes the slot.** `headerContent` gives way before it, so below 1024px (`lg`), next to a wide user button or an `Input` in `headerActions`, the slot can shrink to nothing, and its content then lies over the next button. Keep the right-hand group small there.
 - **A logo in `brand` that cannot shrink runs over what follows it** (rail layout) once the brand's slot is cut, and `headerContent` makes that happen more often. Let the logo shrink (`min-w-0` instead of `shrink-0`, with `object-contain` on an image), or keep the header's content short.
 
