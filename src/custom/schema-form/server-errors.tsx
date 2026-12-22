@@ -13,7 +13,6 @@ import {
   type FieldErrorProps,
   type FieldPathList,
   type FieldProps,
-  getByPath,
   type RegistryFieldsType,
   type TemplatesType,
 } from "@rjsf/utils";
@@ -25,7 +24,6 @@ import {
   useContext,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -35,14 +33,14 @@ import type {
 } from "./types";
 import {
   findField,
+  isSameRow,
+  isWithin,
   type MemberPath,
+  messageKey,
   parseMember,
-  rowsMoved,
-  startsWithPath,
   toErrorSchemaTree,
   valueAt,
-  withoutErrors,
-  withValueAt,
+  withoutMessages,
 } from "./utils/server-errors";
 
 export const DEFAULT_SERVER_ERROR_LABELS: Required<SchemaFormServerErrorLabels> =
@@ -54,9 +52,9 @@ export const DEFAULT_SERVER_ERROR_LABELS: Required<SchemaFormServerErrorLabels> 
 
 /** What the form shows of the server errors; undefined when there are none. */
 type ServerErrorsView = {
-  /** Counts the arrays taken in, so a repeated failure is announced again. */
+  /** Counts the failures, so that each is announced, also a repeated one. */
   version: number;
-  /** The user has changed something since, so the line updates in silence. */
+  /** Changed since the failure arrived: the line updates without a word. */
   quiet: boolean;
   /** For RJSF's `extraErrors`. The reference changes only with the content. */
   errorSchema: ErrorSchema | undefined;
@@ -73,29 +71,40 @@ type Entry = {
   member: MemberPath | undefined;
   /** The field that shows the message now. */
   path: FieldPathList | undefined;
-  /** The user has changed the field, so the error is done with. */
+  /** A field has shown it, so it is listed when that field no longer does. */
+  wasShown: boolean;
+  /** The user has edited the field, so the error is done with. */
   cleared: boolean;
 };
 
 /**
  * Which server errors are open and which field shows each. It lives outside
- * React state because RJSF asks for it in the middle of an event: an array
- * operation has to move the errors before the form applies it.
+ * React state because RJSF hands the shown errors around in the middle of an
+ * event, before anything renders.
  *
  * "Which fields exist" is not worked out from the schema: each field's error
  * slot registers itself while it is on screen. That covers `filter`, hidden
  * widgets, dependencies, `oneOf`, `ui:hideError` and an app's own templates
  * alike, and an error whose field has no slot is listed instead of lost.
+ *
+ * An error in an array row is on its field only while that row is surely the
+ * same one. After that it is in the list, for good.
+ *
+ * @internal
  */
 export class ServerErrorStore {
   private source: readonly SchemaFormServerError[] | undefined;
   private entries: Entry[] = [];
+  /** `messageKey`s of all that fields have shown of this failure. */
+  private shownKeys = new Set<string>();
   private fields = new Set<FieldPathList>();
   private data: unknown;
   private reported: unknown;
-  private submitted = false;
+  /** A field just changed: RJSF's next report is about that. */
+  private isEditing = false;
+  /** The user's change is reported: data in the same render answers it. */
+  private isAnswering = false;
   private version = 0;
-  private quiet = false;
   private view: ServerErrorsView | undefined;
   private listeners = new Set<() => void>();
   private isPlacing = false;
@@ -109,33 +118,28 @@ export class ServerErrorStore {
 
   getView = () => this.view;
 
-  /**
-   * Takes in the prop. An app may build the array inline, so an equal one is
-   * not news, except after a submit: then it is the same failure again.
-   */
+  /** Takes in the prop. A new reference is a new failure, whatever is in it. */
   setErrors(source: readonly SchemaFormServerError[] | undefined) {
     if (source === this.source) return;
-    const isEqual = deepEquals(source ?? [], this.source ?? []);
     this.source = source;
-    if (isEqual && !this.submitted) return;
-    this.submitted = false;
     this.version += 1;
-    this.quiet = false;
-    this.entries = (source ?? []).flatMap(({ message, members }, error) =>
-      (members?.length ? members : [""]).map((member) => ({
+    this.shownKeys = new Set();
+    // This is response data, whatever its type says.
+    this.entries = (source ?? []).flatMap((item, error) => {
+      const { message, members } = item ?? {};
+      if (typeof message !== "string" || !message.trim()) return [];
+      return (members?.length ? members : [undefined]).map((member) => ({
         error,
         message,
         member: parseMember(member),
         path: undefined,
+        wasShown: false,
         cleared: false,
-      }))
-    );
+      }));
+    });
     this.place();
-  }
-
-  /** The form was sent, so the next array is an answer to it. */
-  markSubmitted() {
-    this.submitted = true;
+    // Rows that arrive together with the errors register a moment later.
+    this.placeSoon();
   }
 
   /** A field's error slot is on screen at `path`, until the returned call. */
@@ -148,11 +152,37 @@ export class ServerErrorStore {
     };
   }
 
+  /**
+   * The user changed the field at `path`. Its error clears, and those of the
+   * objects and arrays it is in. A change to a whole array may have moved its
+   * rows, so their errors go to the list.
+   */
+  editField(path: FieldPathList, value: unknown) {
+    this.isEditing = true;
+    for (const entry of this.entries) {
+      if (!entry.path) continue;
+      if (isWithin(path, entry.path)) {
+        // A widget may report the value it already has.
+        if (!deepEquals(valueAt(this.data, path), value)) this.clear(entry);
+      } else if (isWithin(entry.path, path)) {
+        const rest = entry.path.slice(path.length);
+        if (rest.some((part) => typeof part === "number")) this.unplace(entry);
+        else if (
+          !deepEquals(valueAt(this.data, entry.path), valueAt(value, rest))
+        )
+          this.clear(entry);
+      }
+    }
+    this.update();
+  }
+
   /** RJSF reported a change. */
   reportChange(
     event: Pick<IChangeEvent, "formData" | "errorSchema">,
     id: string | undefined
   ) {
+    const isEdit = this.isEditing;
+    this.isEditing = false;
     this.reported = event.formData;
     // `reset()` reports without a field id, after dropping every shown error.
     if (
@@ -160,96 +190,24 @@ export class ServerErrorStore {
       this.view?.markedFields &&
       Object.keys(event.errorSchema ?? {}).length === 0
     ) {
-      this.data = event.formData;
       this.entries = [];
-      this.place();
-      return;
-    }
-    this.changeData(event.formData);
-  }
-
-  /** The form's `formData` prop. A new seed is a change like any other. */
-  setSeed(formData: unknown) {
-    if (formData === undefined || formData === this.data) return;
-    // What RJSF filled in while mounting, now coming back: not a change.
-    if (formData === this.reported) this.data = formData;
-    else this.changeData(formData);
-  }
-
-  private changeData(after: unknown) {
-    const before = this.data;
-    this.data = after;
-    let changed = false;
-    for (const entry of this.entries) {
-      if (entry.cleared) continue;
-      const { path } = entry;
-      if (
-        path &&
-        (!deepEquals(valueAt(before, path), valueAt(after, path)) ||
-          this.arraysOn(path).some((array) => rowsMoved(array, before, after)))
-      ) {
-        entry.cleared = true;
-        changed = true;
-      } else if (
-        !path &&
-        entry.member &&
-        this.arraysOn(entry.member).some((array) =>
-          rowsMoved(array, before, after)
-        )
-      ) {
-        // Listed; its row is no longer known, so it stays in the list.
-        entry.member = undefined;
-      }
-    }
-    if (changed) {
-      this.quiet = true;
+      this.source = undefined;
       this.update();
     }
+    // Anything else, such as `setFieldValue`, is the app's doing.
+    if (!isEdit) this.checkRows(event.formData, false);
+    this.data = event.formData;
+    this.isAnswering = isEdit;
   }
 
-  /** The arrays a path goes through, by the names the form uses. */
-  private arraysOn(path: MemberPath): MemberPath[] {
-    return path.flatMap((segment, depth) => {
-      if (typeof segment !== "number") return [];
-      const array = path.slice(0, depth);
-      return [findField(array, [...this.fields]) ?? array];
-    });
-  }
-
-  /**
-   * An array button added, removed or moved rows. Each error follows its row
-   * (`newIndexOf`, undefined for a removed one); the array's own errors go.
-   */
-  moveRows(
-    array: FieldPathList,
-    newIndexOf: (index: number) => number | undefined,
-    rows: unknown
-  ) {
-    this.data = withValueAt(this.data, array, rows);
-    const depth = array.length;
-    let changed = false;
-    for (const entry of this.entries) {
-      if (entry.cleared) continue;
-      const { path, member } = entry;
-      if (path && startsWithPath(array, path)) {
-        entry.cleared = true;
-        changed = true;
-      } else if (path && startsWithPath(path, array)) {
-        const index = newIndexOf(path[depth] as number);
-        if (index === undefined) entry.cleared = true;
-        else {
-          entry.path = [...array, index, ...path.slice(depth + 1)];
-          entry.member = entry.path;
-        }
-        changed = true;
-      } else if (!path && member && startsWithPath(member, array)) {
-        entry.member = undefined;
-      }
+  /** The form's `formData`: what RJSF reported, or what the app made of it. */
+  setData(formData: unknown) {
+    if (formData !== undefined && formData !== this.data) {
+      if (formData !== this.reported)
+        this.checkRows(formData, this.isAnswering);
+      this.data = formData;
     }
-    if (changed) {
-      this.quiet = true;
-      this.update();
-    }
+    this.isAnswering = false;
   }
 
   /**
@@ -258,12 +216,33 @@ export class ServerErrorStore {
    * them, or they would outlive the prop.
    */
   withoutServerErrors(path: FieldPathList, errorSchema: ErrorSchema) {
-    const shown = this.view?.errorSchema;
-    // RJSF's `getByPath` finds nothing at the root.
-    return withoutErrors(
-      errorSchema,
-      path.length > 0 ? getByPath(shown, path) : shown
-    );
+    return withoutMessages(errorSchema, path, this.shownKeys);
+  }
+
+  /** The app changed the data: lists the errors of rows that may be others. */
+  private checkRows(after: unknown, isRecalculated: boolean) {
+    for (const entry of this.entries) {
+      const { path } = entry;
+      const isMoved = path?.some((row, depth) => {
+        if (typeof row !== "number") return false;
+        const array = path.slice(0, depth);
+        const rows = [valueAt(this.data, array), valueAt(after, array)] as const;
+        return !deepEquals(...rows) && !isSameRow(...rows, row, isRecalculated);
+      });
+      if (isMoved) this.unplace(entry);
+    }
+    this.update();
+  }
+
+  private clear(entry: Entry) {
+    entry.cleared = true;
+    entry.path = undefined;
+  }
+
+  /** Takes an error off its field, and leaves it in the list. */
+  private unplace(entry: Entry) {
+    entry.member = undefined;
+    entry.path = undefined;
   }
 
   /** Fields come and go by the dozen in one commit: look once, after it. */
@@ -273,6 +252,11 @@ export class ServerErrorStore {
     queueMicrotask(() => {
       this.isPlacing = false;
       this.place();
+      for (const entry of this.entries) {
+        // By the time this field shows, the rows may have moved.
+        if (!entry.path && entry.member?.some((p) => typeof p === "number"))
+          entry.member = undefined;
+      }
     });
   }
 
@@ -280,62 +264,71 @@ export class ServerErrorStore {
   private place() {
     const fields = [...this.fields];
     for (const entry of this.entries) {
-      entry.path =
-        entry.cleared || !entry.member
-          ? undefined
-          : findField(entry.member, fields);
+      if (entry.cleared || !entry.member) continue;
+      entry.path = findField(entry.member, fields);
+      if (!entry.path) continue;
+      entry.wasShown = true;
+      this.shownKeys.add(messageKey(entry.path, entry.message));
     }
     this.update();
   }
 
   private update() {
-    const shown = this.entries.flatMap(({ cleared, path, message }) =>
-      path && !cleared ? [{ path, message }] : []
+    const shown = this.entries.flatMap(({ path, message }) =>
+      path ? [{ path, message }] : []
     );
-    // An error is seen on any of its fields, and settled by editing one.
-    const settled = new Set(
-      this.entries.filter((e) => e.cleared || e.path).map((e) => e.error)
-    );
-    const listed = [
-      ...new Map(
-        this.entries
-          .filter((entry) => !settled.has(entry.error))
-          .map((entry) => [entry.error, entry.message])
-      ).values(),
-    ];
-    const next: ServerErrorsView | undefined =
-      shown.length + listed.length === 0
-        ? undefined
-        : {
-            version: this.version,
-            quiet: this.quiet,
-            errorSchema: shown.length > 0 ? toErrorSchemaTree(shown) : undefined,
-            markedFields: new Set(shown.map(({ path }) => JSON.stringify(path)))
-              .size,
-            listed,
-          };
-    if (deepEquals(next, this.view)) return;
-    if (next && deepEquals(next.errorSchema, this.view?.errorSchema))
+    const listed = new Map<number, string>();
+    for (const { error, message } of this.entries) {
+      const members = this.entries.filter((entry) => entry.error === error);
+      // Editing one of its fields settles an error, but for its others that
+      // showed it too.
+      const isOpen =
+        !members.some((entry) => entry.cleared) ||
+        members.some((entry) => entry.wasShown && !entry.cleared);
+      if (isOpen && !members.some((entry) => entry.path))
+        listed.set(error, message);
+    }
+    const next: ServerErrorsView = {
+      version: this.version,
+      quiet: this.view?.version === this.version,
+      errorSchema: shown.length > 0 ? toErrorSchemaTree(shown) : undefined,
+      markedFields: new Set(shown.map(({ path }) => JSON.stringify(path))).size,
+      listed: [...listed.values()],
+    };
+    // Rejected without a word why: at least say that it was.
+    const isBare = this.entries.length === 0 && Boolean(this.source?.length);
+    const isEmpty = shown.length + next.listed.length === 0 && !isBare;
+    if (isEmpty ? !this.view : this.isShown(next)) return;
+    if (deepEquals(next.errorSchema, this.view?.errorSchema))
       next.errorSchema = this.view?.errorSchema;
-    this.view = next;
+    this.view = isEmpty ? undefined : next;
     for (const listener of this.listeners) listener();
+  }
+
+  private isShown(next: ServerErrorsView) {
+    return this.view && deepEquals({ ...next, quiet: this.view.quiet }, this.view);
   }
 }
 
+/** @internal */
 export function useServerErrorStore() {
   return useState(() => new ServerErrorStore())[0];
 }
 
-/** Feeds the store SchemaForm's props, and returns what to show. */
+/**
+ * Feeds the store SchemaForm's props, and returns what to show.
+ *
+ * @internal
+ */
 export function useServerErrors(
   store: ServerErrorStore,
   serverErrors: readonly SchemaFormServerError[] | undefined,
   formData: unknown
 ) {
   // Layout effects: the fields below have registered by now, and the errors
-  // show in the same paint. The seed first, so that data and errors arriving
-  // together do not clear each other.
-  useLayoutEffect(() => store.setSeed(formData), [store, formData]);
+  // show in the same paint. The data first: errors that arrive with it are
+  // about its rows.
+  useLayoutEffect(() => store.setData(formData), [store, formData]);
   useLayoutEffect(() => store.setErrors(serverErrors), [store, serverErrors]);
   return useSyncExternalStore(store.subscribe, store.getView, () => undefined);
 }
@@ -344,7 +337,6 @@ export function useServerErrors(
 type Tracking = {
   store: ServerErrorStore;
   FieldErrorTemplate: ComponentType<FieldErrorProps>;
-  ArrayField: ComponentType<FieldProps>;
   SchemaField: ComponentType<FieldProps>;
 };
 
@@ -356,6 +348,7 @@ function useTracking() {
   return tracking;
 }
 
+/** @internal */
 export function ServerErrorsProvider({
   store,
   fields,
@@ -369,21 +362,22 @@ export function ServerErrorsProvider({
   children: ReactNode;
 }) {
   const value = useMemo<Tracking>(() => {
-    const defaults = getDefaultRegistry().fields;
     return {
       store,
       FieldErrorTemplate: (templates?.FieldErrorTemplate ??
         Templates.FieldErrorTemplate) as ComponentType<FieldErrorProps>,
-      ArrayField: (fields?.ArrayField ??
-        defaults.ArrayField) as ComponentType<FieldProps>,
       SchemaField: (fields?.SchemaField ??
-        defaults.SchemaField) as ComponentType<FieldProps>,
+        getDefaultRegistry().fields.SchemaField) as ComponentType<FieldProps>,
     };
   }, [store, fields, templates]);
   return <TrackingContext value={value}>{children}</TrackingContext>;
 }
 
-/** A field's error slot: on screen, so a server error can show here. */
+/**
+ * A field's error slot: on screen, so a server error can show here.
+ *
+ * @internal
+ */
 export function TrackedFieldErrorTemplate(props: FieldErrorProps) {
   const { store, FieldErrorTemplate } = useTracking();
   // As text, because RJSF builds new path arrays for the same path.
@@ -395,61 +389,35 @@ export function TrackedFieldErrorTemplate(props: FieldErrorProps) {
   return <FieldErrorTemplate {...props} />;
 }
 
-/** Tells the store when the array's buttons move rows. */
-export function TrackedArrayField(props: FieldProps) {
-  const { store, ArrayField } = useTracking();
-  const { errorSchema, onChange } = props;
-  const { path: arrayPath } = props.childFieldPathId ?? props.fieldPathId;
-  // Refs, as in RJSF's ArrayField: a new `onChange` renders every row again.
-  const errorSchemaRef = useRef(errorSchema);
-  errorSchemaRef.current = errorSchema;
-  const arrayPathRef = useRef(arrayPath);
-  arrayPathRef.current = arrayPath;
-  const handleChange = useCallback<FieldProps["onChange"]>(
-    (value, path, newErrorSchema, id) => {
-      if (newErrorSchema && deepEquals(path, arrayPathRef.current)) {
-        // RJSF has put each row's errors under the row's new index already.
-        const after = Object.entries(newErrorSchema as object);
-        store.moveRows(
-          path,
-          (index) => {
-            const row = getByPath<ErrorSchema>(errorSchemaRef.current, [index]);
-            const moved = row && after.find(([, errors]) => errors === row);
-            return moved ? Number(moved[0]) : undefined;
-          },
-          value
-        );
-      }
-      onChange(value, path, newErrorSchema, id);
-    },
-    [store, onChange]
-  );
-  return <ArrayField {...props} onChange={handleChange} />;
-}
-
-/** At the form's root, keeps server errors out of what RJSF stores itself. */
+/**
+ * Every change passes here on its way up to the form, with the path of what
+ * the user changed: a field, or a whole array for its buttons.
+ *
+ * @internal
+ */
 export function TrackedSchemaField(props: FieldProps) {
   const { store, SchemaField } = useTracking();
   const { onChange } = props;
-  const isRoot = props.fieldPathId.path.length === 0;
   const handleChange = useCallback<FieldProps["onChange"]>(
-    (value, path, newErrorSchema, id) =>
+    (value, path, newErrorSchema, id) => {
+      store.editField(path, value);
       onChange(
         value,
         path,
         newErrorSchema && store.withoutServerErrors(path, newErrorSchema),
         id
-      ),
+      );
+    },
     [store, onChange]
   );
-  return (
-    <SchemaField {...props} onChange={isRoot ? handleChange : onChange} />
-  );
+  return <SchemaField {...props} onChange={handleChange} />;
 }
 
 /**
  * The line above the form. An alert, so it is read out when the errors arrive;
- * once the user is typing it keeps up with the open errors without a word.
+ * after that it keeps up with the open errors without a word.
+ *
+ * @internal
  */
 export function ServerErrorsSummary({
   view,

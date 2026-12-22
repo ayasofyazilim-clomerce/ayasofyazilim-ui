@@ -153,19 +153,29 @@ const [serverErrors, setServerErrors] = useState<SchemaFormServerError[]>();
 />;
 ```
 
+- **Keep the array in state**, as above, or memoise it. Its reference identifies the failure: a new array is a new failure,
+  also with equal content, and the same array is the same failure. With `serverErrors={result?.errors.map(toServerError)}`
+  every render is a new failure: errors the user has edited away come back, and the line is read out again. None gets lost.
+  Do the mapping where you store the result, or in a `useMemo`:
+
+  ```tsx
+  const serverErrors = useMemo(() => result?.errors.map(toServerError), [result]);
+  ```
+
 - **Members** are paths such as `email`, `company.registerNumber` or `items[0].name`. A leading `$.` is dropped and case is
   ignored; when two fields differ only by case, the exact one wins. An error with several members marks each of them.
 - **The line above the form** is an alert, so screen readers read it out. It counts the marked fields, not the messages.
   An error with no member, or whose field is unknown, filtered out, hidden or hides its errors, is listed below the line.
-- **Editing a field clears its error.** The line counts down with it, without being read out again, and goes away with the
-  last marked field. Listed errors stay until the next `serverErrors`. `reset()` clears marked and listed errors together
-  (with no field marked, pass `undefined` instead).
-- **Rows** keep their errors when rows are added, removed, copied or moved with the array's buttons. When the rows are
-  replaced another way (`setFieldValue`, a new `formData`), their errors clear, because it can't be known which row is which.
+  An error with a blank message marks nothing.
+- **Editing a field clears its error**, and only the user's edit does: not a value the app sets, recalculates or loads
+  again. The line counts down with it, without being read out again, and goes away with the last marked field. Listed errors
+  stay until the next `serverErrors`. For another record, pass `undefined`. `reset()` clears marked and listed errors
+  together (with no field marked, pass `undefined` instead).
+- **Rows**: when the user adds, removes, copies or moves rows of an array, the errors in its rows go to the list, because a
+  mark could end up on the wrong row. When the app changes the rows, an error stays on its field only if its row is surely
+  the same: the array is as long as before and the row has the same `id`, or, without an `id`, keeps enough of its values.
 - **They never block a submit**, whatever `extraErrorsBlockSubmit` says; that flag stays about your own `extraErrors`, which
-  can be used along with them.
-- **A new array brings its errors in again.** An array with equal content counts as new only after a submit, so building it
-  inline is fine. A form saved without `onSubmit` must pass `undefined` in between.
+  can be used along with them. The same message from both shows once.
 - **Labels** take `{count}` anywhere in the text, or a function `(count) => string` for a language with more plural forms (a
   server component can pass texts only).
 

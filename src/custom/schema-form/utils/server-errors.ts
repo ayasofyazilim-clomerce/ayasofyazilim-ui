@@ -3,6 +3,7 @@ import {
   ERRORS_KEY,
   type ErrorSchema,
   type FieldPathList,
+  isObject,
 } from "@rjsf/utils";
 
 /**
@@ -23,7 +24,8 @@ const UNSAFE_NAMES = new Set(["__proto__", "constructor", "prototype"]);
  * names no field: an empty one, one this syntax does not cover, or one with an
  * unsafe name.
  */
-export function parseMember(member: string): MemberPath | undefined {
+export function parseMember(member: unknown): MemberPath | undefined {
+  if (typeof member !== "string") return undefined;
   const path = member.trim().replace(/^\$(?=[.[]|$)\.?/, "");
   if (!path) return undefined;
   const segments: (string | number)[] = [];
@@ -46,12 +48,9 @@ function sameSegment(a: string | number, b: string | number): boolean {
   return a === b;
 }
 
-/** Whether `path` is `prefix` or lies below it, ignoring case. */
-export function startsWithPath(path: MemberPath, prefix: MemberPath): boolean {
-  return (
-    path.length >= prefix.length &&
-    prefix.every((segment, index) => sameSegment(segment, path[index]!))
-  );
+/** Whether `path` is `parent` or lies inside it. */
+export function isWithin(path: MemberPath, parent: MemberPath): boolean {
+  return deepEquals(path.slice(0, parent.length), parent);
 }
 
 /**
@@ -67,7 +66,10 @@ export function findField(
   let bestExact = -1;
   let tied = false;
   for (const field of fields) {
-    if (field.length !== member.length || !startsWithPath(field, member))
+    if (
+      field.length !== member.length ||
+      !field.every((part, index) => sameSegment(part, member[index]!))
+    )
       continue;
     const exact = field.filter((part, index) => part === member[index]).length;
     if (exact > bestExact) {
@@ -93,40 +95,54 @@ export function valueAt(data: unknown, path: MemberPath): unknown {
   return current;
 }
 
-/** A copy of `data` with `value` at `path`; unchanged when the path is not there. */
-export function withValueAt(
-  data: unknown,
-  path: MemberPath,
-  value: unknown
-): unknown {
-  const [key, ...rest] = path;
-  if (key === undefined) return value;
-  if (!data || typeof data !== "object") return data;
-  const copy = (Array.isArray(data) ? [...data] : { ...data }) as Record<
-    string | number,
-    unknown
-  >;
-  copy[key] = withValueAt(copy[key], rest, value);
-  return copy;
-}
+const isFilled = (value: unknown) =>
+  value !== undefined && value !== null && value !== "";
 
 /**
- * Whether the rows of the array at `path` may have moved between two values:
- * another length, or more than one row changed (an edit changes one).
+ * Whether the row at `index` is still the same row after the app (not the
+ * user) changed the array. In doubt it is not: a wrong row must not be marked.
+ *
+ * A row with an `id` is known by it. Without one, the row is another as soon
+ * as one of its values came from, or went to, another row. Otherwise it is the
+ * same when it only gained values, when it kept one no other row has, or when
+ * the change `isRecalculated`: the app's answer to what the user just typed.
  */
-export function rowsMoved(
-  path: MemberPath,
+export function isSameRow(
   before: unknown,
-  after: unknown
+  after: unknown,
+  index: number,
+  isRecalculated: boolean
 ): boolean {
-  const old = valueAt(before, path);
-  const now = valueAt(after, path);
-  if (old === now) return false;
-  if (!Array.isArray(old) || !Array.isArray(now)) return true;
-  return (
-    old.length !== now.length ||
-    old.filter((row, index) => !deepEquals(row, now[index])).length > 1
-  );
+  if (!Array.isArray(before) || !Array.isArray(after)) return false;
+  if (before.length !== after.length) return false;
+  const was: unknown = before[index];
+  const now: unknown = after[index];
+  if (deepEquals(was, now)) return true;
+  if (!isObject(was) || !isObject(now)) return false;
+  const wasId = valueAt(was, ["id"]);
+  const nowId = valueAt(now, ["id"]);
+  if (isFilled(wasId) || isFilled(nowId)) return deepEquals(wasId, nowId);
+
+  let isReplaced = false;
+  let isRecognised = false;
+  for (const key of Object.keys({ ...was, ...now })) {
+    const old = valueAt(was, [key]);
+    const value = valueAt(now, [key]);
+    const isElsewhere = (rows: unknown[], wanted: unknown) =>
+      isFilled(wanted) &&
+      rows.some((row, i) => i !== index && deepEquals(valueAt(row, [key]), wanted));
+    if (!deepEquals(old, value)) {
+      if (isElsewhere(before, value) || isElsewhere(after, old)) return false;
+      isReplaced ||= isFilled(old);
+    } else if (
+      isFilled(old) &&
+      !isElsewhere(before, old) &&
+      !isElsewhere(after, old)
+    ) {
+      isRecognised = true;
+    }
+  }
+  return isRecalculated || isRecognised || !isReplaced;
 }
 
 type ErrorNode = { [key: string]: ErrorNode | string[] | undefined };
@@ -147,37 +163,37 @@ export function toErrorSchemaTree(
   return root as ErrorSchema;
 }
 
+/** A message and its field, whichever row of an array the field is in. */
+export function messageKey(path: MemberPath, message: string): string {
+  const field = path.map((part) => (/^\d+$/.test(String(part)) ? "*" : part));
+  return JSON.stringify([field, message]);
+}
+
 /**
- * `errorSchema` without the messages of `remove`, which holds the same fields.
- * Errors directly on the root stay: there they are ones a widget just raised.
+ * `errorSchema`, for the field at `path`, without the messages in `remove`
+ * (their `messageKey`s), in whichever row they are. Errors directly on the
+ * field stay: those its widget just raised.
  */
-export function withoutErrors(
+export function withoutMessages(
   errorSchema: ErrorSchema,
-  remove: ErrorSchema | undefined
+  path: MemberPath,
+  remove: ReadonlySet<string>
 ): ErrorSchema {
-  const strip = (node: ErrorNode, gone: ErrorNode, isRoot: boolean) => {
+  const strip = (node: ErrorNode, at: MemberPath) => {
     const kept: ErrorNode = {};
     for (const [key, value] of Object.entries(node)) {
-      const goneValue = Object.hasOwn(gone, key) ? gone[key] : undefined;
-      if (!goneValue || !value) {
-        kept[key] = value;
-      } else if (key === ERRORS_KEY) {
-        const left = [...(value as string[])];
-        if (!isRoot) {
-          for (const message of goneValue as string[]) {
-            const at = left.lastIndexOf(message);
-            if (at !== -1) left.splice(at, 1);
-          }
-        }
+      if (Array.isArray(value)) {
+        const left =
+          at === path
+            ? value
+            : value.filter((message) => !remove.has(messageKey(at, message)));
         if (left.length > 0) kept[key] = left;
-      } else {
-        const child = strip(value as ErrorNode, goneValue as ErrorNode, false);
+      } else if (value) {
+        const child = strip(value, [...at, key]);
         if (Object.keys(child).length > 0) kept[key] = child;
       }
     }
     return kept;
   };
-  return remove
-    ? (strip(errorSchema as ErrorNode, remove as ErrorNode, true) as ErrorSchema)
-    : errorSchema;
+  return strip(errorSchema as ErrorNode, path) as ErrorSchema;
 }

@@ -20,7 +20,6 @@ import {
 import {
   ServerErrorsProvider,
   ServerErrorsSummary,
-  TrackedArrayField,
   TrackedFieldErrorTemplate,
   TrackedSchemaField,
   useServerErrors,
@@ -169,7 +168,6 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
     serverErrors,
     serverErrorLabels,
     onChange,
-    onSubmit,
     ...coreProps
   } = props;
   const store = useServerErrorStore();
@@ -180,17 +178,9 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
     },
     [store, onChange]
   );
-  const handleSubmit = useCallback<NonNullable<typeof onSubmit>>(
-    (event, submitEvent) => {
-      store.markSubmitted();
-      onSubmit?.(event, submitEvent);
-    },
-    [store, onSubmit]
-  );
   const formProps = useSchemaForm<T>({
     ...coreProps,
     onChange: handleChange,
-    onSubmit: handleSubmit,
   });
   const view = useServerErrors(store, serverErrors, formProps.formData);
   const { extraErrors, extraErrorsBlockSubmit } = formProps;
@@ -199,7 +189,7 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
     () =>
       view?.errorSchema && {
         extraErrors: (extraErrors
-          ? mergeObjects(extraErrors, view.errorSchema, true)
+          ? mergeObjects(extraErrors, view.errorSchema, "preventDuplicates")
           : view.errorSchema) as ErrorSchema<T>,
         // The flag is about the caller's own errors; server errors never block.
         extraErrorsBlockSubmit: extraErrors ? extraErrorsBlockSubmit : false,
@@ -215,11 +205,7 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
     [widgets]
   );
   const memoizedFields = useMemo<FormProps<T>["fields"]>(
-    () => ({
-      ...fields,
-      SchemaField: TrackedSchemaField,
-      ArrayField: TrackedArrayField,
-    }),
+    () => ({ ...fields, SchemaField: TrackedSchemaField }),
     [fields]
   );
   const memoizedTemplates = useMemo<FormProps<T>["templates"]>(

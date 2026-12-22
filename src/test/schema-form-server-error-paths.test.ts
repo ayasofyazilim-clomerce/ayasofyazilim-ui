@@ -1,11 +1,12 @@
 import {
   findField,
+  isSameRow,
+  isWithin,
+  messageKey,
   parseMember,
-  rowsMoved,
   toErrorSchemaTree,
   valueAt,
-  withoutErrors,
-  withValueAt,
+  withoutMessages,
 } from "../custom/schema-form/utils/server-errors";
 
 describe("parseMember", () => {
@@ -37,6 +38,8 @@ describe("parseMember", () => {
     "__proto__.polluted",
     "company.constructor",
     "constructor.prototype.polluted",
+    null,
+    5,
   ])("names no field with %j", (member) => {
     expect(parseMember(member)).toBeUndefined();
   });
@@ -104,21 +107,11 @@ describe("data and error schema helpers", () => {
     expect(valueAt(undefined, ["a"])).toBeUndefined();
   });
 
-  it("copies on the way to the value it sets", () => {
-    const data = { a: { rows: [1, 2] }, b: {} };
-    const next = withValueAt(data, ["a", "rows"], [3]);
-    expect(next).toEqual({ a: { rows: [3] }, b: {} });
-    expect(data.a.rows).toEqual([1, 2]);
-  });
-
-  it("tells an edited row from moved rows", () => {
-    const before = { rows: [{ a: 1 }, { a: 2 }, { a: 3 }] };
-    const edited = { rows: [{ a: 1 }, { a: 9 }, { a: 3 }] };
-    const swapped = { rows: [{ a: 2 }, { a: 1 }, { a: 3 }] };
-    expect(rowsMoved(["rows"], before, edited)).toBe(false);
-    expect(rowsMoved(["rows"], before, swapped)).toBe(true);
-    expect(rowsMoved(["rows"], before, { rows: [{ a: 1 }] })).toBe(true);
-    expect(rowsMoved(["rows"], before, {})).toBe(true);
+  it("tells what lies inside a path, by exact case", () => {
+    expect(isWithin(["a", 0, "b"], ["a", 0])).toBe(true);
+    expect(isWithin(["a"], ["a"])).toBe(true);
+    expect(isWithin(["a"], ["a", 0])).toBe(false);
+    expect(isWithin(["A", 0], ["a"])).toBe(false);
   });
 
   it("groups messages by field, each once", () => {
@@ -131,16 +124,65 @@ describe("data and error schema helpers", () => {
     ).toEqual({ rows: { 1: { a: { __errors: ["x", "y"] } } } });
   });
 
-  it("takes the server's messages out and leaves the form's own", () => {
+  it("takes the server's messages out of any row, and leaves the form's own", () => {
     const shown = {
-      0: { a: { __errors: ["own", "x"] }, b: { __errors: ["y"] } },
-    };
-    const server = { 0: { a: { __errors: ["x"] }, b: { __errors: ["y"] } } };
-    expect(withoutErrors(shown as never, server as never)).toEqual({
-      0: { a: { __errors: ["own"] } },
+      0: { a: { __errors: ["own", "x"] }, b: { __errors: ["x"] } },
+      3: { a: { __errors: ["x"] } },
+    } as never;
+    const remove = new Set([messageKey(["rows", 7, "a"], "x")]);
+    expect(withoutMessages(shown, ["rows"], remove)).toEqual({
+      0: { a: { __errors: ["own"] }, b: { __errors: ["x"] } },
     });
     // On the changed field itself they are what its widget just raised.
     const raised = { __errors: ["x"] } as never;
-    expect(withoutErrors(raised, raised)).toEqual(raised);
+    expect(withoutMessages(raised, ["rows", 7, "a"], remove)).toEqual(raised);
+  });
+});
+
+describe("isSameRow", () => {
+  const same = (before: unknown, after: unknown, isRecalculated = false) =>
+    isSameRow(before, after, 0, isRecalculated);
+
+  it("knows a row by its id", () => {
+    expect(same([{ id: 1, a: "x" }], [{ id: 1, a: "y" }])).toBe(true);
+    expect(same([{ id: 1, a: "x" }], [{ id: 2, a: "x" }])).toBe(false);
+    // Also when the app's answer to an edit moves it.
+    expect(
+      same([{ id: 1 }, { id: 2 }], [{ id: 2 }, { id: 1 }], true)
+    ).toBe(false);
+  });
+
+  it("is not the same in an array of another length, or that is gone", () => {
+    expect(same([{ a: 1 }], [{ a: 1 }, {}])).toBe(false);
+    expect(same([{ a: 1 }], undefined)).toBe(false);
+  });
+
+  it("is the same when it only gained values, or kept one of its own", () => {
+    expect(same([{ a: "" }, {}], [{ a: "1" }, {}])).toBe(true);
+    expect(
+      same([{ a: "x", at: 1 }, { a: "y" }], [{ a: "x", at: 2 }, { a: "y" }])
+    ).toBe(true);
+  });
+
+  it("is in doubt without a value of its own, unless it was recalculated", () => {
+    const before = [{ kind: "k", n: 1 }, { kind: "k", n: 1 }];
+    const after = [{ kind: "k", n: 5 }, { kind: "k", n: 5 }];
+    expect(same(before, after)).toBe(false);
+    expect(same(before, after, true)).toBe(true);
+  });
+
+  it("is another when a value came from another row, or went to one", () => {
+    // Renumbered: the unchanged number proves nothing.
+    expect(
+      same([{ n: 1, a: "x" }, { n: 2, a: "y" }], [{ n: 1, a: "y" }, { n: 2, a: "z" }], true)
+    ).toBe(false);
+    expect(
+      same([{ n: 1, a: "x" }, { n: 2, a: "y" }], [{ n: 1, a: "w" }, { n: 2, a: "x" }], true)
+    ).toBe(false);
+  });
+
+  it("knows a plain value only while it is unchanged", () => {
+    expect(same(["a", "b"], ["a", "c"])).toBe(true);
+    expect(same(["a", "b"], ["c", "b"], true)).toBe(false);
   });
 });

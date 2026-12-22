@@ -57,8 +57,16 @@ export type SchemaFormProps<T = unknown> = SchemaFormCoreProps<T> & {
    * What the backend rejected in the last submit. Each message shows under its
    * field until the user edits that field, and a line above the form sums them
    * up, with the messages that have no visible field listed below it. They
-   * never block a submit. Pass a new array for each response, and nothing (or
-   * an empty one) once a save succeeds.
+   * never block a submit.
+   *
+   * The array's reference identifies the failure, so keep it in state (or
+   * memoise it): `setServerErrors(response.validationErrors)`. A new reference
+   * is a new failure, also with equal content. An array built inline while
+   * rendering is therefore a new failure on every render: errors the user has
+   * edited away come back, and the line is read out again. None gets lost.
+   *
+   * When rows of an array are added, removed, copied or moved, the errors in
+   * its rows go to the list above the form and stay there.
    */
   serverErrors?: readonly SchemaFormServerError[];
   /** Texts of the line above the form. One passed as `undefined` keeps its default. */

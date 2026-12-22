@@ -1,9 +1,11 @@
-import { createRef, StrictMode, useState } from "react";
+import { type ComponentType, createRef, StrictMode, useState } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type Form from "@rjsf/core";
+import { getDefaultRegistry } from "@rjsf/core";
 import type {
   ErrorSchema,
+  FieldProps,
   FieldTemplateProps,
   RJSFSchema,
 } from "@rjsf/utils";
@@ -12,6 +14,8 @@ import {
   type SchemaFormProps,
   type SchemaFormServerError,
 } from "../custom/schema-form";
+// The date widget loads this on demand, which can outlast a test's timeout.
+import "../custom/date-picker";
 
 /**
  * `serverErrors`: what the backend rejected in the last submit, shown on the
@@ -150,6 +154,67 @@ describe("SchemaForm serverErrors", () => {
     expect(errorsOf("email")).toEqual(["Bad email"]);
     expect(within(summary()!).getAllByRole("listitem")).toHaveLength(2);
   });
+
+  it.each(["", "  ", null, undefined])(
+    "marks and lists nothing for the message %j, but says the save failed",
+    (message) => {
+      const blank = message as string;
+      const { rerender } = render(
+        <SchemaForm
+          schema={schema}
+          serverErrors={[{ message: blank, members: ["email"] }]}
+        />
+      );
+      expect(summary()?.textContent).toBe("Couldn't save.");
+      expect(isMarked("email")).toBe(false);
+      rerender(
+        <SchemaForm
+          schema={schema}
+          serverErrors={[
+            { message: blank, members: ["email"] },
+            { message: "No name", members: ["name"] },
+          ]}
+        />
+      );
+      expect(summary()).toHaveTextContent("Check the marked field.");
+      type("name", "b");
+      expect(summary()).toBeNull();
+    }
+  );
+
+  it("does not throw on a null member or error", () => {
+    render(
+      <SchemaForm
+        schema={schema}
+        serverErrors={
+          [
+            { message: "Odd", members: [null, 5] },
+            null,
+            { message: "Fine", members: [null, "email"] },
+          ] as never
+        }
+      />
+    );
+    expect(errorsOf("email")).toEqual(["Fine"]);
+    expect(within(summary()!).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("marks a date field", async () => {
+    render(
+      <SchemaForm
+        schema={{
+          type: "object",
+          properties: { day: { type: "string", format: "date", title: "Day" } },
+        }}
+        serverErrors={[{ message: "Too late", members: ["day"] }]}
+      />
+    );
+    expect(errorsOf("day")).toEqual(["Too late"]);
+    await screen.findByRole("group");
+    expect(document.querySelector(".date-input")).toHaveClass(
+      "border-destructive"
+    );
+  }, 30_000);
 
   it("prefers the exact case when two keys differ only by case", () => {
     render(
@@ -364,18 +429,67 @@ describe("SchemaForm serverErrors", () => {
       expect(summary()).toBeNull();
     });
 
-    it("brings the errors in again with a new array, not with an equal one", () => {
-      const form = (serverErrors: SchemaFormServerError[]) => (
-        <SchemaForm schema={schema} serverErrors={serverErrors} />
+    it("takes a new array for a new failure, and the same one for the same", () => {
+      const form = (serverErrors: SchemaFormServerError[], className = "") => (
+        <SchemaForm
+          schema={schema}
+          className={className}
+          serverErrors={serverErrors}
+        />
       );
-      const { rerender } = render(form([{ ...taken }]));
+      const errors = [taken];
+      const { rerender } = render(form(errors));
       type("email", "b");
-      // An inline array: new on every render, but not news.
-      rerender(form([{ ...taken }]));
+      rerender(form(errors, "changed"));
       expect(errorsOf("email")).toEqual([]);
-      rerender(form([{ message: "Blocked", members: ["email"] }]));
-      expect(errorsOf("email")).toEqual(["Blocked"]);
+      expect(summary()).toBeNull();
+      rerender(form([taken]));
+      expect(errorsOf("email")).toEqual(["This email is taken."]);
+      expect(summary()).not.toHaveAttribute("aria-live");
     });
+
+    it.each(["state", "inline"])(
+      "never loses a repeated failure around a pending state (array %s)",
+      async (kind) => {
+        let answer: () => void = () => {};
+        function App() {
+          const [errors, setErrors] = useState<SchemaFormServerError[]>();
+          const [isPending, setIsPending] = useState(false);
+          return (
+            <SchemaForm
+              schema={schema}
+              disabled={isPending}
+              serverErrors={
+                kind === "state" ? errors : errors?.map((e) => ({ ...e }))
+              }
+              onSubmit={() => {
+                setIsPending(true);
+                answer = () => {
+                  setIsPending(false);
+                  setErrors([{ ...taken }]);
+                };
+              }}
+            />
+          );
+        }
+        render(<App />);
+        const shown = ["This email is taken."];
+        submit();
+        await act(async () => answer());
+        expect(errorsOf("email")).toEqual(shown);
+        type("email", "b");
+        expect(errorsOf("email")).toEqual([]);
+        submit();
+        // Saving: an array in state is still the failure that was edited away.
+        expect(errorsOf("email")).toEqual(kind === "state" ? [] : shown);
+        type("email", "c");
+        const before = summary();
+        await act(async () => answer());
+        expect(errorsOf("email")).toEqual(shown);
+        expect(summary()).not.toBe(before);
+        expect(summary()).not.toHaveAttribute("aria-live");
+      }
+    );
 
     it("shows and announces the same failure again after another submit", () => {
       function App() {
@@ -412,9 +526,9 @@ describe("SchemaForm serverErrors", () => {
       expect(errorsOf("email")).toEqual([]);
     });
 
-    it("clears on a new record, and on reset()", () => {
+    it("stays when the app changes the value, and goes with reset()", () => {
       const ref = createRef<Form>();
-      const errors = [taken, { message: "No name", members: ["name"] }];
+      const errors = [taken, { message: "Closed.", members: [] }];
       const form = (formData: object) => (
         <SchemaForm
           ref={ref as never}
@@ -423,13 +537,63 @@ describe("SchemaForm serverErrors", () => {
           serverErrors={errors}
         />
       );
-      const { rerender } = render(form({ email: "a", name: "n" }));
-      rerender(form({ email: "z", name: "n" }));
-      expect(errorsOf("email")).toEqual([]);
-      expect(errorsOf("name")).toEqual(["No name"]);
+      const { rerender } = render(form({ email: "a" }));
+      rerender(form({ email: "z" }));
+      expect(errorsOf("email")).toEqual(["This email is taken."]);
+      act(() => ref.current!.setFieldValue("email", "q"));
+      expect(errorsOf("email")).toEqual(["This email is taken."]);
       act(() => ref.current!.reset());
-      expect(errorsOf("name")).toEqual([]);
+      expect(errorsOf("email")).toEqual([]);
       expect(summary()).toBeNull();
+    });
+
+    it("clears on an edit after arriving again, by exact case", () => {
+      render(
+        <SchemaForm
+          schema={{
+            type: "object",
+            properties: {
+              code: { type: "string", title: "Lower" },
+              Code: { type: "string", title: "Upper" },
+            },
+          }}
+          serverErrors={[{ message: "Bad", members: ["Code"] }]}
+        />
+      );
+      type("code", "x");
+      expect(errorsOf("Code")).toEqual(["Bad"]);
+      type("Code", "x");
+      expect(errorsOf("Code")).toEqual([]);
+    });
+
+    it("settles an error with an unknown member when its known field is edited", () => {
+      render(
+        <SchemaForm
+          schema={schema}
+          serverErrors={[{ message: "M", members: ["email", "ghost"] }]}
+        />
+      );
+      expect(summary()?.textContent).toBe(
+        "Couldn't save. Check the marked field."
+      );
+      type("email", "b");
+      expect(summary()).toBeNull();
+    });
+
+    it("keeps the line quiet and in place when an unrelated field comes or goes", async () => {
+      const errors = [taken];
+      const form = (hidden: boolean) => (
+        <SchemaForm
+          schema={schema}
+          uiSchema={{ name: { "ui:widget": hidden ? "hidden" : "text" } }}
+          serverErrors={errors}
+        />
+      );
+      const { rerender } = render(form(false));
+      const line = summary();
+      await act(async () => rerender(form(true)));
+      expect(summary()).toBe(line);
+      expect(line).not.toHaveAttribute("aria-live");
     });
 
     it("keeps errors that arrive together with a new record", () => {
@@ -568,6 +732,19 @@ describe("SchemaForm serverErrors", () => {
       expect(extraErrors).toEqual(before);
     });
 
+    it("shows a message that is in both once", () => {
+      render(
+        <SchemaForm
+          schema={schema}
+          extraErrors={
+            { email: { __errors: [taken.message] } } as unknown as ErrorSchema
+          }
+          serverErrors={[taken]}
+        />
+      );
+      expect(errorsOf("email")).toEqual([taken.message]);
+    });
+
     it("gives RJSF the same object until something changes", () => {
       const ref = createRef<Form>();
       const given = () => ref.current!.props.extraErrors;
@@ -633,62 +810,104 @@ describe("SchemaForm serverErrors", () => {
       expect(shown()).toEqual([["2", "Last"]]);
     });
 
-    // The rows are all blank: only their order tells them apart.
-    it("follows the row when one above it is removed, and drops a removed row's", () => {
-      setup();
+    const inList = () =>
+      within(summary()!)
+        .queryAllByRole("listitem")
+        .map((item) => item.textContent);
+
+    it.each(["items_0__remove", "items__add", "items_0__copy", "items_0__moveDown"])(
+      "lists row errors after %s, and keeps them there",
+      async (button) => {
+        setup();
+        await act(async () => click(button));
+        expect(shown()).toEqual([]);
+        expect(inList()).toEqual(["First", "Last"]);
+        type("items_0_name", "x");
+        type("items_1_name", "x");
+        await act(async () => click("items__add"));
+        expect(shown()).toEqual([]);
+        expect(summary()?.textContent).toBe("Couldn't save.FirstLast");
+      }
+    );
+
+    it("counts the fields still marked, in the same line, unannounced", () => {
+      setup({ serverErrors: [taken, ...lineErrors] });
+      const line = summary();
+      expect(line).toHaveTextContent("Check the 3 marked fields.");
       click("items_0__remove");
-      expect(shown()).toEqual([["1", "Last"]]);
-      expect(summary()).toHaveTextContent("Check the marked field.");
+      expect(line?.textContent).toBe(
+        "Couldn't save. Check the marked field.FirstLast"
+      );
+      type("email", "b");
+      expect(line?.textContent).toBe("Couldn't save.FirstLast");
+      // The element from when the failure arrived, and no longer live.
+      expect(summary()).toBe(line);
+      expect(line).toHaveAttribute("aria-live", "off");
     });
 
-    it("follows moved rows", () => {
-      setup();
-      click("items_0__moveDown");
-      expect(shown()).toEqual([
-        ["1", "First"],
-        ["2", "Last"],
-      ]);
-      click("items_2__moveUp");
-      expect(shown()).toEqual([
-        ["1", "Last"],
-        ["2", "First"],
-      ]);
-      type("items_1_name", "x");
-      expect(shown()).toEqual([["2", "First"]]);
-    });
-
-    it("keeps errors in place when a row is added, and moves them past a copy", async () => {
-      setup();
-      click("items__add");
-      expect(shown()).toEqual([
-        ["0", "First"],
-        ["2", "Last"],
-      ]);
-      click("items_0__copy");
-      // Lets the fields of the new last row settle.
-      await act(async () => {});
-      expect(shown()).toEqual([
-        ["0", "First"],
-        ["3", "Last"],
-      ]);
-      expect(summary()).toHaveTextContent("Check the 2 marked fields.");
-    });
-
-    it("leaves nothing behind in the form's own errors after a move", () => {
-      const { rerender } = setup();
-      click("items_0__moveDown");
-      rerender(
+    it("goes back to the fields, and is announced, with a new failure", () => {
+      const form = (errors: SchemaFormServerError[]) => (
         <SchemaForm
           schema={schema}
-          uiSchema={{ items: { "ui:options": { copyable: true } } }}
           formData={{ items: rows }}
-          onError={() => {}}
+          serverErrors={errors}
         />
       );
-      expect(shown()).toEqual([]);
-      submit();
-      expect(shown()).toEqual([]);
+      const { rerender } = render(form(lineErrors));
+      click("items_0__moveDown");
+      expect(summary()).toHaveAttribute("aria-live", "off");
+      rerender(form([...lineErrors]));
+      expect(shown()).toHaveLength(2);
+      expect(summary()).not.toHaveAttribute("aria-live");
     });
+
+    it("lists an error on two rows once, also after one of them was edited", () => {
+      setup({
+        serverErrors: [
+          { message: "Same name", members: ["items[0].name", "items[1].name"] },
+        ],
+      });
+      type("items_0_name", "x");
+      expect(shown()).toEqual([["1", "Same name"]]);
+      click("items_2__remove");
+      expect(inList()).toEqual(["Same name"]);
+    });
+
+    const Wrapped = (props: FieldProps) => {
+      const ArrayField = getDefaultRegistry().fields
+        .ArrayField as ComponentType<FieldProps>;
+      return <ArrayField {...props} />;
+    };
+    const wrappers: [string, Partial<SchemaFormProps>][] = [
+      ["SchemaForm's own", {}],
+      ["ui:field", { uiSchema: { items: { "ui:field": Wrapped } } }],
+      ["fields.ArrayField", { fields: { ArrayField: Wrapped } }],
+    ];
+    it.each(wrappers)(
+      "leaves nothing in the form's own errors after row changes (%s)",
+      (_name, props) => {
+        const form = (serverErrors?: SchemaFormServerError[]) => (
+          <SchemaForm
+            schema={schema}
+            serverErrors={serverErrors}
+            {...props}
+          />
+        );
+        const { rerender } = render(form());
+        for (let row = 0; row < 4; row += 1) click("items__add");
+        rerender(form([{ message: "Bad", members: ["items[3].name"] }]));
+        expect(shown()).toEqual([["3", "Bad"]]);
+        // Two in one React batch: RJSF has not rendered in between.
+        act(() => {
+          document.getElementById("root_items_0__remove")!.click();
+          document.getElementById("root_items_0__remove")!.click();
+        });
+        expect(shown()).toEqual([]);
+        expect(inList()).toEqual(["Bad"]);
+        rerender(form());
+        expect(shown()).toEqual([]);
+      }
+    );
 
     it("keeps the form's own row errors through a move", () => {
       const strict = structuredClone(schema) as RJSFSchema;
@@ -713,25 +932,6 @@ describe("SchemaForm serverErrors", () => {
       expect(sizeErrors()).toBe(3);
       click("items_0__remove");
       expect(sizeErrors()).toBe(2);
-      expect(shown()).toEqual([["1", "Last"]]);
-      type("items_1_name", "x");
-      expect(shown()).toEqual([]);
-      expect(sizeErrors()).toBe(2);
-    });
-
-    it("leaves nothing in an unseeded form's own errors after a move", () => {
-      const form = (serverErrors?: SchemaFormServerError[]) => (
-        <SchemaForm schema={schema} serverErrors={serverErrors} />
-      );
-      const { rerender } = render(form());
-      for (let row = 0; row < 3; row += 1) click("items__add");
-      rerender(form(lineErrors));
-      click("items_0__moveDown");
-      expect(shown()).toEqual([
-        ["1", "First"],
-        ["2", "Last"],
-      ]);
-      rerender(form());
       expect(shown()).toEqual([]);
     });
 
@@ -745,14 +945,75 @@ describe("SchemaForm serverErrors", () => {
       expect(summary()).toBeNull();
     });
 
-    it("clears rows it can't follow: data replaced in one go", () => {
+    it("stays on its row while the app recalculates others on every key", () => {
+      const errors = [{ message: "Last", members: ["items[2].name"] }];
+      function App() {
+        const [data, setData] = useState({ items: rows as object[] });
+        return (
+          <SchemaForm
+            schema={schema}
+            formData={data}
+            serverErrors={errors}
+            onChange={({ formData }) => {
+              const { items } = formData as { items: { name: string }[] };
+              const size = String(items[0]!.name.length);
+              setData({ items: items.map((item) => ({ ...item, size })) });
+            }}
+          />
+        );
+      }
+      render(<App />);
+      type("items_0_name", "a");
+      type("items_0_name", "ab");
+      type("items_0_name", "abc");
+      expect(field("items_2_size")).toHaveValue("3");
+      expect(shown()).toEqual([["2", "Last"]]);
+    });
+
+    it("stays on its row when the same rows are loaded again, not when others are", () => {
+      const load = (ids: number[], stamp: string) => ({
+        items: ids.map((id) => ({ id, name: "", stamp })),
+      });
+      const form = (formData: object) => (
+        <SchemaForm
+          schema={schema}
+          formData={formData}
+          serverErrors={lineErrors}
+        />
+      );
+      const { rerender } = render(form(load([1, 2, 3], "a")));
+      rerender(form(load([1, 2, 3], "b")));
+      expect(shown()).toHaveLength(2);
+      rerender(form(load([1, 3, 2], "c")));
+      expect(shown()).toEqual([["0", "First"]]);
+      expect(inList()).toEqual(["Last"]);
+      rerender(form(load([1], "c")));
+      expect(shown()).toEqual([]);
+      expect(inList()).toEqual(["First", "Last"]);
+    });
+
+    it("lists row errors when the app sets the rows itself", () => {
       const ref = createRef<Form>();
       setup({ ref: ref as never });
       act(() =>
         ref.current!.setFieldValue("items", [{ name: "" }, { name: "" }])
       );
       expect(shown()).toEqual([]);
-      expect(summary()).toBeNull();
+      expect(inList()).toEqual(["First", "Last"]);
+    });
+
+    it("shows errors on rows that arrive with them", async () => {
+      const { rerender } = render(<SchemaForm schema={schema} formData={{}} />);
+      await act(async () =>
+        rerender(
+          <SchemaForm
+            schema={schema}
+            formData={{ items: rows }}
+            serverErrors={lineErrors}
+          />
+        )
+      );
+      expect(shown()).toHaveLength(2);
     });
 
     it("never places a listed row error on another row later", async () => {
@@ -767,6 +1028,7 @@ describe("SchemaForm serverErrors", () => {
         />
       );
       const { rerender } = render(form(true));
+      await act(async () => {});
       expect(summary()?.textContent).toBe("Couldn't save.FirstLast");
       click("items_0__remove");
       await act(async () => rerender(form(false)));
@@ -774,38 +1036,18 @@ describe("SchemaForm serverErrors", () => {
       expect(summary()?.textContent).toBe("Couldn't save.FirstLast");
     });
 
-    it("follows rows of a table array", async () => {
+    it("works in a table array", async () => {
       setup({ useTableForArrayFields: true });
-      expect(shown()).toEqual([
-        ["0", "First"],
-        ["2", "Last"],
-      ]);
+      expect(shown()).toHaveLength(2);
       await userEvent.click(
         screen.getAllByRole("button", { name: "Row actions" })[0]!
       );
       click("items_0__remove");
-      expect(shown()).toEqual([["1", "Last"]]);
+      expect(shown()).toEqual([]);
+      expect(inList()).toEqual(["First", "Last"]);
     });
 
-    it("follows rows when the form itself is an array", () => {
-      const form = (serverErrors?: SchemaFormServerError[]) => (
-        <SchemaForm
-          schema={{ type: "array", items: { type: "string" } }}
-          serverErrors={serverErrors}
-        />
-      );
-      const { rerender } = render(form());
-      click("_add");
-      click("_add");
-      rerender(form([{ message: "Bad", members: ["$[1]"] }]));
-      expect(errorsOf("1")).toEqual(["Bad"]);
-      click("0__remove");
-      expect(errorsOf("0")).toEqual(["Bad"]);
-      rerender(form());
-      expect(errorsOf("0")).toEqual([]);
-    });
-
-    it("follows rows of an array inside an array", () => {
+    it("lists only the errors of the array that changed", () => {
       render(
         <SchemaForm
           schema={{
@@ -822,17 +1064,36 @@ describe("SchemaForm serverErrors", () => {
               },
             },
           }}
-          formData={{ groups: [{ tags: [] }, { tags: ["", ""] }] }}
-          serverErrors={[{ message: "Bad", members: ["groups[1].Tags[1]"] }]}
+          formData={{ groups: [{ tags: [""] }, { tags: ["", ""] }] }}
+          serverErrors={[
+            { message: "A", members: ["groups[0].Tags[0]"] },
+            { message: "B", members: ["groups[1].Tags[1]"] },
+          ]}
         />
       );
-      expect(errorsOf("groups_1_tags_1")).toEqual(["Bad"]);
       click("groups_1_tags_0__remove");
-      expect(errorsOf("groups_1_tags_0")).toEqual(["Bad"]);
-      click("groups_0__remove");
-      expect(errorsOf("groups_0_tags_0")).toEqual(["Bad"]);
-      type("groups_0_tags_0", "x");
-      expect(errorsOf("groups_0_tags_0")).toEqual([]);
+      expect(errorsOf("groups_0_tags_0")).toEqual(["A"]);
+      expect(errorsOf("groups_1_tags_0")).toEqual([]);
+      expect(inList()).toEqual(["B"]);
+      click("groups_1__remove");
+      expect(inList()).toEqual(["A", "B"]);
+    });
+
+    it("works when the form itself is an array", () => {
+      const form = (serverErrors?: SchemaFormServerError[]) => (
+        <SchemaForm
+          schema={{ type: "array", items: { type: "string" } }}
+          serverErrors={serverErrors}
+        />
+      );
+      const { rerender } = render(form());
+      click("_add");
+      click("_add");
+      rerender(form([{ message: "Bad", members: ["$[1]"] }]));
+      expect(errorsOf("1")).toEqual(["Bad"]);
+      click("0__remove");
+      expect(errorsOf("0")).toEqual([]);
+      expect(inList()).toEqual(["Bad"]);
     });
   });
 
@@ -845,9 +1106,21 @@ describe("SchemaForm serverErrors", () => {
           FieldErrorTemplate: ({ errors }) =>
             errors?.length ? <p data-testid="own">{errors}</p> : null,
         }}
-        fields={{ ArrayField: () => <p>own array</p> }}
+        fields={{
+          ArrayField: () => <p>own array</p>,
+          SchemaField: (props: FieldProps) => {
+            const SchemaField = getDefaultRegistry().fields
+              .SchemaField as ComponentType<FieldProps>;
+            return (
+              <div data-own-field={props.name}>
+                <SchemaField {...props} />
+              </div>
+            );
+          },
+        }}
       />
     );
+    expect(document.querySelector("[data-own-field=email]")).not.toBeNull();
     expect(screen.getByTestId("own")).toHaveTextContent("This email is taken.");
     expect(screen.getByText("own array")).toBeInTheDocument();
   });
