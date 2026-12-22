@@ -1303,7 +1303,7 @@ export function PageNotesOverlay({
               ) : (
                 <ol className="flex max-h-56 flex-col gap-1 overflow-y-auto">
                   {notes.map((held, index) => {
-                    const rect = held.live ? visibleRectOf(held.live) : null;
+                    const rect = held.live ? windowRectOf(held.live) : null;
                     const state = !held.live
                       ? labels.noMark
                       : rect

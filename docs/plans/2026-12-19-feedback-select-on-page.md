@@ -678,7 +678,7 @@ Facts about the reader a later piece (the replay, the app) relies on:
 - **Pieces.** `custom/show-page-notes` (`showPageNotes(data, options)`: small, loads the rest when it is called, like the
   select tool), `custom/page-notes-replay` (`PageNotesReplay`, `replayableNotes`, the labels) and `custom/page-notes-marks`
   (what the replay and the overlay share: `liveOfNote`, `windowRectOf`, `textRectsOf`, `isMadeHere`, `LiveTarget`, and
-  `PageNotesMark`). The overlay now imports its marks from the shared module; nothing it does changed. Every module is a
+  `PageNotesMark`). The overlay now imports its marks from the shared module; its marks for the notes of an earlier visit are cut to what the page shows, like the replay's (below); nothing else of it changed. Every module is a
   public subpath, so the shared one keeps few exports.
 - **The contract of `showPageNotes`.** `Promise<boolean>`: `true` once it was shown and closed, `false` when there was
   nothing to show (not notes, none, more than 50, none made on this page, aborted already, or a replay is open). It fetches

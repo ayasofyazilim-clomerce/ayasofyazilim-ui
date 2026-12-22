@@ -127,6 +127,7 @@ Escape ends the replay before it reaches the layer. With none open, the page is 
 - **A path that stands for several records** (`/customers/:id` is the same for two customers) matches the notes of either; the
   marks are found by what the page shows, so a note made on one record can be found on another record with the same words
   and shape. Open the item's address with the record it was made on.
+- **A page that draws the target again every moment** (replacing the element every 200 ms, say) has no mark for part of the time, and the status line says "Looking for it on the page…" in between; nothing wrong is drawn.
 - **A big page makes a look slow.** One look at a note costs time with the number of nodes on the page: on a page of 20,000
   elements, about 0.27 s each on a slow, busy machine, and the replay cannot split it. The pauses above keep the search to
   about a third of the time, but the page is stopped for a moment at each look and the other notes' marks appear one by one.
