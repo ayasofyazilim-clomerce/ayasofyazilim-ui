@@ -519,6 +519,106 @@ describe("PageNotesReplay: what the page hides is not marked", () => {
   });
 });
 
+describe("PageNotesReplay: what the page does not draw is not marked", () => {
+  const redraw = () => act(() => void document.dispatchEvent(new Event("scroll")));
+
+  it.each([
+    ["visibility: hidden", "visibility", "hidden"],
+    ["content-visibility: hidden", "content-visibility", "hidden"],
+  ])("takes the mark away while an ancestor is %s, and draws it again after", async (_name, property, value) => {
+    const page = buildPage();
+    const main = document.querySelector("main") as HTMLElement;
+    replay([threeNotes(page)[0] as PageNote]);
+    await waitFor(() => expect(marks()).toHaveLength(1));
+    const real = window.getComputedStyle.bind(window);
+    // jsdom does not know every property: `content-visibility` is answered here.
+    let hidden = true;
+    const spy = jest.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = real(element, pseudo);
+      if (property !== "content-visibility" || element !== main) return style;
+      return new Proxy(style, {
+        get(target, key) {
+          if (key === "getPropertyValue") {
+            return (name: string) =>
+              name === property ? (hidden ? value : "visible") : target.getPropertyValue(name);
+          }
+          const held = Reflect.get(target, key) as unknown;
+          return typeof held === "function" ? held.bind(target) : held;
+        },
+      });
+    });
+    try {
+      if (property === "visibility") main.style.visibility = value;
+      redraw();
+      await waitFor(() => expect(marks()).toEqual([]));
+      hidden = false;
+      main.style.visibility = "";
+      redraw();
+      await waitFor(() => expect(marks()).toHaveLength(1));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("takes away the mark of a piece of text, and of an area, whose surroundings are hidden", async () => {
+    document.body.innerHTML = `<main><p id="quote">The totals do not add up</p><div id="pane"><p id="p">Body</p></div></main>`;
+    const quote = document.getElementById("quote") as HTMLElement;
+    const pane = document.getElementById("pane") as HTMLElement;
+    scrollerAt(pane, { left: 100, top: 50, width: 400, height: 300 });
+    document.elementsFromPoint = () => [document.getElementById("p") as Element, pane];
+    const area = describeArea({ x: 110, y: 60, w: 200, h: 100 }, document);
+    delete (document as unknown as { elementsFromPoint?: unknown }).elementsFromPoint;
+    const original = Range.prototype.getClientRects;
+    Range.prototype.getClientRects = () =>
+      [{ left: 70, top: 400, width: 60, height: 20 }] as unknown as DOMRectList;
+    try {
+      const range = document.createRange();
+      range.setStart(quote.firstChild as Text, 4);
+      range.setEnd(quote.firstChild as Text, 10);
+      const text = describeRange(range) as NonNullable<ReturnType<typeof describeRange>>;
+      replay([noteOf(1, "Words", text, { kind: "text" }), noteOf(2, "Part", area, { kind: "area" })]);
+      const numbers = () => marks().map((mark) => mark.number);
+      await waitFor(() => expect(numbers()).toEqual(["1", "2"]));
+      quote.style.visibility = "hidden";
+      redraw();
+      await waitFor(() => expect(numbers()).toEqual(["2"]));
+      quote.style.visibility = "";
+      pane.style.visibility = "hidden";
+      redraw();
+      await waitFor(() => expect(numbers()).toEqual(["1"]));
+      // Hidden around what is visible again, as a pane does that shows its scrollbar only when it is pointed at.
+      const body = document.getElementById("p") as HTMLElement;
+      body.style.visibility = "visible";
+      redraw();
+      await waitFor(() => expect(numbers()).toEqual(["1", "2"]));
+      // Nothing in it is drawn, whatever its visibility says.
+      body.style.display = "none";
+      redraw();
+      await waitFor(() => expect(numbers()).toEqual(["1"]));
+    } finally {
+      Range.prototype.getClientRects = original;
+    }
+  });
+
+  it("keeps the mark of a target that is hidden from assistive technology only", async () => {
+    const page = buildPage();
+    replay([threeNotes(page)[0] as PageNote]);
+    await waitFor(() => expect(marks()).toHaveLength(1));
+    // As a dialog does to the page behind it.
+    (document.querySelector("main") as HTMLElement).setAttribute("aria-hidden", "true");
+    stubRect(page.save, { left: 100, top: 500, width: 200, height: 40 });
+    redraw();
+    await waitFor(() => expect(marks()).toEqual([expect.objectContaining({ number: "1", top: "490px" })]));
+  });
+
+  it("keeps the mark of a target that is transparent: it is there, and may be fading in", async () => {
+    const page = buildPage();
+    page.save.style.opacity = "0";
+    replay([threeNotes(page)[0] as PageNote]);
+    await waitFor(() => expect(marks()).toHaveLength(1));
+  });
+});
+
 describe("PageNotesReplay: a page that draws the target again", () => {
   it("brings the note into view once, and does not pull the reader back after they scroll away", async () => {
     const page = buildPage();
@@ -547,6 +647,29 @@ describe("PageNotesReplay: a page that draws the target again", () => {
     await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByRole("button", { name: L.previous }));
     await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(3));
+  });
+
+  it("brings a note into view again when the bar comes back to it from one that has no place on the page", async () => {
+    const page = buildPage();
+    const [first, , elsewhere] = threeNotes(page) as [PageNote, PageNote, PageNote];
+    const scrolled = Element.prototype.scrollIntoView as jest.Mock;
+    replay([first, { ...elsewhere, n: 2 }]);
+    await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: L.next }));
+    expect(position()).toBe("Note 2 of 2");
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: L.previous }));
+    await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(2));
+    // Past the first note there is nothing to step to: it is the same visit, and nothing scrolls, also when the page then
+    // draws the target again.
+    fireEvent.keyDown(screen.getByRole("button", { name: L.previous }), { key: "ArrowLeft" });
+    const again = page.save.cloneNode(true) as HTMLElement;
+    stubRect(again, { left: 100, top: 600, width: 200, height: 40 });
+    page.save.replaceWith(again);
+    await waitFor(() => expect(marks()).toEqual([expect.objectContaining({ number: "1", top: "590px" })]), {
+      timeout: 3000,
+    });
+    expect(scrolled).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -583,60 +706,90 @@ describe("PageNotesReplay: ending", () => {
   });
 
   describe("leaves nothing behind", () => {
-    type Wrapped = {
-      add: typeof window.addEventListener;
-      remove: typeof window.removeEventListener;
-    };
+    /** Keeps count of what is started and not ended: listeners, timers, frames and observers. */
     function watching() {
-      const open: string[] = [];
-      const targets: [EventTarget, Wrapped][] = [window, document].map((target) => [
-        target,
-        { add: target.addEventListener, remove: target.removeEventListener },
-      ]);
-      const names = new Map<unknown, number>();
-      const intervals = new Set<unknown>();
-      const setInterval = window.setInterval;
-      const clearInterval = window.clearInterval;
-      for (const [target, original] of targets) {
-        const id = names.size;
-        names.set(target, id);
-        target.addEventListener = ((type: string, listener: unknown, options?: unknown) => {
-          const capture = typeof options === "object" && options ? !!(options as { capture?: boolean }).capture : !!options;
-          open.push(`${id}:${type}:${capture}:${String(listener)}`);
-          return original.add.call(target, type, listener as EventListener, options as boolean);
-        }) as typeof window.addEventListener;
-        target.removeEventListener = ((type: string, listener: unknown, options?: unknown) => {
-          const capture = typeof options === "object" && options ? !!(options as { capture?: boolean }).capture : !!options;
-          const key = `${id}:${type}:${capture}:${String(listener)}`;
-          const at = open.indexOf(key);
-          if (at >= 0) open.splice(at, 1);
-          return original.remove.call(target, type, listener as EventListener, options as boolean);
-        }) as typeof window.removeEventListener;
+      const open = new Map<unknown, string>();
+      const undo: (() => void)[] = [];
+      const wrap = <T extends object, K extends keyof T>(target: T, key: K, make: (original: T[K]) => T[K]) => {
+        const own = Object.getOwnPropertyDescriptor(target, key);
+        const original = target[key];
+        Object.defineProperty(target, key, { configurable: true, writable: true, value: make(original) });
+        undo.push(() => {
+          if (own) Object.defineProperty(target, key, own);
+          else delete target[key];
+        });
+      };
+
+      const captures = (options: unknown) =>
+        typeof options === "object" && options ? !!(options as { capture?: boolean }).capture : !!options;
+      const ids = new Map<unknown, number>();
+      const idOf = (listener: unknown) => {
+        if (!ids.has(listener)) ids.set(listener, ids.size);
+        return ids.get(listener);
+      };
+      for (const [name, target] of [
+        ["window", window],
+        ["document", document],
+      ] as [string, EventTarget][]) {
+        wrap(target, "addEventListener", (original) => (type, listener, options) => {
+          const key = `${name}:${type}:${captures(options)}:${idOf(listener)}`;
+          if (type !== "selectionchange") open.set(key, `listener ${key}`);
+          original.call(target, type, listener, options);
+        });
+        wrap(target, "removeEventListener", (original) => (type, listener, options) => {
+          open.delete(`${name}:${type}:${captures(options)}:${idOf(listener)}`);
+          original.call(target, type, listener, options);
+        });
       }
-      window.setInterval = ((...args: Parameters<typeof setInterval>) => {
-        const id = setInterval(...args);
-        intervals.add(id);
-        return id;
-      }) as typeof window.setInterval;
-      window.clearInterval = ((id?: number) => {
-        intervals.delete(id);
-        return clearInterval(id);
-      }) as typeof window.clearInterval;
-      return {
-        open: () => open.filter((entry) => !entry.includes(":selectionchange:")),
-        intervals: () => intervals.size,
-        restore() {
-          for (const [target, original] of targets) {
-            target.addEventListener = original.add;
-            target.removeEventListener = original.remove;
+
+      const timers = window as unknown as Record<string, (...args: unknown[]) => unknown>;
+      for (const [start, stop, once] of [
+        ["setTimeout", "clearTimeout", true],
+        ["setInterval", "clearInterval", false],
+        ["requestAnimationFrame", "cancelAnimationFrame", true],
+      ] as const) {
+        wrap(timers, start, (original) => (callback, ...rest) => {
+          const id = original.call(
+            window,
+            (...args: unknown[]) => {
+              if (once) open.delete(`${start}:${String(id)}`);
+              return (callback as (...args: unknown[]) => unknown)(...args);
+            },
+            ...rest
+          );
+          open.set(`${start}:${String(id)}`, start);
+          return id;
+        });
+        wrap(timers, stop, (original) => (id) => {
+          open.delete(`${start}:${String(id)}`);
+          return original.call(window, id);
+        });
+      }
+
+      for (const name of ["MutationObserver", "ResizeObserver"] as const) {
+        const Original = window[name] as unknown as new (callback: unknown) => {
+          observe(...args: unknown[]): void;
+          disconnect(): void;
+        };
+        class Watched extends Original {
+          observe(...args: unknown[]) {
+            open.set(this, name);
+            super.observe(...args);
           }
-          window.setInterval = setInterval;
-          window.clearInterval = clearInterval;
-        },
+          disconnect() {
+            open.delete(this);
+            super.disconnect();
+          }
+        }
+        wrap(window as unknown as Record<string, unknown>, name, () => Watched);
+      }
+      return {
+        open: () => Array.from(open.values()),
+        restore: () => undo.reverse().forEach((put) => put()),
       };
     }
 
-    const ways: [string, (view: { unmount: () => void }) => Promise<void> | void][] = [
+    const ways: [string, () => Promise<void> | void][] = [
       ["Close", () => void fireEvent.click(screen.getByRole("button", { name: L.close }))],
       ["Escape", () => void fireEvent.keyDown(document.body, { key: "Escape" })],
       [
@@ -650,17 +803,74 @@ describe("PageNotesReplay: ending", () => {
     ];
     it.each(ways)("after %s", async (_name, end) => {
       const page = buildPage();
+      const before = document.documentElement.outerHTML;
       const watch = watching();
       try {
-        const before = watch.open().length;
-        const { onClose, unmount } = replay(threeNotes(page));
+        const { onClose, unmount, container } = replay(threeNotes(page));
         await waitFor(() => expect(marks()).toHaveLength(2));
-        await end({ unmount });
+        expect(watch.open()).toEqual(
+          expect.arrayContaining(["setInterval", "MutationObserver", "ResizeObserver"])
+        );
+        await end();
         await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
         unmount();
+        // At once: what is only waited for would be gone by itself a moment later.
+        expect(watch.open()).toEqual([]);
+        container.remove();
+        // Nothing is put on the page, and nothing on it is changed.
+        expect(document.documentElement.outerHTML).toBe(before);
+      } finally {
+        watch.restore();
+      }
+    });
+
+    it("when it goes while the first look waits for its frame", () => {
+      const page = buildPage();
+      const watch = watching();
+      try {
+        const { unmount } = replay(threeNotes(page));
+        expect(watch.open()).toContain("requestAnimationFrame");
+        unmount();
+        expect(watch.open()).toEqual([]);
+      } finally {
+        watch.restore();
+      }
+    });
+
+    it("when it goes in the pause after a slow look", async () => {
+      const page = buildPage();
+      const notes = threeNotes(page);
+      let now = 0;
+      // Each look seems to take five seconds, so the pause after the first one does not end during the test.
+      const clock = jest.spyOn(performance, "now").mockImplementation(() => (now += 5000));
+      const watch = watching();
+      try {
+        const { unmount } = replay(notes);
+        await waitFor(() => expect(marks()).toHaveLength(1));
+        expect(watch.open()).toContain("setTimeout");
+        unmount();
+        expect(watch.open()).toEqual([]);
+      } finally {
+        watch.restore();
+        clock.mockRestore();
+      }
+    });
+
+    it("when it goes while a change of the page waits for the next round, and a scroll for its frame", async () => {
+      const page = buildPage();
+      const watch = watching();
+      try {
+        const { unmount } = replay(threeNotes(page));
+        await waitFor(() => expect(marks()).toHaveLength(2));
         await waitMs(50);
-        expect(watch.open().length).toBe(before);
-        expect(watch.intervals()).toBe(0);
+        const idle = watch.open();
+        expect(idle).not.toContain("setTimeout");
+        page.cancel.classList.add("changed");
+        await act(async () => undefined);
+        document.dispatchEvent(new Event("scroll"));
+        expect(watch.open()).toEqual(expect.arrayContaining(["setTimeout", "requestAnimationFrame"]));
+        unmount();
+        expect(watch.open()).toEqual([]);
       } finally {
         watch.restore();
       }
@@ -819,6 +1029,42 @@ describe("PageNotesReplay: what a screen reader hears", () => {
     await waitFor(() =>
       expect(live()).toHaveTextContent(
         "Note 3 of 3. Made on another page (/reports), so it is not shown here. Check the totals."
+      )
+    );
+  });
+
+  it("lets the keyboard reach the words, which scroll when they are long, by the note's position", () => {
+    const page = buildPage();
+    replay(threeNotes(page));
+    const words = screen.getByRole("group", { name: "Note 1 of 3" });
+    expect(words).toHaveTextContent("Make this bigger");
+    expect(words).toHaveAttribute("tabindex", "0");
+    act(() => words.focus());
+    expect(words).toHaveFocus();
+    // The bar's keys work from there too.
+    fireEvent.keyDown(words, { key: "ArrowRight" });
+    expect(screen.getByRole("group", { name: "Note 2 of 3" })).toHaveTextContent("Why two of these?");
+  });
+
+  it("ends the parts of an announcement with the text it is given", async () => {
+    const page = buildPage();
+    const said = async (sentenceEnd: string | undefined, text: string) => {
+      const view = replay(threeNotes(page), {
+        start: 3,
+        labels: { elsewhere: "Elsewhere", ...(sentenceEnd === undefined ? {} : { sentenceEnd }) },
+      });
+      await waitFor(() => expect(screen.getByRole("status").textContent).toBe(text));
+      view.unmount();
+    };
+    await said(undefined, "Note 3 of 3. Elsewhere. Check the totals.");
+    await said("\u3002", "Note 3 of 3\u3002 Elsewhere\u3002 Check the totals\u3002");
+    await said("", "Note 3 of 3 Elsewhere Check the totals");
+    // Words that end with it already are not given another.
+    const ended = threeNotes(page).map((note) => ({ ...note, note: "Check the totals\u3002" }));
+    replay(ended, { start: 3, labels: { elsewhere: "Elsewhere", sentenceEnd: "\u3002" } });
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe(
+        "Note 3 of 3\u3002 Elsewhere\u3002 Check the totals\u3002"
       )
     );
   });

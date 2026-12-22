@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { isHiddenElement, reading } from "@ayasofyazilim-clomerce/ui/lib/accessible-name";
 import {
   findAnchor,
   isAreaAnchor,
@@ -160,16 +161,39 @@ export function windowRectOf(live: LiveTarget): LiveRect | null {
 }
 
 /**
+ * Whether the page draws what is at this element: `visibility: hidden`, `content-visibility: hidden` and the like take no
+ * room away, so a rectangle alone does not say. It is what `findAnchor` asks before it answers. Opacity does not count, on
+ * purpose: something at `opacity: 0` is there, and is about to fade in or shows when it is pointed at (the buttons of a row).
+ * `content-visibility: auto` does not count either: the browser draws that when it is scrolled to.
+ */
+function isDrawn(element: Element): boolean {
+  return !isHiddenElement(element, { aria: false });
+}
+
+/**
+ * Whether the page draws a scroller or anything in it. `visibility: hidden` on the scroller alone does not say: what is in it
+ * can be visible again (a pane that shows only its scrollbar when it is pointed at).
+ */
+function drawsAny(scroller: Element): boolean {
+  return reading(
+    () => isDrawn(scroller) || Array.from(scroller.querySelectorAll("*")).some(isDrawn)
+  );
+}
+
+/**
  * What of the target the page shows now: `windowRectOf`, cut by every ancestor that hides what overflows it. `null` when the
- * target is gone, has no size, or is hidden (in a collapsed section, or in a list that has scrolled past it). This is the
- * rectangle to draw a mark for.
+ * target is gone, has no size, or is hidden (by its own style or an ancestor's, in a collapsed section, or in a list that has
+ * scrolled past it). This is the rectangle to draw a mark for.
  */
 export function visibleRectOf(live: LiveTarget): LiveRect | null {
   if (live.kind === "text") return unionRect(textRectsOf(live));
   const rect = windowRectOf(live);
   if (!rect) return null;
-  if (live.kind === "element") return clipped(rect, live.element, false);
-  return live.scroller ? clipped(rect, live.scroller, true) : rect;
+  if (live.kind === "element") {
+    return isDrawn(live.element) ? clipped(rect, live.element, false) : null;
+  }
+  if (!live.scroller) return rect;
+  return drawsAny(live.scroller) ? clipped(rect, live.scroller, true) : null;
 }
 
 /** The lines of a piece of text that the page shows, one rectangle each; empty for an element or an area. */
@@ -178,6 +202,7 @@ export function textRectsOf(live: LiveTarget): LiveRect[] {
   const parent = textParent(live.range);
   const lines = rangeRects(live.range);
   if (!parent) return lines;
+  if (lines.length === 0 || !isDrawn(parent)) return [];
   return lines.flatMap((line) => {
     const shown = clipped(line, parent, true);
     return shown ? [shown] : [];

@@ -143,8 +143,9 @@ export type AppShellProps = {
   /**
    * Rendered in the header right after the sidebar toggle, before the
    * breadcrumb (with a separator between them when there is one), in a
-   * `data-slot="app-shell-header-start"` row that does not shrink. Nothing
-   * renders when absent.
+   * `data-slot="app-shell-header-start"` row that does not shrink, on purpose:
+   * give a wide control here (a scope picker) its own maximum width and
+   * `truncate` on its label. Nothing renders when absent.
    */
   headerStart?: React.ReactNode;
   /**

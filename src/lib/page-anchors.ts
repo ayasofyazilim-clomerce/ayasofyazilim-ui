@@ -2017,18 +2017,64 @@ const isBoxLike = (value: unknown): boolean =>
   );
 
 /**
+ * The most characters a stored selector may have. The describe side writes at most four hops, each a test id or an id (at
+ * most `MAX_IDENTIFIER_LENGTH` characters), or a tag with up to four attributes of at most 60 characters, escaped: about
+ * 3,100 characters at the very most.
+ */
+const MAX_STORED_SELECTOR = 4096;
+
+/** One compound of a stored selector: a tag and then ids and attributes with quoted values, or ids and attributes alone. */
+const STORED_ID = "#[A-Za-z][\\w-]*";
+const STORED_ATTRIBUTE = '\\[[A-Za-z_][\\w-]*="(?:[^"\\\\\\n\\r\\f]|\\\\[\\\\"]|\\\\[adc] )*"\\]';
+const STORED_COMPOUND = `(?:[A-Za-z][\\w\\u0080-\\uFFFF-]*(?:${STORED_ID}|${STORED_ATTRIBUTE})*|(?:${STORED_ID}|${STORED_ATTRIBUTE})+)`;
+/**
+ * What the describe side writes (see `uniqueSelector`): one compound; a compound under an ancestor's test id or id
+ * (`strong candidate`); or a chain of at most four hops joined by ` > `.
+ */
+const STORED_SELECTOR = new RegExp(
+  `^${STORED_COMPOUND}(?: ${STORED_COMPOUND}| > ${STORED_COMPOUND}(?: > ${STORED_COMPOUND}){0,2})?$`
+);
+/** A scroller written as `role "name"` (see `describeScroller`). It is never a valid selector, so it matches nothing. */
+const STORED_ROLE_NAME = /^[A-Za-z][\w-]* "[^"]*"$/;
+
+/**
+ * Whether a stored selector is one the describe side can write: tags, ids and attributes with quoted values, in at most
+ * four hops, and not longer than that makes. Notes can come from another person's file and a selector runs on the reader's
+ * page, so one that is longer or of another shape (`:has()`, `*`, a long chain of combinators) is not run: its anchor is
+ * not found.
+ */
+function isStoredSelector(value: unknown): boolean {
+  return isString(value) && value.length <= MAX_STORED_SELECTOR && STORED_SELECTOR.test(value);
+}
+
+/** A stored scroller: `"window"`, a selector the describe side writes, or `role "name"`. */
+function isStoredScroller(value: unknown): boolean {
+  return (
+    value === "window" ||
+    isStoredSelector(value) ||
+    (isString(value) && value.length <= MAX_STORED_SELECTOR && STORED_ROLE_NAME.test(value))
+  );
+}
+
+/** A stored id or test id: the describe side writes none longer than `MAX_IDENTIFIER_LENGTH`. */
+const isStoredIdentifier = (value: unknown): boolean =>
+  isString(value) && value.length <= MAX_IDENTIFIER_LENGTH;
+
+/**
  * Whether stored data has the shape of an anchor of its kind: the strings, the boxes and the context that `findAnchor` reads.
- * It checks types, not meaning; what the strings say is checked by what the search does with them.
+ * What is looked up on the page (an element's selector, id and test id, a text's block, an area's scroller) must be what the
+ * describe side writes (see `isStoredSelector`); the rest is checked by type, and what it says by what the search does
+ * with it.
  */
 function isWellFormed(anchor: unknown): anchor is PageAnchor {
   if (!isObject(anchor)) return false;
-  if ("covers" in anchor) return isString(anchor.scroller) && isBoxLike(anchor.box);
+  if ("covers" in anchor) return isStoredScroller(anchor.scroller) && isBoxLike(anchor.box);
   if ("quote" in anchor) {
     return (
       isString(anchor.quote) &&
       isString(anchor.prefix) &&
       isString(anchor.suffix) &&
-      isStringOrNull(anchor.block) &&
+      (anchor.block === null || isStoredSelector(anchor.block)) &&
       isString(anchor.scroller) &&
       isBoxLike(anchor.box)
     );
@@ -2037,14 +2083,14 @@ function isWellFormed(anchor: unknown): anchor is PageAnchor {
   return (
     isString(anchor.name) &&
     isString(anchor.text) &&
-    isStringOrNull(anchor.id) &&
-    isStringOrNull(anchor.selector) &&
+    (anchor.id === null || isStoredIdentifier(anchor.id)) &&
+    (anchor.selector === null || isStoredSelector(anchor.selector)) &&
     isObject(context) &&
     isStringOrNull(context.heading) &&
     isStringOrNull(context.landmark) &&
     isStringOrNull(context.within) &&
     isStringOrNull(context.column) &&
-    (testId === null || testId === undefined || (isObject(testId) && isString(testId.id)))
+    (testId === null || testId === undefined || (isObject(testId) && isStoredIdentifier(testId.id)))
   );
 }
 

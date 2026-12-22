@@ -44,6 +44,7 @@ import {
 } from "@ayasofyazilim-clomerce/ui/custom/responsive-sheet";
 import { useControllableState } from "@ayasofyazilim-clomerce/ui/hooks/use-controllable-state";
 import { useTopModalLayer } from "@ayasofyazilim-clomerce/ui/hooks/use-top-modal-layer";
+import { isHiddenElement } from "@ayasofyazilim-clomerce/ui/lib/accessible-name";
 import {
   DETAIL_SEPARATOR,
   detailsLength,
@@ -557,8 +558,8 @@ const PAGE_LAYER_SELECTOR = "[data-radix-popper-content-wrapper], [role='menu'],
  * Whether something of the page that floats (see `PAGE_LAYER_SELECTOR`) was put on `body` after the panel and is open.
  * Radix closes the top of its layers with Escape, wherever focus is, so that is what the key is for, not the panel: an
  * autocomplete or a tooltip leaves focus in the layer, and the panel must not close under it. The panel's own menus do not
- * count (they are marked), and neither does a layer that opened before the panel or a modal one: the launcher puts the
- * panel above those.
+ * count (they are marked), and neither does one that is not drawn, one that opened before the panel or a modal one: the
+ * launcher puts the panel above those.
  */
 function pageLayerOpenAfterPanel(doc: Document): boolean {
   let top: Element | null = doc.querySelector(PANEL_HOST_SELECTOR);
@@ -569,6 +570,8 @@ function pageLayerOpenAfterPanel(doc: Document): boolean {
       : Array.from(sibling.querySelectorAll(PAGE_LAYER_SELECTOR));
     for (const layer of found) {
       if (layer.closest(PANEL_HOST_SELECTOR) !== null || layer.querySelector(PANEL_HOST_SELECTOR) !== null) continue;
+      // Kept in the page while it is closed (`display: none`, `hidden`, `visibility: hidden`): there is nothing to close.
+      if (isHiddenElement(layer, { aria: false })) continue;
       const state = (layer.hasAttribute("data-state") ? layer : layer.querySelector("[data-state]"))?.getAttribute("data-state");
       if (state !== "closed") return true;
     }
