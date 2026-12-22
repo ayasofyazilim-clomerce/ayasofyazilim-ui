@@ -28,7 +28,10 @@ the periods and the callbacks, and keeps the rules (limits per kind, totals, fin
 ## The value
 
 A day is a list of periods: `{ start, end, kind }` with minutes since 00:00 and `end` up to 1440 (midnight). It is
-sorted and does not overlap (periods that do overlap on the way in are resolved: a later one in the list wins), and a gap means the empty kind. Periods of the empty kind are never returned. The
+sorted and does not overlap, and a gap means the empty kind. Periods of the empty kind are never returned. Periods
+that do overlap on the way in are resolved, and the order of the list decides: a later period wins where they meet,
+and a later period of the empty kind clears what is before it. The strip and the dialog show the resolved day, and
+the next paint returns the whole resolved day, not just the painted range. The
 strip gives you this shape in `onValueChange`; the helpers in `lib/day-periods` turn it into blocks and back, merge
 neighbours of one kind, total the minutes per kind and read and write `HH:mm` (`24:00` ends the day).
 
@@ -117,6 +120,7 @@ With the typed dialog (extra content goes in `children`, the owner saves):
 | `note` | `ReactNode` | | A line under the strip. |
 | `summary` | `ReactNode \| (info) => ReactNode` | | Beside the strip. The function gets `{ periods, totals, emptyKind }`; `totals` are minutes per kind id, gaps under the empty kind. |
 | `showHours` | `boolean` | `false` | Draws `DayStripHours` above this strip. For one strip; several share one `DayStripHours`. |
+| `hourLabel` | `(hour: number) => string` | `00` to `23` | The text of an hour label with `showHours`, for a 12-hour clock say. |
 | `labels` | `DayStripLabels` | English | `block`, `painted` (both get `start`/`end` as `HH:mm` and `startMinutes`/`endMinutes`, so an app can write 12-hour times), `noBrush`, `readOnly`, `changed`, `emptyKind`, `brush`. |
 
 `DayStripLegend` takes `kinds`, `value` (the brush id or `null`), `onValueChange`, `disabled`, `labels` and
@@ -127,7 +131,7 @@ shift when it changes) and its `summary`. The ruler has to leave the same room: 
 pass an empty element of that width as `trailing`, as in the example. With a label column to the left, put the ruler
 and the strips in one grid so they share its columns.
 
-A drag is painted on the value as it is when the pointer is released, so a value that arrives during a drag is kept; it ends if the brush, the block size or the strip's editable state changes. Kinds without a `tone` take six tones that stay apart in light and dark; give a tone to use more. Tones are theme tokens, so light and dark work: `primary`, `success`, `warning`, `info`, `destructive`, `muted` and
+A drag is painted on the value as it is when the pointer is released, so a value that arrives during a drag is kept; it ends if the brush, the block size or the strip's editable state changes. Kinds without a `tone` take six tones that stay apart in light and dark (none is the `destructive` token, so an ordinary kind does not look like an error; the nearest a default comes to it is the sixth, an orange, in light, and the third, an amber, in dark). The first two kinds stay apart for every kind of colour vision and the first three or four mostly do; from the fifth kind on two defaults can look alike with red-green colour blindness, so give explicit tones when five or more kinds must be told apart (or `destructive` for a kind that should look like an error). Tones are theme tokens, so light and dark work: `primary`, `success`, `warning`, `info`, `destructive`, `muted` and
 `chart-1` to `chart-5`.
 
 ## Keyboard
@@ -169,7 +173,8 @@ scrolls.
 | `kinds` | `DayStripKind[]` | (required) | The empty kind is not offered: gaps mean it. |
 | `blockMinutes` | `15 \| 30 \| 60` | `30` | Times must sit on it. |
 | `children` | `ReactNode` | | Under the rows, before the buttons: a comment field, say. |
-| `labels` | `DayPeriodsDialogLabels` | English | Title, description, field names, buttons, `close`, `row` (a row's group name), `startPlaceholder`, `endPlaceholder` and `errors` per code. When it closes, focus goes back to what had it when it opened. |
+| `returnFocusTo` | `() => HTMLElement \| null \| undefined` | | Where focus goes when the dialog closes. Default: what had focus when it opened. A dialog opened from a menu item needs it, because the menu has closed by then: return the menu's button. If that element is removed, disabled or cannot take focus, focus goes back to the opener; if the opener is gone too (a menu item), it ends on the page body. Focus that lands inside the element (a wrapper that passes it to a child, an open shadow root) counts as success. |
+| `labels` | `DayPeriodsDialogLabels` | English | Title, description, field names, buttons, `close`, `row` (a row's group name), `startPlaceholder`, `endPlaceholder` and `errors` per code. The rows start from the resolved day (overlaps resolved, as the strip shows it); a kind the list does not know shows its id and is reported on Apply. |
 
 Times are typed as text (`6:00`, `0600` and `06:00` all work; `24:00` ends the day). Apply checks every row and shows
 the mistake under the field, with `aria-invalid` and `aria-describedby`: a time that is not a time (`invalid-time`), one
@@ -183,7 +188,7 @@ means an empty day. Apply checks every row, so a row that is off the block size 
 | --- | --- |
 | `parseTime(text, { allowMidnight })` / `formatTime(minutes)` | `HH:mm` and minutes since 00:00. |
 | `periodsToBlocks(periods, blockMinutes, emptyKind)` / `blocksToPeriods(blocks, …)` | One kind per block, and back. |
-| `mergePeriods(periods, emptyKind?)` | Sort, drop the empty kind, join neighbours of one kind. |
+| `mergePeriods(periods, emptyKind?)` | Sort, resolve overlaps (a later period wins; one of the empty kind clears what is before it and is dropped), join neighbours of one kind. |
 | `paintPeriods(periods, start, end, kind, emptyKind?)` | Put a kind on a range of minutes. |
 | `minutesPerKind(periods, emptyKind?)` | Totals; gaps counted under `emptyKind` when given. |
 | `isOnGrid(periods, blockMinutes)` | Whether every time sits on the block size. |
