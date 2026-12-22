@@ -10,6 +10,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 /**
@@ -130,6 +131,28 @@ export declare const lazy: () => Promise<import("./folder").Folder | Sibling>;
     expect(code).toContain('from "./sibling.js"');
     expect(code).toContain('from "./folder/index.js"');
     expect(code).toContain('import("./folder/index.js").Folder');
+  });
+
+  it("leave the exports check runnable without an install", () => {
+    // CI does that for a docs-only change. No node_modules above this folder.
+    const bare = mkdtempSync(join(tmpdir(), "exports-check-"));
+    try {
+      for (const name of ["aria", "components", "custom", "hooks", "lib"]) {
+        mkdirSync(join(bare, "src", name), { recursive: true });
+      }
+      mkdirSync(join(bare, "src", "styles"));
+      mkdirSync(join(bare, "docs"));
+      mkdirSync(join(bare, "scripts"));
+      writeFileSync(join(bare, "package.json"), "{}");
+      writeFileSync(join(bare, "postcss.config.mjs"), "");
+      writeFileSync(join(bare, "src", "styles", "globals.css"), "");
+      const script = join(bare, "scripts", "exports.mjs");
+      copyFileSync(join(ROOT, "scripts", "exports.mjs"), script);
+      node(script);
+      expect(node(script, "--check").output).toContain("ok");
+    } finally {
+      rmSync(bare, { recursive: true, force: true });
+    }
   });
 
   it("fail the dist check without an extension", () => {

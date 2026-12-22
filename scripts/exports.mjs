@@ -27,7 +27,6 @@ import {
 import { builtinModules } from "node:module";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { withFileExtensions } from "./relative-imports.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const pkgPath = join(root, "package.json");
@@ -169,7 +168,10 @@ function stripCssFromDeclarations() {
  * `moduleResolution: "nodenext"` they do not resolve, and with `skipLibCheck`
  * the types behind them silently become `any`.
  */
-function completeDeclarationImports() {
+async function completeDeclarationImports() {
+  // Loaded here because it needs `typescript`: CI runs `--check` for docs-only
+  // changes without an install.
+  const { withFileExtensions } = await import("./relative-imports.mjs");
   for (const file of walk(join(root, "dist"))) {
     if (!file.endsWith(".d.ts")) continue;
     const code = readFileSync(file, "utf8");
@@ -178,12 +180,12 @@ function completeDeclarationImports() {
   }
 }
 
-function checkDist() {
+async function checkDist() {
   const pkg = readPkg();
   const errors = [];
   if (!existsSync(join(root, "dist"))) return ["dist is missing: run `pnpm build`."];
   stripCssFromDeclarations();
-  completeDeclarationImports();
+  await completeDeclarationImports();
   const targets = Object.values(pkg.publishConfig?.exports ?? {}).flatMap(
     (t) => (typeof t === "string" ? [t] : Object.values(t)),
   );
@@ -275,7 +277,7 @@ function shipsTypes(name) {
 const mode = process.argv[2];
 let errors = [];
 if (mode === "--check") errors = check();
-else if (mode === "--dist") errors = checkDist();
+else if (mode === "--dist") errors = await checkDist();
 else write();
 
 if (errors.length) {
