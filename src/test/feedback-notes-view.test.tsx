@@ -858,6 +858,16 @@ describe("FeedbackNotesView: a note's picture", () => {
     expect(resolvePicture.mock.calls).toEqual([['this month"']]);
   });
 
+  it("does not read the picture's labels when no picture is shown, so a label left undefined does not break the view", () => {
+    // An app that spreads its own labels object can pass a key as undefined; it only matters once a picture is shown.
+    const labels = { picture: undefined, openPicture: undefined };
+    const { container } = render(
+      <FeedbackNotesView labels={labels} text={STANDARD} />,
+    );
+    expect(cardOf(container, 2)).not.toBeNull();
+    expect(screen.getByText(`picture: ${NAME}`)).toBeInTheDocument();
+  });
+
   it("takes the picture's text and the link's words from the labels", () => {
     render(
       <FeedbackNotesView

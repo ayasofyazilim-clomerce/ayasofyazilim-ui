@@ -459,7 +459,10 @@ function FeedbackNotesView({
           // A picture the app has comes out of the lines and onto the card, where it is seen without opening the fold.
           const found = pictureOf(note.lines, resolvePicture);
           const [what, ...how] = found ? found.lines : note.lines;
-          const pictureText = fillTemplate(labels.picture, note.n);
+          // Only made for a picture that is shown: without one, the picture's labels are not read at all.
+          const pictureText = found
+            ? fillTemplate(labels.picture, note.n)
+            : "";
           return (
             <li
               className={cn(
