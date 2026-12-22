@@ -33,28 +33,8 @@ export interface FeedbackNotesViewLabels {
   howToFind: string;
   /** The link on a card, shown when the app gives `onShow`. */
   showOnPage: string;
-  /** Said by screen readers after a picture's description: where its link goes. */
-  openPicture: string;
   /** The kind of a note, from the token: the only word of a card that is not the sender's. */
   kinds: Record<ParsedNoteKind, string>;
-}
-
-/**
- * An image of the item that a note may name. A note made with a picture says the name of its file in its last line;
- * give the images the item has, and the card of that note shows the one whose `name` is the same.
- */
-export interface FeedbackNotesViewPicture {
-  /**
-   * The file's name exactly as the sender's tool wrote it in the note (`screenshot-20261221-101530.png`). An empty
-   * name matches nothing. When two pictures have the same name, the first one given is used.
-   */
-  name: string;
-  /** What the thumbnail shows. The app decides what it is; the view never fetches. */
-  src: string;
-  /** Describes the picture for screen readers. */
-  alt: string;
-  /** Where the thumbnail's link goes. Default: `src`. It opens in a new tab. */
-  href?: string;
 }
 
 const DEFAULT_LABELS: FeedbackNotesViewLabels = {
@@ -69,7 +49,6 @@ const DEFAULT_LABELS: FeedbackNotesViewLabels = {
   otherPage: "Made on another page: {0}",
   howToFind: "How to find it ({0})",
   showOnPage: "Show on page ›",
-  openPicture: "Opens larger in a new tab",
   kinds: { element: "Element", text: "Text", area: "Area" },
 };
 
@@ -112,28 +91,7 @@ export interface FeedbackNotesViewProps {
    * block's first note (the ones with no `path` of their own).
    */
   canShow?: (note: ParsedPageNote) => boolean;
-  /**
-   * The images of the item. A card shows a small thumbnail, a link that opens the picture larger, when the last line of
-   * its note ends in `: <name>` of one of them: the sender's tool writes the picture's file name last, after a word
-   * that is the sender's translation, so the view matches the name only. A note that names no image the app has keeps
-   * the line as text. The view makes no address from a name: `src` and `href` come from the app.
-   */
-  pictures?: readonly FeedbackNotesViewPicture[];
   className?: string;
-}
-
-/** The picture a note names, or `null`: the app's image whose name the note's last line ends with, after a colon. */
-function pictureOf(
-  note: ParsedPageNote,
-  pictures: readonly FeedbackNotesViewPicture[] | undefined,
-): FeedbackNotesViewPicture | null {
-  const last = note.lines[note.lines.length - 1];
-  if (!pictures || last === undefined) return null;
-  return (
-    pictures.find(
-      (picture) => picture.name !== "" && last.endsWith(`: ${picture.name}`),
-    ) ?? null
-  );
 }
 
 /** The map is at most this tall, in pixels; a narrow window is drawn narrower, not taller. */
@@ -207,7 +165,6 @@ function FeedbackNotesView({
   onSelect,
   onShow,
   canShow,
-  pictures,
   className,
 }: FeedbackNotesViewProps) {
   const labels: FeedbackNotesViewLabels = {
@@ -395,7 +352,6 @@ function FeedbackNotesView({
         {parsed.notes.map((note, index) => {
           const on = lit(index);
           const [what, ...how] = note.lines;
-          const picture = pictureOf(note, pictures);
           return (
             <li
               className={cn(
@@ -449,25 +405,6 @@ function FeedbackNotesView({
                   ) : null}
                   {what ? <span className="min-w-0">{what}</span> : null}
                 </p>
-              ) : null}
-              {picture ? (
-                /* Beside the card's button, not in it: a link in a button is not valid. The line stays in the fold. */
-                <a
-                  aria-label={`${picture.alt}. ${labels.openPicture}`}
-                  className="focus-visible:ring-ring/50 block w-fit overflow-hidden rounded-md border focus-visible:ring-[3px] focus-visible:outline-none"
-                  data-slot="feedback-notes-view-picture"
-                  href={picture.href ?? picture.src}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  {/* The address comes from the app, often a route that redirects, so a loader is no use. */}
-                  <img
-                    alt=""
-                    className="h-16 w-24 object-cover"
-                    loading="lazy"
-                    src={picture.src}
-                  />
-                </a>
               ) : null}
               {note.path ? (
                 <p className="text-muted-foreground m-0 text-xs break-all">
