@@ -1,10 +1,15 @@
 "use client";
 
-export * from "./table";
-export * from "./column-names";
-export * from "./cell-with-actions";
-export * from "./columns-by-row-data";
-export * from "./editable-columns-by-row-data";
-export * from "./pinning-styles";
-export * from "./test-conditions";
-export * from "./faceted-boolean-options";
+export { EditableTanstackTable, NonEditableTanstackTable } from "./table";
+export { tanstackTableCreateTitleWithLanguageData } from "./column-names";
+export { CellWithActions } from "./cell-with-actions";
+export {
+  createCell,
+  tanstackTableCreateColumnsByRowData,
+} from "./columns-by-row-data";
+export {
+  tanstackTableEditableColumnsByRowData,
+} from "./editable-columns-by-row-data";
+export { getCommonPinningStyles } from "./pinning-styles";
+export { testConditions } from "./test-conditions";
+export { BooleanOptions } from "./faceted-boolean-options";

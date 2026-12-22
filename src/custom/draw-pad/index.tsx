@@ -753,4 +753,4 @@ export const DrawPad = forwardRef<DrawPadHandle, DrawPadProps>(function DrawPad(
   );
 });
 
-export * from "./demo";
+export { DrawPadDemo } from "./demo";

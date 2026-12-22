@@ -624,8 +624,10 @@ the third is the action.
    a map.
 4. `custom/feedback-notes-view`: A and B in one component. Props: the text of the item (or notes already parsed), labels,
    the selected note, `onSelect`, and `onShow(note)` for C when the app offers it. It fetches nothing and knows no backend.
-5. `findAnchor` (the PR 2 work) and a replay mode of the overlay: `showPageNotes(data, options)`, mounted like the tool,
-   read only, one note at a time, `Esc` leaves. Notes found again also give the tool's Edit its marks back.
+5. `findAnchor` (the PR 2 work) and the replay: `showPageNotes(data, options)`, a component of its own
+   (`custom/page-notes-replay`, not a mode of the overlay, which swallows page clicks and runs a picker), mounted like the
+   tool, read only, one note at a time, `Esc` leaves (built in PR 4, see "Changed while building PR 4"). Notes found again
+   also give the tool's Edit its marks back.
 6. The consuming apps: the item page uses 4, and "Show on page" carries the item
    to its page. How it carries is open (see below).
 
@@ -671,6 +673,54 @@ Facts about the reader a later piece (the replay, the app) relies on:
   one. The writer now escapes a backslash as `\\` and the reader unescapes `\\` and `\"`, counting a quote as escaped only
   after an odd number of backslashes (the same change). Items sent before keep the old behaviour.
 
+## Changed while building PR 4 (the replay, 2026-12-22)
+
+- **Pieces.** `custom/show-page-notes` (`showPageNotes(data, options)`: small, loads the rest when it is called, like the
+  select tool), `custom/page-notes-replay` (`PageNotesReplay`, `replayableNotes`, the labels) and `custom/page-notes-marks`
+  (what the replay and the overlay share: `liveOfNote`, `windowRectOf`, `textRectsOf`, `isMadeHere`, `LiveTarget`, and
+  `PageNotesMark`). The overlay now imports its marks from the shared module; its marks for the notes of an earlier visit are cut to what the page shows, like the replay's (below); nothing else of it changed. Every module is a
+  public subpath, so the shared one keeps few exports.
+- **The contract of `showPageNotes`.** `Promise<boolean>`: `true` once it was shown and closed, `false` when there was
+  nothing to show (not notes, none, more than 50, none made on this page, aborted already, or a replay is open). It fetches
+  nothing and reads no address: the app reads the id from its own address, fetches the notes file with the reader's own
+  permission and checks that the page that is open is the item's sent-from page.
+- **The sent-from address must be opened as it is, with its language segment.** `pathOf` keeps the segment (`/en/orders`),
+  the match of a note to the page is exact, and element names and quotes are in the sender's language. A reader whose app is
+  in another language gets every note as "made on another page" or "not on the page now" unless the app opens the address in
+  the sender's language, with no redirect. It is in the doc the wiring reads.
+- **`start` is the note number a card shows** (the note's `n`). `n` is untrusted: it is used only when every note has a
+  different whole number from 1 to N (exactly the numbers of the cards of N notes); otherwise the notes are numbered by their place.
+- **Three states for a note, kept apart:** found (a mark), not on the page now (searching for `searchFor`, 10 s by default,
+  then it says so and points at the map; the stored box is never drawn in its place), and made on another page (it says
+  so and has no mark). Stepping reaches all of them, and "Note 3 of 5" counts every note of the item, so the numbers are the
+  cards' (these details are decided, below).
+- **Looking again.** The shown note is looked for first, the others one for each animation frame; again when the page changes
+  (at most twice a second; the replay's own changes do not count) and when a found target leaves the page. A note is never
+  called missing before it has been looked for once.
+- **Own parts are never candidates:** `findAnchor` gets `skip: isInOverlay`, because the bar shows the sender's words.
+- **Modal layers.** Mounted with `{ shield: true }`, so a dialog or a drawer of the page that is open does not take the bar
+  for something outside of it, and Escape ends the replay before it reaches the layer.
+- **It closes when the path changes**, not when the query does: the app can remove `?feedback=<id>` with `router.replace`.
+- **Four details of the bar are not drawn on the board; decided 2026-12-22 as the generic option (by the owner's side).**
+  1. The sender's words show in the bar as plain text, never as markup (cut at 500 characters).
+  2. The bar moves to the bottom of the window while the current mark would sit under it.
+  3. A note made on another page is not skipped: stepping reaches it, it reads "Made on another page" and has no mark.
+  4. "Note n of N" counts every note of the item, so the numbers are the cards'.
+- **Held up by the replay itself (found while building and in the review):**
+  - A piece of text whose words change under its mark loses the mark and is looked for again; two calls of `showPageNotes`
+    in the same tick show one replay; focus goes back to what had it before, also when React runs the effect twice.
+  - **A mark is cut to what the page shows** (`visibleRectOf`): every ancestor that hides its overflow cuts it (not the
+    window's own scroll; a fixed box is cut by none, an absolute one only by what it is placed against). A target the page
+    hides has no mark and says "not on the page now" after `searchFor`. An area whose scroller has no box is not drawn, so
+    the stored box never lands at the window's corner. The select tool's marks are cut the same way.
+  - **The page is brought to the shown note once for each time the bar steps to it**, not every time the page draws the
+    target again.
+  - **The search has a budget:** a pause of twice what a look cost after each look; the watch timer never looks; the notes
+    looked for longest ago go first (no starving of the last ones); after `searchFor` only the shown note, after a pause that
+    doubles to 8 s, and only when the page changes. Attribute changes (`class`, `style`, `hidden`, …) start a pass, so a
+    target shown by a class change is found.
+  - The replay ends when the page takes its container out, and at once on `popstate` or the Navigation API.
+
 ## Delivery
 
 Each is its own pull request, one after the other (never stacked). PR 1 is not merged until it is settled which
@@ -678,9 +728,10 @@ release it joins, so a contract change does not ship alone in a release.
 
 **Where it stands (2026-12-21, after the owner's "all of feedback finishes today").** PR 1 (#1290), PR 2 (#1303) and
 the reading side, PR 3 (#1299, built by another session against the documented token), are merged. "Attach a file" in the
-launcher (#1296, another session) is merged and goes into 0.16.0. Left in this library: a small PR that escapes a
-backslash in the notes' words, PR 4 (replay) and PR 5 (modal layers), each from a fresh `main`, never stacked, since
-PR 4 builds on PR 2's `findAnchor` and PR 5 on the overlay. The wiring in the app (client, file list, upload, item
+launcher (#1296, another session) is merged and goes into 0.16.0. Left in this library (updated 2026-12-22): the small PR that escapes a
+backslash in the notes' words (#1305) and PR 5, the modal layers (#1306 and its follow-ups), are merged; PR 4 (replay;
+parked on 2026-12-21, resumed on 2026-12-22 when sending went live on dev) was built from a fresh `main`, never stacked, since it builds on PR 2's
+`findAnchor`. The wiring in the app (client, file list, upload, item
 page with the notes view, the select tool, later Show on page) is a different session's, in the app's repository. One
 writer per file: the overlay, the tool, `page-anchors`, `page-picker`, `region-capture` and `page-notes` are this
 plan's; `feedback-notes-view` and `page-notes-text` are the reading side's. A release is a separate PR and waits for
@@ -696,7 +747,9 @@ the owner's yes. The list below is the order as designed:
    - PR 2 stays the capture tool: overlay, tool, `windowBox`, the block token, `findAnchor` (Edit gets its marks back) and
      the picture of an area (Chromium only, optional; kept in PR 2 by the owner's decision of 2026-12-21).
    - PR 3 is the reading side: `parsePageNotesText` and `custom/feedback-notes-view` (cards and page map).
-   - PR 4 is the replay mode (C), on `findAnchor`.
+   - PR 4 is the replay (C), on `findAnchor`: `custom/show-page-notes`, `custom/page-notes-replay` and the pieces it shares
+     with the overlay in `custom/page-notes-marks`. It was parked on 2026-12-21 so that sending feedback ships first, and
+     resumed on 2026-12-22.
    - PR 5 is the modal layers (the feedback button usable above a dialog or drawer; advisor on focus and `aria-hidden`
      first).
    Then the consuming app's wiring: the item page, "Show on page", texts, the `.json` file once the attachment routes are live on the app's backend.
@@ -745,13 +798,26 @@ the launcher accepts `image/*` only; the item page lists only images.
    place (the text route, which returns the first 256 KB); delete where the person holds the permission. Its layout
    follows the board that is being drawn for the item page; nothing is built there before that board is agreed.
 
-**The backend keeps no file name (found 2026-12-21, from its own Swagger).** For both images and attachments only the
-extension of the name is read at upload and "the name is not sent on and not stored"; the records hold an id, a type
-(`mimeType`), a size and a time. So: a file list on the item page can show type, size and time but no name; a download has
-no name to offer; a note's `picture: <name>` cannot be matched to an item image by name (only by order, which Snip,
-Draw and pasted images also change); and the replay's notes file is found as the item's `application/json` attachment and
-checked with `isPageNotesData` after it is read, because later a person may attach other `.json` files. Whether the
-backend should store the name is a question for the owner; nothing here depends on the answer except the list's look.
+**File names (found 2026-12-21, from the service's own Swagger; changed the same day).** The backend first kept no file
+name: for images and attachments only the extension was read at upload, and the records held an id, a type (`mimeType`), a
+size and a time. Since backend#569 (on dev since 2026-12-21) it keeps the name. So a file list can show names, a download
+has a name to offer, a note's `picture: <name>` can be matched to an item image by name (for items sent from then on), and
+the replay's notes file is found by its name, `page-notes.json` (see "The notes file" below), and checked with
+`isPageNotesData` once it is read, because a person may attach other `.json` files. Files sent before that have no name and
+show their type, size and time.
+
+## The notes file (the contract with the app's wiring, 2026-12-22, from core-web#1624)
+
+The replay needs the exact data, which the item's text cannot give back reliably. The wiring in the app sends it as a file:
+
+- **Name and content:** `page-notes.json`, `application/json`. The body is `PageNotesData` as JSON (it passes
+  `isPageNotesData`). Find it among the item's files **by that name**.
+- **When it is sent:** as the last attachment, through the attachments route, only for senders who hold
+  `Feedback.Items.AddAttachment`, and once per item.
+- **If it does not arrive:** it is never retried and never shown as failed. When it is refused or fails, the notes live only
+  in the item's text: the cards and the page map still work, and Show on page has no link for that item.
+- **The item's text also carries the notes** (`composeFeedbackText`, in English words on purpose), so the reading side
+  never depends on the file.
 
 **Not decided here:** the item page's layout; whether the library or the app owns the file list on the item page (the
 notes view of PR 3 will show which pieces are shared).
