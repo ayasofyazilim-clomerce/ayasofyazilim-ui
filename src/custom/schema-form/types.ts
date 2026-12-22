@@ -27,12 +27,15 @@ export type {
 
 /** One error a backend returned for a submit, in a neutral shape. */
 export type SchemaFormServerError = {
-  /** Shown as it is, so already in the user's language. */
-  message: string;
+  /**
+   * Shown as it is, so already in the user's language. Without a text, the
+   * error marks nothing.
+   */
+  message?: string | null;
   /**
    * The fields it is about, as paths: `email`, `company.registerNumber`,
-   * `items[0].name`. Case and a leading `$.` do not matter. Empty or missing
-   * for an error about the whole form.
+   * `items[0].name` (an index in brackets). Case and a leading `$.` do not
+   * matter. Empty or missing for an error about the whole form.
    */
   members?: readonly string[] | null;
 };
@@ -71,7 +74,7 @@ export type SchemaFormProps<T = unknown> = SchemaFormCoreProps<T> & {
    *
    * Pass `undefined` when you reset the form or load another record.
    */
-  serverErrors?: readonly SchemaFormServerError[];
+  serverErrors?: readonly SchemaFormServerError[] | null;
   /** Texts of the line above the form. One passed as `undefined` keeps its default. */
   serverErrorLabels?: SchemaFormServerErrorLabels;
 };
