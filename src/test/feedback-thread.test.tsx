@@ -134,6 +134,52 @@ describe("FeedbackThread", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("puts what the app gives between the message and the replies, and leaves the slot out without it", () => {
+    const { rerender } = render(
+      <FeedbackThread message={message} entries={entries} />
+    );
+    expect(
+      document.querySelector("[data-slot='feedback-thread-after-message']")
+    ).toBeNull();
+
+    rerender(
+      <FeedbackThread
+        afterMessage={<p>Notes on the page</p>}
+        entries={entries}
+        message={message}
+      />
+    );
+    const slot = document.querySelector(
+      "[data-slot='feedback-thread-after-message']"
+    ) as HTMLElement;
+    expect(within(slot).getByText("Notes on the page")).toBeInTheDocument();
+    // After the message's words and its pictures, before the first reply or event.
+    const article = screen.getByRole("article");
+    expect(
+      article.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(article.contains(slot)).toBe(false);
+    const reply = screen.getByText("Thanks. Which browser?");
+    expect(
+      slot.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it("shows the slot when there are no replies, before the empty line", () => {
+    render(
+      <FeedbackThread
+        afterMessage={<p>Notes on the page</p>}
+        entries={[]}
+        message={message}
+      />
+    );
+    const notes = screen.getByText("Notes on the page");
+    expect(
+      notes.compareDocumentPosition(screen.getByText("No replies yet.")) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
   it("puts the composer under the thread, and leaves the slot out without one", () => {
     const { rerender } = render(
       <FeedbackThread message={message} entries={entries} />
