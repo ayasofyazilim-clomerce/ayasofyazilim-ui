@@ -216,8 +216,10 @@ An entry of `failed` is a `File` or a `{ file, reason }`, and the two can be mix
 ```tsx
 import type { FeedbackFailedUpload } from "@ayasofyazilim-clomerce/ui/custom/feedback-launcher";
 
+type NotUploaded = File | FeedbackFailedUpload;
+
 /** `null` when it uploaded; what to put in `failed` when it did not. */
-async function upload(itemId: string, file: File): Promise<File | FeedbackFailedUpload | null> {
+async function upload(itemId: string, file: File): Promise<NotUploaded | null> {
   let response: Response;
   try {
     response = await postFile(itemId, file); // your own fetch
@@ -231,11 +233,14 @@ async function upload(itemId: string, file: File): Promise<File | FeedbackFailed
   return file;
 }
 
+// A type guard of its own, so the filter narrows on any TypeScript version.
+function notUploaded(entry: NotUploaded | null): entry is NotUploaded {
+  return entry !== null;
+}
+
 // In onSubmit and onRetry: collect what did not upload.
-const failed = (await Promise.all([...images, ...files].map((file) => upload(itemId, file)))).filter(
-  (entry) => entry !== null
-);
-return { ref: itemId, failed };
+const results = await Promise.all([...images, ...files].map((file) => upload(itemId, file)));
+return { ref: itemId, failed: results.filter(notUploaded) };
 ```
 
 ## Attaching files
