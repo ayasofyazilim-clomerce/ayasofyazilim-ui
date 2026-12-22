@@ -206,8 +206,8 @@ An entry of `failed` is a `File` or a `{ file, reason }`, and the two can be mix
 - `onRetry` gets only the failed ones, and may answer refused entries too: they move under the refused text, and a
   retry that leaves only refused things shows no "try again" error. Focus, which was on Retry, goes to the refused
   text.
-- **Screen readers.** The heading has focus when the view opens, and the refused text is its description, so why there
-  is no Retry is read on arrival. The refused lists are named by the refused text followed by the name of their failed
+- **Screen readers.** The heading has focus when the view opens, and the refused text is its description, so the
+  reason a file or an image is not retried is read on arrival. The refused lists are named by the refused text followed by the name of their failed
   counterpart (`attachments`, `filesList`), so the two differ.
 - The heading stays `partlyFailed`, or `partlyFailedFiles` when a file is among what did not upload, failed or refused.
 - Which answers count as refused is the app's call; the launcher never sees the response. Mark only an answer that a
