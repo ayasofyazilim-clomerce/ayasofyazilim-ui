@@ -248,8 +248,10 @@ describe("no costly :has() in any stylesheet an app compiles from ui", () => {
   }, 120_000);
 
   it("compiles the Timeline's classes", () => {
+    // The class's own name, ending in `bg-primary`: the docs' recolour example
+    // compiles to the same selector with another colour.
     expect(css).toMatch(
-      /\[data-next-completed\] \*\)\[data-slot="?timeline-separator"?\]/,
+      /\\:bg-primary\[data-next-completed\] \*\)\[data-slot="?timeline-separator"?\]/,
     );
   });
 

@@ -45,9 +45,11 @@ key).
    `data-completed`; callbacks run before paint). It skips change batches that cannot move an item (edits inside an
    item's content), and the items of a nested Timeline, which marks its own. `TimelineItem` stays as on `main`.
 3. **The Timeline's `ref`.** The root needs the element, so the caller's `ref` (which reached the div through the
-   spread props) is typed and merged with `useComposedRefs` from `radix-ui/internal` (already a dependency; Radix
-   documents that entry for code built on its primitives, with weaker guarantees than its components, and a change
-   there fails ui's type-check). It runs React 19 ref cleanups.
+   spread props) is typed and merged with `useComposedRefs` from `radix-ui/internal` (already a dependency). It runs
+   React 19 ref cleanups. radix-ui's changelog calls that entry undocumented and unstable, so a 1.x minor may change
+   it, and an app could get that change on a fresh install before ui's checks do. It is in 1.4.3 (the lowest version
+   of the `^1.4.3` range) and in the locked 1.8.1; if it changes, the fallback is a few lines of our own that call
+   each ref and its cleanup.
 4. **The guard.** `src/test/no-costly-has-selector.test.ts` compiles ui with Tailwind's postcss plugin in a child node
    process, the widest way an app can: automatic detection over the whole repository plus `globals.css`. It parses
    every selector and rejects the shape above; it also checks `themeConfigToCss` for every menu option. Fixtures are
@@ -56,14 +58,16 @@ key).
    it to its own page container, then ui drops the universal rule in a minor release (Changed).
 
 Custom code: the marking (no library offers a "next sibling has an attribute" observer) and the guard's selector
-reader (a full CSS parser is not installed; the reader handles selector lists, compounds, combinators, functional
-pseudo-classes and escapes, which is what Tailwind and lightningcss emit).
+reader. lightningcss, which ui gets through Tailwind, can parse selectors, but it is not a direct dependency; the
+reader handles selector lists, compounds, combinators, functional pseudo-classes and escapes, which is what Tailwind
+and lightningcss emit. A cross-check against lightningcss's own parse agreed on every selector of the compile.
 
 ## 4. Not in scope
 
 - Rules in the apps' own CSS and in other packages (an editor's own `:has()` anchor), and the `form-ready-component`
   rule in the apps.
-- Items portaled outside the Timeline's element, or moved out of it by hand: they are not marked, or keep their mark.
+- Items portaled outside the Timeline's element, moved out of it by hand, or given another `data-slot`: they are not
+  marked, or keep their mark.
 
 ## 5. Verification
 
