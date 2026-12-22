@@ -12,7 +12,7 @@ import {
   type DayPeriod,
 } from "../lib/day-periods";
 
-const E = "rest";
+const E = "free";
 
 describe("parseTime and formatTime", () => {
   it.each([
@@ -238,6 +238,16 @@ describe("validatePeriodRows", () => {
         { start: "12:00", end: "13:00", kind: "b" },
       ]),
     ).toEqual([]);
+  });
+
+  it("flags every row that overlaps an earlier, longer one", () => {
+    expect(
+      codes([
+        { start: "06:00", end: "18:00", kind: "a" },
+        { start: "08:00", end: "09:00", kind: "b" },
+        { start: "10:00", end: "11:00", kind: "b" },
+      ])
+    ).toEqual(["1:start:overlap", "2:start:overlap"]);
   });
 
   it("flags a missing, empty or unknown kind", () => {

@@ -266,12 +266,12 @@ export function validatePeriodRows(
     }
   });
   const sorted = [...parsed].sort((a, b) => a.start - b.start || a.end - b.end);
-  for (let i = 1; i < sorted.length; i += 1) {
-    const previous = sorted[i - 1];
-    const current = sorted[i];
-    if (previous && current && current.start < previous.end) {
+  let furthestEnd = 0;
+  for (const current of sorted) {
+    if (current.start < furthestEnd) {
       errors.push({ row: current.row, field: "start", code: "overlap" });
     }
+    furthestEnd = Math.max(furthestEnd, current.end);
   }
   if (errors.length > 0) {
     errors.sort((a, b) => a.row - b.row);

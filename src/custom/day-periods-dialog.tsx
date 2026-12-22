@@ -277,13 +277,12 @@ function DayPeriodsForm({
               key={row.id}
               data-row-id={row.id}
               data-slot="day-periods-row"
-              className="grid grid-cols-[1fr_1fr_1.5fr_auto] items-start gap-2"
+              className="grid grid-cols-[1fr_1fr_auto] items-start gap-2 sm:grid-cols-[1fr_1fr_1.5fr_auto]"
             >
               <Field
                 id={`${row.id}-start`}
                 label={text.start}
                 error={startError ? message(startError) : undefined}
-                showLabel={index === 0}
               >
                 {(props) => (
                   <Input
@@ -303,7 +302,6 @@ function DayPeriodsForm({
                 id={`${row.id}-end`}
                 label={text.end}
                 error={endError ? message(endError) : undefined}
-                showLabel={index === 0}
               >
                 {(props) => (
                   <Input
@@ -321,9 +319,9 @@ function DayPeriodsForm({
               </Field>
               <Field
                 id={`${row.id}-kind`}
+                className="order-last col-span-3 sm:order-none sm:col-span-1"
                 label={text.kind}
                 error={kindError ? message(kindError) : undefined}
-                showLabel={index === 0}
               >
                 {(props) => (
                   <Select
@@ -353,7 +351,7 @@ function DayPeriodsForm({
                 variant="ghost"
                 size="icon"
                 aria-label={text.remove(index + 1)}
-                className={cn(index === 0 && "mt-6")}
+                className="mt-6"
                 onClick={() => remove(row.id)}
               >
                 <XIcon />
@@ -389,13 +387,13 @@ function Field({
   id,
   label,
   error,
-  showLabel,
+  className,
   children,
 }: {
   id: string;
   label: string;
   error?: string;
-  showLabel: boolean;
+  className?: string;
   children: (props: {
     id: string;
     "aria-label": string;
@@ -407,12 +405,10 @@ function Field({
   const fieldId = `${uid}-${id}`;
   const errorId = `${fieldId}-error`;
   return (
-    <div className="grid gap-1">
-      {showLabel ? (
-        <span aria-hidden className="text-muted-foreground text-xs">
-          {label}
-        </span>
-      ) : null}
+    <div className={cn("grid gap-1", className)}>
+      <span aria-hidden className="text-muted-foreground text-xs">
+        {label}
+      </span>
       {children({
         id: fieldId,
         "aria-label": label,

@@ -89,7 +89,7 @@ const DEFAULT_TONES: DayStripTone[] = [
   "chart-3",
   "chart-4",
   "chart-5",
-  "info",
+  "primary",
   "success",
   "warning",
 ];
@@ -275,10 +275,11 @@ export function DayStrip({
     return paintPeriods(base, from, to, kind, emptyId);
   };
 
-  const focusCell = (index: number) => {
+  const focusCell = (index: number, preventScroll = false) => {
+    setActive(index);
     trackRef.current
       ?.querySelector<HTMLElement>(`[data-index="${index}"]`)
-      ?.focus();
+      ?.focus({ preventScroll });
   };
 
   const indexAt = (clientX: number, fallback?: number) => {
@@ -336,8 +337,8 @@ export function DayStrip({
       to: index,
       base: committed,
     };
-    setActive(index);
     setAnchor(null);
+    focusCell(index, true);
     setDraft(paintRange(committed, index, index, brushKind));
   };
 
@@ -348,7 +349,6 @@ export function DayStrip({
     const index = indexAt(event.clientX);
     if (index === undefined || index === current.to) return;
     current.to = index;
-    setActive(index);
     setDraft(paintRange(current.base, current.from, index, brushKind));
   };
 
@@ -466,7 +466,7 @@ export function DayStrip({
       data-changed={changed || undefined}
       data-read-only={readOnly || undefined}
       data-disabled={disabled || undefined}
-      className={cn("grid gap-1", className)}
+      className={cn("relative grid gap-1", className)}
     >
       <div className="flex items-center gap-2">
         <div
@@ -548,7 +548,7 @@ export function DayStrip({
         <span
           data-slot="day-strip-changed"
           title={changed ? text.changed : undefined}
-          className="inline-flex size-2 shrink-0 items-center"
+          className="relative inline-flex size-2 shrink-0 items-center"
         >
           {changed ? (
             <>
@@ -711,7 +711,7 @@ function HourLabels({
   return (
     <div
       className={cn(
-        "text-muted-foreground grid min-w-0 flex-1 text-[10px] leading-4 tabular-nums",
+        "text-muted-foreground grid min-w-0 flex-1 text-[10px] leading-4 tabular-nums pointer-coarse:py-2",
         MIN_WIDTH_CLASS,
       )}
       style={{

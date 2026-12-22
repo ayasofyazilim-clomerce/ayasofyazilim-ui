@@ -164,6 +164,18 @@ describe("DayStrip drag painting", () => {
     ]);
   });
 
+  it("leaves focus on the block where the drag started, the one tab stop", () => {
+    render(<Harness />);
+    sizeTrack();
+    fireEvent.pointerDown(cell(5), { clientX: x(5) });
+    fireEvent.pointerMove(track(), { clientX: x(9) });
+    fireEvent.pointerUp(track(), { clientX: x(9) });
+    expect(cell(5)).toHaveFocus();
+    const stops = track().querySelectorAll('[tabindex="0"]');
+    expect(stops).toHaveLength(1);
+    expect(stops[0]).toBe(cell(5));
+  });
+
   it("paints backwards too, and a second drag repaints", () => {
     const onChange = jest.fn();
     render(
