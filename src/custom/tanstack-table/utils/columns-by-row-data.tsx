@@ -98,14 +98,13 @@ export function createCell<T>(props: {
       const itemPosition = item.position || "before";
       item.conditions?.forEach((condition) => {
         if (condition.when(row.getValue(condition.conditionAccessorKey))) {
+          // In a span, the badge is an inline box of its own, so a linked cell's underline does not reach its text.
           position[itemPosition].push(
-            <Badge
-              variant="outline"
-              className={item.badgeClassName}
-              key={item.label}
-            >
-              {item.label}
-            </Badge>
+            <span key={item.label}>
+              <Badge variant="outline" className={item.badgeClassName}>
+                {item.label}
+              </Badge>
+            </span>
           );
         }
         return null;

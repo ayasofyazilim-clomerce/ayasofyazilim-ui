@@ -39,6 +39,35 @@ describe("record names in a column built from row data", () => {
     );
   });
 
+  it("keeps a badge out of the underline, in a span of its own", () => {
+    render(
+      <>
+        {createCell<Item>({
+          accessorKey: "name",
+          row,
+          link: { prefix: "/records" },
+          badge: {
+            values: [
+              {
+                label: "New",
+                conditions: [
+                  { conditionAccessorKey: "name", when: () => true },
+                ],
+              },
+            ],
+          },
+          localization,
+        })}
+      </>,
+    );
+    const badge = screen.getByText("New");
+    const wrapper = badge.parentElement!;
+    expect(wrapper.tagName).toBe("SPAN");
+    // A class could make the span a flex box, which would hand the underline on to the badge.
+    expect(wrapper.getAttribute("class")).toBeNull();
+    expect(wrapper.parentElement).toBe(screen.getByRole("link"));
+  });
+
   it("underlines the expand-row button the same way", () => {
     render(
       <>
