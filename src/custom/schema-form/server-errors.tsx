@@ -33,7 +33,7 @@ import type {
 } from "./types";
 import {
   findField,
-  isSameRow,
+  hasSameRows,
   isWithin,
   type MemberPath,
   messageKey,
@@ -93,12 +93,16 @@ type Entry = {
  * @internal
  */
 export class ServerErrorStore {
-  private source: readonly SchemaFormServerError[] | undefined;
+  private source: readonly SchemaFormServerError[] | null | undefined;
   private entries: Entry[] = [];
   /** `messageKey`s of all that fields have shown of this failure. */
   private shownKeys = new Set<string>();
   private fields = new Set<FieldPathList>();
   private data: unknown;
+  /** The data at the last submit, until a failure answers it. */
+  private submitted: { data: unknown } | undefined;
+  /** While a failure finds its fields: the data its rows are counted in. */
+  private answered: { data: unknown } | undefined;
   /** A field just changed: RJSF's next report is about that. */
   private isEditing = false;
   private version = 0;
@@ -118,8 +122,12 @@ export class ServerErrorStore {
   getView = () => this.view;
 
   /** Takes in the prop. A new reference is a new failure, whatever is in it. */
-  setErrors(source: readonly SchemaFormServerError[] | undefined) {
+  setErrors(source: readonly SchemaFormServerError[] | null | undefined) {
     if (source === this.source) return;
+    if (source?.length) {
+      this.answered = this.submitted;
+      this.submitted = undefined;
+    }
     this.source = source;
     this.version += 1;
     this.isSettled = false;
@@ -140,6 +148,11 @@ export class ServerErrorStore {
     this.place();
     // Rows that arrive together with the errors register a moment later.
     this.placeSoon();
+  }
+
+  /** The form is valid and goes to the app: an answer is about these rows. */
+  submit() {
+    this.submitted = { data: this.data };
   }
 
   /** A field's error slot is on screen at `path`, until the returned call. */
@@ -224,17 +237,8 @@ export class ServerErrorStore {
   /** The app changed the data: lists the errors of rows that may be others. */
   private checkRows(after: unknown) {
     for (const entry of this.entries) {
-      const { path } = entry;
-      const isMoved = path?.some((row, depth) => {
-        if (typeof row !== "number") return false;
-        const array = path.slice(0, depth);
-        return !isSameRow(
-          valueAt(this.data, array),
-          valueAt(after, array),
-          row
-        );
-      });
-      if (isMoved) this.unplace(entry);
+      if (entry.path && !hasSameRows(entry.path, this.data, after))
+        this.unplace(entry);
     }
     this.update();
   }
@@ -262,6 +266,7 @@ export class ServerErrorStore {
         if (!entry.path && entry.member?.some((p) => typeof p === "number"))
           entry.member = undefined;
       }
+      this.answered = undefined;
       this.isSettled = true;
     });
   }
@@ -273,6 +278,11 @@ export class ServerErrorStore {
       if (entry.cleared || !entry.member) continue;
       entry.path = findField(entry.member, fields);
       if (!entry.path) continue;
+      const { answered } = this;
+      if (answered && !hasSameRows(entry.path, answered.data, this.data)) {
+        this.unplace(entry);
+        continue;
+      }
       entry.wasShown = true;
       this.shownKeys.add(messageKey(entry.path, entry.message));
     }
@@ -332,7 +342,7 @@ export function useServerErrorStore() {
  */
 export function useServerErrors(
   store: ServerErrorStore,
-  serverErrors: readonly SchemaFormServerError[] | undefined,
+  serverErrors: readonly SchemaFormServerError[] | null | undefined,
   formData: unknown
 ) {
   // Layout effects: the fields below have registered by now, and the errors

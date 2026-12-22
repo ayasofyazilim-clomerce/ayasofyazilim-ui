@@ -182,6 +182,14 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
     ...coreProps,
     onChange: handleChange,
   });
+  const { onSubmit } = formProps;
+  const handleSubmit = useCallback<NonNullable<typeof onSubmit>>(
+    (data, event) => {
+      store.submit();
+      onSubmit?.(data, event);
+    },
+    [store, onSubmit]
+  );
   const view = useServerErrors(store, serverErrors, formProps.formData);
   const { extraErrors, extraErrorsBlockSubmit } = formProps;
   // RJSF compares `extraErrors` by reference, so both parts keep theirs.
@@ -239,6 +247,7 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
       <Form
         {...formProps}
         {...serverErrorProps}
+        onSubmit={handleSubmit}
         formContext={{
           ...formProps.formContext,
           useTableForArrayFields,

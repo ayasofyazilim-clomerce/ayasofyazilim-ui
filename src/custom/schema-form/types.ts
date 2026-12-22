@@ -70,7 +70,8 @@ export type SchemaFormProps<T = unknown> = SchemaFormCoreProps<T> & {
    *
    * When rows of an array are added, removed, copied or moved, the errors in
    * its rows go to the list above the form and stay there. So do those of a
-   * row the app changes, unless it has an `id` that no other row has.
+   * row the app changes, unless it has an `id` that no other row has. Rows
+   * that changed between the submit and its answer count too.
    *
    * Pass `undefined` when you reset the form or load another record.
    */

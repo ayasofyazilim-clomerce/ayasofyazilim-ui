@@ -117,6 +117,19 @@ export function isSameRow(
   );
 }
 
+/** Whether every row on the way to `path` is still the same one. */
+export function hasSameRows(
+  path: MemberPath,
+  before: unknown,
+  after: unknown
+): boolean {
+  return path.every((row, depth) => {
+    if (typeof row !== "number") return true;
+    const array = path.slice(0, depth);
+    return isSameRow(valueAt(before, array), valueAt(after, array), row);
+  });
+}
+
 type ErrorNode = { [key: string]: ErrorNode | string[] | undefined };
 
 /** An RJSF error schema from fields and their messages. */

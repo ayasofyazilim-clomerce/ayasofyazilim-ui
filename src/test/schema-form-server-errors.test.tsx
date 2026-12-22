@@ -170,11 +170,10 @@ describe("SchemaForm serverErrors", () => {
   it.each(["", "  ", null, undefined])(
     "marks and lists nothing for the message %j, but says the save failed",
     (message) => {
-      const blank = message as string;
       const { rerender } = render(
         <SchemaForm
           schema={schema}
-          serverErrors={[{ message: blank, members: ["email"] }]}
+          serverErrors={[{ message, members: ["email"] }]}
         />
       );
       expect(summary()?.textContent).toBe("Couldn't save.");
@@ -183,7 +182,7 @@ describe("SchemaForm serverErrors", () => {
         <SchemaForm
           schema={schema}
           serverErrors={[
-            { message: blank, members: ["email"] },
+            { message, members: ["email"] },
             { message: "No name", members: ["name"] },
           ]}
         />
@@ -193,6 +192,109 @@ describe("SchemaForm serverErrors", () => {
       expect(summary()).toBeNull();
     }
   );
+
+  it("takes what a generated client has: null, and errors without a text", () => {
+    type Response = {
+      validationErrors?:
+        | { message?: string | null; members?: string[] | null }[]
+        | null;
+    };
+    const response: Response = { validationErrors: null };
+    // Compiles without a cast: `pnpm type-check` covers this file.
+    const { rerender } = render(
+      <SchemaForm schema={schema} serverErrors={response.validationErrors} />
+    );
+    expect(summary()).toBeNull();
+    const errors: Response["validationErrors"] = [
+      { message: "Bad", members: ["email"] },
+      { message: null, members: null },
+      {},
+    ];
+    rerender(<SchemaForm schema={schema} serverErrors={errors} />);
+    expect(errorsOf("email")).toEqual(["Bad"]);
+    // @ts-expect-error a message is a text
+    const wrong: SchemaFormProps["serverErrors"] = [{ message: 5 }];
+    expect(wrong).toHaveLength(1);
+  });
+
+  it.each([
+    ["TaxNo", "taxNo"],
+    ["Items[0].Name", "items_0_name"],
+    ["$.items[0].name", "items_0_name"],
+    ["tags[0]", "tags_0"],
+    ["items.0.name", null],
+    ["/items/0/name", null],
+    ["['taxNo']", null],
+    ["input.taxNo", null],
+  ])("takes the path %s as the docs say", (member, marked) => {
+    render(
+      <SchemaForm
+        schema={{
+          type: "object",
+          properties: {
+            taxNo: { type: "string" },
+            items: schema.properties!.items!,
+            tags: { type: "array", items: { type: "string" } },
+          },
+        }}
+        formData={{ items: [{}], tags: [""] }}
+        serverErrors={[{ message: "Bad", members: [member] }]}
+      />
+    );
+    if (marked) expect(errorsOf(marked)).toEqual(["Bad"]);
+    else expect(summary()?.textContent).toBe("Couldn't save.Bad");
+  });
+
+  it("takes a map of messages by path, turned into a list as the docs show", () => {
+    const errors: Record<string, string[]> = {
+      Email: ["Taken.", "Too long."],
+      "Items[0].Name": ["The Name field is required."],
+    };
+    render(
+      <SchemaForm
+        schema={schema}
+        formData={{ items: [{}] }}
+        serverErrors={Object.entries(errors).flatMap(([member, messages]) =>
+          messages.map((message) => ({ message, members: [member] }))
+        )}
+      />
+    );
+    expect(errorsOf("email")).toEqual(["Taken.", "Too long."]);
+    expect(errorsOf("items_0_name")).toEqual(["The Name field is required."]);
+  });
+
+  it("can be scrolled to in an effect, as the docs show", async () => {
+    const scrolled: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function () {
+      scrolled.push(this.textContent);
+    };
+    function App() {
+      const [serverErrors, setServerErrors] = useState<SchemaFormServerError[]>();
+      useEffect(() => {
+        requestAnimationFrame(() =>
+          document
+            .querySelector("[data-testid=schema-form-server-errors]")
+            ?.scrollIntoView({ block: "center" })
+        );
+      }, [serverErrors]);
+      return (
+        <SchemaForm
+          schema={schema}
+          serverErrors={serverErrors}
+          onSubmit={() => setServerErrors([taken])}
+        />
+      );
+    }
+    const nextFrame = () =>
+      act(() => new Promise((done) => requestAnimationFrame(done)));
+    render(<App />);
+    await nextFrame();
+    expect(scrolled).toEqual([]);
+    submit();
+    await nextFrame();
+    expect(scrolled).toEqual(["Couldn't save. Check the marked field."]);
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
 
   it("does not throw on a null member or error", () => {
     render(
@@ -1386,6 +1488,173 @@ describe("SchemaForm serverErrors", () => {
       rerender(form());
       click("items__add");
       expect(shown()).toEqual(own);
+    });
+
+    describe("rows that change while the form is being saved", () => {
+      const makeRows = (hasIds: boolean, names = ["bad", "ok"]) =>
+        names.map((name, i) => ({ ...(hasIds && { id: `r${i}` }), name, size: "" }));
+      const answer = [
+        { message: "Bad name", members: ["Items[0].Name"] },
+        taken,
+      ];
+      type AppProps = Partial<SchemaFormProps> & { data: object };
+      let setErrors: (errors: SchemaFormServerError[] | undefined) => void;
+      let setData: (data: object) => void;
+      function App({ data, ...props }: AppProps) {
+        const [serverErrors, setServerErrors] = useState<SchemaFormServerError[]>();
+        const [formData, setFormData] = useState(data);
+        setErrors = (errors) => act(() => setServerErrors(errors));
+        setData = setFormData;
+        return (
+          <SchemaForm
+            schema={schema}
+            uiSchema={{ items: { "ui:options": { copyable: true } } }}
+            formData={formData}
+            serverErrors={serverErrors}
+            onError={() => {}}
+            {...props}
+          />
+        );
+      }
+      const expectListed = () => {
+        expect(shown()).toEqual([]);
+        expect(inList()).toEqual(["Bad name"]);
+        // A field outside the rows is marked all the same.
+        expect(errorsOf("email")).toEqual(["This email is taken."]);
+      };
+      const expectMarked = (row: string) => {
+        expect(shown()).toEqual([[row, "Bad name"]]);
+        expect(inList()).toEqual([]);
+        expect(errorsOf("email")).toEqual(["This email is taken."]);
+      };
+
+      describe.each([true, false])("with ids: %s", (hasIds) => {
+        it.each(["items_0__remove", "items_0__moveDown", "items__add", "items_0__copy"])(
+          "lists the row errors after %s",
+          async (button) => {
+            render(
+              <StrictMode>
+                <App data={{ items: makeRows(hasIds) }} />
+              </StrictMode>
+            );
+            submit();
+            click(button);
+            setErrors(answer);
+            expectListed();
+            await settle();
+            expectListed();
+          }
+        );
+
+        it("marks an unchanged row, also when another was edited", () => {
+          render(<App data={{ items: makeRows(hasIds) }} />);
+          submit();
+          type("items_1_name", "x");
+          type("email", "x");
+          setErrors(answer);
+          expectMarked("0");
+        });
+
+        it("marks a row edited since only if it has an id", () => {
+          render(<App data={{ items: makeRows(hasIds) }} />);
+          submit();
+          type("items_0_size", "x");
+          setErrors(answer);
+          if (hasIds) expectMarked("0");
+          else expectListed();
+        });
+
+        it("checks the rows an app changes in onSubmit", () => {
+          const data = { items: makeRows(hasIds) };
+          render(
+            <App
+              data={data}
+              onSubmit={() =>
+                setData({ items: data.items.map((row) => ({ ...row, size: "0" })) })
+              }
+            />
+          );
+          submit();
+          expect(field("items_0_size")).toHaveValue("0");
+          setErrors(answer);
+          if (hasIds) expectMarked("0");
+          else expectListed();
+        });
+      });
+
+      it("looks at every array on the way", () => {
+        const nested = {
+          type: "object",
+          properties: {
+            email: { type: "string" },
+            groups: {
+              type: "array",
+              items: { type: "object", properties: { items: schema.properties!.items! } },
+            },
+          },
+        } as RJSFSchema;
+        const data = {
+          groups: [
+            { id: 1, items: makeRows(true) },
+            { id: 2, items: makeRows(true) },
+          ],
+        };
+        const nestedAnswer = [
+          { message: "Inner", members: ["groups[1].items[0].name"] },
+          taken,
+        ];
+        for (const button of ["groups_0__remove", "groups_1_items_0__remove"]) {
+          const { unmount } = render(<App schema={nested} data={data} uiSchema={{}} />);
+          submit();
+          click(button);
+          setErrors(nestedAnswer);
+          expect(inList()).toEqual(["Inner"]);
+          unmount();
+        }
+        render(<App schema={nested} data={data} uiSchema={{}} />);
+        submit();
+        click("groups_0_items_0__remove");
+        setErrors(nestedAnswer);
+        expect(errorsOf("groups_1_items_0_name")).toEqual(["Inner"]);
+      });
+
+      it("compares with the last submit, also with older errors still open", async () => {
+        render(<App data={{ items: makeRows(true) }} />);
+        submit();
+        setErrors([{ message: "Old", members: ["items[1].name"] }]);
+        await settle();
+        click("items_0__remove");
+        submit();
+        // An app may clear the errors first: that is no answer.
+        setErrors(undefined);
+        click("items__add");
+        await settle();
+        setErrors(answer);
+        expectListed();
+        // The submit is answered: without another, the rows on screen count.
+        setErrors([...answer]);
+        expectMarked("0");
+      });
+
+      it("does not count a submit the form itself rejects", () => {
+        const strict: RJSFSchema = {
+          ...schema,
+          required: ["code"],
+          properties: { ...schema.properties, code: { type: "string" } },
+        };
+        render(<App schema={strict} data={{ items: makeRows(true) }} />);
+        submit();
+        click("items_0__remove");
+        setErrors(answer);
+        expectMarked("0");
+      });
+
+      it("takes the rows on screen when the app saves without a submit", () => {
+        render(<App data={{ items: makeRows(true) }} />);
+        click("items_0__remove");
+        setErrors(answer);
+        expectMarked("0");
+      });
     });
 
     it("shows errors on rows that arrive with them, still announced", async () => {
