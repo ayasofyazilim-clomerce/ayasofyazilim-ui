@@ -210,6 +210,7 @@ describe.each(["tree", "rail"] as const)(
         expect(separator).toHaveAttribute("data-slot", "breadcrumb-separator");
         expect(separator).toHaveAttribute("aria-hidden", "true");
         expect(separator).toHaveClass("w-8.5", "min-w-8", "shrink-10000000");
+        expect(separator?.querySelectorAll("svg")).toHaveLength(1);
         // One line is clipped to its height. Without its basis the content
         // would wrap out of it as soon as it is cut, without its maximum it
         // would push the separator away from the name, and without the empty
@@ -223,6 +224,35 @@ describe.each(["tree", "rail"] as const)(
         expect(content).toHaveClass("basis-13", "grow", "max-w-max", "min-w-0");
       });
 
+      it("shows one separator between two crumbs, none on a phone", () => {
+        renderShell({
+          navLayout,
+          headerContent,
+          breadcrumbs: [
+            { label: "Customers", href: "/customers" },
+            { label: "Region" },
+            { label: PAGE },
+          ],
+        });
+        const [first, second, page] = items();
+        expect(items()).toHaveLength(3);
+        const separators = crumbs().querySelectorAll(
+          '[data-slot="breadcrumb-separator"]'
+        );
+        expect(separators).toHaveLength(2);
+        expect(first).toContainElement(separators[0] as HTMLElement);
+        expect(second).toContainElement(separators[1] as HTMLElement);
+        // The crumbs before the page show from the same width as without
+        // headerContent, and their separators, inside them, with them.
+        const from = navLayout === "rail" ? "lg:inline-flex" : "sm:inline-flex";
+        for (const item of [first, second]) {
+          expect(item).toHaveClass("hidden", from);
+          expect(item).not.toHaveClass("inline-flex");
+        }
+        expect(page).toHaveClass("inline-flex");
+        expect(page).not.toHaveClass("hidden");
+      });
+
       it("brings a crumb's link back while it has the keyboard focus", () => {
         renderShell({ navLayout, headerContent });
         const [first] = items();
@@ -232,6 +262,10 @@ describe.each(["tree", "rail"] as const)(
           "has-[a:focus-visible]:overflow-visible",
           "has-[a:focus-visible]:shrink"
         );
+        // Where that is too narrow for both, the separator goes, not the link.
+        expect(
+          first?.querySelector('[data-slot="breadcrumb-separator"]')
+        ).toHaveClass("group-has-[a:focus-visible]/crumb:min-w-0");
         expect(
           within(crumbs()).getByRole("link", { name: "Customers" })
         ).toHaveAttribute("href", "/customers");
