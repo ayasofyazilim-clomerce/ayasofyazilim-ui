@@ -140,6 +140,15 @@ describe("wholeControlOf leaves the element as it is", () => {
     expect(wholeControlOf(at(".part"), options)).toBe(at(".part"));
   });
 
+  it.each([
+    ["the control", `<x-tab role="tab" data-testid="c"><b slot="end" class="part">7</b></x-tab>`, "x-tab"],
+    ["something in the control", `<button data-testid="c"><x-label><b class="part">7</b></x-label></button>`, "x-label"],
+  ])("when it is slotted into %s, where Child could not reach it again", (_, html, host) => {
+    page(html);
+    at(host).attachShadow({ mode: "open" }).innerHTML = `<i>Doc</i><slot></slot><slot name="end"></slot>`;
+    expect(wholeControlOf(at(".part"), options)).toBe(at(".part"));
+  });
+
   it("in a control inside a shadow tree, whose test id a page query does not see", () => {
     page("<x-card></x-card>");
     const root = at("x-card").attachShadow({ mode: "open" });

@@ -316,8 +316,11 @@ interface Draft {
   anchor: PageAnchor;
   /** Where it is on the page; `null` for an old note being edited that has no place on the page. */
   live: LiveTarget | null;
-  /** The point in the window that was clicked, for Child to go toward; none for a pick by keyboard. */
-  clicked?: Point;
+  /**
+   * Where the element was clicked, from its top left corner, so that it holds when the page scrolls. Child goes toward
+   * it; none for a pick by keyboard.
+   */
+  clicked?: { element: Element; offset: Point };
   /** What the note is about, in words. */
   heading: string;
   text: string;
@@ -555,7 +558,7 @@ export function PageNotesOverlay({
   };
 
   const openDraft = React.useCallback(
-    (anchor: PageAnchor, live: LiveTarget, clicked?: Point) => {
+    (anchor: PageAnchor, live: LiveTarget, clicked?: Draft["clicked"]) => {
       setMessage("");
       draftKey.current += 1;
       setDraft({
@@ -578,7 +581,16 @@ export function PageNotesOverlay({
   const startDraft = React.useCallback(
     (live: Exclude<LiveTarget, { kind: "area" }>, clicked?: Point) => {
       if (live.kind === "element") {
-        openDraft(describeElement(live.element, describeOptions), live, clicked);
+        const { element } = live;
+        const rect = element.getBoundingClientRect();
+        openDraft(
+          describeElement(element, describeOptions),
+          live,
+          clicked && {
+            element,
+            offset: { x: clicked.x - rect.left, y: clicked.y - rect.top },
+          }
+        );
         return;
       }
       const refusal = rangeRefusal(live.range);
@@ -1410,7 +1422,12 @@ export function PageNotesOverlay({
           }}
           onChild={() => {
             const current = draft.live?.kind === "element" ? draft.live.element : null;
-            const next = current ? childPick(current, draft.clicked) : null;
+            const from = draft.clicked?.element.getBoundingClientRect();
+            const toward = draft.clicked && from && {
+              x: from.left + draft.clicked.offset.x,
+              y: from.top + draft.clicked.offset.y,
+            };
+            const next = current ? childPick(current, toward) : null;
             if (next) retarget(next);
             else say(labels.noChild);
           }}

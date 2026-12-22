@@ -125,7 +125,10 @@ export function wholeControlOf(
       }
       if (role === "link") throughLink = true;
       else if (isControl || current.matches(FOCUSABLE_SELECTOR)) return element;
-      current = composedParentElement(current);
+      const parent = composedParentElement(current);
+      // `childPick` goes into a host's shadow tree and not to what is slotted into it: Child could not come back here.
+      if (parent?.shadowRoot && current.parentNode === parent) return element;
+      current = parent;
     }
     return element;
   });

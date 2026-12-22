@@ -263,6 +263,21 @@ describe("the keyboard picker", () => {
   });
 });
 
+it("goes toward the clicked point with Child after the page has scrolled", () => {
+  html(`<button data-testid="c"><b>Title</b><i>12</i></button>`);
+  overlay();
+  const place = (left: number) => {
+    boxes.set(at("button"), [left, 200]);
+    boxes.set(at("b"), [left, 100]);
+    boxes.set(at("i"), [left + 100, 100]);
+  };
+  place(100);
+  click(at("i"), 210);
+  place(150);
+  child();
+  expect(heading()).toBe("Note on i");
+});
+
 it("goes toward the clicked point with Child, here to the badge after the text", () => {
   tabs();
   const { onDone } = overlay();
