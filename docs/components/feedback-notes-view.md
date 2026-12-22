@@ -74,7 +74,8 @@ lines are folded), `showOnPage`, `picture` (`{0}`: the number; the `alt` of a pi
 start of its link's name), `openPicture` (said after it in the link's name: "Opens larger in a new tab"), and `kinds`
 (`element`, `text`, `area`). The kind of a note is the only word of a card that
 is not the sender's: everything else under a note is the block's own lines, word for word, in the sender's language. The
-heading of the column ("Notes on the page · 6") is the app's: `notes.notes.length` is the count.
+heading of the column ("Notes on the page · 6") is the app's: `notes.notes.length` is the count. A label passed as
+`undefined` (`labels={{ note: t.note }}` before its translation has loaded) keeps its English default.
 
 ## What it draws
 
@@ -108,7 +109,8 @@ heading of the column ("Notes on the page · 6") is the app's: `notes.notes.leng
 The cards are the tab stops: one button each, named "Note 2 <words>" (`labels.note`, then the words), `aria-pressed` for the
 selected one, and the "How to find it" summary and the "Show on page" link, whose name ends with the note's label ("Show on
 page › Note 2") so a list of links says which is which. A note's picture is a link too, with a visible focus ring, named
-by its text and where it goes ("The picture sent with note 2. Opens larger in a new tab"). The map is a sketch of what the cards already say,
+by what is in it: the picture's text, then where it goes ("The picture sent with note 2 Opens larger in a new tab"; the
+second part is screen-reader-only text, so no separator is put between them). The map is a sketch of what the cards already say,
 so it is `aria-hidden` and its boxes are pointer-only (`tabIndex={-1}`): they light up their card, and moving focus to a
 card lights up its box. It is not a second list of notes to tab through.
 
@@ -148,9 +150,11 @@ interface FeedbackNotesViewPicture {
   through like any relative address, so do not give one the app did not make.
 - **Never link an SVG or another active type as a document of the app's origin.** The link opens the full picture as a
   page. A sender's SVG (or HTML) opened from a same-origin address, or from a `blob:` URL the app made, runs its scripts in
-  the app's origin. Put raster pictures only in `pictures` (PNG, JPEG, WebP, GIF, as the example does), and serve the
-  files people send with `Content-Disposition: attachment` or a `Content-Security-Policy: sandbox` header. (In the
-  thumbnail's `<img>` an SVG runs nothing; the link is what opens it.)
+  the app's origin. The thumbnail can be opened too: an `<img>` runs nothing, but "Open image in new tab" on an SVG
+  thumbnail served from a same-origin or `blob:` address opens it as a document of the app's origin as well (a `data:`
+  thumbnail gets an opaque origin, so it stays safe). So both `src` and `href` must be raster: put raster pictures only in
+  `pictures` (PNG, JPEG, WebP, GIF, as the example does), and serve the files people send with
+  `Content-Disposition: attachment` or a `Content-Security-Policy: sandbox` header.
 - **The names in the notes are the sender's text.** Build `pictures` from the item's own files, never from the names the
   notes give (`/files/${name}` for each), or a note can point at a file that is not the item's (another item's, or a path
   the sender made up). A name no picture has stays text, whatever it holds.
