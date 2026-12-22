@@ -223,7 +223,7 @@ With many top-level modules the full sidebar takes too much of a laptop or table
 
 A 375px phone leaves the header about 340px, and long content can fill a desktop header too. When the row runs out of room, it gives way in this order, at any screen width:
 
-1. **The text**: the breadcrumb and, in the rail layout, `brand`, cut with an ellipsis. The page's crumb keeps its full text in the DOM for screen readers, and `pageTitle` stays in the hidden `<h1>`. From 640px (`sm`) the breadcrumb keeps at least 56px; below that it can be cut to nothing.
+1. **The text**: the breadcrumb and, in the rail layout, `brand`, cut with an ellipsis. The page's crumb keeps its full text in the DOM for screen readers, and `pageTitle` stays in the hidden `<h1>`. Next to `headerContent`, from 640px (`sm`), the crumbs before the page go first, each together with its separator, and the page's name keeps at least 56px, or all of a shorter name. Below 640px it can be cut to nothing.
 2. **`headerContent`**, which until then keeps the width its content needs. What is in it has to be able to shrink too (see below).
 3. **The group on the right**: `headerActions`, the search button and, in the rail layout, `userMenu`. Once `headerContent` has given way too, the group shrinks, and content in it that can wrap or shrink gives way too: a plain `<button>` whose label is not `whitespace-nowrap` wraps to a second line, and an `Input` (it has `min-w-0`) narrows. `Button`, `Badge` and the `LanguageSwitcher` trigger are `whitespace-nowrap` and keep their size. To keep such content as it is, put `shrink-0` on it, or `whitespace-nowrap` on text. A control of yours there can also cut its own label (see below).
 
@@ -251,7 +251,7 @@ A link in `headerContent`, such as a way back to a list, needs `min-w-0 shrink`,
 </Link>
 ```
 
-Content that truncates or scrolls, such as a one-line message or a row of tabs, needs `w-0 grow`. Its full, uncut width would otherwise count as the room it needs. With `w-0 grow` it takes only the room the breadcrumb leaves:
+Content that truncates or scrolls, such as a one-line message or a row of tabs, needs `w-0 grow`. Its full, uncut width would otherwise count as the room it needs, and cost the trail its earlier crumbs even on a desktop. With `w-0 grow` it takes only the room the breadcrumb leaves:
 
 ```tsx
 <p className="w-0 grow truncate">{message}</p>
@@ -260,7 +260,7 @@ Content that truncates or scrolls, such as a one-line message or a row of tabs, 
 
 Limits of `headerContent`:
 
-- **Wide content cuts the breadcrumb, on a desktop too**, because the breadcrumb gives way first. From 640px it keeps 56px: enough for a short page name on its own, but in a trail of two crumbs only a letter or so of each may be left, and in a longer trail nothing. On a phone it can be cut to nothing. Use `w-0 grow` as above, give a field a fixed width such as `<Input className="w-40" />` instead of its default `w-full`, and keep a link's text short.
+- **Wide content cuts the breadcrumb, on a desktop too**, because the breadcrumb gives way first. The crumbs before the page can go altogether. They stay in the DOM for screen readers, and a link among them shows again while it has the keyboard focus, but a mouse cannot reach it. The page's name keeps at least 56px from 640px; on a phone it can be cut to nothing. Use `w-0 grow` as above, give a field a fixed width such as `<Input className="w-40" />` instead of its default `w-full`, and keep a link's text short.
 - **A control on the right that can shrink still squeezes the slot.** `headerContent` gives way before it, so below 1024px (`lg`), next to a wide user button or an `Input` in `headerActions`, the slot can shrink to nothing, and its content then lies over the next button. Keep the right-hand group small there.
 - **A logo in `brand` that cannot shrink runs over what follows it** (rail layout) once the brand's slot is cut, and `headerContent` makes that happen more often. Let the logo shrink (`min-w-0` instead of `shrink-0`, with `object-contain` on an image), or keep the header's content short.
 
