@@ -244,8 +244,9 @@ describe("ChangeList", () => {
   });
 
   describe("from entries", () => {
-    // In random order, as an app may get them; 22:30 UTC is already the 17th in Istanbul.
-    const entries: ChangeListDatedEntry[] = [
+    // In random order, as an app may get them; 22:30 UTC is already the 17th in Istanbul. Readonly, as data from a
+    // cache or a frozen store is.
+    const entries: readonly ChangeListDatedEntry[] = [
       { id: "nov", who: "System", action: "created the record", dateTime: "2026-11-14T10:57:00Z" },
       { id: "dec-morning", who: "sam", action: "added a file", dateTime: "2026-12-16T09:31:00Z" },
       { id: "late", who: "sam", action: "changed 1 field", dateTime: "2026-12-16T22:30:00Z" },

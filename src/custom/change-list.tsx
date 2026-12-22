@@ -207,7 +207,7 @@ export interface ChangeListProps extends React.HTMLAttributes<HTMLDivElement> {
    * per calendar day in `timeZone`, newest first, with `groupChangesByDay`. For other heading or time formats, call
    * `groupChangesByDay` yourself and pass `days`.
    */
-  entries?: ChangeListDatedEntry[];
+  entries?: readonly ChangeListDatedEntry[];
   /** For `entries`: the IANA zone whose days they go under (`Europe/Istanbul`). Default: the runtime's own. */
   timeZone?: string;
   /** For `entries`: the locale the headings and times are written for (`tr-TR`). Default: the runtime's own. */
