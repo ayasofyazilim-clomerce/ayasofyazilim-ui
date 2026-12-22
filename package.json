@@ -672,6 +672,14 @@
         "types": "./dist/custom/date-tooltip.d.ts",
         "default": "./dist/custom/date-tooltip.js"
       },
+      "./custom/day-periods-dialog": {
+        "types": "./dist/custom/day-periods-dialog.d.ts",
+        "default": "./dist/custom/day-periods-dialog.js"
+      },
+      "./custom/day-strip": {
+        "types": "./dist/custom/day-strip.d.ts",
+        "default": "./dist/custom/day-strip.js"
+      },
       "./custom/document-scanner": {
         "types": "./dist/custom/document-scanner/index.d.ts",
         "default": "./dist/custom/document-scanner/index.js"
@@ -1656,6 +1664,10 @@
         "types": "./dist/lib/chart-series-color.d.ts",
         "default": "./dist/lib/chart-series-color.js"
       },
+      "./lib/day-periods": {
+        "types": "./dist/lib/day-periods.d.ts",
+        "default": "./dist/lib/day-periods.js"
+      },
       "./lib/encode-image": {
         "types": "./dist/lib/encode-image.d.ts",
         "default": "./dist/lib/encode-image.js"
@@ -1867,6 +1879,8 @@
     "./custom/date-picker/types": "./src/custom/date-picker/types/index.ts",
     "./custom/date-picker/utils": "./src/custom/date-picker/utils/index.ts",
     "./custom/date-tooltip": "./src/custom/date-tooltip.tsx",
+    "./custom/day-periods-dialog": "./src/custom/day-periods-dialog.tsx",
+    "./custom/day-strip": "./src/custom/day-strip.tsx",
     "./custom/document-scanner": "./src/custom/document-scanner/index.tsx",
     "./custom/document-scanner/consts": "./src/custom/document-scanner/consts.ts",
     "./custom/document-scanner/corner-adjustment": "./src/custom/document-scanner/corner-adjustment/index.tsx",
@@ -2113,6 +2127,7 @@
     "./lib/accessible-name": "./src/lib/accessible-name.ts",
     "./lib/change-list-days": "./src/lib/change-list-days.ts",
     "./lib/chart-series-color": "./src/lib/chart-series-color.ts",
+    "./lib/day-periods": "./src/lib/day-periods.ts",
     "./lib/encode-image": "./src/lib/encode-image.ts",
     "./lib/feedback-compose": "./src/lib/feedback-compose.ts",
     "./lib/fill-template": "./src/lib/fill-template.ts",
