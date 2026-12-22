@@ -14,6 +14,7 @@ import type {
   FieldProps,
   FieldTemplateProps,
   RJSFSchema,
+  WidgetProps,
 } from "@rjsf/utils";
 import {
   SchemaForm,
@@ -433,6 +434,24 @@ describe("SchemaForm serverErrors", () => {
       expect(errorsOf("name")).toEqual(["Mismatch"]);
       type("name", "b");
       expect(summary()).toBeNull();
+    });
+
+    it("keeps the error when a widget reports the value it already has", () => {
+      const Same = ({ value, onChange }: WidgetProps) => (
+        <button type="button" onClick={() => onChange(value)}>
+          Same
+        </button>
+      );
+      render(
+        <SchemaForm
+          schema={schema}
+          uiSchema={{ email: { "ui:widget": Same } }}
+          formData={{ email: "a" }}
+          serverErrors={[taken]}
+        />
+      );
+      fireEvent.click(screen.getByText("Same"));
+      expect(errorsOf("email")).toEqual(["This email is taken."]);
     });
 
     it("takes a new array for a new failure, and the same one for the same", () => {
@@ -1016,11 +1035,53 @@ describe("SchemaForm serverErrors", () => {
     it("lists row errors when the app sets the rows itself", () => {
       const ref = createRef<Form>();
       setup({ ref: ref as never });
+      // An edit before it does not make it the user's.
+      type("email", "b");
       act(() =>
         ref.current!.setFieldValue("items", [{ name: "" }, { name: "" }])
       );
       expect(shown()).toEqual([]);
       expect(inList()).toEqual(["First", "Last"]);
+    });
+
+    it("lists row errors when look-alike rows are loaded some time after an edit", () => {
+      const form = (size: string) => (
+        <SchemaForm
+          schema={schema}
+          formData={{ items: rows.map((row) => ({ ...row, size })) }}
+          serverErrors={lineErrors}
+        />
+      );
+      const { rerender } = render(form("1"));
+      type("email", "b");
+      expect(shown()).toHaveLength(2);
+      rerender(form("5"));
+      expect(shown()).toEqual([]);
+      expect(inList()).toEqual(["First", "Last"]);
+    });
+
+    it("keeps the form's own error that an earlier failure also had", () => {
+      const strict = structuredClone(schema) as RJSFSchema;
+      (
+        (strict.properties!.items as RJSFSchema).items as RJSFSchema
+      ).required = ["name"];
+      const form = (serverErrors?: SchemaFormServerError[]) => (
+        <SchemaForm
+          schema={strict}
+          serverErrors={serverErrors}
+          onError={() => {}}
+        />
+      );
+      const { rerender } = render(form());
+      for (let row = 0; row < 2; row += 1) click("items__add");
+      submit();
+      const own = shown();
+      expect(own).toHaveLength(2);
+      const message = own[0]![1]!;
+      rerender(form([{ message, members: ["items[0].name"] }]));
+      rerender(form());
+      click("items__add");
+      expect(shown()).toEqual(own);
     });
 
     it("shows errors on rows that arrive with them", async () => {

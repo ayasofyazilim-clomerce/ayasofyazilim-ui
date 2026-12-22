@@ -223,8 +223,12 @@ export class ServerErrorStore {
       const isMoved = path?.some((row, depth) => {
         if (typeof row !== "number") return false;
         const array = path.slice(0, depth);
-        const rows = [valueAt(this.data, array), valueAt(after, array)] as const;
-        return !deepEquals(...rows) && !isSameRow(...rows, row, isRecalculated);
+        return !isSameRow(
+          valueAt(this.data, array),
+          valueAt(after, array),
+          row,
+          isRecalculated
+        );
       });
       if (isMoved) this.unplace(entry);
     }

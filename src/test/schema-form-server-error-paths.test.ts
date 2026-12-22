@@ -169,6 +169,11 @@ describe("isSameRow", () => {
     const after = [{ kind: "k", n: 5 }, { kind: "k", n: 5 }];
     expect(same(before, after)).toBe(false);
     expect(same(before, after, true)).toBe(true);
+    // The unchanged value was another row's too, or is now.
+    const own = [{ k: 1, a: "x" }, { k: 2 }];
+    const shared = [{ k: 1, a: "z" }, { k: 1 }];
+    expect(same(own, shared)).toBe(false);
+    expect(same(shared, own)).toBe(false);
   });
 
   it("is another when a value came from another row, or went to one", () => {
