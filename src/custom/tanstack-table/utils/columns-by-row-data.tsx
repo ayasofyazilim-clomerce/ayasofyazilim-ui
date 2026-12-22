@@ -21,6 +21,16 @@ import {
 import { ComponentProps, JSX } from "react";
 import { useTanstackTableLabels } from "../labels";
 
+/** The underline of a linked or expand-row cell, on hover and keyboard focus. */
+const UNDERLINE =
+  "underline-offset-4 hover:underline focus-visible:underline";
+/**
+ * With badges the cell has no underline of its own, which its badges would take; the name has it instead, while the
+ * cell is hovered or focused.
+ */
+const NAME_UNDERLINE =
+  "underline-offset-4 group-hover/record-cell:underline group-focus-visible/record-cell:underline";
+
 /** A row selection checkbox named by the table's `selectAll` or `selectRow` label. */
 function SelectionCheckbox({
   labelKey,
@@ -89,6 +99,11 @@ export function createCell<T>(props: {
       </div>
     );
   }
+  const linked = !!link && testConditions(link.conditions, row);
+  // Only a link and the expand-row button are underlined, so only their badges need keeping out of it.
+  const underlined = linked || !!expandRowTrigger;
+  /** An underlined cell that shows badges. */
+  let badged = false;
   if (badge) {
     const position: { before: JSX.Element[]; after: JSX.Element[] } = {
       before: [],
@@ -111,6 +126,22 @@ export function createCell<T>(props: {
         return null;
       });
     });
+    badged =
+      underlined && position.before.length + position.after.length > 0;
+    // No span for an empty or blank value: the cell's gap would count it, where the text alone takes no room.
+    if (badged && (typeof content === "string" ? content.trim() : content)) {
+      content = (
+        <span
+          className={cn(
+            // An icon or a date is an element of its own, which only a flex box hands the underline on to.
+            typeof content !== "string" && "inline-flex",
+            NAME_UNDERLINE
+          )}
+        >
+          {content}
+        </span>
+      );
+    }
     content = (
       <>
         {position.before}
@@ -126,6 +157,7 @@ export function createCell<T>(props: {
         row.getValue(accessorKey.toString()) === item.value
     );
     if (facetedItem) {
+      badged = false;
       content = (
         <div className={cn("flex items-center", facetedItem.className)}>
           {facetedItem.icon && (
@@ -150,8 +182,12 @@ export function createCell<T>(props: {
     })
     .join(" ");
 
-  if (custom) content = custom.content(row.original, row);
-  if (!link || !testConditions(link.conditions, row)) {
+  if (custom) {
+    badged = false;
+    content = custom.content(row.original, row);
+  }
+  const underline = badged ? "group/record-cell" : UNDERLINE;
+  if (!link || !linked) {
     if (expandRowTrigger) {
       return (
         <button
@@ -160,6 +196,7 @@ export function createCell<T>(props: {
           data-testid={`expand-row-${accessorKey.toString()}`}
           className={cn(
             "font-medium text-link flex items-center gap-2 cursor-pointer",
+            underline,
             containerClassName
           )}
         >
@@ -185,6 +222,7 @@ export function createCell<T>(props: {
       href={url}
       className={cn(
         "font-medium text-link flex items-center gap-2",
+        underline,
         containerClassName
       )}
     >
