@@ -2,7 +2,13 @@
 
 import { Form } from "@rjsf/shadcn";
 import type { FormProps } from "@rjsf/core";
-import { useMemo } from "react";
+import {
+  type ErrorSchema,
+  mergeObjects,
+  type RegistryFieldsType,
+  type TemplatesType as RJSFTemplatesType,
+} from "@rjsf/utils";
+import { useCallback, useMemo } from "react";
 import { useSchemaForm } from "./core";
 import {
   ArrayFieldItemTemplate,
@@ -11,6 +17,14 @@ import {
   FieldTemplate,
   ObjectFieldTemplate,
 } from "./fields";
+import {
+  ServerErrorsProvider,
+  ServerErrorsSummary,
+  TrackedFieldErrorTemplate,
+  TrackedSchemaField,
+  useServerErrors,
+  useServerErrorStore,
+} from "./server-errors";
 import { DescriptionFieldTemplate, SubmitButton } from "./templates";
 import { SchemaFormProps } from "./types";
 import {
@@ -29,6 +43,7 @@ import {
 } from "./widgets";
 
 export { FieldLabel } from "./custom";
+export { DEFAULT_SERVER_ERROR_LABELS } from "./server-errors";
 export type {
   ArrayFieldItemTemplateProps,
   ArrayFieldTemplateProps,
@@ -46,6 +61,8 @@ export type {
   SchemaFormCoreProps,
   SchemaFormErrorMessages,
   SchemaFormProps,
+  SchemaFormServerError,
+  SchemaFormServerErrorLabels,
   StrictRJSFSchema,
   TemplatesType,
   UiSchema,
@@ -148,9 +165,45 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
     widgets,
     templates,
     fields,
+    serverErrors,
+    serverErrorLabels,
+    onChange,
     ...coreProps
   } = props;
-  const formProps = useSchemaForm<T>(coreProps);
+  const store = useServerErrorStore();
+  const handleChange = useCallback<NonNullable<typeof onChange>>(
+    (event, id) => {
+      store.reportChange(event);
+      onChange?.(event, id);
+    },
+    [store, onChange]
+  );
+  const formProps = useSchemaForm<T>({
+    ...coreProps,
+    onChange: handleChange,
+  });
+  const { onSubmit } = formProps;
+  const handleSubmit = useCallback<NonNullable<typeof onSubmit>>(
+    (data, event) => {
+      store.submit();
+      onSubmit?.(data, event);
+    },
+    [store, onSubmit]
+  );
+  const view = useServerErrors(store, serverErrors, formProps.formData);
+  const { extraErrors, extraErrorsBlockSubmit } = formProps;
+  // RJSF compares `extraErrors` by reference, so both parts keep theirs.
+  const serverErrorProps = useMemo<Partial<FormProps<T>> | undefined>(
+    () =>
+      view?.errorSchema && {
+        extraErrors: (extraErrors
+          ? mergeObjects(extraErrors, view.errorSchema, "preventDuplicates")
+          : view.errorSchema) as ErrorSchema<T>,
+        // The flag is about the caller's own errors; server errors never block.
+        extraErrorsBlockSubmit: extraErrors ? extraErrorsBlockSubmit : false,
+      },
+    [view?.errorSchema, extraErrors, extraErrorsBlockSubmit]
+  );
 
   // Always build a fresh registry. These used to be lodash.merge'd INTO the
   // module-level defaults, so one form's widgets - and the table-mode array
@@ -159,13 +212,17 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
     () => ({ ...INTERNAL_WIDGETS, ...widgets }),
     [widgets]
   );
-  const memoizedFields = useMemo(() => fields, [fields]);
+  const memoizedFields = useMemo<FormProps<T>["fields"]>(
+    () => ({ ...fields, SchemaField: TrackedSchemaField }),
+    [fields]
+  );
   const memoizedTemplates = useMemo<FormProps<T>["templates"]>(
     () => ({
       ...INTERNAL_TEMPLATES,
       ...(useTableForArrayFields ? TABLE_ARRAY_TEMPLATES : {}),
       // A caller's own templates win, including over the table-mode ones.
       ...templates,
+      FieldErrorTemplate: TrackedFieldErrorTemplate,
       ButtonTemplates: {
         ...INTERNAL_TEMPLATES.ButtonTemplates,
         ...templates?.ButtonTemplates,
@@ -175,16 +232,31 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
   );
 
   return (
-    <Form
-      {...formProps}
-      formContext={{
-        ...formProps.formContext,
-        useTableForArrayFields,
-      }}
-      widgets={memoizedWidgets}
-      fields={memoizedFields}
-      templates={memoizedTemplates}
-      noHtml5Validate={formProps.noHtml5Validate ?? true}
-    />
+    <ServerErrorsProvider
+      store={store}
+      fields={fields as RegistryFieldsType | undefined}
+      templates={templates as Partial<RJSFTemplatesType> | undefined}
+    >
+      {view ? (
+        <ServerErrorsSummary
+          key={view.version}
+          view={view}
+          labels={serverErrorLabels}
+        />
+      ) : null}
+      <Form
+        {...formProps}
+        {...serverErrorProps}
+        onSubmit={handleSubmit}
+        formContext={{
+          ...formProps.formContext,
+          useTableForArrayFields,
+        }}
+        widgets={memoizedWidgets}
+        fields={memoizedFields}
+        templates={memoizedTemplates}
+        noHtml5Validate={formProps.noHtml5Validate ?? true}
+      />
+    </ServerErrorsProvider>
   );
 }
