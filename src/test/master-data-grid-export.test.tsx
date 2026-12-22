@@ -195,7 +195,8 @@ describe("exportToCSV", () => {
       `"'\tx"`,
       `"'\rx"`,
       `"'-12.5"`,
-      "-12.5",
+      // A negative number that starts a row is written as text (see below).
+      `"'-12.5"`,
       "3",
       `"line one`,
       `line two"`,
@@ -212,6 +213,299 @@ describe("exportToCSV", () => {
       "a=b",
       "plain",
     ]);
+  });
+
+  it("keeps a formula after a separator inside a value from starting a cell", async () => {
+    const cells: Array<{ id: string; value: string }> = [
+      { id: "a", value: "x;=1+2" },
+      { id: "a", value: "x,=1+2" },
+      { id: "a", value: "x\t=1+2" },
+      { id: "a", value: "x\t@SUM(A1)" },
+      { id: "a", value: "x\n=1+2" },
+      { id: "a", value: "x\r\n-1+2" },
+      { id: "a", value: "x\r=1+2" },
+      { id: "a", value: 'x;"=1+2' },
+      { id: "a", value: 'x";+1' },
+      { id: "a", value: "x;\uFF1D1+2" },
+      { id: "a", value: "x;\uFF0B1" },
+      { id: "a", value: "x;\uFF0D1" },
+      { id: "a", value: "x;\uFF201" },
+      { id: "a", value: "a;b" },
+      { id: "a", value: "a=b" },
+      { id: "a", value: "x; =1+2" },
+    ];
+    const table = renderHook(() =>
+      useReactTable({
+        data: cells,
+        columns: [
+          { accessorKey: "id", header: "Id" },
+          { accessorKey: "value", header: "Value;=1" },
+        ],
+        getCoreRowModel: getCoreRowModel(),
+        getFilteredRowModel: getFilteredRowModel(),
+      })
+    ).result.current;
+    const { parts } = captureBlob();
+    await exportToCSV(table, { filename: "f" });
+    const csv = (parts[0] as string).replace(/^\uFEFF/, "");
+
+    expect(csv.split("\n")).toEqual([
+      "Id,Value;'=1",
+      "a,x;'=1+2",
+      `a,"x,'=1+2"`,
+      "a,x\t'=1+2",
+      "a,x\t'@SUM(A1)",
+      `a,"x`,
+      `'=1+2"`,
+      `a,"x\r`,
+      `'-1+2"`,
+      `a,"x\r'=1+2"`,
+      `a,"x;""'=1+2"`,
+      `a,"x"";'+1"`,
+      "a,x;'\uFF1D1+2",
+      "a,x;'\uFF0B1",
+      "a,x;'\uFF0D1",
+      "a,x;'\uFF201",
+      "a,a;b",
+      "a,a=b",
+      "a,x; =1+2",
+    ]);
+
+    // Excel splits a comma-separated file on its region's list separator
+    // (";" in Turkish) and reads a quote as a quote only right after a
+    // separator. Split the file on every separator and line break, ignoring
+    // quotes: no piece may start with a formula character.
+    const pieces = csv
+      .split(/[,;\t\r\n]/)
+      .map((piece) => piece.replace(/^"+/, ""));
+    expect(
+      pieces.filter((piece) => /^[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(piece))
+    ).toEqual([]);
+  });
+
+  it("writes a negative number that starts a row as text", async () => {
+    const cells: Array<{ n: number; value: string | number }> = [
+      { n: -12, value: "5+cmd|' /C calc'!A0" },
+      { n: 7, value: "x" },
+      { n: 1, value: -Infinity },
+      { n: 2, value: -3.5 },
+    ];
+    const table = renderHook(() =>
+      useReactTable({
+        data: cells,
+        columns: [
+          { accessorKey: "n", header: "N" },
+          { accessorKey: "value", header: "Value" },
+        ],
+        getCoreRowModel: getCoreRowModel(),
+        getFilteredRowModel: getFilteredRowModel(),
+      })
+    ).result.current;
+    const { parts } = captureBlob();
+    await exportToCSV(table, { filename: "f" });
+    const lines = (parts[0] as string).replace(/^\uFEFF/, "").split("\n");
+
+    expect(lines).toEqual([
+      "N,Value",
+      `"'-12",5+cmd|' /C calc'!A0`,
+      "7,x",
+      // A number a spreadsheet can't read as one is written as text.
+      `1,"'-Infinity"`,
+      // Elsewhere a finite number stays a number: the cell holds only it.
+      "2,-3.5",
+    ]);
+
+    // Split on ";" (Excel in Turkish) or on tabs, a whole row up to the first
+    // separator is one cell, so the row's start must not be a formula.
+    for (const separator of [";", "\t"]) {
+      const starts = lines
+        .flatMap((line) => line.split(separator))
+        .map((cell) => cell.replace(/^"+/, ""));
+      expect(
+        starts.filter((cell) => /^[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(cell))
+      ).toEqual([]);
+    }
+  });
+});
+
+describe("exportToCSV with a delimiter and a decimal separator", () => {
+  interface Cell {
+    n: number | string;
+    value: unknown;
+  }
+
+  const csvOf = async (
+    cells: Cell[],
+    options: Parameters<typeof exportToCSV>[1],
+    header = "Value"
+  ) => {
+    const table = renderHook(() =>
+      useReactTable({
+        data: cells,
+        columns: [
+          { accessorKey: "n", header: "N" },
+          { accessorKey: "value", header },
+        ],
+        getCoreRowModel: getCoreRowModel(),
+        getFilteredRowModel: getFilteredRowModel(),
+      })
+    ).result.current;
+    const { parts } = captureBlob();
+    await exportToCSV(table, { filename: "f", ...options });
+    return (parts[0] as string).replace(/^\uFEFF/, "").split("\n");
+  };
+
+  // Read with each separator a spreadsheet may use, quotes or not, no cell may
+  // start with a formula character unless it holds only a number.
+  const expectNoFormulaCell = (lines: string[]) => {
+    for (const separator of [",", ";", "\t"]) {
+      const starts = lines
+        .flatMap((line) => line.split(separator))
+        .map((cell) => cell.replace(/^"+/, ""));
+      expect(
+        starts.filter(
+          (cell) =>
+            /^[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(cell) &&
+            !/^-\d+(?:[.,]\d+)?(?:e[+-]?\d+)?$/.test(cell)
+        )
+      ).toEqual([]);
+    }
+  };
+
+  it("writes a semicolon file that keeps the formula rule", async () => {
+    const lines = await csvOf(
+      [
+        { n: 1, value: "x;=1+2" },
+        { n: 2, value: "x,=1+2" },
+        { n: 3, value: "=SUM(A1)" },
+        { n: -12, value: "5+cmd|' /C calc'!A0" },
+        { n: 5, value: -1.5 },
+        { n: 6, value: "a,b" },
+        { n: 7, value: "x\t-1" },
+      ],
+      { delimiter: ";" },
+      "Value;=1"
+    );
+
+    expect(lines).toEqual([
+      `N;"Value;'=1"`,
+      `1;"x;'=1+2"`,
+      "2;x,'=1+2",
+      `3;"'=SUM(A1)"`,
+      // Read with commas, this row up to its first comma is one cell.
+      `"'-12";5+cmd|' /C calc'!A0`,
+      "5;-1.5",
+      "6;a,b",
+      "7;x\t'-1",
+    ]);
+    expectNoFormulaCell(lines);
+  });
+
+  it("writes number cells with a decimal comma and leaves text as it is", async () => {
+    const lines = await csvOf(
+      [
+        { n: 1.5, value: "3.5" },
+        { n: "x", value: -1.5 },
+        { n: -1.5, value: "y" },
+        { n: -12, value: "5+cmd|' /C calc'!A0" },
+        { n: 2, value: 1.5e-7 },
+        { n: 3, value: 1e21 },
+        { n: 4, value: -Infinity },
+        { n: 5, value: Infinity },
+        { n: 6, value: NaN },
+        { n: 7, value: 1234567.25 },
+        { n: 8, value: -0 },
+      ],
+      { delimiter: ";", decimalSeparator: "," }
+    );
+
+    expect(lines).toEqual([
+      "N;Value",
+      "1,5;3.5",
+      // A cell that holds only a number gets no '.
+      "x;-1,5",
+      `"'-1,5";y`,
+      `"'-12";5+cmd|' /C calc'!A0`,
+      "2;1,5e-7",
+      "3;1e+21",
+      `4;"'-Infinity"`,
+      "5;Infinity",
+      "6;NaN",
+      // No thousands separator.
+      "7;1234567,25",
+      "8;0",
+    ]);
+    expectNoFormulaCell(lines);
+  });
+
+  it("quotes a decimal comma in a comma file", async () => {
+    const lines = await csvOf(
+      [
+        { n: 1, value: 1.5 },
+        { n: 2, value: -1.5 },
+        { n: -2.5, value: "z" },
+      ],
+      { decimalSeparator: "," }
+    );
+
+    expect(lines).toEqual([
+      "N,Value",
+      `1,"1,5"`,
+      `2,"-1,5"`,
+      `"'-2,5",z`,
+    ]);
+    expectNoFormulaCell(lines);
+  });
+
+  it("leaves text that already starts with a ' as it was", async () => {
+    const lines = await csvOf(
+      [
+        { n: 1, value: "'=x" },
+        { n: 2, value: "'-5" },
+        { n: 3, value: "=x" },
+      ],
+      {}
+    );
+
+    expect(lines).toEqual(["N,Value", "1,'=x", "2,'-5", `3,"'=x"`]);
+  });
+
+  // A tab is not a delimiter: another reader keeps it at a cell's start.
+  it.each(["|", "\t"])(
+    "falls back to a comma and a dot for %j",
+    async (delimiter) => {
+      const lines = await csvOf([{ n: 1.5, value: "a|b" }], {
+        delimiter: delimiter as never,
+        decimalSeparator: "x" as never,
+      });
+
+      expect(lines).toEqual(["N,Value", "1.5,a|b"]);
+    }
+  );
+
+  it("writes a table with no rows as its header and a line break", async () => {
+    expect(await csvOf([], {})).toEqual(["N,Value", ""]);
+  });
+
+  it("marks a header in a file with no rows", async () => {
+    expect(await csvOf([], { delimiter: ";" }, "=V")).toEqual([
+      `N;"'=V"`,
+      "",
+    ]);
+  });
+
+  it("writes a table with no columns as the byte order mark only", async () => {
+    const table = renderHook(() =>
+      useReactTable({
+        data: [{ n: 1 }],
+        columns: [],
+        getCoreRowModel: getCoreRowModel(),
+        getFilteredRowModel: getFilteredRowModel(),
+      })
+    ).result.current;
+    const { parts } = captureBlob();
+    await exportToCSV(table, { filename: "f" });
+    expect(parts[0]).toBe("\uFEFF");
   });
 });
 
@@ -278,6 +572,36 @@ describe("Toolbar export", () => {
     expect(buttons[0]?.getAttribute("aria-haspopup")).toBeNull();
     await userEvent.click(buttons[0] as HTMLElement);
     await waitFor(() => expect(parts[0]).toContain("Ann"));
+  });
+
+  it("passes the delimiter and the decimal separator to the CSV export", async () => {
+    const { parts } = captureBlob();
+    render(
+      <MasterDataGrid
+        data={[{ name: "Ann, Jr", meta: {}, amount: 1.5 }]}
+        config={{
+          ...baseConfig,
+          schema: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              amount: { type: "number" },
+            },
+          },
+          columns: [
+            { id: "name", accessorKey: "name", header: "Name" },
+            { id: "amount", accessorKey: "amount", header: "Amount" },
+          ],
+          export: { delimiter: ";", decimalSeparator: "," },
+        }}
+      />
+    );
+    const buttons = screen.getAllByRole("button", { name: /export/i });
+    await userEvent.click(buttons[0] as HTMLElement);
+    await waitFor(() =>
+      // CSV keeps its legacy headers: the grid's headers aren't strings.
+      expect(parts[0]).toBe("\uFEFFname;amount\nAnn, Jr;1,5")
+    );
   });
 
   it("shows an Export dropdown with the configured formats", async () => {

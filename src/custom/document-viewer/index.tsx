@@ -10,6 +10,8 @@ import {
 import CustomImageRenderer from "./renderers/image";
 import { PdfWorkerSrcProvider } from "./pdf-worker";
 import { ReachEndProvider } from "./reach-end";
+import { LoadErrorProvider } from "./load-error";
+import { ReadProgressProvider } from "./read-progress";
 import CustomPDFRenderer from "./renderers/pdf";
 
 export * from "react-doc-viewer";
@@ -28,6 +30,9 @@ export {
 } from "./pdf-worker";
 export { ReachEndProvider, useReachEnd } from "./reach-end";
 export type { ReportReachEnd } from "./reach-end";
+export { LoadErrorProvider, useLoadError } from "./load-error";
+export { ReadProgressProvider, useReadProgress } from "./read-progress";
+export type { ReportReadProgress } from "./read-progress";
 
 export type DocumentType = {
   uri: string;
@@ -56,6 +61,14 @@ function useSameItems<T>(next: T[]): T[] {
   return kept;
 }
 
+/** How far a PDF has been read: the furthest page that has been on screen. */
+export type ReadProgress = {
+  document: DocumentType;
+  /** The furthest page (from 1) that has been on screen; it never goes back. */
+  furthestPage: number;
+  pageCount: number;
+};
+
 export default function DocumentViewer({
   document,
   className,
@@ -63,6 +76,8 @@ export default function DocumentViewer({
   pdfWorkerSrc,
   labels,
   onReachEnd,
+  onReadProgress,
+  onLoadError,
 }: {
   document: DocumentType;
   className?: string;
@@ -87,6 +102,46 @@ export default function DocumentViewer({
    * - Left out, nothing is watched.
    */
   onReachEnd?: (document: DocumentType) => void;
+  /**
+   * Called as a PDF is read, with the furthest page that has been on screen
+   * and the page count, for example to show "Page 2 of 5".
+   *
+   * - A page is on screen once at least half of it shows, or at least half of
+   *   the viewer (a page taller than the viewer, at high zoom, can never show
+   *   half of itself). A page that only touches the edge does not count. What
+   *   shows is what a person can see: the pages, clipped by the viewer, by every
+   *   scroller around it and by the browser window. The viewer's height is the
+   *   smaller of the window and every box that clips the pages, so it does not
+   *   change as the page scrolls. Pages are looked at only after every page has
+   *   been drawn.
+   * - It is called when the first page is on screen (usually page 1), then only
+   *   when the furthest page moves on: scrolling back up, zooming and searching
+   *   report nothing, and the furthest page never goes back for a `uri` while
+   *   the viewer stays mounted (a window resize loads the PDF again, and the
+   *   page it shows then does not matter). A viewer scrolled out of sight
+   *   reports nothing until it is scrolled into view. It gets the `document`.
+   * - When the end of the last page is seen (`onReachEnd`), the last page is
+   *   reported first, so progress reaches `pageCount` before, or with, the end.
+   * - It is never called for a PDF that fails to load or to draw.
+   * - **PDFs only**, like `onReachEnd`.
+   * - Without `IntersectionObserver` the pages cannot be seen, so the last page
+   *   is reported once the PDF is drawn.
+   * - Left out, nothing is watched.
+   */
+  onReadProgress?: (progress: ReadProgress) => void;
+  /**
+   * Called when a PDF could not be shown: it failed to load (a damaged,
+   * password-protected or unreachable file) or a page failed to draw. Use it
+   * where a person must read a PDF: `onReachEnd` and `onReadProgress` never
+   * fire for such a file, so an app that waits for them would wait for good.
+   *
+   * - It gets the `document` that failed, and is called once for each `uri`
+   *   while the viewer stays mounted.
+   * - **PDFs only**, like `onReachEnd`: Word and picture renderers never call it.
+   * - Left out, the failure is not reported (the viewer still shows its own
+   *   error where it has one).
+   */
+  onLoadError?: (document: DocumentType) => void;
 }) {
   const { uri, fileType, fileName, fileData } = document;
   // One object, and one array, for as long as the file is the same: the app
@@ -112,14 +167,36 @@ export default function DocumentViewer({
   // resize.
   const [reported] = useState(() => new Set<string>());
   const latest = useRef(onReachEnd);
+  const latestProgress = useRef(onReadProgress);
+  const latestError = useRef(onLoadError);
   useEffect(() => {
     latest.current = onReachEnd;
+    latestProgress.current = onReadProgress;
+    latestError.current = onLoadError;
   });
+  const [failedUris] = useState(() => new Set<string>());
+  const reportLoadError = useCallback(() => {
+    if (failedUris.has(current.uri)) return;
+    failedUris.add(current.uri);
+    latestError.current?.(current);
+  }, [current, failedUris]);
   const reportReachEnd = useCallback(() => {
     if (reported.has(current.uri)) return;
     reported.add(current.uri);
     latest.current?.(current);
   }, [current, reported]);
+
+  // The furthest page already reported for each file: a renderer that is mounted
+  // again starts at page 1 and must not take the progress back.
+  const [furthest] = useState(() => new Map<string, number>());
+  const reportReadProgress = useCallback(
+    (furthestPage: number, pageCount: number) => {
+      if (furthestPage <= (furthest.get(current.uri) ?? 0)) return;
+      furthest.set(current.uri, furthestPage);
+      latestProgress.current?.({ document: current, furthestPage, pageCount });
+    },
+    [current, furthest]
+  );
 
   // react-doc-viewer defines its page component inside its render function and
   // gives its context a new value on every render, so each time `DocViewer`
@@ -142,7 +219,13 @@ export default function DocumentViewer({
     <PdfWorkerSrcProvider value={pdfWorkerSrc}>
       <DocumentViewerLabelsProvider value={labels}>
         <ReachEndProvider value={onReachEnd ? reportReachEnd : undefined}>
-          {viewer}
+          <ReadProgressProvider
+            value={onReadProgress ? reportReadProgress : undefined}
+          >
+            <LoadErrorProvider value={onLoadError ? reportLoadError : undefined}>
+              {viewer}
+            </LoadErrorProvider>
+          </ReadProgressProvider>
         </ReachEndProvider>
       </DocumentViewerLabelsProvider>
     </PdfWorkerSrcProvider>

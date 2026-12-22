@@ -1,0 +1,445 @@
+"use client";
+
+import * as React from "react";
+import { Badge } from "@ayasofyazilim-clomerce/ui/components/badge";
+import { Button } from "@ayasofyazilim-clomerce/ui/components/button";
+import { fillTemplate } from "@ayasofyazilim-clomerce/ui/lib/fill-template";
+import {
+  parsePageNotesText,
+  type ParsedNoteKind,
+  type ParsedPageNote,
+  type ParsedPageNotes,
+} from "@ayasofyazilim-clomerce/ui/lib/page-notes-text";
+import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
+
+export interface FeedbackNotesViewLabels {
+  /** Names the list of cards for screen readers. */
+  notes: string;
+  /** Above the map: `{0}` and `{1}` are the width and the height of the sender's window. */
+  mapCaption: string;
+  /** Next to the caption, the page the notes were made on: `{0}` is its address, as the sender's window had it. */
+  page: string;
+  /** Said when no note kept its place in the window, which is true of an item sent before notes did. */
+  noMap: string;
+  /** `{0}` is the numbers of the notes that were made on another page than the first note's. */
+  otherPages: string;
+  /** `{0}` is the numbers of the notes that have no place on the map. */
+  notOnMap: string;
+  /** Names a note for screen readers, before its words and on its "Show on page" link; `{0}` is its number. */
+  note: string;
+  /** On a card of a note made on another page: `{0}` is that page's address. */
+  otherPage: string;
+  /** The summary that folds the lines about where a note is and how to find it; `{0}` is how many lines there are. */
+  howToFind: string;
+  /** The link on a card, shown when the app gives `onShow`. */
+  showOnPage: string;
+  /** The kind of a note, from the token: the only word of a card that is not the sender's. */
+  kinds: Record<ParsedNoteKind, string>;
+}
+
+const DEFAULT_LABELS: FeedbackNotesViewLabels = {
+  notes: "Notes on the page",
+  mapCaption: "Where each note was in the window, {0} × {1}",
+  page: "Page: {0}",
+  noMap:
+    "No page map: this item was sent before notes kept their place in the window.",
+  otherPages: "Made on other pages, so not on the map: {0}",
+  notOnMap: "Not on the map: {0}",
+  note: "Note {0}",
+  otherPage: "Made on another page: {0}",
+  howToFind: "How to find it ({0})",
+  showOnPage: "Show on page ›",
+  kinds: { element: "Element", text: "Text", area: "Area" },
+};
+
+/** A badge's colour tells the kind of a note apart at a glance; the word is in the badge too. */
+const KIND_BADGE: Record<ParsedNoteKind, "info" | "success" | "warning"> = {
+  element: "info",
+  text: "success",
+  area: "warning",
+};
+
+export type FeedbackNotesViewLabelsInput = Partial<
+  Omit<FeedbackNotesViewLabels, "kinds">
+> & { kinds?: Partial<FeedbackNotesViewLabels["kinds"]> };
+
+export interface FeedbackNotesViewProps {
+  /**
+   * The text of the item, as sent. The view reads its last block of notes with `parsePageNotesText` and draws nothing
+   * when it holds none. Ignored when `notes` is given.
+   */
+  text?: string;
+  /** Notes already read, so an app that has parsed the text (to decide where to put the view) parses it once. */
+  notes?: ParsedPageNotes | null;
+  /** Replaces any of the English labels. */
+  labels?: FeedbackNotesViewLabelsInput;
+  /**
+   * The number of the selected note, which both its card and its box show. Give it to control the selection; leave it
+   * out and the view keeps the selection itself.
+   */
+  selected?: number | null;
+  /** A card or a box was pressed: the note's number, or `null` when the selected one was pressed again. */
+  onSelect?: (n: number | null) => void;
+  /**
+   * Shows a "Show on page" link on the cards (see `canShow` for which). The view does not open anything: the app decides
+   * whether the note can be shown and how.
+   */
+  onShow?: (note: ParsedPageNote) => void;
+  /**
+   * Which cards get the "Show on page" link, when `onShow` is given. The view cannot know the address the item was sent
+   * from, the app can: `(note) => (note.path ?? notes.path) === sentFrom`. Default: the notes made on the page of the
+   * block's first note (the ones with no `path` of their own).
+   */
+  canShow?: (note: ParsedPageNote) => boolean;
+  className?: string;
+}
+
+/** The map is at most this tall, in pixels; a narrow window is drawn narrower, not taller. */
+const MAP_MAX_HEIGHT = 240;
+
+interface Placed {
+  index: number;
+  /** Where the box is in the frame, in percent of the frame. */
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  /** Its area in window pixels: the larger boxes are drawn first, so a small one is not hidden under a large one. */
+  area: number;
+}
+
+/** The part of each note's box that is inside the frame; a note with none (no box, or all of it outside) is left out. */
+function placeNotes(
+  notes: readonly ParsedPageNote[],
+  frame: { w: number; h: number } | null,
+): Placed[] {
+  if (!frame) return [];
+  const placed: Placed[] = [];
+  notes.forEach((note, index) => {
+    if (note.path !== null || !note.box) return;
+    const left = Math.max(0, note.box.x);
+    const top = Math.max(0, note.box.y);
+    const right = Math.min(frame.w, note.box.x + note.box.w);
+    const bottom = Math.min(frame.h, note.box.y + note.box.h);
+    if (right <= left || bottom <= top) return;
+    placed.push({
+      index,
+      left: (left / frame.w) * 100,
+      top: (top / frame.h) * 100,
+      width: ((right - left) / frame.w) * 100,
+      height: ((bottom - top) / frame.h) * 100,
+      area: (right - left) * (bottom - top),
+    });
+  });
+  return placed.sort((a, b) => b.area - a.area);
+}
+
+function NumberBadge({ n, className }: { n: number; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "bg-primary text-primary-foreground flex size-5 shrink-0 items-center justify-center rounded-full text-xs leading-none font-medium",
+        className,
+      )}
+    >
+      {n}
+    </span>
+  );
+}
+
+/**
+ * The notes of a feedback item, read from its text: a card for each note and a to-scale sketch of the sender's window with
+ * each note's box, numbered like the cards. Pointing at a card lights up its box and the other way round; so does moving
+ * focus to a card.
+ *
+ * It takes the text (or the notes `parsePageNotesText` read) and its labels as props, fetches nothing and knows no
+ * backend. Every string in it was written by whoever sent the feedback, so every string is drawn as text: no HTML, and no
+ * link made of anything the sender wrote. It draws nothing for a text that holds no notes: show that text as it is.
+ */
+function FeedbackNotesView({
+  text,
+  notes: notesProp,
+  labels: labelsProp,
+  selected: selectedProp,
+  onSelect,
+  onShow,
+  canShow,
+  className,
+}: FeedbackNotesViewProps) {
+  const labels: FeedbackNotesViewLabels = {
+    ...DEFAULT_LABELS,
+    ...labelsProp,
+    kinds: { ...DEFAULT_LABELS.kinds, ...labelsProp?.kinds },
+  };
+  const parsed = React.useMemo(
+    () =>
+      notesProp !== undefined
+        ? notesProp
+        : text !== undefined
+          ? parsePageNotesText(text)
+          : null,
+    [notesProp, text],
+  );
+
+  // The view's own selection belongs to the block it was made in: another item's text does not inherit it.
+  const [own, setOwn] = React.useState<{ block: string; n: number } | null>(
+    null,
+  );
+  const [active, setActive] = React.useState<number | null>(null);
+  if (!parsed || parsed.notes.length === 0) return null;
+
+  const ownSelected = own && own.block === parsed.block ? own.n : null;
+  const selected = selectedProp !== undefined ? selectedProp : ownSelected;
+  const selectedIndex =
+    selected === null
+      ? -1
+      : parsed.notes.findIndex((note) => note.n === selected);
+  const press = (n: number) => {
+    const next = n === selected ? null : n;
+    if (selectedProp === undefined) {
+      setOwn(next === null ? null : { block: parsed.block, n: next });
+    }
+    onSelect?.(next);
+  };
+  const lit = (index: number) => index === active || index === selectedIndex;
+
+  const hasKinds = parsed.notes.some((note) => note.kind !== null);
+  const placed = placeNotes(parsed.notes, parsed.window);
+  const placedIndexes = new Set(placed.map((item) => item.index));
+  const numbers = (list: readonly ParsedPageNote[]) =>
+    list.map((note) => note.n).join(", ");
+  const elsewhere = parsed.notes.filter((note) => note.path !== null);
+  const unplaced = parsed.notes.filter(
+    (note, index) =>
+      note.path === null && note.kind !== null && !placedIndexes.has(index),
+  );
+
+  const pointer = (index: number) => ({
+    onMouseEnter: () => setActive(index),
+    onMouseLeave: () => setActive(null),
+  });
+  // A card lights its box when focus is in it too; the boxes are for pointers and are never focused.
+  const showOnPage = (note: ParsedPageNote) =>
+    onShow !== undefined && (canShow ? canShow(note) : note.path === null);
+  const hover = (index: number) => ({
+    ...pointer(index),
+    onFocus: () => setActive(index),
+    onBlur: (event: React.FocusEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+        setActive(null);
+      }
+    },
+  });
+
+  return (
+    <div
+      className={cn("flex min-w-0 flex-col gap-3", className)}
+      data-slot="feedback-notes-view"
+    >
+      {hasKinds ? (
+        <figure
+          className="m-0 flex flex-col gap-1.5"
+          data-slot="feedback-notes-view-map"
+        >
+          {(parsed.window && placed.length > 0) || parsed.path !== "" ? (
+            <figcaption
+              className="text-muted-foreground flex flex-wrap justify-between gap-x-3 text-xs"
+              data-slot="feedback-notes-view-caption"
+            >
+              {parsed.window && placed.length > 0 ? (
+                <span>
+                  {fillTemplate(
+                    labels.mapCaption,
+                    parsed.window.w,
+                    parsed.window.h,
+                  )}
+                </span>
+              ) : null}
+              {parsed.path !== "" ? (
+                <span
+                  className="min-w-0 break-all"
+                  data-slot="feedback-notes-view-page"
+                >
+                  {fillTemplate(labels.page, parsed.path)}
+                </span>
+              ) : null}
+            </figcaption>
+          ) : null}
+          {parsed.window && placed.length > 0 ? (
+            /* The same facts are in the cards, so the sketch is for those who see it: pointers only, no tab stops. */
+            <div
+              aria-hidden="true"
+              className="bg-muted/40 relative mx-auto w-full overflow-hidden rounded-md border"
+              data-slot="feedback-notes-view-frame"
+              style={{
+                aspectRatio: `${parsed.window.w} / ${parsed.window.h}`,
+                width: `min(100%, ${Math.round((MAP_MAX_HEIGHT * parsed.window.w) / parsed.window.h)}px)`,
+              }}
+            >
+              {placed.map((item) => {
+                const note = parsed.notes[item.index];
+                if (!note) return null;
+                const on = lit(item.index);
+                return (
+                  <button
+                    className={cn(
+                      "border-primary/70 bg-primary/5 absolute min-h-1 min-w-1 border outline-none",
+                      note.kind === "area" ? "border-dashed" : "border-solid",
+                      on &&
+                        "border-primary bg-primary/20 ring-primary/40 ring-2",
+                    )}
+                    data-active={on ? "true" : undefined}
+                    data-kind={note.kind ?? undefined}
+                    data-note={note.n}
+                    data-slot="feedback-notes-view-box"
+                    key={item.index}
+                    onClick={() => press(note.n)}
+                    // The sketch is hidden from screen readers, so focus must never land in it: a click selects only.
+                    onMouseDown={(event) => event.preventDefault()}
+                    style={{
+                      left: `${item.left}%`,
+                      top: `${item.top}%`,
+                      width: `${item.width}%`,
+                      height: `${item.height}%`,
+                      zIndex: on ? 2 : 1,
+                    }}
+                    tabIndex={-1}
+                    type="button"
+                    {...pointer(item.index)}
+                  >
+                    <NumberBadge
+                      className="absolute top-0 left-0 size-4 rounded-none rounded-br text-[10px]"
+                      n={note.n}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+          {elsewhere.length > 0 ? (
+            <p
+              className="text-muted-foreground m-0 text-xs"
+              data-slot="feedback-notes-view-other-pages"
+            >
+              {fillTemplate(labels.otherPages, numbers(elsewhere))}
+            </p>
+          ) : null}
+          {unplaced.length > 0 ? (
+            <p
+              className="text-muted-foreground m-0 text-xs"
+              data-slot="feedback-notes-view-not-on-map"
+            >
+              {fillTemplate(labels.notOnMap, numbers(unplaced))}
+            </p>
+          ) : null}
+        </figure>
+      ) : (
+        <p
+          className="text-muted-foreground m-0 text-xs"
+          data-slot="feedback-notes-view-no-map"
+        >
+          {labels.noMap}
+        </p>
+      )}
+
+      {/* `list-none` takes the list's role away in some screen readers: it is put back. */}
+      <ol
+        aria-label={labels.notes}
+        className="m-0 flex list-none flex-col gap-2 p-0"
+        role="list"
+      >
+        {parsed.notes.map((note, index) => {
+          const on = lit(index);
+          const [what, ...how] = note.lines;
+          return (
+            <li
+              className={cn(
+                "bg-card text-card-foreground flex min-w-0 flex-col gap-1.5 rounded-lg border p-3 text-sm transition-colors",
+                on && "border-primary ring-primary/30 ring-2",
+              )}
+              data-active={on ? "true" : undefined}
+              data-kind={note.kind ?? undefined}
+              data-note={note.n}
+              data-slot="feedback-notes-view-card"
+              key={index}
+              {...hover(index)}
+            >
+              <div className="flex items-start gap-2">
+                <button
+                  aria-pressed={index === selectedIndex}
+                  className="focus-visible:ring-ring/50 flex min-w-0 flex-1 items-start gap-2 rounded-sm text-left outline-none focus-visible:ring-[3px]"
+                  onClick={() => press(note.n)}
+                  type="button"
+                >
+                  <NumberBadge n={note.n} />
+                  <span className="sr-only">
+                    {fillTemplate(labels.note, note.n)}{" "}
+                  </span>
+                  <span className="min-w-0 flex-1 font-medium break-words whitespace-pre-wrap">
+                    {note.words}
+                  </span>
+                </button>
+                {showOnPage(note) ? (
+                  <Button
+                    className="h-auto shrink-0 p-0 text-xs"
+                    onClick={() => onShow?.(note)}
+                    type="button"
+                    variant="link"
+                  >
+                    {labels.showOnPage}
+                    {/* Every card has this link: the note's number tells them apart. */}
+                    <span className="sr-only">
+                      {" "}
+                      {fillTemplate(labels.note, note.n)}
+                    </span>
+                  </Button>
+                ) : null}
+              </div>
+              {note.kind || what ? (
+                <p className="text-muted-foreground m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs break-words">
+                  {note.kind ? (
+                    <Badge size="sm" variant={KIND_BADGE[note.kind]}>
+                      {labels.kinds[note.kind]}
+                    </Badge>
+                  ) : null}
+                  {what ? <span className="min-w-0">{what}</span> : null}
+                </p>
+              ) : null}
+              {note.path ? (
+                <p className="text-muted-foreground m-0 text-xs break-all">
+                  {fillTemplate(labels.otherPage, note.path)}
+                </p>
+              ) : null}
+              {how.length > 0 ? (
+                <details
+                  className="text-xs"
+                  data-slot="feedback-notes-view-how"
+                >
+                  <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 w-fit cursor-pointer rounded-sm outline-none select-none focus-visible:ring-[3px]">
+                    {fillTemplate(labels.howToFind, how.length)}
+                  </summary>
+                  <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
+                    {how.map((line, lineIndex) => (
+                      <li
+                        className="text-muted-foreground break-words"
+                        key={lineIndex}
+                      >
+                        {line}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+export {
+  FeedbackNotesView,
+  DEFAULT_LABELS as DEFAULT_FEEDBACK_NOTES_VIEW_LABELS,
+};

@@ -1,4 +1,5 @@
 import {
+  matchesAcceptedFile,
   matchesAcceptedType,
   validateAttachments,
   type AttachmentRules,
@@ -135,5 +136,66 @@ describe("validateAttachments", () => {
     validateAttachments(current, incoming, rules);
     expect(current).toHaveLength(1);
     expect(incoming).toHaveLength(1);
+  });
+});
+
+describe("matchesAcceptedFile", () => {
+  const types = [".pdf", ".md", ".json", ".txt", ".log", ".csv"];
+
+  it("accepts a file by the end of its name, whatever its type, ignoring case", () => {
+    expect(matchesAcceptedFile(file("notes.MD", ""), types)).toBe(true);
+    expect(matchesAcceptedFile(file("run.log", ""), types)).toBe(true);
+    expect(
+      matchesAcceptedFile(file("sheet.csv", "application/vnd.ms-excel"), types)
+    ).toBe(true);
+    expect(
+      matchesAcceptedFile(file("a.b.pdf", "application/octet-stream"), types)
+    ).toBe(true);
+  });
+
+  it("does not take a name that only contains the extension, or a different one", () => {
+    expect(matchesAcceptedFile(file("setup.exe", "application/x-msdownload"), types)).toBe(false);
+    expect(matchesAcceptedFile(file("pdf", "application/pdf"), types)).toBe(false);
+    expect(matchesAcceptedFile(file("report.pdf.exe", ""), types)).toBe(false);
+    expect(matchesAcceptedFile(file("log", ""), types)).toBe(false);
+  });
+
+  it("still takes a type entry, as an <input accept> does, beside the extensions", () => {
+    expect(
+      matchesAcceptedFile(file("x", "application/pdf"), [".md", "application/pdf"])
+    ).toBe(true);
+    expect(matchesAcceptedFile(file("x.png", "image/png"), [".md", "image/*"])).toBe(true);
+    expect(matchesAcceptedFile(file("x.png", "image/png"), [".md"])).toBe(false);
+  });
+
+  it("behaves as matchesAcceptedType for a list of types only", () => {
+    expect(matchesAcceptedFile(file("a.pdf", ""), ["image/*"])).toBe(false);
+    expect(matchesAcceptedFile(file("a.pdf", ""), ["*/*"])).toBe(true);
+    expect(matchesAcceptedFile(file("a.png", "image/png"), ["image/*"])).toBe(true);
+  });
+
+  it("ignores a lone dot instead of accepting every name that has one", () => {
+    expect(matchesAcceptedFile(file("a.pdf", "application/pdf"), ["."])).toBe(false);
+  });
+});
+
+describe("validateAttachments with extensions", () => {
+  it("applies the extension rule, then the size and the count", () => {
+    const rules: AttachmentRules = {
+      maxFiles: 1,
+      maxBytes: 1000,
+      accept: [".md", ".txt"],
+    };
+    const md = file("a.md", "");
+    const big = file("big.txt", "text/plain", 1001);
+    const exe = file("x.exe", "application/x-msdownload");
+    const two = file("b.txt", "text/plain");
+    const result = validateAttachments([], [md, big, exe, two], rules);
+    expect(result.accepted).toEqual([md]);
+    expect(result.rejected).toEqual([
+      { file: big, reason: "size" },
+      { file: exe, reason: "type" },
+      { file: two, reason: "count" },
+    ]);
   });
 });

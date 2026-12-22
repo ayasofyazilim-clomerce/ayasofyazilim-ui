@@ -68,9 +68,11 @@ At most `MAX_NOTES = 10` notes belong to one item; the interface enforces it, th
 
 The three anchors are plain data too:
 
-- `ElementAnchor`: `name` (`button "Save"`, the tag standing in for a missing role), `testId` (`{ id, inside, unique }`: `unique` says the test id was on one element only when it was described), `id` (only when it was on one element: an id that is on two elements says nothing about which one), `selector`, `text` (at most 120 characters), `box`, `scroller` and `context` (`heading`, `landmark`, `within`, `column`).
-- `TextAnchor`: `quote` (at most 300 characters, white space collapsed, `truncated: true` when cut), `prefix` and `suffix` (up to 32 characters of the same block around it), `block` (the selector of the quote's own block when it has an identifier in it, else `null`: a selector like `p` or `main > p` says where, not which, and is not stored), `box`, `scroller`.
+- `ElementAnchor`: `name` (`button "Save"`, the tag standing in for a missing role), `testId` (`{ id, inside, unique }`: `unique` says the test id was on one element only when it was described), `id` (only when it was on one element: an id that is on two elements says nothing about which one), `selector`, `nameUnique` (`true` when nothing else had its role and name in the place `findAnchor` looks for it again; see "Finding again"), `text` (at most 120 characters), `box`, `windowBox`, `scroller` and `context` (`heading`, `landmark`, `within`, `column`).
+- `TextAnchor`: `quote` (at most 300 characters, white space collapsed, `truncated: true` when cut), `prefix` and `suffix` (up to 32 characters of the same block around it), `block` (the selector of the quote's own block when it has an identifier in it, else `null`: a selector like `p` or `main > p` says where, not which, and is not stored), `unique` (`true` when no other place with the same words agreed with the words around them on either side when it was described, anywhere on the page) and `uniqueInBlock` (the same, in the quote's own block; only when `block` is set), `box`, `windowBox`, `scroller`.
 - `AreaAnchor`: `scroller`, `box` (relative to the scroller's content), `windowBox` (as drawn) and `covers` (up to five named elements that are mostly inside the area, largest first).
+
+**`windowBox` is where the element or the text was in the window when it was described** (an area keeps it too). It is what a sketch of the page needs, and it moves when the content scrolls, so it is a picture of that moment, not an address. It is optional in the types and in `isPageNotesData`: data made without it still reads.
 
 **Positions are relative to the scroller's content, not the window.** In many apps the window does not scroll and one inner element does, so a window position is wrong as soon as the content moves. A box is stored with the `scroller` it is relative to (a selector, `role "name"`, or `"window"`), and `toWindowBox` works the window position out from where the scroller is now.
 
@@ -80,41 +82,43 @@ The three anchors are plain data too:
 
 ```text
 Notes (3) · Orders · /en/orders · 1440x900                       <- short
-1. "Date looks wrong" — cell "29 Dec 2026"
-2. "Typo in the name?" — the text "Delivery address" · picture: screenshot-20261219-101540.png
-3. "Too much space here" — area 490x82 at 434,108
+1. "Date looks wrong" [element 300,76 120x24] — cell "29 Dec 2026"
+2. "Typo in the name?" [text 20,380 140x20] — the text "Delivery address" · picture: screenshot-20261219-101540.png
+3. "Too much space here" [area 434,108 490x82] — area 490x82 at 434,108
 ```
 
 ```text
 Notes (3) · Orders · /en/orders · 1440x900                       <- standard
-1. "Date looks wrong"
+1. "Date looks wrong" [element 300,76 120x24]
    - cell "29 Dec 2026", column "Due date", in the table "Orders"
    - [data-testid="order-due-date"]
-2. "Typo in the name?"
+2. "Typo in the name?" [text 20,380 140x20]
    - the text "Delivery address"
    - picture: screenshot-20261219-101540.png
-3. "Too much space here"
+3. "Too much space here" [area 434,108 490x82]
    - area 490x82 at 434,108, covering the articles "Open", "Late", "Done"
 ```
 
 ```text
 Notes (3) · Orders · /en/orders · 1440x900 · light               <- detailed
-1. "Date looks wrong"
+1. "Date looks wrong" [element 300,76 120x24]
    - cell "29 Dec 2026", column "Due date", in the table "Orders"
    - [data-testid="order-due-date"]
    - box 120x24 at 300,200 in [data-testid="content"]
    - under the heading "Open orders"
    - in the main
-2. "Typo in the name?"
+2. "Typo in the name?" [text 20,380 140x20]
    - the text "Delivery address"
    - between “…Valid” and “can be changed…”
    - in #note
    - box 140x20 at 20,460
    - picture: screenshot-20261219-101540.png
-3. "Too much space here"
+3. "Too much space here" [area 434,108 490x82]
    - area 490x82 at 434,108, covering the articles "Open", "Late", "Done"
    - box 490x82 at 434,348 in [data-testid="content"]
 ```
+
+**The first line of every note carries a token that no translation changes**, after the words and the address (when it differs): `[element 300,76 120x24]`, `[text 20,380 140x20]` or `[area 434,108 490x82]`: the kind, then where it was in the window (`x,y` and `width x height`), and the kind alone when a note has no window box. It is in every level (at the short level ` — what it points at` follows it on the same line, so a reader looks for it after the quoted words, not at the end of the line, and the words can hold brackets, `\"` and `\\` themselves: a double quote and a backslash inside the words are each written with a backslash before them, so the closing quote is always the first quote that no backslash escapes), so a reader that knows nothing of the words around it (the sender's language, the level the room allowed) can still tell what kind each note is and place it on a sketch of the page. The rest of the block (the person's words, the lines under a note, the header) is in the sender's words (see "Words and translation"): it is for people and agents to read, and a program should not depend on it.
 
 `pathOf(url)` gives the path of an address: no host, no query, no hash, and a segment that looks personal or made up written `:id`. **Set a note's `url` to `pathOf(location.href)`**: the text applies it again, but `PageNote.url` is stored data and goes into the draft as it was given, so a raw `/customers/1000123` would leave with it. A note made on another path than the first note adds its path to its line, at every level. An inner double quote in a quoted text is written `\"`, and every quoted text stays on one line.
 
@@ -133,6 +137,20 @@ Notes (3) · Orders · /en/orders · 1440x900 · light               <- detailed
 `options`: `root` (where selectors and ids are checked for being unique; the document by default), `testIdAttribute` (`data-testid` by default), and `skip(element)` to ignore the tool's own elements, such as an overlay.
 
 The selector is made of the tag, the test id, a stable id, the role, `name`, `type` and `aria-label`, in at most four hops, and is checked to match only that element. It is never made of utility classes and never of positions (`:nth-child`). It is `null` when no such selector exists.
+
+## Finding again
+
+`findAnchor(anchor, root?, options?)` turns an anchor back into what it pointed at, on the same page or on the page after a change: an `Element` for an element anchor, a `Range` for a text anchor, `{ box, scroller }` for an area anchor (the area in the window as it is now, and the scrolling element it was worked out from, `null` for the window). **It answers only when it is sure; `null` is the answer to doubt, and costs nothing** (the interface then lists the note as "no mark on the page yet").
+
+There is one rule for every path: take the candidates the stored evidence allows, remove those that a check refuses, and answer only if exactly one is left. The place (the container, the landmark, the column, the heading above, the words around a quote) may refuse a candidate. It never picks one, and nothing is scored or tied.
+
+| Anchor | Found by | Refused when |
+| --- | --- | --- |
+| Element | 1. its own test id, when that was on one element: the one holder now. 2. its `id`, when that was on one element. 3. its `selector`, only when the last part of it names the element (a test id, an id, `name` or `aria-label`: `section[aria-label="Filters"] > div` says where, not which). 4. `nameUnique`: the one element with its role and name now. | Two elements are left, or none; it is not the stored role and name (for a test id, not the stored role and container); it is in another container or landmark, or under another column or heading; it has a test id of its own that is another one; it is not drawn or is in a private region. |
+| Text | in its block, when the selector matches one element now and `uniqueInBlock` is stored: the one place there that agrees with the quote on a side, when it agrees on **both**. A block that is still there is the only place looked in. Otherwise (the block is gone, or there is none) only when `unique` is stored: the one place on the page that agrees on a side, when it agrees on both. | The block is hidden or private; the quote was not alone when it was described; a second place agrees on a side, even on one side only (a lookalike, or the place itself with the words on its other side changed); the words on one side are not the stored ones; the range would hold a private region or a field that was put between the words. |
+| Area | its scroller, only when exactly one element is it. | The scroller is not exactly one element: the box would be measured against another one. |
+
+A test id is trusted without looking at what the element says now (a status cell, a toggle and a counter change their words): the role and the container must still be the stored ones. A control that a `<label>` names (around it, or with `for` its id) is never `nameUnique`: the label names the first control it reaches, so a copy put before it would take the name. Neither is an element inside another element of the same role (a `li` in a `li`): the outer name may be made of the inner text, and take it when the inner element goes. A stored anchor that is not well formed gives `null`; it does not throw. An area's scroller is written as `role "name"` only when no other element at all has that role and name, scrolling or not: a twin may start to scroll when the first is gone.
 
 ## What is never read
 
@@ -198,6 +216,11 @@ The answers about ancestors, roles and computed styles that one `describeElement
 
 Recorded, not fixed:
 
+- **A copy with the same surroundings cannot be told from the original by its words.** When a quote's block is removed and a copy of the block (same words, same words around them) is put elsewhere, a text anchor with `unique: true` is found in the copy: nothing in the data says which of the two was the one pointed at. The same holds, for a quote in a block that no identifier names, when its words are edited away and the same words with the same surroundings stand elsewhere. A copy put next to the original in the same block gives `null` (the original and the copy both agree on a side); a copy made of the original's block, once the block is gone, is not. The same holds for an element with no id, test id or selector of its own that moved: its role and name, when they were the only ones, find it wherever it is in the place stored.
+- **An element that was given the name another one had.** Two buttons, `Save` and `Cancel`, renamed at once to `Close` and `Save`: the second is taken for the first, as its role and name were the only evidence. The same for a selector made of an `aria-label` or a `name`, and for an id (or a test id) that was moved to another element with the same role, name and place. A test id or an id that stays on the element is what tells these apart.
+- **A scroller written as a selector that is replaced by another element that matches it** (an id or a name that moved to a new element, or tags only such as `main > div` when only the replacement scrolls) is taken for the old one: the box is measured against the replacement.
+- **A note from `/customers/1000123` is looked for on `/customers/1000456`.** Both are written `/customers/:id`, so the overlay treats them as one page. What is found there is found by words and structure, not by the record.
+- **Table rows.** A cell in a table of repeated rows is described by its text, its column and its table, and nothing names the row: such an anchor is `null` as soon as a second row has the same text.
 - **The page title is not checked for personal data.** It is cut to 120 characters, on one line, and has the direction controls removed, but an app that puts a name or a number in its title writes it into the data. Keep them out of the title, or do not describe the page.
 - **A path segment is masked by what it looks like.** `/orders/a:b` is written `/orders/:id` because `:` is how frameworks write generated ids: a segment that is a name with a colon in it is masked too. Masking more than needed is the safe direction.
 - **`describeElement` writes the text of what is not drawn if it is asked to describe it.** An element that is not drawn can still be described if the caller passes it (`p` in a closed `details`, `noscript`, an SVG `desc`): a caller that lets a person pick should not offer one.

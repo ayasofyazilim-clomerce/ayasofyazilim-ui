@@ -4,15 +4,18 @@ import {
   ArrowUpIcon,
   CheckCircle2Icon,
   ChevronDownIcon,
+  FileIcon,
   FileTextIcon,
   ImagePlusIcon,
   Loader2Icon,
   MapPinIcon,
   MessageCircleIcon,
   MoreHorizontalIcon,
+  PaperclipIcon,
   XIcon,
 } from "lucide-react";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { useDropzone } from "react-dropzone";
 import { Button } from "@ayasofyazilim-clomerce/ui/components/button";
 import {
@@ -40,12 +43,15 @@ import {
   useResponsiveSheetSide,
 } from "@ayasofyazilim-clomerce/ui/custom/responsive-sheet";
 import { useControllableState } from "@ayasofyazilim-clomerce/ui/hooks/use-controllable-state";
+import { useTopModalLayer } from "@ayasofyazilim-clomerce/ui/hooks/use-top-modal-layer";
 import {
   DETAIL_SEPARATOR,
   detailsLength,
 } from "@ayasofyazilim-clomerce/ui/lib/feedback-compose";
+import { shieldFromModalLayer } from "@ayasofyazilim-clomerce/ui/lib/modal-layer";
 import { cn, formatBytes } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import {
+  matchesAcceptedFile,
   validateAttachments,
   type AttachmentRejection,
   type AttachmentRules,
@@ -95,11 +101,14 @@ export interface FeedbackToolResult {
 /** What `onSubmit` and `onRetry` answer. Anything missing means "all went through". */
 export interface FeedbackSubmitResult {
   /**
-   * Whatever the app needs to add images to the item it just saved (an id, usually). The launcher keeps it and gives it
-   * back to `onRetry`; it never reads it.
+   * Whatever the app needs to add images and files to the item it just saved (an id, usually). The launcher keeps it
+   * and gives it back to `onRetry`; it never reads it.
    */
   ref?: unknown;
-  /** The images that did not upload. Pass back the same `File` objects you were given. */
+  /**
+   * The images and the files that did not upload, in one list. Pass back the same `File` objects you were given: the
+   * launcher tells a file from an image by the object, and takes anything it does not recognise for an image.
+   */
   failed?: File[];
 }
 
@@ -122,7 +131,7 @@ export interface FeedbackSuggestion {
 
 /** What a tool or an action is handed when it runs. */
 export interface FeedbackAttachmentContext {
-  /** The images in the strip now. */
+  /** The images in the strip now (not the files added with "Attach a file"). */
   files: File[];
   /**
    * Takes the button and the panel off the screen, so a screen capture does not show them. The draft is kept. The
@@ -254,7 +263,27 @@ export interface FeedbackLauncherLabels {
   rejectedSize: string;
   /** `{0}` is the most images allowed. */
   tooManyImages: string;
-  /** Unit names from bytes upwards, for the size in `rejectedSize`. */
+  /** The "Attach a file" button's name and tooltip. Used only when the app passes `acceptedFileTypes`. */
+  attachFile: string;
+  /** The name of the list of attached files. */
+  filesList: string;
+  /** `{0}` files attached, `{1}` the most allowed. */
+  fileCount: string;
+  /** An attached file's remove button; `{0}` is the file name. */
+  removeFile: string;
+  /** `{0}` is the file name, `{1}` the accepted types, such as ".pdf, .md, .txt". */
+  rejectedFileType: string;
+  /** `{0}` is the file name, `{1}` the largest size allowed for a file. */
+  rejectedFileSize: string;
+  /** `{0}` is the most files allowed. */
+  tooManyFiles: string;
+  /** Shown while files are dragged over the panel, when files can be attached. Replaces `dropHint` then. */
+  dropHintFiles: string;
+  /** The item was saved and some images or files did not upload. Replaces `partlyFailed` when a file failed. */
+  partlyFailedFiles: string;
+  /** Shown when `onRetry` rejects without a message of its own, or things still fail, and a file is among them. */
+  retryFailedFiles: string;
+  /** Unit names from bytes upwards, for the size in `rejectedSize` and `rejectedFileSize`. */
   sizeUnits: readonly string[];
 }
 
@@ -300,6 +329,17 @@ export const DEFAULT_FEEDBACK_LAUNCHER_LABELS: FeedbackLauncherLabels = {
   rejectedType: "{0} is not an image type that can be sent.",
   rejectedSize: "{0} is larger than {1}.",
   tooManyImages: "You can add at most {0} images.",
+  attachFile: "Attach a file",
+  filesList: "Attached files",
+  fileCount: "{0}/{1} files",
+  removeFile: "Remove {0}",
+  rejectedFileType: "{0} is not a file type that can be sent. Allowed: {1}.",
+  rejectedFileSize: "{0} is larger than {1}.",
+  tooManyFiles: "You can add at most {0} files.",
+  dropHintFiles: "Drop images or files to attach them",
+  partlyFailedFiles:
+    "Your feedback was saved, but some images or files could not be uploaded.",
+  retryFailedFiles: "The images or files could not be uploaded. Try again.",
   sizeUnits: ["Bytes", "KB", "MB", "GB", "TB"],
 };
 
@@ -316,21 +356,25 @@ export type FeedbackLauncherPlacement =
 
 export interface FeedbackLauncherProps {
   /**
-   * Called once with what was typed and the images. Resolve when the item is saved. Resolve with `failed` images when
-   * the item saved but some of them did not upload; reject when nothing saved (the draft is kept and the person can
-   * send again). A rejection's `message` is shown to the person when it is an `Error` with one; word it for them.
+   * Called once with what was typed, the images and the files. Resolve when the item is saved. Resolve with `failed`
+   * images or files when the item saved but some of them did not upload; reject when nothing saved (the draft is kept
+   * and the person can send again). A rejection's `message` is shown to the person when it is an `Error` with one; word
+   * it for them. `files` is the list from "Attach a file", and `[]` when there are none or the app passed no
+   * `acceptedFileTypes`.
    */
   onSubmit: (
     draft: FeedbackDraft,
-    images: File[]
+    images: File[],
+    files: File[]
   ) => Promise<FeedbackSubmitResult | void>;
   /**
-   * Uploads the images that failed to the item `onSubmit` saved, with the `ref` it resolved. Retry never calls
+   * Uploads the images and files that failed to the item `onSubmit` saved, with the `ref` it resolved. Retry never calls
    * `onSubmit` again, so the item is never saved twice. Without it the Retry button is not shown.
    */
   onRetry?: (
     ref: unknown,
-    images: File[]
+    images: File[],
+    files: File[]
   ) => Promise<FeedbackSubmitResult | void>;
   /** Replaces any of the English texts. */
   labels?: Partial<FeedbackLauncherLabels>;
@@ -348,6 +392,16 @@ export interface FeedbackLauncherProps {
   maxImageBytes?: number;
   /** MIME types or families an image may have. Default `["image/*"]`. */
   acceptedImageTypes?: string[];
+  /**
+   * What a file added with "Attach a file" may be: extensions (`".pdf"`, matched against the end of the name) and/or MIME
+   * types, as in an `<input accept>`. **The button shows only when this is not empty**, so an app that does not pass it,
+   * or does not pass it to a person who may not attach files, gets no button. Pass the backend's own list. Default `[]`.
+   */
+  acceptedFileTypes?: string[];
+  /** The most files that can be attached, counted apart from the images. Default `10`. */
+  maxFiles?: number;
+  /** The largest a file may be, in bytes. Default 10 MiB. */
+  maxFileBytes?: number;
   /** The longest title made from the first line of the text. Default `80`. */
   titleMaxLength?: number;
   /** Default `4000`. */
@@ -362,14 +416,16 @@ export interface FeedbackLauncherProps {
   /** Buttons on each thumbnail that edit the file. */
   attachmentActions?: FeedbackAttachmentAction[];
   /**
-   * How many toolbar buttons show, "Add image" included; the rest go in a "more" menu. Counted, not measured, so the
+   * How many toolbar buttons show, "Add image" included; the rest go in a "more" menu. "Attach a file" is not counted:
+   * it is a built-in of its own that always shows next to "Add image" when it is on. Counted, not measured, so the
    * toolbar is the same on the server and the client. Default `3`.
    */
   maxVisibleTools?: number;
   /**
    * Where the button sits. Default `"bottom-right"`, or `"inline"` when `trigger` is passed. A corner is fixed to the
    * screen (`z-40`: above page content, below dialogs); `"inline"` renders the button where the launcher is, so it can
-   * go in a header or a toolbar. On a narrow screen the panel is a bottom sheet whatever the placement.
+   * go in a header or a toolbar. On a narrow screen the panel is a bottom sheet whatever the placement. In a modal layer
+   * (`modalLayers`) the button is the last row of the layer, and only the side of the placement (left or right) counts.
    */
   placement?: FeedbackLauncherPlacement;
   /**
@@ -383,15 +439,45 @@ export interface FeedbackLauncherProps {
   panelAlign?: "start" | "center" | "end";
   /** The icon in the round button. Default: a speech bubble. Not used with `trigger`. */
   icon?: React.ReactNode;
-  /** Merged into the round button's classes, to move it or make room for other floating buttons. Not used with `trigger`. */
+  /**
+   * Merged into the round button's classes, to move it or make room for other floating buttons. Not used with `trigger`,
+   * nor inside a modal layer.
+   */
   className?: string;
   /** Narrower than this many pixels the panel is a bottom sheet. Default `768`. */
   breakpoint?: number;
   /** Whether a click or focus outside the panel closes it. Default `false`: like a chat window, it stays until closed. */
   closeOnOutsideInteraction?: boolean;
+  /**
+   * Whether the button and the panel stay usable above a dialog or a drawer that makes the rest of the page inert.
+   * Default `false`: the button stays on the page, behind such a layer, and so does the select-on-page tool. With `true`,
+   * while such a layer is open, the round button is put inside it (a `trigger` of your own, behind the layer, is not
+   * usable, so the round button takes its place) and the panel opens above it. Layers of the library's `Dialog`,
+   * `AlertDialog`, `Sheet` and `Drawer`, a native modal `<dialog>` and anything with `aria-modal="true"` count. Nothing
+   * changes while no such layer is open. The button is the last row of the layer, not `fixed`, so it covers nothing; a
+   * right placement aligns it to the right, a left one to the left, and `className` is not applied. While a tool hides
+   * the panel it stays, invisible. See `lib/modal-layer`.
+   */
+  modalLayers?: boolean;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
+}
+
+/** The launcher's own panel is a layer when it is a sheet; it must not take itself for the layer to join. */
+const PANEL_SELECTOR = "[data-slot='feedback-launcher-panel']";
+function isOwnPanel(layer: HTMLElement): boolean {
+  return layer.querySelector(PANEL_SELECTOR) !== null || layer.closest(PANEL_SELECTOR) !== null;
+}
+
+/** Shields `node` from the open modal layer while `active` (see `shieldFromModalLayer`); gives the ref to put on `node`. */
+function useLayerShield(active: boolean, host: Element | null) {
+  const [node, setNode] = React.useState<HTMLElement | null>(null);
+  React.useEffect(() => {
+    if (!active || !node || !host) return undefined;
+    return shieldFromModalLayer(node, { host });
+  }, [active, node, host]);
+  return setNode;
 }
 
 type Status =
@@ -402,12 +488,17 @@ type Status =
       kind: "partial";
       title: string;
       ref: unknown;
+      /** The images that did not upload. */
       failed: File[];
+      /** The files that did not upload. */
+      failedFiles: File[];
       retrying: boolean;
       error?: string;
     };
 
 const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
+const DEFAULT_MAX_FILES = 10;
+const NO_FILE_TYPES: string[] = [];
 const PLACEMENT_CLASSES: Record<
   Exclude<FeedbackLauncherPlacement, "inline">,
   string
@@ -481,6 +572,21 @@ function toolOutput(
   return { files: files ?? [], details };
 }
 
+/**
+ * What the app said failed, told apart: a file is one of the files that were sent, anything else is an image (which is
+ * what an app that knows nothing of files returns).
+ */
+function splitFailed(
+  failed: File[],
+  sentFiles: readonly File[]
+): { images: File[]; files: File[] } {
+  const known = new Set(sentFiles);
+  return {
+    images: failed.filter((file) => !known.has(file)),
+    files: failed.filter((file) => known.has(file)),
+  };
+}
+
 let fileKeySeed = 0;
 const fileKeys = new WeakMap<File, number>();
 /** A key that stays with a file while it moves around the strip. */
@@ -515,6 +621,9 @@ export function FeedbackLauncher({
   maxImages = 5,
   maxImageBytes = DEFAULT_MAX_BYTES,
   acceptedImageTypes = DEFAULT_ACCEPT,
+  acceptedFileTypes = NO_FILE_TYPES,
+  maxFiles = DEFAULT_MAX_FILES,
+  maxFileBytes = DEFAULT_MAX_BYTES,
   titleMaxLength = 80,
   textMaxLength = 4000,
   renderSentExtra,
@@ -529,6 +638,7 @@ export function FeedbackLauncher({
   className,
   breakpoint,
   closeOnOutsideInteraction = false,
+  modalLayers = false,
   open: openProp,
   defaultOpen = false,
   onOpenChange,
@@ -540,6 +650,13 @@ export function FeedbackLauncher({
   const initialVisibility = defaultVisibility ?? visibilityOptions?.[0]?.value ?? "";
   const narrow = useResponsiveSheetSide({ breakpoint }) === "bottom";
   const headingId = React.useId();
+  // The dialog or drawer the person is in, if any: it makes the page behind it inert, the button included.
+  const layer = useTopModalLayer(modalLayers, isOwnPanel);
+  const layered = layer !== null;
+  const body = typeof document === "undefined" ? null : document.body;
+  // A popover is put on `body`, a button put inside the layer is rendered into it: React listens there for each.
+  const anchorRef = useLayerShield(layered, layer?.element ?? null);
+  const panelRef = useLayerShield(layered, body);
 
   // All of the draft lives here, above the popover or the sheet, which unmount their content when closed.
   const [open = false, setOpen] = useControllableState<boolean>({
@@ -550,7 +667,9 @@ export function FeedbackLauncher({
   const [panelHidden, setPanelHidden] = React.useState(false);
   const [text, setText] = React.useState("");
   const [visibility, setVisibility] = React.useState(initialVisibility);
+  // `files` is the images in the strip. `attached` is what "Attach a file" added: its own list, with its own limit.
   const [files, setFilesState] = React.useState<File[]>([]);
+  const [attached, setAttachedState] = React.useState<File[]>([]);
   const [details, setDetailsState] = React.useState<HeldDetail[]>([]);
   const [status, setStatus] = React.useState<Status>(EDITING);
   const [notices, setNotices] = React.useState<string[]>([]);
@@ -558,6 +677,7 @@ export function FeedbackLauncher({
 
   // Tools resolve later; they read the strip as it is then, not as it was when they started.
   const filesRef = React.useRef<File[]>([]);
+  const attachedRef = React.useRef<File[]>([]);
   const detailsRef = React.useRef<HeldDetail[]>([]);
   const textLengthRef = React.useRef(0);
   // What is sent is the trimmed text, so that is what is counted.
@@ -573,10 +693,25 @@ export function FeedbackLauncher({
     }),
     [maxImages, maxImageBytes, acceptedImageTypes]
   );
+  // "Attach a file" is on only when the app says which types it takes.
+  const filesOn = acceptedFileTypes.length > 0;
+  const fileRules: AttachmentRules = React.useMemo(
+    () => ({
+      maxFiles,
+      maxBytes: maxFileBytes,
+      accept: acceptedFileTypes,
+    }),
+    [maxFiles, maxFileBytes, acceptedFileTypes]
+  );
 
   function setFiles(next: File[]) {
     filesRef.current = next;
     setFilesState(next);
+  }
+
+  function setAttached(next: File[]) {
+    attachedRef.current = next;
+    setAttachedState(next);
   }
 
   function setDetails(next: HeldDetail[]) {
@@ -631,6 +766,79 @@ export function FeedbackLauncher({
 
   function removeFile(file: File) {
     setFiles(filesRef.current.filter((f) => f !== file));
+    setNotices([]);
+  }
+
+  function describeFiles(rejected: AttachmentRejection[]): string[] {
+    const messages: string[] = [];
+    let tooMany = false;
+    for (const { file, reason } of rejected) {
+      if (reason === "type") {
+        messages.push(
+          fill(labels.rejectedFileType, file.name, acceptedFileTypes.join(", "))
+        );
+      } else if (reason === "size") {
+        messages.push(
+          fill(
+            labels.rejectedFileSize,
+            file.name,
+            formatBytes(maxFileBytes, { units: labels.sizeUnits })
+          )
+        );
+      } else {
+        tooMany = true;
+      }
+    }
+    if (tooMany) messages.push(fill(labels.tooManyFiles, maxFiles));
+    return messages;
+  }
+
+  /**
+   * Every way a person gets a file into the draft (the "Add image" and "Attach a file" pickers, a drop, a paste) comes
+   * through here. With files off it is the image strip and nothing else, as it always was. With files on, each file goes
+   * where its type says: an image to the strip, one of the accepted file types to the file list, and anything else is
+   * refused with the reason. The two lists have their own limits, so a full strip never turns a file away, or the other
+   * way round.
+   */
+  function receive(incoming: File[]) {
+    if (incoming.length === 0) return;
+    if (!filesOn) {
+      addFiles(incoming);
+      return;
+    }
+    const pictures: File[] = [];
+    const documents: File[] = [];
+    const strangers: File[] = [];
+    for (const file of incoming) {
+      if (matchesAcceptedFile(file, acceptedImageTypes)) pictures.push(file);
+      else if (matchesAcceptedFile(file, acceptedFileTypes)) {
+        documents.push(file);
+      } else strangers.push(file);
+    }
+    const imageCheck = validateAttachments(filesRef.current, pictures, rules);
+    const fileCheck = validateAttachments(
+      attachedRef.current,
+      documents,
+      fileRules
+    );
+    if (imageCheck.accepted.length > 0) {
+      setFiles([...filesRef.current, ...imageCheck.accepted]);
+    }
+    if (fileCheck.accepted.length > 0) {
+      setAttached([...attachedRef.current, ...fileCheck.accepted]);
+    }
+    // One notice list for both, so one set of messages never wipes out the other.
+    setNotices([
+      ...describe(imageCheck.rejected),
+      ...describeFiles(fileCheck.rejected),
+      ...strangers.map((file) =>
+        fill(labels.rejectedFileType, file.name, acceptedFileTypes.join(", "))
+      ),
+    ]);
+  }
+
+  function removeAttached(file: File) {
+    setAttached(attachedRef.current.filter((f) => f !== file));
     setNotices([]);
   }
 
@@ -737,6 +945,7 @@ export function FeedbackLauncher({
     setText("");
     setVisibility(initialVisibility);
     setFiles([]);
+    setAttached([]);
     setDetails([]);
     setNotices([]);
     setStatus(EDITING);
@@ -764,15 +973,17 @@ export function FeedbackLauncher({
     sendingRef.current = true;
     setStatus({ kind: "sending" });
     try {
-      const result = await onSubmit(draft, [...filesRef.current]);
-      const failed = result?.failed ?? [];
+      const sentFiles = [...attachedRef.current];
+      const result = await onSubmit(draft, [...filesRef.current], sentFiles);
+      const failed = splitFailed(result?.failed ?? [], sentFiles);
       setStatus(
-        failed.length > 0
+        failed.images.length + failed.files.length > 0
           ? {
               kind: "partial",
               title: draft.title,
               ref: result?.ref,
-              failed,
+              failed: failed.images,
+              failedFiles: failed.files,
               retrying: false,
             }
           : { kind: "sent", title: draft.title }
@@ -792,16 +1003,24 @@ export function FeedbackLauncher({
     const current = status;
     setStatus({ ...current, retrying: true, error: undefined });
     try {
-      const result = await onRetry(current.ref, current.failed);
-      const failed = result?.failed ?? [];
+      const result = await onRetry(
+        current.ref,
+        current.failed,
+        current.failedFiles
+      );
+      const left = splitFailed(result?.failed ?? [], current.failedFiles);
       setStatus(
-        failed.length > 0
+        left.images.length + left.files.length > 0
           ? {
               ...current,
               ref: result?.ref ?? current.ref,
-              failed,
+              failed: left.images,
+              failedFiles: left.files,
               retrying: false,
-              error: labels.retryFailed,
+              error:
+                left.files.length > 0
+                  ? labels.retryFailedFiles
+                  : labels.retryFailed,
             }
           : { kind: "sent", title: current.title }
       );
@@ -809,18 +1028,46 @@ export function FeedbackLauncher({
       setStatus({
         ...current,
         retrying: false,
-        error: errorMessage(error) ?? labels.retryFailed,
+        error:
+          errorMessage(error) ??
+          (current.failedFiles.length > 0
+            ? labels.retryFailedFiles
+            : labels.retryFailed),
       });
     }
   }
 
-  const placement: FeedbackLauncherPlacement =
+  const chosenPlacement: FeedbackLauncherPlacement =
     placementProp ?? (customTrigger ? "inline" : "bottom-right");
+  // The app's own button is behind the layer and cannot be used, so the round button stands in for it in the layer.
+  const placement: FeedbackLauncherPlacement =
+    layered && chosenPlacement === "inline" ? "bottom-right" : chosenPlacement;
   const floating = placement !== "inline";
+  const ownTrigger = customTrigger && !layered ? customTrigger : undefined;
+
+  // In a modal layer the button is not `fixed`: the layer is a transformed box in a dialog and a drawer, and a fixed
+  // button there is measured from the box and lands on its footer. It is the last row of the layer instead, so it has
+  // a place of its own and cannot cover anything. `ml-auto` / `mr-auto` align it in a grid, a flex column or a block.
+  const layerEdge = placement.endsWith("left") ? "mr-auto ml-2" : "ml-auto mr-2";
 
   const trigger =
-    customTrigger ??
-    (floating ? (
+    ownTrigger ??
+    (layered ? (
+      <Button
+        type="button"
+        size="icon-lg"
+        aria-label={labels.open}
+        aria-hidden={panelHidden || undefined}
+        tabIndex={panelHidden ? -1 : undefined}
+        className={cn(
+          "mb-2 flex size-10 shrink-0 rounded-full shadow-md",
+          layerEdge,
+          panelHidden && "invisible"
+        )}
+      >
+        {icon ?? <MessageCircleIcon className="size-5" aria-hidden />}
+      </Button>
+    ) : floating ? (
       <Button
         type="button"
         size="icon-lg"
@@ -828,7 +1075,7 @@ export function FeedbackLauncher({
         className={cn(
           "fixed z-40 size-12 rounded-full shadow-lg",
           PLACEMENT_CLASSES[placement],
-          className
+          !customTrigger && className
         )}
       >
         {icon ?? <MessageCircleIcon className="size-5" aria-hidden />}
@@ -845,13 +1092,34 @@ export function FeedbackLauncher({
       </Button>
     ));
 
+  // In a modal layer the button is rendered inside it: the layer's focus trap reaches it with Tab, and it is not among
+  // what the layer hides from screen readers. The `span` takes no room of its own and holds the shield.
+  const inLayer = (button: React.ReactNode) =>
+    layer
+      ? createPortal(
+          <span
+            data-slot="feedback-launcher-layer"
+            ref={anchorRef}
+            className="contents"
+          >
+            {button}
+          </span>,
+          layer.element
+        )
+      : button;
+
   // A floating button leaves the screen with the panel, so a capture shows neither. An inline one stays where the app
-  // put it, so the page around it does not shift.
-  if (panelHidden) return floating ? null : trigger;
+  // put it, so the page around it does not shift. In a layer the button stays too, invisible, so that the layer does
+  // not change size.
+  if (panelHidden) return layered ? inLayer(trigger) : floating ? null : trigger;
 
   const side =
     panelSide ??
-    (placement === "inline" || placement.startsWith("top") ? "bottom" : "top");
+    (layered
+      ? "top"
+      : placement === "inline" || placement.startsWith("top")
+        ? "bottom"
+        : "top");
   const align =
     panelAlign ?? (placement.endsWith("left") ? "start" : "end");
 
@@ -869,9 +1137,12 @@ export function FeedbackLauncher({
       onVisibilityChange={setVisibility}
       textMaxLength={textMaxLength}
       files={files}
+      attached={attached}
       details={details}
       maxImages={maxImages}
       accept={acceptedImageTypes}
+      fileTypes={acceptedFileTypes}
+      maxFiles={maxFiles}
       tools={attachmentTools ?? []}
       actions={attachmentActions ?? []}
       maxVisibleTools={Math.max(1, maxVisibleTools)}
@@ -880,8 +1151,9 @@ export function FeedbackLauncher({
       status={status}
       renderSentExtra={renderSentExtra}
       canRetry={Boolean(onRetry)}
-      onAddFiles={addFiles}
+      onAddFiles={receive}
       onRemoveFile={removeFile}
+      onRemoveAttached={removeAttached}
       onRunTool={runTool}
       onRunAction={runAction}
       onRemoveDetail={removeDetail}
@@ -896,15 +1168,20 @@ export function FeedbackLauncher({
     ? {}
     : { onInteractOutside: (event: Event) => event.preventDefault() };
 
+  // The panel opens above the layer. A layer that was opened after the panel is not below it: it starts afresh (`key`),
+  // so that it is put on the page after the layer, as a layer opened from inside the layer would be.
+  const above = layer ? { zIndex: layer.zIndex + 1 } : undefined;
+
   if (narrow) {
     return (
-      <Sheet open={open} onOpenChange={changeOpen}>
-        <SheetTrigger asChild>{trigger}</SheetTrigger>
+      <Sheet key={layer?.key ?? 0} open={open} onOpenChange={changeOpen}>
+        {inLayer(<SheetTrigger asChild>{trigger}</SheetTrigger>)}
         <ResponsiveSheetContent
           breakpoint={breakpoint}
           closeLabel={labels.close}
           aria-describedby={undefined}
           className="gap-0"
+          style={above}
           onOpenAutoFocus={focusTextField}
         >
           {panel}
@@ -914,14 +1191,16 @@ export function FeedbackLauncher({
   }
 
   return (
-    <Popover open={open} onOpenChange={changeOpen}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+    <Popover key={layer?.key ?? 0} open={open} onOpenChange={changeOpen}>
+      {inLayer(<PopoverTrigger asChild>{trigger}</PopoverTrigger>)}
       <PopoverContent
+        ref={panelRef}
         side={side}
         align={align}
         sideOffset={12}
         aria-labelledby={headingId}
         className="z-40 max-h-[min(42rem,calc(100dvh-6rem))] w-96 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto p-0"
+        style={above}
         onOpenAutoFocus={focusTextField}
         {...outsideProps}
       >
@@ -956,9 +1235,14 @@ interface FeedbackPanelProps {
   onVisibilityChange: (value: string) => void;
   textMaxLength: number;
   files: File[];
+  /** The files from "Attach a file". */
+  attached: File[];
   details: HeldDetail[];
   maxImages: number;
   accept: string[];
+  /** The accepted file types; empty means "Attach a file" is off. */
+  fileTypes: string[];
+  maxFiles: number;
   tools: FeedbackAttachmentTool[];
   actions: FeedbackAttachmentAction[];
   maxVisibleTools: number;
@@ -967,8 +1251,10 @@ interface FeedbackPanelProps {
   status: Status;
   renderSentExtra?: (api: { close: () => void }) => React.ReactNode;
   canRetry: boolean;
+  /** Whatever the person picked, dropped or pasted; the launcher sorts it into images and files. */
   onAddFiles: (files: File[]) => void;
   onRemoveFile: (file: File) => void;
+  onRemoveAttached: (file: File) => void;
   onRunTool: (tool: FeedbackAttachmentTool) => void;
   onRunAction: (action: FeedbackAttachmentAction, file: File) => void;
   onRemoveDetail: (held: HeldDetail) => void;
@@ -1161,19 +1447,30 @@ function PartialView({
     <div className="flex flex-col gap-4 px-4 pt-2 pb-4">
       <div role="status" className="flex flex-col gap-1">
         <p ref={headingRef} tabIndex={-1} className="font-medium outline-none">
-          {labels.partlyFailed}
+          {status.failedFiles.length > 0
+            ? labels.partlyFailedFiles
+            : labels.partlyFailed}
         </p>
         <p className="text-muted-foreground text-sm break-words">
           {fill(labels.sentDescription, status.title)}
         </p>
       </div>
-      <ul className="flex flex-wrap gap-2" aria-label={labels.attachments}>
-        {status.failed.map((file) => (
-          <li key={fileKey(file)}>
-            <Thumbnail file={file} labels={labels} />
-          </li>
-        ))}
-      </ul>
+      {status.failed.length > 0 ? (
+        <ul className="flex flex-wrap gap-2" aria-label={labels.attachments}>
+          {status.failed.map((file) => (
+            <li key={fileKey(file)}>
+              <Thumbnail file={file} labels={labels} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {status.failedFiles.length > 0 ? (
+        <ul className="flex flex-col gap-1.5" aria-label={labels.filesList}>
+          {status.failedFiles.map((file) => (
+            <FileRow key={fileKey(file)} file={file} labels={labels} />
+          ))}
+        </ul>
+      ) : null}
       {status.error ? (
         <p role="alert" className="text-destructive text-sm">
           {status.error}
@@ -1205,6 +1502,53 @@ function PartialView({
         ) : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * One attached file, as a row: its icon, its name as it is on the person's computer, its size and, while the draft can
+ * still change, a remove button. The name is the local one: it is shown only here, before the file is sent, and never
+ * after, since what is stored keeps none.
+ */
+function FileRow({
+  file,
+  labels,
+  disabled,
+  onRemove,
+}: {
+  file: File;
+  labels: FeedbackLauncherLabels;
+  disabled?: boolean;
+  onRemove?: () => void;
+}) {
+  return (
+    <li
+      className="bg-muted/50 flex items-center gap-2 rounded-lg border px-2.5 py-1"
+      data-slot="feedback-launcher-file"
+    >
+      <FileIcon
+        className="text-muted-foreground size-3.5 shrink-0"
+        aria-hidden
+      />
+      <span className="min-w-0 flex-1 truncate text-xs font-medium" title={file.name}>
+        {file.name}
+      </span>
+      <span className="text-muted-foreground shrink-0 text-xs">
+        {formatBytes(file.size, { units: labels.sizeUnits })}
+      </span>
+      {onRemove ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={fill(labels.removeFile, file.name)}
+          disabled={disabled}
+          onClick={onRemove}
+        >
+          <XIcon className="size-3.5" aria-hidden />
+        </Button>
+      ) : null}
+    </li>
   );
 }
 
@@ -1280,9 +1624,12 @@ function FormView({
   onVisibilityChange,
   textMaxLength,
   files,
+  attached,
   details,
   maxImages,
   accept,
+  fileTypes,
+  maxFiles,
   tools,
   actions,
   maxVisibleTools,
@@ -1291,6 +1638,7 @@ function FormView({
   status,
   onAddFiles,
   onRemoveFile,
+  onRemoveAttached,
   onRunTool,
   onRunAction,
   onRemoveDetail,
@@ -1316,6 +1664,30 @@ function FormView({
   const overId = React.useId();
   const canSend = !busy && text.trim() !== "" && !overLimit;
   const full = files.length >= maxImages;
+
+  // Attached files: their own list, limit and picker, apart from the image strip.
+  const filesOn = fileTypes.length > 0;
+  const filesFull = attached.length >= maxFiles;
+  const attachInputRef = React.useRef<HTMLInputElement>(null);
+  const attachedListRef = React.useRef<HTMLUListElement>(null);
+  const focusAfterRemoveFile = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    const index = focusAfterRemoveFile.current;
+    if (index === null) return;
+    focusAfterRemoveFile.current = null;
+    // The row that had focus is gone: focus goes to the row that took its place, or to the text box after the last one.
+    const rows = Array.from(attachedListRef.current?.children ?? []);
+    const next = rows[Math.min(index, rows.length - 1)];
+    const target = next?.querySelector<HTMLElement>("button");
+    (target ?? textRef.current)?.focus();
+  }, [attached]);
+
+  function handleAttachChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const picked = Array.from(event.target.files ?? []);
+    // Cleared, so choosing the same file again (after removing it) still counts as a change.
+    event.target.value = "";
+    if (picked.length > 0 && !busy) onAddFiles(picked);
+  }
 
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     onDrop: (dropped) => onAddFiles(dropped),
@@ -1408,6 +1780,21 @@ function FormView({
     ];
   const visible = toolbar.slice(0, maxVisibleTools);
   const overflow = toolbar.slice(maxVisibleTools);
+  // Built in, not counted in `maxVisibleTools`: it sits right after "Add image", the first button.
+  const attachButton = filesOn ? (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      aria-label={labels.attachFile}
+      title={labels.attachFile}
+      disabled={busy || filesFull}
+      data-slot="feedback-launcher-attach-file"
+      onClick={() => attachInputRef.current?.click()}
+    >
+      <PaperclipIcon aria-hidden />
+    </Button>
+  ) : null;
 
   const options =
     visibilityOptions && visibilityOptions.length > 1 ? visibilityOptions : null;
@@ -1434,12 +1821,24 @@ function FormView({
           {...getInputProps({ accept: accept.join(",") })}
           data-slot="feedback-launcher-file-input"
         />
+        {filesOn ? (
+          <input
+            ref={attachInputRef}
+            type="file"
+            multiple
+            hidden
+            tabIndex={-1}
+            accept={fileTypes.join(",")}
+            data-slot="feedback-launcher-attach-input"
+            onChange={handleAttachChange}
+          />
+        ) : null}
         {isDragActive ? (
           <div
             aria-hidden
             className="bg-background/90 text-muted-foreground pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg text-sm font-medium"
           >
-            {labels.dropHint}
+            {filesOn ? labels.dropHintFiles : labels.dropHint}
           </div>
         ) : null}
 
@@ -1486,6 +1885,36 @@ function FormView({
             </ul>
             <span className="text-muted-foreground text-xs">
               {fill(labels.imageCount, files.length, maxImages)}
+            </span>
+          </div>
+        ) : null}
+
+        {attached.length > 0 ? (
+          <div
+            className="flex flex-col gap-1.5"
+            data-slot="feedback-launcher-files"
+          >
+            <ul
+              ref={attachedListRef}
+              aria-label={labels.filesList}
+              className="flex flex-col gap-1.5"
+            >
+              {attached.map((file) => (
+                <FileRow
+                  key={fileKey(file)}
+                  file={file}
+                  labels={labels}
+                  disabled={busy}
+                  onRemove={() => {
+                    // The row that has focus is about to go: focus moves to the one that takes its place.
+                    focusAfterRemoveFile.current = attached.indexOf(file);
+                    onRemoveAttached(file);
+                  }}
+                />
+              ))}
+            </ul>
+            <span className="text-muted-foreground text-xs">
+              {fill(labels.fileCount, attached.length, maxFiles)}
             </span>
           </div>
         ) : null}
@@ -1561,9 +1990,10 @@ function FormView({
             aria-label={labels.attachments}
             className="flex items-center gap-0.5"
           >
-            {visible.map((entry) => (
+            {visible.map((entry, index) => (
               <React.Fragment key={entry.id}>
                 {entry.node(false)}
+                {index === 0 ? attachButton : null}
               </React.Fragment>
             ))}
             {overflow.length > 0 ? (

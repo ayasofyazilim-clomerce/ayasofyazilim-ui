@@ -371,6 +371,14 @@ export interface ExportConfig<TData = unknown> {
   formats?: Array<"csv" | "excel" | "json">;
   /** The downloaded file's name without its extension. Default `"export"`. */
   filename?: string;
+  /** CSV only: the character between cells, `","` or `";"`. Pass `";"` for a
+   *  spreadsheet whose region uses a decimal comma, such as Excel in Turkish,
+   *  so it splits the file into columns. Default `","`. */
+  delimiter?: "," | ";";
+  /** CSV only: the decimal mark of number cells, `"."` or `","`. Pass `","`
+   *  with `delimiter: ";"` so such a spreadsheet reads them as numbers. Only
+   *  number values change; text stays as it is. Default `"."`. */
+  decimalSeparator?: "." | ",";
   /** Replaces the built-in export: called with the grid's `data` and the
    *  picked format (`"csv"`, `"excel"` or `"json"`). */
   customExport?: (data: TData[], format: string) => void | Promise<void>;

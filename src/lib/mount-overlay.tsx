@@ -4,6 +4,18 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 
 import { TooltipProvider } from "@ayasofyazilim-clomerce/ui/components/tooltip";
+import { shieldFromModalLayer } from "@ayasofyazilim-clomerce/ui/lib/modal-layer";
+
+export interface MountOverlayOptions {
+  /**
+   * Keep a modal layer that is open (a dialog, a drawer) from treating the overlay as outside of itself: pressing the
+   * overlay does not close the layer, the layer's focus trap does not pull focus away from it, and its scroll lock does
+   * not cancel the wheel in it. It acts only while such a layer is open; with none, the overlay behaves as without the
+   * option. Off by default, for an overlay that is a layer of its own. See `shieldFromModalLayer` in `lib/modal-layer`:
+   * the page's own `focusout` handlers (React's `onBlur`) do not run when focus moves from the layer into the overlay.
+   */
+  shield?: boolean;
+}
 
 /** What React does with an uncaught render error by default: the page's error report, or the console without one. */
 function reportRenderError(error: unknown) {
@@ -23,12 +35,15 @@ function reportRenderError(error: unknown) {
  * away and the promise rejects with it, so the caller is never left waiting for something that is no longer there.
  */
 export function mountOverlay<T>(
-  render: (done: (value: T) => void) => React.ReactNode
+  render: (done: (value: T) => void) => React.ReactNode,
+  options: MountOverlayOptions = {}
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const container = document.createElement("div");
     container.dataset.slot = "mounted-overlay";
     document.body.appendChild(container);
+    // React listens for the overlay's events on this container, so the shield is on it too, after React's own.
+    const unshield = options.shield ? shieldFromModalLayer(container, { whileLayerOpen: true }) : null;
     let finished = false;
     // The promise settles once the overlay is gone, not when it finishes: a caller that frees what the overlay drew
     // from (a canvas) or brings its own dialog back must not do it while the overlay can still render.
@@ -39,6 +54,7 @@ export function mountOverlay<T>(
           root.unmount();
         } finally {
           // However the cleanup of the overlay ends, it is out of the page and the caller hears about it.
+          unshield?.();
           container.remove();
           settle();
         }

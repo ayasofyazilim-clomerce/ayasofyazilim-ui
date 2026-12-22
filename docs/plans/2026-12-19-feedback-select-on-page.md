@@ -1,6 +1,6 @@
 # Select on page: notes on the live page for the feedback panel
 
-Status: plan approved (advisor, 2026-12-19). PR 1 (the launcher contract, `accessible-name`, the describe functions of `page-anchors` and `page-notes`) is built and in review; PR 2 (overlay, tool, picture, and `findAnchor`, which **moved from PR 1 to PR 2**) is not built. See "Changed while building PR 1" for where the code differs from the text below, and "PR 2 starts with" for what `findAnchor` still has to settle.
+Status: plan approved (advisor, 2026-12-19). PR 1 (the launcher contract, `accessible-name`, the describe functions of `page-anchors` and `page-notes`) is merged (e4af972e). PR 2 (the overlay, the tool, `windowBox`, `findAnchor` and the picture of an area) is being built; its overlay and tool run end to end in a local trial. A reading side was added on 2026-12-21 as later PRs: see "Reading the notes back" and "Delivery". The owner decided on 2026-12-21 that the picture of an area stays in PR 2.
 
 ## Intent
 
@@ -427,6 +427,57 @@ identity (see the open point above) before the overlay marks cells.
    matches several elements (`[data-testid="card"] > p` in two cards); a `composeFeedbackText` that trims the person's own
    text survived the tests (PR 1 now has a test for it).
 
+### `findAnchor`: the rules (settled 2026-12-21, before the code, after the advisor's review of the plan)
+
+**The measure is wrong answers, and the target is zero.** `null` costs nothing: Edit then shows a note with "no mark on
+the page yet" and the replay falls back to the map. So no path chases recall. Round 5 failed five reviews because it
+scored hits and took the best one, which is the place choosing between candidates. Nothing here scores, sorts or breaks a
+tie.
+
+**One rule for every path.** Take the candidates that the stored evidence allows, remove those that a veto refuses, and
+answer only if exactly one is left. Two or none is `null`. The place (container, landmark, column, heading, the words
+around a quote) may veto; it never picks.
+
+**Element.** The evidence is tried in this order; each needs exactly one candidate, then the same gate.
+
+1. The element's own test id, when it was on this one element: the one holder now, if its role and its container and
+   landmark are the stored ones. The name is **not** checked (what a status cell or a counter says changes; documented).
+2. A stable `id` that was on one element: the one element with it now, passing the gate below.
+3. A selector, **only when its last hop names the target** (a test id, an id, `name` or `aria-label`, in the target's own
+   compound). `section[aria-label="Filters"] > div` and `ul[aria-label] > li` name where, not which: they go to 4, where a
+   wrapper that gets the same content-derived name makes two candidates and so `null`.
+4. `nameUnique`, the role and name that nothing else had in the place the anchor says to look: the one element with that role and
+   name now (and its text, for a name with no name part), passing the gate. A control whose name comes from a **wrapping
+   `label`** is never `nameUnique`: the label names its first control, so a clone put before it takes the name. That is
+   the settled answer to the clone case: the path is off, not repaired.
+
+The gate for 2 to 4: the stored role and name (the name part, or the text when there is none), the stored container and
+landmark (a stored `null` means none), the stored column and heading when it had one, and no test id of its own that is
+another one. Then it must be drawn now and not private.
+
+**Text.** Both sides of the quote must agree, never one. A side that was stored empty means the quote was at the block's
+edge, so the candidate must be at that edge too; a side that was shorter than the limit means the block ended there, so the
+candidate's side must be the same text; a side that was cut at the limit needs its first or last 8 characters to agree.
+In the quote's block (found by its selector, which must match exactly one element, and which is then the only place looked in):
+only when `uniqueInBlock` was stored, and then exactly one place there agrees on a side, and it agrees on both; else `null`.
+On the page as a whole, when the block is gone or there is none: only when `unique` was stored and the same holds for the
+page. *Settled after the independent round:* a place that agrees on one side only counts as a candidate too. It is a
+lookalike, or the described place with the words on its other side changed, and it must not leave another place as the only
+one. "Alone" is decided when the anchor is described, by the same function that finds it again.
+
+**Area.** The scroller is resolved only when exactly one element matches it. The describe side writes `role "name"` only
+when no other element at all has it, scrolling or not; otherwise it writes the role or the tag, which cannot be resolved (so the
+box has no home and `null` is the answer). The change is safe to make now: no data made with the earlier rule exists
+outside tests.
+
+**Not in PR 2.** Rows: a cell in a table of repeated rows is not unique, so it is `null`; no note names its row. The block
+format is agreed on the item page boards and a row line would reopen it. Also not here: a way to tell a clone that sits
+before an identical original at the same place, which words alone cannot do.
+
+**Stop rule.** One independent verifier round, on the Chromium harness of the fifth review, counting only wrong non-null
+answers. A path that still returns a wrong element is made to return `null`, documented, and shipped; there is no sixth round
+of fixes.
+
 ### Modal layers (decided)
 
 Checked live with an app dialog open (the command search; a record drawer is the same kind of modal layer): `body`
@@ -525,22 +576,134 @@ Written after the plan was approved, so a reader of the plan meets what the code
   A text node is read to 10,000 characters, and a selection reaching past that is refused. Direction-override controls
   are stripped; right-to-left text stays. A cut in a prefix, suffix or neighbour never splits a surrogate pair; a programmatic range that starts or ends inside
   a pair is moved to the pair's edge, and a selection that ends inside a pair at the 10,000 limit is refused.
-- **`quoted()`** escapes an inner double quote as `\"`.
+- **`quoted()`** escapes an inner double quote as `\"` and, since PR 2 merged, an inner backslash as `\\` (found by the reader's author: words that end in a backslash wrote a closing quote that looked escaped). A reader unescapes `\\` and `\"` only.
 - **Dark or light.** `describePage` reads a `dark`/`light` class or `data-theme`/`data-mode` on the root or body, then
   the declared `color-scheme`; a page themed only by a `prefers-color-scheme` rule is reported as light.
+
+## Changed while building PR 2 (so far)
+
+- **The picture is made by `lib/region-capture`, not by an options parameter on `openScreenStream`.** The default capture options already ask for the current tab first, so `openScreenStream` did not change. The new module holds the feature test (`CropTarget.fromElement` and `BrowserCaptureMediaStreamTrack.prototype.cropTo`, both seen in the Chromium of the desktop app), `placeCropTarget` (a transparent block placed over the visible part, measured and corrected by where it lands, so it does not matter which ancestor is its containing block), `frameOfElement` (crop, then one frame, stopping the stream whatever happens), `visiblePart`, `overlapsPrivateRegion` and `pictureFile`.
+- **The tool returns the pictures as `files` next to the details** and takes the launcher's `types` and `maxBytes` as options, as the snip tool does. The overlay takes `picture: { room, types, maxBytes, fileNamePrefix, frame }` and `onDone(data, pictures)`.
+- **The note is checked for fit before the picker opens**, with the longest file name a picture can get, so the person is never asked to share a tab for a note that would then be refused.
+- **Escape is ignored while the picture is being taken**, and the overlay is hidden with `visibility: hidden` (not removed), so the note box and the marks come back as they were.
+- **A picture made in an earlier visit stays in the strip when its note is removed in a later one**: the tool can add files, not take them out of the strip.
+- **Element and text anchors now keep `windowBox`, and each note's first line carries `[kind x,y wxh]` after its words** (see "Reading the notes back").
+- **`findAnchor` was built to the rules above, by hand, not from the last head that had it.** An area anchor gives `{ box, scroller }` (the scroller is what the overlay needs to keep the mark with its scrolling region); the describe side writes `role "name"` for a scroller only when it is the one scrolling element with that label. The edit view looks up each earlier note made on the same path when it opens; the others stay "no mark on the page yet".
+- **The property test is part of the repository.** `src/test/page-anchors-property.test.ts` makes pages from a seed (the shapes real apps have, shadow hosts, repeated ids and cards) and checks every answer against what the page says, written apart from the library. The default run (240 element seeds, 120 text seeds) takes about two minutes and needs every shape met five times; `PROPERTY_DEEP=1` runs 640 and 300 seeds (about five minutes) and needs twenty. Run the deep one after a change to a rule of `findAnchor`.
+- **Not verified in a real browser:** the share prompt itself, which needs a person to choose "this tab". The crop, the frame and the file are unit-tested with the browser parts stubbed; the Region Capture behaviour is the one the spike of 2026-12-19 measured.
+
+## Reading the notes back (added 2026-12-21)
+
+**Why.** Opened in the feedback panel, an item shows the block as plain text. A reader (support, a developer, the sender
+later) has to decode selectors and boxes to see where the feedback was given and what it was about. The decision (the
+product owner, after trying the tool): build all three of the following. The first two are the reading side of an item,
+the third is the action.
+
+- **A. Note cards.** One card per note: its number, the sender's words, the kind (area, text, element), what it points at
+  in plain words, and where (heading and landmark). From the block that is in the item text today.
+- **B. Page map.** A to-scale sketch of the sender's window with each note's box, numbered like the cards, hover and
+  focus linked both ways. It draws from stored boxes only: no screenshot, nothing of the page's content leaves it.
+- **C. Show on page.** Opens the page the item was sent from, finds each note again with `findAnchor`, draws the marks
+  and steps through the notes, read only. A note that is not found says so and points at the map.
+
+**Pieces (all in this library, each a subpath export, texts as props):**
+
+1. `windowBox` on `ElementAnchor` and `TextAnchor` (`AreaAnchor` has it): where the thing was in the window when the note
+   was made. The boxes kept today are relative to the scrolling region, which a map cannot place. It is optional in the types
+   and in `isPageNotesData`, so data made without it still reads.
+2. **The block's first line carries a token that no translation changes**, after the words and the address when it differs (at the short level ` — what it points at` follows it): `1. "words" [kind x,y wxh]`, where
+   kind is `element`, `text` or `area` and the numbers are the note's `windowBox`; `[kind]` alone when a note has
+   none. It is on every level, so the short level still has it. Everything else in the block is in the sender's words
+   (`PageNotesWords`, which an app may translate) and is never parsed.
+3. `parsePageNotesText(text)`: reads a block back for a viewer that knows nothing of the sender's language. It reads
+   only the last block of the text (one that starts with a line like `<word> (N) · …` and is followed by a line that
+   starts `1. "`), the header from its right side (scheme, window size, address; the title is what is left, and may
+   hold " · "), and per note the number, the quoted words, the optional address and the token. The dashes under a note
+   are kept as lines, verbatim, in the sender's language: the first is *what*, the others are *where and how to find
+   it*. It never throws; text it does not understand gives `null`. Items sent before the token existed give cards without
+   a map.
+4. `custom/feedback-notes-view`: A and B in one component. Props: the text of the item (or notes already parsed), labels,
+   the selected note, `onSelect`, and `onShow(note)` for C when the app offers it. It fetches nothing and knows no backend.
+5. `findAnchor` (the PR 2 work) and a replay mode of the overlay: `showPageNotes(data, options)`, mounted like the tool,
+   read only, one note at a time, `Esc` leaves. Notes found again also give the tool's Edit its marks back.
+6. The consuming apps: the item page uses 4, and "Show on page" carries the item
+   to its page. How it carries is open (see below).
+
+**Untrusted data.** A note read back from an item was written by anyone who can send feedback. The viewer and the replay
+treat every string as text (never HTML), run a stored selector inside `try`/`catch` and against the live document only,
+draw nothing but boxes, and start the replay only on the address the item was sent from (same origin, path checked by
+the app, not taken from the notes).
+
+**Decided (the product owner, 2026-12-21).**
+
+- **The hand-off is in the address.** The link carries only the item's id (for example `?feedback=<id>`) and nothing
+  from the notes. The opened page fetches the notes itself, with the reader's own permission, so the link survives a
+  reload and a colleague who holds the same right can open it. The library exports the replay; the app reads the id,
+  fetches the notes, checks the item's sent-from address (same origin; the path is checked by the app and never taken
+  from the notes) and starts the replay. Session storage was the other choice and is not used.
+- **Two details of the replay's bar that the board leaves open** (for the wireframe owner, when the replay is built;
+  it is parked until feedback collection is live): the bar also shows the sender's words for the current note, as plain
+  text, because the person is on the target page and the item's cards are not on screen; and when the current mark
+  would sit under the bar, the bar moves to the bottom of the window. Marks follow the agreed board: the numbered marks
+  of the notes found, one note at a time, read only.
+- **A reader from another tenant gets the map only.** On another tenant's items a host reader sees the cards and the
+  page map but no "Show on page" link (the app does not pass `onShow`, or `canShow` gives `false`). Their own
+  tenant's items work as for anyone.
+
+**Dependencies.** A and B read the text, so they work for every item sent from this change on. C needs the exact data
+(`.json`). The backend routes for it (add, link, text, delete, and `attachments` in the item) merged on 2026-12-21 and are not on the dev gateway until it is deployed; the permissions to send and to read the file are granted by default to tenant users and the office roles. Until the routes are live in an app's backend, C is not offered, because a block read back cannot
+be turned into an anchor reliably (it is in the sender's words and at a level the sender's room allowed). The item
+page layout is an agreed screen: a wireframe decision, and an owner for the wiring, are needed before any app change.
+
+## Changed while building PR 3 (by the reader's author, #1299)
+
+Facts about the reader a later piece (the replay, the app) relies on:
+
+- `parsePageNotesText` also returns `before` (the sender's words above the block) and `block`. Note numbers must rise,
+  so two cards never share a number. The caps are 50 notes (`MAX_PARSED_NOTES`) and 60,000 characters of text
+  (`MAX_PARSED_TEXT_LENGTH`); a line over 2,000 characters makes the block unreadable and the answer is `null`.
+- `FeedbackNotesView` has `canShow(note)`, so the app, not the view, decides which cards get "Show on page ›": only the
+  app knows the address the item was sent from. "Text as sent" belongs to the app, not the view.
+- The token `[kind x,y wxh]` may hold negative and decimal numbers; a non-finite or absurd number gives no box and the
+  card stays.
+- **Backslash.** `quoted()` escaped a double quote but not a backslash, so words that ended in one wrote a closing quote
+  that looked escaped; the reader coped at the standard and detailed levels and could end the words early at the short
+  one. The writer now escapes a backslash as `\\` and the reader unescapes `\\` and `\"`, counting a quote as escaped only
+  after an odd number of backslashes (the same change). Items sent before keep the old behaviour.
 
 ## Delivery
 
 Each is its own pull request, one after the other (never stacked). PR 1 is not merged until it is settled which
-release it joins, so a contract change does not ship alone in a release:
+release it joins, so a contract change does not ship alone in a release.
+
+**Where it stands (2026-12-21, after the owner's "all of feedback finishes today").** PR 1 (#1290), PR 2 (#1303) and
+the reading side, PR 3 (#1299, built by another session against the documented token), are merged. "Attach a file" in the
+launcher (#1296, another session) is merged and goes into 0.16.0. Left in this library: a small PR that escapes a
+backslash in the notes' words, PR 4 (replay) and PR 5 (modal layers), each from a fresh `main`, never stacked, since
+PR 4 builds on PR 2's `findAnchor` and PR 5 on the overlay. The wiring in the app (client, file list, upload, item
+page with the notes view, the select tool, later Show on page) is a different session's, in the app's repository. One
+writer per file: the overlay, the tool, `page-anchors`, `page-picker`, `region-capture` and `page-notes` are this
+plan's; `feedback-notes-view` and `page-notes-text` are the reading side's. A release is a separate PR and waits for
+the owner's yes. The list below is the order as designed:
 
 1. **Notes library and launcher contract.** `lib/page-notes` (types, describe, format, fit, accessible name),
    `lib/feedback-compose`, and the launcher's `details`, `textBudget`, chips, View and the counter, with tests and
    docs. No overlay yet, so nothing visible changes for an app that passes no such tool.
-2. **`findAnchor`, the overlay and the tool.** `findAnchor` (see "PR 2 starts with"), `custom/page-notes-overlay`, `custom/feedback-select-tool`, the picture of an area,
-   with tests, docs and the mock-ups' look. The launcher gets one small addition: tools may carry an `Edit` entry point
+2. **`findAnchor`, the overlay and the tool.** `findAnchor` (see "PR 2 starts with"), `custom/page-notes-overlay`, `custom/feedback-select-tool`
+   (with the picture of an area), with tests, docs and the mock-ups' look. The launcher gets one small addition: tools may carry an `Edit` entry point
    through the chip (already in PR 1).
-3. A release is a separate `chore(release)` PR with the owner's yes. Then the consuming app's wiring (a library bump is
+3. **Reading the notes back (re-sliced 2026-12-21).** Each its own pull request, none stacked:
+   - PR 2 stays the capture tool: overlay, tool, `windowBox`, the block token, `findAnchor` (Edit gets its marks back) and
+     the picture of an area (Chromium only, optional; kept in PR 2 by the owner's decision of 2026-12-21).
+   - PR 3 is the reading side: `parsePageNotesText` and `custom/feedback-notes-view` (cards and page map).
+   - PR 4 is the replay mode (C), on `findAnchor`.
+   - PR 5 is the modal layers (the feedback button usable above a dialog or drawer; advisor on focus and `aria-hidden`
+     first).
+   Then the consuming app's wiring: the item page, "Show on page", texts, the `.json` file once the attachment routes are live on the app's backend.
+   - **Files on feedback (added 2026-12-21):** see "Files on feedback" below. It was to follow the replay; the owner's
+     "everything today" of the same day overtook that, and its library part ("Attach a file") is already merged (#1296),
+     built by another session in parallel with the replay.
+4. A release is a separate `chore(release)` PR with the owner's yes. Then the consuming app's wiring (a library bump is
    its own change), its texts in English and Turkish, and its docs page, each as that repository's rules say.
 
 **Verification.** Unit tests for the pure functions (an anchor ladder over fixture pages; the three levels; fitting;
@@ -555,6 +718,43 @@ Not verified before building, and said so in the pull requests: the real "sharin
 answers the picker and may hide it; a real bar can shrink the window and reflow full-height layouts, which Region
 Capture follows but the note's own box would not), a share of another tab (`cropTo` is expected to reject), Firefox and
 Safari, and touch devices.
+
+## Files on feedback (added 2026-12-21)
+
+Decided by the owner on 2026-12-21 to follow the replay, then overtaken the same day by "all of feedback finishes
+today": it runs in parallel, in other sessions. The backend is ready: the feedback service on the dev
+gateway has the attachment routes (add, link, text, delete, under the item's own path) and lists `attachments` in the
+item; `.pdf .md .json .txt .log .csv`, at most 10 MB each and 10 files per item; four permissions (add, view link, view
+text, delete). The same routes carry the replay's `.json`, so the replay wiring and this piece share one client
+regeneration and one upload step.
+
+**Missing on the web today:** the generated client of the feedback service in the two apps has only the image routes;
+the launcher accepts `image/*` only; the item page lists only images.
+
+**To build, each as its own change:**
+
+1. **In the library:** an "Attach a file" control in the panel next to the image controls: the accepted types and the
+   limits as props (the app passes the backend's), files held in the draft beside the images, counted against their own
+   limit, removable before sending, and handed to `onSubmit` so the app uploads them after the item exists (the same
+   retry rule as images: Retry never saves the item twice). The control's place in the panel is the builder's call (the
+   panel was too); text, labels and the refusal messages are props with English defaults.
+2. **In the apps (core first, then the merge-down):** regenerate the client (`gen -f FeedbackService`), upload after the
+   item is created, send the notes' `.json` through the same call when a note tool made one, and the permissions: the
+   control shows only for a person who holds the add-attachment permission.
+3. **On the item page:** a list of the files: open or download one (the link route) and, for text files, read them in
+   place (the text route, which returns the first 256 KB); delete where the person holds the permission. Its layout
+   follows the board that is being drawn for the item page; nothing is built there before that board is agreed.
+
+**The backend keeps no file name (found 2026-12-21, from its own Swagger).** For both images and attachments only the
+extension of the name is read at upload and "the name is not sent on and not stored"; the records hold an id, a type
+(`mimeType`), a size and a time. So: a file list on the item page can show type, size and time but no name; a download has
+no name to offer; a note's `picture: <name>` cannot be matched to an item image by name (only by order, which Snip,
+Draw and pasted images also change); and the replay's notes file is found as the item's `application/json` attachment and
+checked with `isPageNotesData` after it is read, because later a person may attach other `.json` files. Whether the
+backend should store the name is a question for the owner; nothing here depends on the answer except the list's look.
+
+**Not decided here:** the item page's layout; whether the library or the app owns the file list on the item page (the
+notes view of PR 3 will show which pieces are shared).
 
 ## What the builder decides
 

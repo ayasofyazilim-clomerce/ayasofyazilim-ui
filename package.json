@@ -1,6 +1,6 @@
 {
   "name": "@ayasofyazilim-clomerce/ui",
-  "version": "0.15.0",
+  "version": "0.17.1",
   "description": "React 19 + Next.js 16 component library: shadcn/ui primitives, schema-driven forms and a data grid, styled with Tailwind CSS v4.",
   "license": "MIT",
   "repository": {
@@ -740,6 +740,10 @@
         "types": "./dist/custom/document-viewer/controllers.d.ts",
         "default": "./dist/custom/document-viewer/controllers.js"
       },
+      "./custom/document-viewer/load-error": {
+        "types": "./dist/custom/document-viewer/load-error.d.ts",
+        "default": "./dist/custom/document-viewer/load-error.js"
+      },
       "./custom/document-viewer/pdf-worker": {
         "types": "./dist/custom/document-viewer/pdf-worker.d.ts",
         "default": "./dist/custom/document-viewer/pdf-worker.js"
@@ -747,6 +751,10 @@
       "./custom/document-viewer/reach-end": {
         "types": "./dist/custom/document-viewer/reach-end.d.ts",
         "default": "./dist/custom/document-viewer/reach-end.js"
+      },
+      "./custom/document-viewer/read-progress": {
+        "types": "./dist/custom/document-viewer/read-progress.d.ts",
+        "default": "./dist/custom/document-viewer/read-progress.js"
       },
       "./custom/document-viewer/renderers": {
         "types": "./dist/custom/document-viewer/renderers/index.d.ts",
@@ -791,6 +799,14 @@
       "./custom/feedback-launcher": {
         "types": "./dist/custom/feedback-launcher.d.ts",
         "default": "./dist/custom/feedback-launcher.js"
+      },
+      "./custom/feedback-notes-view": {
+        "types": "./dist/custom/feedback-notes-view.d.ts",
+        "default": "./dist/custom/feedback-notes-view.js"
+      },
+      "./custom/feedback-select-tool": {
+        "types": "./dist/custom/feedback-select-tool.d.ts",
+        "default": "./dist/custom/feedback-select-tool.js"
       },
       "./custom/feedback-thread": {
         "types": "./dist/custom/feedback-thread.d.ts",
@@ -1171,6 +1187,10 @@
       "./custom/navigation-guard": {
         "types": "./dist/custom/navigation-guard.d.ts",
         "default": "./dist/custom/navigation-guard.js"
+      },
+      "./custom/page-notes-overlay": {
+        "types": "./dist/custom/page-notes-overlay.d.ts",
+        "default": "./dist/custom/page-notes-overlay.js"
       },
       "./custom/password-input": {
         "types": "./dist/custom/password-input.d.ts",
@@ -1584,6 +1604,10 @@
         "types": "./dist/hooks/use-scroll.d.ts",
         "default": "./dist/hooks/use-scroll.js"
       },
+      "./hooks/use-top-modal-layer": {
+        "types": "./dist/hooks/use-top-modal-layer.d.ts",
+        "default": "./dist/hooks/use-top-modal-layer.js"
+      },
       "./lib/accessible-name": {
         "types": "./dist/lib/accessible-name.d.ts",
         "default": "./dist/lib/accessible-name.js"
@@ -1616,6 +1640,10 @@
         "types": "./dist/lib/load-image.d.ts",
         "default": "./dist/lib/load-image.js"
       },
+      "./lib/modal-layer": {
+        "types": "./dist/lib/modal-layer.d.ts",
+        "default": "./dist/lib/modal-layer.js"
+      },
       "./lib/mount-overlay": {
         "types": "./dist/lib/mount-overlay.d.ts",
         "default": "./dist/lib/mount-overlay.js"
@@ -1627,6 +1655,18 @@
       "./lib/page-notes": {
         "types": "./dist/lib/page-notes.d.ts",
         "default": "./dist/lib/page-notes.js"
+      },
+      "./lib/page-notes-text": {
+        "types": "./dist/lib/page-notes-text.d.ts",
+        "default": "./dist/lib/page-notes-text.js"
+      },
+      "./lib/page-picker": {
+        "types": "./dist/lib/page-picker.d.ts",
+        "default": "./dist/lib/page-picker.js"
+      },
+      "./lib/region-capture": {
+        "types": "./dist/lib/region-capture.d.ts",
+        "default": "./dist/lib/region-capture.js"
       },
       "./lib/screen-capture": {
         "types": "./dist/lib/screen-capture.d.ts",
@@ -1800,8 +1840,10 @@
     "./custom/document-scanner/utils/perspective-correction": "./src/custom/document-scanner/utils/perspective-correction.ts",
     "./custom/document-viewer": "./src/custom/document-viewer/index.tsx",
     "./custom/document-viewer/controllers": "./src/custom/document-viewer/controllers.tsx",
+    "./custom/document-viewer/load-error": "./src/custom/document-viewer/load-error.tsx",
     "./custom/document-viewer/pdf-worker": "./src/custom/document-viewer/pdf-worker.tsx",
     "./custom/document-viewer/reach-end": "./src/custom/document-viewer/reach-end.tsx",
+    "./custom/document-viewer/read-progress": "./src/custom/document-viewer/read-progress.tsx",
     "./custom/document-viewer/renderers": "./src/custom/document-viewer/renderers/index.tsx",
     "./custom/document-viewer/renderers/docx": "./src/custom/document-viewer/renderers/docx.tsx",
     "./custom/document-viewer/renderers/image": "./src/custom/document-viewer/renderers/image.tsx",
@@ -1813,6 +1855,8 @@
     "./custom/email-input/types": "./src/custom/email-input/types.ts",
     "./custom/feedback-image-tools": "./src/custom/feedback-image-tools.tsx",
     "./custom/feedback-launcher": "./src/custom/feedback-launcher.tsx",
+    "./custom/feedback-notes-view": "./src/custom/feedback-notes-view.tsx",
+    "./custom/feedback-select-tool": "./src/custom/feedback-select-tool.tsx",
     "./custom/feedback-thread": "./src/custom/feedback-thread.tsx",
     "./custom/file-uploader": "./src/custom/file-uploader.tsx",
     "./custom/filter-component": "./src/custom/filter-component/index.tsx",
@@ -1908,6 +1952,7 @@
     "./custom/mrz-camera-scanner/ocr": "./src/custom/mrz-camera-scanner/ocr.ts",
     "./custom/multi-select": "./src/custom/multi-select.tsx",
     "./custom/navigation-guard": "./src/custom/navigation-guard.tsx",
+    "./custom/page-notes-overlay": "./src/custom/page-notes-overlay.tsx",
     "./custom/password-input": "./src/custom/password-input.tsx",
     "./custom/phone-input": "./src/custom/phone-input.tsx",
     "./custom/relation-canvas": "./src/custom/relation-canvas/index.tsx",
@@ -2011,6 +2056,7 @@
     "./hooks/use-on-window-resize": "./src/hooks/use-on-window-resize.ts",
     "./hooks/use-screen-capture-supported": "./src/hooks/use-screen-capture-supported.ts",
     "./hooks/use-scroll": "./src/hooks/use-scroll.tsx",
+    "./hooks/use-top-modal-layer": "./src/hooks/use-top-modal-layer.ts",
     "./lib/accessible-name": "./src/lib/accessible-name.ts",
     "./lib/chart-series-color": "./src/lib/chart-series-color.ts",
     "./lib/encode-image": "./src/lib/encode-image.ts",
@@ -2019,9 +2065,13 @@
     "./lib/format-date": "./src/lib/format-date.ts",
     "./lib/image-markup": "./src/lib/image-markup.ts",
     "./lib/load-image": "./src/lib/load-image.ts",
+    "./lib/modal-layer": "./src/lib/modal-layer.ts",
     "./lib/mount-overlay": "./src/lib/mount-overlay.tsx",
     "./lib/page-anchors": "./src/lib/page-anchors.ts",
     "./lib/page-notes": "./src/lib/page-notes.ts",
+    "./lib/page-notes-text": "./src/lib/page-notes-text.ts",
+    "./lib/page-picker": "./src/lib/page-picker.ts",
+    "./lib/region-capture": "./src/lib/region-capture.ts",
     "./lib/screen-capture": "./src/lib/screen-capture.ts",
     "./lib/snip-selection": "./src/lib/snip-selection.ts",
     "./lib/theme": "./src/lib/theme.ts",

@@ -5,6 +5,7 @@ import {
   describePage,
   fitNotes,
   formatNotes,
+  isPageNotesData,
   pathOf,
   type PageNote,
   type PageNotesData,
@@ -26,6 +27,7 @@ const ELEMENT: ElementAnchor = {
   selector: '[data-testid="order-due-date"]',
   text: "29 Dec 2026",
   box: { x: 300, y: 200, w: 120, h: 24 },
+  windowBox: { x: 300, y: 76, w: 120, h: 24 },
   scroller: '[data-testid="content"]',
   context: {
     heading: "Open orders",
@@ -41,6 +43,7 @@ const TEXT: TextAnchor = {
   suffix: "Can",
   block: "#para",
   box: { x: 20, y: 460, w: 140, h: 20 },
+  windowBox: { x: 20, y: 380, w: 140, h: 20 },
   scroller: "window",
 };
 
@@ -169,9 +172,9 @@ describe("formatNotes", () => {
       [
         "Notes (3) · Orders · /en/orders · 1440x900",
         "",
-        '1. "Date looks wrong" — cell "29 Dec 2026"',
-        '2. "Typo in the name?" — the text "Delivery address" · picture: screenshot-20261219-101530.png',
-        '3. "Too much space here" — area 490x82 at 434,108',
+        '1. "Date looks wrong" [element 300,76 120x24] — cell "29 Dec 2026"',
+        '2. "Typo in the name?" [text 20,380 140x20] — the text "Delivery address" · picture: screenshot-20261219-101530.png',
+        '3. "Too much space here" [area 434,108 490x82] — area 490x82 at 434,108',
       ].join("\n")
     );
   });
@@ -181,13 +184,13 @@ describe("formatNotes", () => {
       [
         "Notes (3) · Orders · /en/orders · 1440x900",
         "",
-        '1. "Date looks wrong"',
+        '1. "Date looks wrong" [element 300,76 120x24]',
         '   - cell "29 Dec 2026", column "Due date", in the table "Orders"',
         '   - [data-testid="order-due-date"]',
-        '2. "Typo in the name?"',
+        '2. "Typo in the name?" [text 20,380 140x20]',
         '   - the text "Delivery address"',
         "   - picture: screenshot-20261219-101530.png",
-        '3. "Too much space here"',
+        '3. "Too much space here" [area 434,108 490x82]',
         '   - area 490x82 at 434,108, covering the cards "Open", "Late", "Done"',
       ].join("\n")
     );
@@ -210,24 +213,75 @@ describe("formatNotes", () => {
       [
         "Notes (3) · Orders · /en/orders · 1440x900 · light",
         "",
-        '1. "Date looks wrong"',
+        '1. "Date looks wrong" [element 300,76 120x24]',
         '   - cell "29 Dec 2026", column "Due date", in the table "Orders"',
         '   - [data-testid="order-due-date"]',
         '   - selector: table[data-testid="orders-table"] td:last-child',
         '   - box 120x24 at 300,200 in [data-testid="content"]',
         '   - under the heading "Open orders"',
         "   - in the main",
-        '2. "Typo in the name?"',
+        '2. "Typo in the name?" [text 20,380 140x20]',
         '   - the text "Delivery address"',
         "   - between “…Valid” and “Can…”",
         "   - in #para",
         "   - box 140x20 at 20,460",
         "   - picture: screenshot-20261219-101530.png",
-        '3. "Too much space here"',
+        '3. "Too much space here" [area 434,108 490x82]',
         '   - area 490x82 at 434,108, covering the cards "Open", "Late", "Done"',
         '   - box 490x82 at 434,348 in [data-testid="content"]',
       ].join("\n")
     );
+  });
+
+  it("ends the first line of each note with its kind and its place in the window, at every level, in no language", () => {
+    const words = { ...DEFAULT_PAGE_NOTES_WORDS, notes: "Notlar", theText: "metin", area: "alan", at: "konum" };
+    for (const level of ["short", "standard", "detailed"] as const) {
+      const lines = formatNotes(DATA, level, words).split("\n");
+      const heads = lines.filter((line) => /^\d+\. /.test(line));
+      expect(heads.map((line) => /\[[^\]]*\]/.exec(line)?.[0])).toEqual([
+        "[element 300,76 120x24]",
+        "[text 20,380 140x20]",
+        "[area 434,108 490x82]",
+      ]);
+    }
+  });
+
+  it("puts the token after the quoted words and the address, whatever the words hold, and the short line goes on after it", () => {
+    const words = 'He wrote [area 1,1 2x2] and "this"';
+    const data: PageNotesData = {
+      ...DATA,
+      notes: [
+        note({ n: 1, kind: "element", note: words, anchor: ELEMENT }),
+        note({ n: 2, kind: "text", note: "other page", url: "/en/other", anchor: TEXT }),
+      ],
+    };
+    const quotedWords = '"He wrote [area 1,1 2x2] and \\"this\\""';
+    for (const level of ["short", "standard", "detailed"] as const) {
+      const heads = formatNotes(data, level).split("\n").filter((line) => /^\d+\. /.test(line));
+      const [first = "", second = ""] = heads;
+      expect(first.startsWith(`1. ${quotedWords} [element 300,76 120x24]`)).toBe(true);
+      expect(second.startsWith('2. "other page" · /en/other [text 20,380 140x20]')).toBe(true);
+      // Short: the rest of what the note points at follows on the same line, after a dash; the others end at the token.
+      if (level === "short") expect(first).toMatch(/\] — /);
+      else expect(first.endsWith("[element 300,76 120x24]")).toBe(true);
+    }
+  });
+
+  it("writes only the kind when a note has no place in the window (data from before it was kept)", () => {
+    const { windowBox: _element, ...element } = ELEMENT;
+    const { windowBox: _text, ...text } = TEXT;
+    void _element;
+    void _text;
+    const data: PageNotesData = {
+      ...DATA,
+      notes: [
+        note({ n: 1, kind: "element", note: "a", anchor: element }),
+        note({ n: 2, kind: "text", note: "b", anchor: text }),
+      ],
+    };
+    const heads = formatNotes(data, "short").split("\n").filter((line) => /^\d+\. /.test(line));
+    expect(heads[0]).toContain('1. "a" [element] — ');
+    expect(heads[1]).toContain('2. "b" [text] — ');
   });
 
   it("does not repeat the selector when the test id line already is it", () => {
@@ -271,10 +325,10 @@ describe("formatNotes", () => {
       ],
     };
     expect(formatNotes(data, "short")).toContain(
-      '2. "Typo in the name?" · /en/invoices — the text'
+      '2. "Typo in the name?" · /en/invoices [text 20,380 140x20] — the text'
     );
-    expect(formatNotes(data, "standard")).toContain('2. "Typo in the name?" · /en/invoices\n');
-    expect(formatNotes(data, "detailed")).toContain('2. "Typo in the name?" · /en/invoices\n');
+    expect(formatNotes(data, "standard")).toContain('2. "Typo in the name?" · /en/invoices [text 20,380 140x20]\n');
+    expect(formatNotes(data, "detailed")).toContain('2. "Typo in the name?" · /en/invoices [text 20,380 140x20]\n');
     for (const level of ["short", "standard", "detailed"] as const) {
       const text = formatNotes(data, level);
       // The first note, and a note on the same page, carry no address of their own.
@@ -297,7 +351,7 @@ describe("formatNotes", () => {
       ],
     };
     const text = formatNotes(data, "standard");
-    expect(text).toContain('1. "first line second line third"\n');
+    expect(text).toContain('1. "first line second line third" [area 434,108 490x82]\n');
     expect(text.split("\n")).toHaveLength(4);
   });
 
@@ -329,7 +383,7 @@ describe("formatNotes", () => {
       ...DATA,
       notes: [note({ n: 1, kind: "element", note: "x", anchor })],
     };
-    expect(formatNotes(data, "short")).toContain('1. "x" — div "Total 12"');
+    expect(formatNotes(data, "short")).toContain('1. "x" [element 300,76 120x24] — div "Total 12"');
   });
 
   it("falls back to the selector, then an inside test id, then the id, for the line that finds it", () => {
@@ -735,9 +789,42 @@ describe("a quote inside a quote", () => {
       notes: [note({ n: 1, kind: "text", note: 'Say "go" again', anchor })],
     };
     const lines = formatNotes(data, "standard").split("\n");
-    expect(lines[2]).toBe('1. "Say \\"go\\" again"');
+    expect(lines[2]).toBe('1. "Say \\"go\\" again" [text 20,380 140x20]');
     expect(lines[3]).toBe('   - the text "He said \\"go\\" twice"');
-    expect(formatNotes(data, "short")).toContain('1. "Say \\"go\\" again" — the text "He said \\"go\\" twice"');
+    expect(formatNotes(data, "short")).toContain('1. "Say \\"go\\" again" [text 20,380 140x20] — the text "He said \\"go\\" twice"');
+  });
+
+  it("escapes a backslash too, so words that end in one do not write a closing quote like an escaped one", () => {
+    const anchor: TextAnchor = { ...TEXT, quote: "the folder C:\\data\\", prefix: "", suffix: "" };
+    const data: PageNotesData = {
+      ...DATA,
+      notes: [note({ n: 1, kind: "text", note: "Copy it to C:\\data\\", anchor })],
+    };
+    for (const level of ["short", "standard", "detailed"] as const) {
+      const first = formatNotes(data, level)
+        .split("\n")
+        .find((line) => line.startsWith("1. "));
+      // Every backslash is doubled, so the quote after the last one is the closing quote and no `\"` is left over.
+      expect(first?.startsWith('1. "Copy it to C:\\\\data\\\\" [text 20,380 140x20]')).toBe(true);
+    }
+    expect(formatNotes(data, "standard")).toContain('the text "the folder C:\\\\data\\\\"');
+  });
+
+  it("escapes a backslash once in the covering clause, not twice", () => {
+    const covers = ['button "C:\\data\\"', 'card "a\\b"'];
+    const area = formatNotes(
+      { ...DATA, notes: [note({ n: 1, kind: "area", note: "x", anchor: { ...AREA, covers } })] },
+      "detailed"
+    );
+    expect(area).toContain('the button "C:\\\\data\\\\"');
+    expect(area).toContain('the card "a\\\\b"');
+    expect(area).not.toContain("\\\\\\\\");
+  });
+
+  it("escapes a backslash before a quote with both marks, so `\\\"` in the words reads back as a backslash and a quote", () => {
+    const anchor: TextAnchor = { ...TEXT, quote: "x", prefix: "", suffix: "" };
+    const data: PageNotesData = { ...DATA, notes: [note({ n: 1, kind: "text", note: 'a\\"b', anchor })] };
+    expect(formatNotes(data, "standard")).toContain('1. "a\\\\\\"b" [text 20,380 140x20]');
   });
 });
 
@@ -850,5 +937,33 @@ describe("pathOf masks a segment longer than 128 characters (round 4: F9)", () =
     expect(pathOf(`/files/${"a".repeat(129)}/view`)).toBe("/files/:id/view");
     expect(pathOf(`/files/${"eyJ".repeat(34000)}/view`)).toBe("/files/:id/view");
     expect(pathOf(`/files/${"a".repeat(128)}/view`)).toBe(`/files/${"a".repeat(128)}/view`);
+  });
+});
+
+describe("isPageNotesData", () => {
+  it("accepts notes this module wrote, and older ones that have no place in the window", () => {
+    expect(isPageNotesData(DATA)).toBe(true);
+    const { windowBox: _element, ...element } = ELEMENT;
+    void _element;
+    const older = {
+      ...DATA,
+      notes: [note({ n: 1, kind: "element", note: "a", anchor: element })],
+    };
+    expect(isPageNotesData(older)).toBe(true);
+    expect(isPageNotesData(JSON.parse(JSON.stringify(DATA)))).toBe(true);
+  });
+
+  it("refuses what is not notes: another version, no list, a note that lacks a part, or no object at all", () => {
+    expect(isPageNotesData(null)).toBe(false);
+    expect(isPageNotesData("notes")).toBe(false);
+    expect(isPageNotesData([])).toBe(false);
+    expect(isPageNotesData({ ...DATA, v: 2 })).toBe(false);
+    expect(isPageNotesData({ ...DATA, notes: "none" })).toBe(false);
+    expect(isPageNotesData({ ...DATA, page: null })).toBe(false);
+    const first = DATA.notes[0] as PageNote;
+    expect(isPageNotesData({ ...DATA, notes: [{ ...first, kind: "box" }] })).toBe(false);
+    expect(isPageNotesData({ ...DATA, notes: [{ ...first, anchor: null }] })).toBe(false);
+    expect(isPageNotesData({ ...DATA, notes: [{ ...first, n: "1" }] })).toBe(false);
+    expect(isPageNotesData({ ...DATA, notes: [{ ...first, v: 2 }] })).toBe(false);
   });
 });
