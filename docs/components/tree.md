@@ -1,6 +1,6 @@
 # Tree
 
-`@ayasofyazilim-clomerce/ui/custom/tree` styles a [headless-tree](https://headless-tree.lukasbach.com) tree. It re-exports everything from `@headless-tree/core` and `@headless-tree/react` (`useTree`, the features, `isOrderedDragTarget`, the types) and adds `Tree`, `TreeItem`, `TreeItemLabel`, `TreeDragLine`, `TreeDragHandle` and two drop helpers, `canDropWithinParent` and `reorderTargetWithinParent`.
+`@ayasofyazilim-clomerce/ui/custom/tree` styles a [headless-tree](https://headless-tree.lukasbach.com) tree. It re-exports the exports of `@headless-tree/core` and `@headless-tree/react` 1.8 by name (`useTree`, the features, `isOrderedDragTarget`, the types; a name those packages add later is imported from them directly) and adds `Tree`, `TreeItem`, `TreeItemLabel`, `TreeDragLine`, `TreeDragHandle` and two drop helpers, `canDropWithinParent` and `reorderTargetWithinParent`.
 
 The file is `"use no memo"`: the headless-tree instance is a mutable object passed as a prop, which the React Compiler must not memoize.
 
