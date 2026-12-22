@@ -773,3 +773,175 @@ describe("findAnchor: an anchor that is not well formed", () => {
     expect(findAnchor(older as ElementAnchor, document)).toBe(document.querySelector("button"));
   });
 });
+
+describe("findAnchor: what a stored note may run on the reader's page", () => {
+  // Notes can come from another person's file, and their selectors run on the reader's page. Only what the describe side
+  // writes is run: tags, ids and attributes with quoted values, in at most four hops. Each of these ends in a hop that
+  // names the target, so it would be run, and would find it, if it were not refused.
+  const NAMED = '[data-testid="save"]';
+  const HOSTILE = [
+    `main:has(*) ${NAMED}`,
+    `div:has(div:has(div:has(button))) ${NAMED}`,
+    `* ${NAMED}`,
+    `.page ${NAMED}`,
+    `main:not(.x) ${NAMED}`,
+    `:root ${NAMED}`,
+    `${NAMED}:hover`,
+    `${NAMED}::before`,
+    `main, ${NAMED}`,
+    `h1 ~ ${NAMED}`,
+    `h1 + ${NAMED}`,
+    `body main div ${NAMED}`,
+    `html > body > main > div > ${NAMED}`,
+    `body main > ${NAMED}`,
+    "[data-testid=save]",
+    "[data-testid='save']",
+    '[data-testid="save" i]',
+    '[data-testid^="sa"]',
+    `  ${NAMED}`,
+    `main\n${NAMED}`,
+    // The shape of one, but longer than the describe side writes.
+    `section[aria-label="${"x".repeat(4100)}"] ${NAMED}`,
+  ];
+
+  function spyOnQueries(): { ran: string[]; restore: () => void } {
+    const ran: string[] = [];
+    const spies = [Document.prototype, Element.prototype].map((proto) => {
+      const original = proto.querySelectorAll;
+      return jest.spyOn(proto, "querySelectorAll").mockImplementation(function (this: ParentNode, selector: string) {
+        ran.push(selector);
+        return original.call(this, selector);
+      } as typeof proto.querySelectorAll);
+    });
+    return { ran, restore: () => spies.forEach((spy) => spy.mockRestore()) };
+  }
+
+  const PAGE = `<main class="page"><h1>Orders</h1><div><button data-testid="save" aria-label="Save order">Save</button></div></main>`;
+
+  it.each(HOSTILE)("does not run the selector %j of an element, and finds nothing", (selector) => {
+    mount(PAGE);
+    // Nothing else to find it by, so today's search would come to the selector.
+    const anchor: ElementAnchor = {
+      ...describeElement(document.querySelector("button") as Element),
+      testId: null,
+      id: null,
+      nameUnique: undefined,
+      selector,
+    };
+    const queries = spyOnQueries();
+    try {
+      expect(findAnchor(anchor, document)).toBeNull();
+      expect(queries.ran).not.toContain(selector);
+    } finally {
+      queries.restore();
+    }
+  });
+
+  it.each(HOSTILE)("does not run the block %j of a piece of text, and finds nothing", (block) => {
+    mount(PAGE);
+    const words = textAnchor(rangeOf(document.querySelector("h1") as Element, "Orders"));
+    const anchor: TextAnchor = { ...words, block, uniqueInBlock: true, unique: true };
+    const queries = spyOnQueries();
+    try {
+      expect(findAnchor(anchor, document)).toBeNull();
+      expect(queries.ran).not.toContain(block);
+    } finally {
+      queries.restore();
+    }
+  });
+
+  it.each(HOSTILE)("does not run the scroller %j of an area, and finds nothing", (scroller) => {
+    mount(PAGE);
+    const anchor: AreaAnchor = {
+      scroller,
+      box: { x: 0, y: 0, w: 10, h: 10 },
+      windowBox: { x: 0, y: 0, w: 10, h: 10 },
+      covers: [],
+    };
+    const queries = spyOnQueries();
+    try {
+      expect(findAnchor(anchor, document)).toBeNull();
+      expect(queries.ran).not.toContain(scroller);
+    } finally {
+      queries.restore();
+    }
+  });
+
+  it("does not look up an id or a test id longer than the describe side writes", () => {
+    const long = `a${"b".repeat(128)}`;
+    mount(`<main><button id="${long}" data-testid="${long}">Save</button></main>`);
+    const button = document.querySelector("button") as HTMLElement;
+    const anchor = describeElement(button);
+    // The describe side does not write them…
+    expect(anchor.id).toBeNull();
+    expect(anchor.testId).toBeNull();
+    // …and the find side does not run them.
+    const queries = spyOnQueries();
+    try {
+      expect(findAnchor({ ...anchor, id: long, selector: null }, document)).toBeNull();
+      expect(findAnchor({ ...anchor, testId: { id: long, inside: false, unique: true }, selector: null }, document)).toBeNull();
+      expect(queries.ran.filter((selector) => selector.includes(long))).toEqual([]);
+    } finally {
+      queries.restore();
+    }
+  });
+
+  it("still finds an element by each shape of selector the describe side writes", () => {
+    mount(`
+      <main>
+        <button data-testid='sa"ve\\x'>Save</button>
+        <button id="9 lives">Lives</button>
+        <div data-testid="card"><span aria-label="Total">12</span><span>euros</span></div>
+        <span aria-label="Total">13</span>
+        <x-item aria-label="Ünïcode item">Item</x-item>
+        <x-item>Other</x-item>
+        <section aria-label="One"><div><p><button aria-label="Go">Go</button></p></div></section>
+        <section aria-label="Two"><div><p><button aria-label="Go">Go</button></p></div></section>
+      </main>`);
+    const formFeed = document.createElement("button");
+    formFeed.setAttribute("aria-label", "Page\fbreak");
+    formFeed.textContent = "Break";
+    document.querySelector("main")?.append(formFeed);
+    const targets = [
+      document.querySelectorAll("button")[0],
+      byId("9 lives"),
+      document.querySelector('[data-testid="card"] span'),
+      document.querySelector("x-item"),
+      document.querySelector('section[aria-label="One"] button'),
+      formFeed,
+    ] as Element[];
+    const selectors = targets.map((target) => {
+      const anchor = describeElement(target);
+      // Found by the selector alone: no test id, no id and no name to fall back on.
+      const bySelector: ElementAnchor = { ...anchor, testId: null, id: null, nameUnique: undefined };
+      expect(findAnchor(bySelector, document)).toBe(target);
+      return anchor.selector;
+    });
+    expect(selectors).toEqual([
+      '[data-testid="sa\\"ve\\\\x"]',
+      '[id="9 lives"]',
+      '[data-testid="card"] span[aria-label="Total"]',
+      'x-item[aria-label="Ünïcode item"]',
+      'section[aria-label="One"] > div > p > button[aria-label="Go"]',
+      'button[aria-label="Page\\c break"]',
+    ]);
+  });
+
+  it("still finds a piece of text by the block the describe side writes, and an area by its scroller", () => {
+    mount(`<main><div data-testid="card"><p id="para">Total due: 12 euros, payable now.</p></div></main>`);
+    const anchor = textAnchor(rangeOf(byId("para"), "12 euros"));
+    expect(anchor.block).toBe("#para");
+    expect(found(findAnchor(anchor, document))?.text).toBe("12 euros");
+
+    mount(`<main id="pane" aria-label="Details"><p id="p">Body</p></main>`);
+    makeScroller(byId("pane"), { x: 100, y: 50, w: 400, h: 300 });
+    byId("p").getBoundingClientRect = () => rect(120, 70, 50, 20);
+    document.elementsFromPoint = () => [byId("p"), byId("pane")];
+    const area = describeArea({ x: 110, y: 60, w: 200, h: 100 }, document);
+    delete (document as unknown as { elementsFromPoint?: unknown }).elementsFromPoint;
+    expect(area.scroller).toBe("#pane");
+    expect(findAnchor(area, document)).not.toBeNull();
+    // A scroller written as its role and name is read too (as a selector it matches nothing; it is found by its name).
+    expect(findAnchor({ ...area, scroller: 'main "Details"' }, document)?.scroller).toBe(byId("pane"));
+  });
+});
