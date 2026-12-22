@@ -28,10 +28,83 @@ import {
   URLInputWidget,
 } from "./widgets";
 
-export * from "./custom";
-export * from "./types";
-export * from "./utils";
-export * from "./widgets";
+export { FieldLabel } from "./custom";
+export type {
+  ArrayFieldItemTemplateProps,
+  ArrayFieldTemplateProps,
+  CommonFilterType,
+  CreateFieldConfigWithResourceProps,
+  CreateSchemaWithFilters,
+  FieldProps,
+  FieldTemplateProps,
+  FilterType,
+  FilteredObject,
+  GenericObjectType,
+  ObjectFieldTemplateProps,
+  RJSFChangeEvent,
+  RJSFSchema,
+  SchemaFormCoreProps,
+  SchemaFormErrorMessages,
+  SchemaFormProps,
+  StrictRJSFSchema,
+  TemplatesType,
+  UiSchema,
+  WidgetProps,
+} from "./types";
+export {
+  EMPTY_GUID,
+  applyFieldDependencies,
+  applyRuntimeDependencies,
+  applyRuntimeRequirements,
+  bulkCreateUiSchema,
+  cleanFormDataForSubmit,
+  cleanHiddenFieldsFromFormData,
+  createConditionalRequirements,
+  createDynamicSchema,
+  createEmptyValueTransformErrors,
+  createRuntimeValidator,
+  createSchemaSections,
+  createSchemaWithFilters,
+  createUiSchemaWithResource,
+  customPasswordValidate,
+  getActiveRuntimeRequirements,
+  getChangedFields,
+  getTemplate,
+  getUiOptions,
+  isValueEmpty,
+  mergeUISchemaObjects,
+  removeFieldsfromGenericSchema,
+  shouldRequireFields,
+} from "./utils";
+export type {
+  ConditionalFieldConfig,
+  DependencyConfig,
+  FieldDependencies,
+  FieldDependencyRule,
+  JSONSchema,
+  RuntimeDependencyConfig,
+  SchemaSection,
+  SchemaSections,
+} from "./utils";
+export {
+  AsyncComboboxWidget,
+  CheckboxWidget,
+  CheckboxesWidget,
+  CustomComboboxWidget,
+  CustomPhoneFieldWithParse,
+  CustomSelectableWidget,
+  CustomStringArrayWidget,
+  DateTimeWidget,
+  DateWidget,
+  EmailInputWidget,
+  PasswordInputWidget,
+  PhoneWithParseWidget,
+  PhoneWithValueWidget,
+  SelectWidget,
+  SwitchWidget,
+  TextareaWidget,
+  URLInputWidget,
+} from "./widgets";
 export {
   DEFAULT_FORM_STATE_BEHAVIOR,
   LEGACY_STRIP_SCHEMA_KEYS,

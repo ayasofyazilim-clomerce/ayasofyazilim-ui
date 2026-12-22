@@ -1,0 +1,866 @@
+import {
+  act,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import * as React from "react";
+
+import {
+  DEFAULT_PAGE_NOTES_REPLAY_LABELS,
+  MAX_REPLAY_NOTES,
+  PageNotesReplay,
+  replayableNotes,
+  type PageNotesReplayProps,
+} from "@ayasofyazilim-clomerce/ui/custom/page-notes-replay";
+import {
+  describeArea,
+  describeElement,
+  describeRange,
+} from "@ayasofyazilim-clomerce/ui/lib/page-anchors";
+import {
+  describePage,
+  pathOf,
+  type PageNote,
+  type PageNotesData,
+} from "@ayasofyazilim-clomerce/ui/lib/page-notes";
+
+const L = DEFAULT_PAGE_NOTES_REPLAY_LABELS;
+
+// The marks are found one for each animation frame, and these tests run on busy machines.
+configure({ asyncUtilTimeout: 4000 });
+
+function stubRect(
+  element: Element,
+  rect: { left: number; top: number; width: number; height: number }
+) {
+  element.getBoundingClientRect = () =>
+    ({
+      ...rect,
+      right: rect.left + rect.width,
+      bottom: rect.top + rect.height,
+      x: rect.left,
+      y: rect.top,
+      toJSON: () => ({}),
+    }) as DOMRect;
+}
+
+function noteOf(
+  n: number,
+  words: string,
+  anchor: PageNote["anchor"],
+  extra: Partial<PageNote> = {}
+): PageNote {
+  return {
+    v: 1,
+    n,
+    note: words,
+    kind: "element",
+    url: pathOf(window.location.href),
+    anchor,
+    at: `2026-12-21T10:00:0${n % 10}.000Z`,
+    ...extra,
+  };
+}
+
+interface Page {
+  save: HTMLElement;
+  cancel: HTMLElement;
+}
+
+function buildPage(): Page {
+  document.body.innerHTML = `
+    <main>
+      <h1>Orders</h1>
+      <button id="save" data-testid="save-order">Save order</button>
+      <button id="cancel">Cancel order</button>
+    </main>`;
+  const save = document.getElementById("save") as HTMLElement;
+  const cancel = document.getElementById("cancel") as HTMLElement;
+  stubRect(save, { left: 100, top: 300, width: 200, height: 40 });
+  stubRect(cancel, { left: 100, top: 400, width: 200, height: 40 });
+  return { save, cancel };
+}
+
+/** The notes of a page that has the two buttons: a note on each, and a third that was made on another page. */
+function threeNotes(page: Page): PageNote[] {
+  return [
+    noteOf(1, "Make this bigger", describeElement(page.save)),
+    noteOf(2, "Why two of these?", describeElement(page.cancel)),
+    noteOf(3, "Check the totals", describeElement(page.save), { url: "/reports" }),
+  ];
+}
+
+function replay(notes: PageNote[], props: Partial<PageNotesReplayProps> = {}) {
+  const onClose = jest.fn();
+  const view = render(
+    <PageNotesReplay notes={notes} searchFor={3000} onClose={onClose} {...props} />
+  );
+  return { onClose, ...view };
+}
+
+function marks(): { number: string; tone: string | null; top: string }[] {
+  return Array.from(
+    document.querySelectorAll<HTMLElement>('[data-slot="page-notes-mark-number"]')
+  ).map((mark) => ({
+    number: mark.textContent ?? "",
+    tone: mark.getAttribute("data-tone"),
+    top: mark.style.top,
+  }));
+}
+
+function position(): string {
+  return screen.getByText(/^Note \d+ of \d+$/).textContent ?? "";
+}
+
+function bar() {
+  return screen.getByRole("group", { name: L.bar });
+}
+
+beforeEach(() => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: 768 });
+  Element.prototype.scrollIntoView = jest.fn();
+  window.scrollBy = jest.fn() as unknown as typeof window.scrollBy;
+  window.history.pushState({}, "", "/");
+});
+
+afterEach(() => {
+  document.body.innerHTML = "";
+  jest.clearAllMocks();
+});
+
+describe("PageNotesReplay: the bar and the marks", () => {
+  it("opens on the first note, with its words, and draws the marks of the notes on this page", async () => {
+    const page = buildPage();
+    replay(threeNotes(page));
+    expect(position()).toBe("Note 1 of 3");
+    expect(screen.getByText("Make this bigger")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(marks().map((mark) => mark.number)).toEqual(["1", "2"])
+    );
+  });
+
+  it("marks the note that is shown and dims the others, and the bar steps with its buttons", async () => {
+    const page = buildPage();
+    replay(threeNotes(page));
+    await waitFor(() => expect(marks()).toHaveLength(2));
+    expect(marks().map((mark) => mark.tone)).toEqual(["current", "other"]);
+
+    fireEvent.click(screen.getByRole("button", { name: L.next }));
+    expect(position()).toBe("Note 2 of 3");
+    expect(screen.getByText("Why two of these?")).toBeInTheDocument();
+    expect(marks().map((mark) => mark.tone)).toEqual(["other", "current"]);
+
+    fireEvent.click(screen.getByRole("button", { name: L.previous }));
+    expect(position()).toBe("Note 1 of 3");
+  });
+
+  it("does not step past the first or the last note, and keeps focus on the button it was pressed on", () => {
+    const page = buildPage();
+    replay(threeNotes(page));
+    const previous = screen.getByRole("button", { name: L.previous });
+    const next = screen.getByRole("button", { name: L.next });
+    expect(previous).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(previous);
+    expect(position()).toBe("Note 1 of 3");
+    fireEvent.click(next);
+    fireEvent.click(next);
+    expect(position()).toBe("Note 3 of 3");
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(next);
+    expect(position()).toBe("Note 3 of 3");
+  });
+
+  it("steps with the arrow keys while focus is in the bar", () => {
+    const page = buildPage();
+    replay(threeNotes(page));
+    fireEvent.keyDown(screen.getByRole("button", { name: L.next }), {
+      key: "ArrowRight",
+    });
+    expect(position()).toBe("Note 2 of 3");
+    fireEvent.keyDown(screen.getByRole("button", { name: L.next }), {
+      key: "ArrowLeft",
+    });
+    expect(position()).toBe("Note 1 of 3");
+  });
+
+  it("does not take the arrow keys of the page", () => {
+    const page = buildPage();
+    replay(threeNotes(page));
+    fireEvent.keyDown(page.save, { key: "ArrowRight" });
+    expect(position()).toBe("Note 1 of 3");
+  });
+
+  it("starts at the note with the number it is given", () => {
+    const page = buildPage();
+    replay(threeNotes(page), { start: 2 });
+    expect(position()).toBe("Note 2 of 3");
+  });
+
+  it("starts at the first note when the number is not one of them", () => {
+    const page = buildPage();
+    replay(threeNotes(page), { start: 9 });
+    expect(position()).toBe("Note 1 of 3");
+  });
+
+  it("numbers the notes in the order given when their own numbers cannot be trusted", async () => {
+    const page = buildPage();
+    const [first, second] = threeNotes(page) as [PageNote, PageNote];
+    replay([
+      { ...first, n: 7 },
+      { ...second, n: 7 },
+    ]);
+    expect(position()).toBe("Note 1 of 2");
+    await waitFor(() =>
+      expect(marks().map((mark) => mark.number)).toEqual(["1", "2"])
+    );
+  });
+
+  it("uses the notes' own numbers when they are exactly 1 to the number of notes, and puts them in order", () => {
+    const page = buildPage();
+    const [first, second] = threeNotes(page) as [PageNote, PageNote];
+    replay([
+      { ...second, n: 2 },
+      { ...first, n: 1 },
+    ]);
+    expect(position()).toBe("Note 1 of 2");
+    expect(screen.getByText("Make this bigger")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: L.next }));
+    expect(position()).toBe("Note 2 of 2");
+    expect(screen.getByText("Why two of these?")).toBeInTheDocument();
+  });
+
+  it("numbers the notes by their place when a number is more than a mark can show", () => {
+    const page = buildPage();
+    const [first, second] = threeNotes(page) as [PageNote, PageNote];
+    replay([
+      { ...first, n: 1 },
+      { ...second, n: 123456789 },
+    ]);
+    expect(position()).toBe("Note 1 of 2");
+    fireEvent.click(screen.getByRole("button", { name: L.next }));
+    expect(position()).toBe("Note 2 of 2");
+  });
+
+  it("writes the sender's words as text, never as markup", () => {
+    const page = buildPage();
+    const words = '<img src="x" onerror="window.hacked = 1"> <b>bold</b>';
+    replay([noteOf(1, words, describeElement(page.save))]);
+    expect(screen.getByText(words)).toBeInTheDocument();
+    expect(document.querySelector("img")).toBeNull();
+    expect(document.querySelector("b")).toBeNull();
+  });
+
+  it("cuts the words of a note to the length a note may have", () => {
+    const page = buildPage();
+    replay([noteOf(1, "x".repeat(900), describeElement(page.save))]);
+    expect(screen.getByText("x".repeat(500))).toBeInTheDocument();
+  });
+});
+
+describe("PageNotesReplay: where each note is", () => {
+  it("says a note was made on another page, shows no mark for it, and still steps to it", async () => {
+    const page = buildPage();
+    replay(threeNotes(page), { start: 3 });
+    expect(position()).toBe("Note 3 of 3");
+    expect(screen.getByText("Check the totals")).toBeInTheDocument();
+    const status = document.querySelector('[data-slot="page-notes-replay-status"]');
+    expect(status).toHaveTextContent("Made on another page (/reports), so it is not shown here.");
+    expect(status).toHaveAttribute("data-status", "elsewhere");
+    await waitFor(() =>
+      expect(marks().map((mark) => mark.number)).toEqual(["1", "2"])
+    );
+  });
+
+  it("looks for a note that is not there, says so after a while, and draws nothing in its place", async () => {
+    const page = buildPage();
+    const notes = threeNotes(page);
+    page.save.remove();
+    replay([notes[0] as PageNote], { searchFor: 300 });
+    const status = () =>
+      document.querySelector('[data-slot="page-notes-replay-status"]');
+    expect(status()).toHaveTextContent(L.searching);
+    await waitFor(() => expect(status()).toHaveAttribute("data-status", "missing"), {
+      timeout: 3000,
+    });
+    expect(status()).toHaveTextContent(L.missing);
+    expect(marks()).toEqual([]);
+  });
+
+  it("finds a note when its element arrives after the replay has started", async () => {
+    const page = buildPage();
+    const notes = threeNotes(page);
+    page.save.remove();
+    replay([notes[0] as PageNote], { searchFor: 5000 });
+    expect(marks()).toEqual([]);
+    const late = document.createElement("button");
+    late.id = "save";
+    late.dataset.testid = "save-order";
+    late.textContent = "Save order";
+    stubRect(late, { left: 100, top: 300, width: 200, height: 40 });
+    document.querySelector("main")?.appendChild(late);
+    await waitFor(() => expect(marks().map((mark) => mark.number)).toEqual(["1"]), {
+      timeout: 3000,
+    });
+    expect(
+      document.querySelector('[data-slot="page-notes-replay-status"]')
+    ).toBeNull();
+  });
+
+  it("finds a note again when its element is replaced by the page", async () => {
+    const page = buildPage();
+    const notes = threeNotes(page);
+    replay([notes[0] as PageNote]);
+    await waitFor(() => expect(marks()).toHaveLength(1));
+    expect(marks()[0]?.top).toBe("290px");
+
+    const fresh = document.createElement("button");
+    fresh.id = "save";
+    fresh.dataset.testid = "save-order";
+    fresh.textContent = "Save order";
+    stubRect(fresh, { left: 100, top: 500, width: 200, height: 40 });
+    page.save.replaceWith(fresh);
+    await waitFor(() => expect(marks()[0]?.top).toBe("490px"), { timeout: 3000 });
+  });
+
+  it("does not take the replay's own button for the page's, when both have the same name", async () => {
+    document.body.innerHTML = `<main><button id="close">Close</button></main>`;
+    const close = document.getElementById("close") as HTMLElement;
+    stubRect(close, { left: 20, top: 300, width: 80, height: 30 });
+    replay([noteOf(1, "This one", describeElement(close))]);
+    await waitFor(() => expect(marks().map((mark) => mark.number)).toEqual(["1"]));
+  });
+
+  it("keeps a mark where its element is when the page scrolls", async () => {
+    const page = buildPage();
+    replay([threeNotes(page)[0] as PageNote]);
+    await waitFor(() => expect(marks()[0]?.top).toBe("290px"));
+    stubRect(page.save, { left: 100, top: 240, width: 200, height: 40 });
+    act(() => {
+      document.dispatchEvent(new Event("scroll"));
+    });
+    await waitFor(() => expect(marks()[0]?.top).toBe("230px"));
+  });
+
+  it("draws a piece of text as a tint on each of its lines", async () => {
+    document.body.innerHTML = `<main><p id="quote">The totals do not add up on this page</p></main>`;
+    const paragraph = document.getElementById("quote") as HTMLElement;
+    stubRect(paragraph, { left: 40, top: 200, width: 400, height: 20 });
+    const range = document.createRange();
+    const text = paragraph.firstChild as Text;
+    range.setStart(text, 4);
+    range.setEnd(text, 10);
+    const original = Range.prototype.getClientRects;
+    Range.prototype.getClientRects = () =>
+      [{ left: 70, top: 200, width: 60, height: 20 }] as unknown as DOMRectList;
+    try {
+      const anchor = describeRange(range);
+      expect(anchor).not.toBeNull();
+      replay([
+        noteOf(1, "These do not match", anchor as NonNullable<typeof anchor>, {
+          kind: "text",
+        }),
+      ]);
+      await waitFor(() =>
+        expect(marks().map((mark) => mark.number)).toEqual(["1"])
+      );
+      expect(document.querySelectorAll(".bg-primary\\/30")).toHaveLength(1);
+    } finally {
+      Range.prototype.getClientRects = original;
+    }
+  });
+});
+
+describe("PageNotesReplay: a piece of text whose words change", () => {
+  it("drops the mark when the words under it are no longer the ones that were found", async () => {
+    document.body.innerHTML = `<main><p id="quote">The totals do not add up on this page</p></main>`;
+    const paragraph = document.getElementById("quote") as HTMLElement;
+    stubRect(paragraph, { left: 40, top: 200, width: 400, height: 20 });
+    const text = paragraph.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(text, 4);
+    range.setEnd(text, 10);
+    const original = Range.prototype.getClientRects;
+    Range.prototype.getClientRects = () =>
+      [{ left: 70, top: 200, width: 60, height: 20 }] as unknown as DOMRectList;
+    try {
+      const anchor = describeRange(range) as NonNullable<ReturnType<typeof describeRange>>;
+      replay([noteOf(1, "These do not match", anchor, { kind: "text" })]);
+      await waitFor(() => expect(marks()).toHaveLength(1));
+      text.data = "Nothing like the words that were here";
+      await waitFor(() => expect(marks()).toEqual([]), { timeout: 4000 });
+    } finally {
+      Range.prototype.getClientRects = original;
+    }
+  });
+});
+
+function scrollerAt(
+  element: HTMLElement,
+  box: { left: number; top: number; width: number; height: number }
+) {
+  element.style.overflowY = "auto";
+  for (const [name, value] of [
+    ["scrollTop", 0],
+    ["scrollLeft", 0],
+    ["clientHeight", box.height],
+    ["clientWidth", box.width],
+    ["scrollHeight", box.height * 4],
+    ["scrollWidth", box.width],
+  ] as const) {
+    Object.defineProperty(element, name, { value, writable: true, configurable: true });
+  }
+  stubRect(element, box);
+}
+
+async function waitMs(ms: number) {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
+}
+
+describe("PageNotesReplay: what the page hides is not marked", () => {
+  function foldedPage() {
+    document.body.innerHTML = `
+      <main>
+        <section id="folded" style="height:0;overflow:hidden">
+          <button id="adv" data-testid="advanced-save">Save advanced</button>
+        </section>
+        <button id="del" data-testid="delete-all">Delete everything</button>
+      </main>`;
+    const folded = document.getElementById("folded") as HTMLElement;
+    const advanced = document.getElementById("adv") as HTMLElement;
+    const remove = document.getElementById("del") as HTMLElement;
+    stubRect(folded, { left: 40, top: 60, width: 300, height: 0 });
+    stubRect(advanced, { left: 40, top: 60, width: 108, height: 21 });
+    stubRect(remove, { left: 40, top: 70, width: 120, height: 21 });
+    return { folded, advanced, remove };
+  }
+
+  it("draws no mark on a target a collapsed section hides, and says it is not on the page", async () => {
+    const { advanced } = foldedPage();
+    replay([noteOf(1, "Why is this here?", describeElement(advanced))], { searchFor: 300 });
+    await waitFor(() =>
+      expect(document.querySelector('[data-slot="page-notes-replay-status"]')).toHaveTextContent(
+        L.missing
+      )
+    );
+    expect(marks()).toEqual([]);
+  });
+
+  it("cuts a mark to the part the page shows", async () => {
+    const { folded, advanced } = foldedPage();
+    stubRect(folded, { left: 40, top: 80, width: 300, height: 30 });
+    stubRect(advanced, { left: 40, top: 60, width: 108, height: 50 });
+    replay([noteOf(1, "Look at this", describeElement(advanced))]);
+    // The mark's number sits ten pixels above and left of the corner of what is shown: 80 - 10.
+    await waitFor(() => expect(marks().map((mark) => mark.top)).toEqual(["70px"]));
+  });
+
+  it("marks the target when the list that had scrolled past it comes back to it", async () => {
+    document.body.innerHTML = `
+      <main>
+        <div id="list"><button id="row" data-testid="row-9">Row nine</button></div>
+      </main>`;
+    const list = document.getElementById("list") as HTMLElement;
+    const row = document.getElementById("row") as HTMLElement;
+    scrollerAt(list, { left: 20, top: 100, width: 300, height: 200 });
+    stubRect(row, { left: 30, top: 500, width: 200, height: 30 });
+    replay([noteOf(1, "This row", describeElement(row))], { searchFor: 4000 });
+    await waitMs(300);
+    expect(marks()).toEqual([]);
+    stubRect(row, { left: 30, top: 150, width: 200, height: 30 });
+    fireEvent.scroll(list);
+    await waitFor(() => expect(marks().map((mark) => mark.number)).toEqual(["1"]));
+  });
+
+  it("does not cut a fixed target by the overflow of what it sits in", async () => {
+    document.body.innerHTML = `
+      <main>
+        <div id="box" style="height:0;overflow:hidden">
+          <button id="bar" data-testid="fixed-bar" style="position:fixed">Help</button>
+        </div>
+      </main>`;
+    const box = document.getElementById("box") as HTMLElement;
+    const help = document.getElementById("bar") as HTMLElement;
+    stubRect(box, { left: 0, top: 0, width: 100, height: 0 });
+    stubRect(help, { left: 600, top: 700, width: 80, height: 30 });
+    replay([noteOf(1, "Help", describeElement(help))]);
+    await waitFor(() => expect(marks().map((mark) => mark.number)).toEqual(["1"]));
+  });
+
+  it("draws no mark for an area whose scroller has no box, and not at the corner of the window", async () => {
+    document.body.innerHTML = `
+      <main>
+        <div id="tab"><div id="pane"><p id="p">Body</p></div></div>
+      </main>`;
+    const pane = document.getElementById("pane") as HTMLElement;
+    scrollerAt(pane, { left: 100, top: 50, width: 400, height: 300 });
+    stubRect(document.getElementById("p") as HTMLElement, {
+      left: 120,
+      top: 70,
+      width: 50,
+      height: 20,
+    });
+    document.elementsFromPoint = () => [
+      document.getElementById("p") as Element,
+      pane,
+    ];
+    const anchor = describeArea({ x: 110, y: 60, w: 200, h: 100 }, document);
+    delete (document as unknown as { elementsFromPoint?: unknown }).elementsFromPoint;
+    replay([noteOf(1, "This part", anchor, { kind: "area" })], { searchFor: 4000 });
+    await waitFor(() => expect(marks().map((mark) => mark.number)).toEqual(["1"]));
+    // The tab it is in is closed: the scroller has no box any more.
+    stubRect(pane, { left: 0, top: 0, width: 0, height: 0 });
+    await waitFor(() => expect(marks()).toEqual([]));
+  });
+});
+
+describe("PageNotesReplay: a page that draws the target again", () => {
+  it("brings the note into view once, and does not pull the reader back after they scroll away", async () => {
+    const page = buildPage();
+    replay(threeNotes(page), { searchFor: 4000 });
+    await waitFor(() => expect(marks()).toHaveLength(2));
+    const scrolled = Element.prototype.scrollIntoView as jest.Mock;
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    let current = page.save;
+    for (let round = 0; round < 3; round += 1) {
+      const again = current.cloneNode(true) as HTMLElement;
+      stubRect(again, { left: 100, top: 300, width: 200, height: 40 });
+      current.replaceWith(again);
+      current = again;
+      await waitMs(700);
+    }
+    await waitFor(() => expect(marks()).toHaveLength(2));
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
+  it("brings the next note into view when the bar steps to it", async () => {
+    const page = buildPage();
+    replay(threeNotes(page));
+    await waitFor(() => expect(marks()).toHaveLength(2));
+    const scrolled = Element.prototype.scrollIntoView as jest.Mock;
+    fireEvent.click(screen.getByRole("button", { name: L.next }));
+    await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole("button", { name: L.previous }));
+    await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(3));
+  });
+});
+
+describe("PageNotesReplay: numbers that are not the cards'", () => {
+  it("numbers the notes by their place when the numbers are not exactly 1 to the number of notes", () => {
+    const page = buildPage();
+    const [first, second] = threeNotes(page) as [PageNote, PageNote];
+    replay(
+      [
+        { ...first, n: 4 },
+        { ...second, n: 9 },
+      ],
+      { start: 9 }
+    );
+    // 9 is not a number of the cards of two notes, so it starts at the first.
+    expect(position()).toBe("Note 1 of 2");
+  });
+});
+
+describe("PageNotesReplay: ending", () => {
+  it("ends when the page takes the replay out of the document", async () => {
+    const page = buildPage();
+    const { onClose, container } = replay(threeNotes(page));
+    container.remove();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it("ends at once when the browser says the address changed", async () => {
+    const page = buildPage();
+    const { onClose } = replay(threeNotes(page));
+    window.history.pushState({}, "", "/elsewhere");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1), { timeout: 200 });
+  });
+
+  describe("leaves nothing behind", () => {
+    type Wrapped = {
+      add: typeof window.addEventListener;
+      remove: typeof window.removeEventListener;
+    };
+    function watching() {
+      const open: string[] = [];
+      const targets: [EventTarget, Wrapped][] = [window, document].map((target) => [
+        target,
+        { add: target.addEventListener, remove: target.removeEventListener },
+      ]);
+      const names = new Map<unknown, number>();
+      const intervals = new Set<unknown>();
+      const setInterval = window.setInterval;
+      const clearInterval = window.clearInterval;
+      for (const [target, original] of targets) {
+        const id = names.size;
+        names.set(target, id);
+        target.addEventListener = ((type: string, listener: unknown, options?: unknown) => {
+          const capture = typeof options === "object" && options ? !!(options as { capture?: boolean }).capture : !!options;
+          open.push(`${id}:${type}:${capture}:${String(listener)}`);
+          return original.add.call(target, type, listener as EventListener, options as boolean);
+        }) as typeof window.addEventListener;
+        target.removeEventListener = ((type: string, listener: unknown, options?: unknown) => {
+          const capture = typeof options === "object" && options ? !!(options as { capture?: boolean }).capture : !!options;
+          const key = `${id}:${type}:${capture}:${String(listener)}`;
+          const at = open.indexOf(key);
+          if (at >= 0) open.splice(at, 1);
+          return original.remove.call(target, type, listener as EventListener, options as boolean);
+        }) as typeof window.removeEventListener;
+      }
+      window.setInterval = ((...args: Parameters<typeof setInterval>) => {
+        const id = setInterval(...args);
+        intervals.add(id);
+        return id;
+      }) as typeof window.setInterval;
+      window.clearInterval = ((id?: number) => {
+        intervals.delete(id);
+        return clearInterval(id);
+      }) as typeof window.clearInterval;
+      return {
+        open: () => open.filter((entry) => !entry.includes(":selectionchange:")),
+        intervals: () => intervals.size,
+        restore() {
+          for (const [target, original] of targets) {
+            target.addEventListener = original.add;
+            target.removeEventListener = original.remove;
+          }
+          window.setInterval = setInterval;
+          window.clearInterval = clearInterval;
+        },
+      };
+    }
+
+    const ways: [string, (view: { unmount: () => void }) => Promise<void> | void][] = [
+      ["Close", () => void fireEvent.click(screen.getByRole("button", { name: L.close }))],
+      ["Escape", () => void fireEvent.keyDown(document.body, { key: "Escape" })],
+      [
+        "a change of path",
+        async () => {
+          window.history.pushState({}, "", "/elsewhere");
+          window.dispatchEvent(new PopStateEvent("popstate"));
+          await waitMs(20);
+        },
+      ],
+    ];
+    it.each(ways)("after %s", async (_name, end) => {
+      const page = buildPage();
+      const watch = watching();
+      try {
+        const before = watch.open().length;
+        const { onClose, unmount } = replay(threeNotes(page));
+        await waitFor(() => expect(marks()).toHaveLength(2));
+        await end({ unmount });
+        await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+        unmount();
+        await waitMs(50);
+        expect(watch.open().length).toBe(before);
+        expect(watch.intervals()).toBe(0);
+      } finally {
+        watch.restore();
+      }
+    });
+  });
+});
+
+describe("PageNotesReplay: bringing the note into view", () => {
+  it("scrolls the note that is shown into view when it is found, and again when the bar steps to another", async () => {
+    const page = buildPage();
+    replay(threeNotes(page));
+    await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled());
+    expect(
+      (Element.prototype.scrollIntoView as jest.Mock).mock.contexts[0]
+    ).toBe(page.save);
+    fireEvent.click(screen.getByRole("button", { name: L.next }));
+    await waitFor(() =>
+      expect(
+        (Element.prototype.scrollIntoView as jest.Mock).mock.contexts
+      ).toContain(page.cancel)
+    );
+  });
+});
+
+describe("PageNotesReplay: where the bar is", () => {
+  const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+
+  beforeEach(() => {
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get: () => 80,
+    });
+  });
+
+  afterEach(() => {
+    if (height) Object.defineProperty(HTMLElement.prototype, "offsetHeight", height);
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetHeight;
+  });
+
+  it("stays at the top while the mark is clear of it", async () => {
+    const page = buildPage();
+    replay([threeNotes(page)[0] as PageNote]);
+    await waitFor(() => expect(marks()).toHaveLength(1));
+    expect(bar()).toHaveAttribute("data-placement", "top");
+  });
+
+  it("moves to the bottom when the mark would sit under it, and comes back when it does not", async () => {
+    const page = buildPage();
+    stubRect(page.save, { left: 100, top: 20, width: 200, height: 40 });
+    replay([threeNotes(page)[0] as PageNote]);
+    await waitFor(() => expect(bar()).toHaveAttribute("data-placement", "bottom"));
+    stubRect(page.save, { left: 100, top: 300, width: 200, height: 40 });
+    act(() => {
+      document.dispatchEvent(new Event("scroll"));
+    });
+    await waitFor(() => expect(bar()).toHaveAttribute("data-placement", "top"));
+  });
+
+  it("stays at the top for a mark that is as tall as the window", async () => {
+    const page = buildPage();
+    stubRect(page.save, { left: 0, top: 0, width: 1000, height: 768 });
+    replay([threeNotes(page)[0] as PageNote]);
+    await waitFor(() => expect(marks()).toHaveLength(1));
+    expect(bar()).toHaveAttribute("data-placement", "top");
+  });
+});
+
+describe("PageNotesReplay: leaving", () => {
+  it("closes once with Escape, and the page does not hear the key", () => {
+    const page = buildPage();
+    const pageHears = jest.fn();
+    window.addEventListener("keydown", pageHears);
+    const { onClose } = replay(threeNotes(page));
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(pageHears).not.toHaveBeenCalled();
+    window.removeEventListener("keydown", pageHears);
+  });
+
+  it("closes with the Close button", () => {
+    const page = buildPage();
+    const { onClose } = replay(threeNotes(page));
+    fireEvent.click(screen.getByRole("button", { name: L.close }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives focus back to what had it before", () => {
+    const page = buildPage();
+    page.cancel.focus();
+    replay(threeNotes(page));
+    expect(bar().contains(document.activeElement)).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: L.close }));
+    expect(document.activeElement).toBe(page.cancel);
+  });
+
+  it("gives focus back to what had it before in React's strict mode too", () => {
+    const page = buildPage();
+    page.cancel.focus();
+    render(
+      <React.StrictMode>
+        <PageNotesReplay notes={threeNotes(page)} searchFor={300} onClose={jest.fn()} />
+      </React.StrictMode>
+    );
+    fireEvent.click(screen.getByRole("button", { name: L.close }));
+    expect(document.activeElement).toBe(page.cancel);
+  });
+
+  it("closes when the page changes its address, but not when only the query changes", async () => {
+    const page = buildPage();
+    const { onClose } = replay(threeNotes(page));
+    window.history.replaceState({}, "", "/?feedback=gone");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    window.history.pushState({}, "", "/somewhere-else");
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1), { timeout: 3000 });
+  });
+
+  it("closes when it is aborted, and at once when it was aborted already", () => {
+    const page = buildPage();
+    const controller = new AbortController();
+    const { onClose } = replay(threeNotes(page), { signal: controller.signal });
+    controller.abort();
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    const early = new AbortController();
+    early.abort();
+    const second = replay(threeNotes(page), { signal: early.signal });
+    expect(second.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws no more than the most notes it takes", () => {
+    const page = buildPage();
+    const many = Array.from({ length: MAX_REPLAY_NOTES + 5 }, (_, at) =>
+      noteOf(at + 1, `Note ${at + 1}`, describeElement(page.save))
+    );
+    replay(many);
+    expect(position()).toBe(`Note 1 of ${MAX_REPLAY_NOTES}`);
+  });
+});
+
+describe("PageNotesReplay: what a screen reader hears", () => {
+  it("announces the note's number and words when the bar steps, and that a note is not there", async () => {
+    const page = buildPage();
+    replay(threeNotes(page));
+    const live = () => screen.getByRole("status");
+    await waitFor(() => expect(live()).toHaveTextContent("Note 1 of 3"));
+    await waitFor(() => expect(marks()).toHaveLength(2));
+    fireEvent.click(screen.getByRole("button", { name: L.next }));
+    await waitFor(() =>
+      expect(live()).toHaveTextContent("Note 2 of 3. Why two of these?")
+    );
+    fireEvent.click(screen.getByRole("button", { name: L.next }));
+    await waitFor(() =>
+      expect(live()).toHaveTextContent(
+        "Note 3 of 3. Made on another page (/reports), so it is not shown here. Check the totals."
+      )
+    );
+  });
+
+  it("takes every text from the labels it is given", () => {
+    const page = buildPage();
+    replay(threeNotes(page), {
+      labels: { bar: "Notizen", position: "Notiz {0} von {1}", next: "Weiter" },
+    });
+    expect(screen.getByRole("group", { name: "Notizen" })).toBeInTheDocument();
+    expect(screen.getByText("Notiz 1 von 3")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Weiter" })).toBeInTheDocument();
+  });
+});
+
+describe("replayableNotes", () => {
+  function dataOf(notes: PageNote[]): PageNotesData {
+    return { v: 1, page: describePage(), notes };
+  }
+
+  it("answers the notes of data that has some made on this page", () => {
+    const page = buildPage();
+    const notes = threeNotes(page);
+    expect(replayableNotes(dataOf(notes))).toEqual(notes);
+  });
+
+  it("answers null for what is not notes, for none, and for too many", () => {
+    const page = buildPage();
+    expect(replayableNotes(null)).toBeNull();
+    expect(replayableNotes({ v: 1 })).toBeNull();
+    expect(replayableNotes("notes")).toBeNull();
+    expect(replayableNotes(dataOf([]))).toBeNull();
+    const many = Array.from({ length: MAX_REPLAY_NOTES + 1 }, (_, at) =>
+      noteOf(at + 1, "x", describeElement(page.save))
+    );
+    expect(replayableNotes(dataOf(many))).toBeNull();
+  });
+
+  it("answers null when no note was made on this page, the language segment included", () => {
+    const page = buildPage();
+    const [first] = threeNotes(page) as [PageNote];
+    expect(replayableNotes(dataOf([{ ...first, url: "/reports" }]))).toBeNull();
+    expect(replayableNotes(dataOf([{ ...first, url: "/en/" }]))).toBeNull();
+  });
+});

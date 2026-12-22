@@ -16,7 +16,7 @@ name in `pictures`: the name is the sender's, the addresses are the app's.
 - The detail of a feedback item, in a drawer or on a page, beside the conversation: the sender's words in the thread, the
   notes in a column of their own.
 - Not for making notes (that is Select on page, `custom/feedback-select-tool`) and not for opening the page a note was made on
-  (the app does that; the view only offers the link).
+  (the app does that, with [`showPageNotes`](page-notes-replay.md); the view only offers the link).
 
 ## Example
 
