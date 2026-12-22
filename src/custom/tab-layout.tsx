@@ -166,7 +166,7 @@ function revealTab(list: HTMLElement, tab: Element | null | undefined) {
   const end = start + tabWidth;
   if (start >= -1 && end <= width + 1) return;
 
-  const room = Math.max(0, Math.min(ROOM_BESIDE_TAB, (width - tabWidth) / 2));
+  const room = Math.min(ROOM_BESIDE_TAB, (width - tabWidth) / 2);
   let by = start < 0 ? start - room : end + room - width;
   if (tabWidth > width) {
     // Too wide to fit: show where its text starts.
@@ -188,14 +188,11 @@ function useActiveTabInView(
   enabled: boolean,
   tabsKey: string
 ) {
-  const shownKey = useRef<string>(undefined);
-  const scrolledByHand = useRef(false);
-
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!enabled || !list) return;
-    if (shownKey.current !== tabsKey) scrolledByHand.current = false;
-    shownKey.current = tabsKey;
+    // Starts over with each new set of tabs or active tab.
+    let scrolledByHand = false;
 
     // Where the row was last left, and at which size.
     let left = 0;
@@ -206,7 +203,7 @@ function useActiveTabInView(
       size = sizeNow();
     };
     const follow = () => {
-      if (!scrolledByHand.current) {
+      if (!scrolledByHand) {
         revealTab(
           list,
           Array.from(list.children).find(
@@ -224,9 +221,7 @@ function useActiveTabInView(
       if (size !== sizeNow()) note();
       // The sizes are whole numbers and `scrollLeft` is not: a clamp of under a
       // pixel can leave them as they were.
-      else if (Math.abs(list.scrollLeft - left) > 1) {
-        scrolledByHand.current = true;
-      }
+      else if (Math.abs(list.scrollLeft - left) > 1) scrolledByHand = true;
     };
     // `focusin` also fires when the window gets focus back, or on a click, and
     // moving the row then would undo a scroll or lose the click. So the row
