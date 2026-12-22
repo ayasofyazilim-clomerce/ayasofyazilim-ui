@@ -191,10 +191,13 @@ export class ServerErrorStore {
 
   /** The form's `formData`: what RJSF reported, or what the app made of it. */
   setData(formData: unknown) {
-    if (formData === undefined || formData === this.data) return;
-    this.checkRows(formData);
-    this.data = formData;
-    // With live validation, RJSF checks data it is given without our errors.
+    if (formData === undefined) return;
+    if (formData !== this.data) {
+      this.checkRows(formData);
+      this.data = formData;
+    }
+    // With live validation, RJSF checks data it is given without our errors,
+    // also when that is the user's own edit coming back.
     this.handOver();
   }
 

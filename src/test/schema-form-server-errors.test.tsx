@@ -817,6 +817,34 @@ describe("SchemaForm serverErrors", () => {
       }
     );
 
+    it("keeps the other marks when the user edits a marked field or removes a row", () => {
+      const both = [
+        taken,
+        { message: "No name", members: ["name"] },
+        { message: "Row", members: ["items[1].name"] },
+      ];
+      render(
+        <SchemaForm
+          schema={schema}
+          liveValidate={liveValidate}
+          formData={{ email: "a", name: "b", items: [{ name: "" }, { name: "" }] }}
+          serverErrors={both}
+        />
+      );
+      click("items_0__remove");
+      expect(errorsOf("email")).toEqual(["This email is taken."]);
+      expect(errorsOf("name")).toEqual(["No name"]);
+      expect(summary()?.textContent).toBe(
+        "Couldn't save. Check the 2 marked fields.Row"
+      );
+      type("email", "c");
+      expect(errorsOf("email")).toEqual([]);
+      expect(errorsOf("name")).toEqual(["No name"]);
+      expect(summary()?.textContent).toBe(
+        "Couldn't save. Check the marked field.Row"
+      );
+    });
+
     const data = { qty: "1", total: "2", email: "a", code: "long" };
     const changes: [string, Partial<SchemaFormProps>][] = [
       ["formData", { formData: { ...data, qty: "9" } }],
