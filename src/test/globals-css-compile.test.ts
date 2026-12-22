@@ -39,9 +39,9 @@ async function loadStylesheet(id: string, base: string) {
   return { path: file, base: dirname(file), content: readFileSync(file, "utf8") };
 }
 
-async function build(appCss: string): Promise<string> {
+async function build(appCss: string, candidates = CANDIDATES): Promise<string> {
   const compiler = await compile(appCss, { base: ROOT, loadStylesheet });
-  return compiler.build(CANDIDATES);
+  return compiler.build(candidates);
 }
 
 function count(css: string, pattern: RegExp): number {
@@ -70,6 +70,18 @@ describe("globals.css compiled in an app", () => {
     expect(css.indexOf("@layer theme, base, components, utilities;")).toBeLessThan(
       css.indexOf("--background: oklch(1 0 0);"),
     );
+  });
+
+  it("builds the class AppShell's header text gives way with", async () => {
+    // GIVES_WAY_FIRST in src/custom/app-shell/index.tsx, pinned in the markup by
+    // app-shell-header-narrow.test.tsx. Tailwind skips a candidate it cannot
+    // build (`shrink-1.5`) without an error, so a rename to one would only
+    // show as a narrow header that no longer cuts its text first.
+    const css = await build(`@import "tailwindcss";\n@import "${LIBRARY}";\n`, [
+      "shrink-100000",
+    ]);
+
+    expect(css).toMatch(/\.shrink-100000 \{\s*flex-shrink: 100000;\s*\}/);
   });
 
   it("fails the build, instead of compiling without Tailwind, when the app does not import tailwindcss", async () => {

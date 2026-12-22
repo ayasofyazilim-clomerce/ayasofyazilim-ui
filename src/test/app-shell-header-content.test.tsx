@@ -124,7 +124,7 @@ describe("AppShell headerContent", () => {
        />
        <nav
          aria-label="Breadcrumb"
-         class="min-w-0"
+         class="min-w-0 shrink-100000"
          data-slot="breadcrumb"
        >
          <ol
@@ -180,7 +180,7 @@ describe("AppShell headerContent", () => {
          Playground
        </h1>
        <div
-         class="ml-auto flex shrink-0 items-center gap-2"
+         class="ml-auto flex min-w-0 items-center gap-2"
        >
          <span>
            Actions
