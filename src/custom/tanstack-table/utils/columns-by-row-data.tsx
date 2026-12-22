@@ -89,6 +89,9 @@ export function createCell<T>(props: {
       </div>
     );
   }
+  const linked = !!link && testConditions(link.conditions, row);
+  // Only a link and the expand-row button are underlined, so only their badges need keeping out of it.
+  const underlined = linked || !!expandRowTrigger;
   if (badge) {
     const position: { before: JSX.Element[]; after: JSX.Element[] } = {
       before: [],
@@ -98,13 +101,24 @@ export function createCell<T>(props: {
       const itemPosition = item.position || "before";
       item.conditions?.forEach((condition) => {
         if (condition.when(row.getValue(condition.conditionAccessorKey))) {
-          // In a span, the badge is an inline box of its own, so a linked cell's underline does not reach its text.
           position[itemPosition].push(
-            <span key={item.label}>
-              <Badge variant="outline" className={item.badgeClassName}>
-                {item.label}
-              </Badge>
-            </span>
+            <Badge
+              variant="outline"
+              className={item.badgeClassName}
+              key={item.label}
+            >
+              {underlined ? (
+                // An underline does not enter an inline-block. It sits inside the badge, not around it, so
+                // `badgeClassName` still places the badge in the cell; `inherit` keeps the badge's own decoration.
+                <span className="[text-decoration:inherit]">
+                  <span className="inline-block [text-decoration:inherit]">
+                    {item.label}
+                  </span>
+                </span>
+              ) : (
+                item.label
+              )}
+            </Badge>
           );
         }
         return null;
@@ -150,7 +164,7 @@ export function createCell<T>(props: {
     .join(" ");
 
   if (custom) content = custom.content(row.original, row);
-  if (!link || !testConditions(link.conditions, row)) {
+  if (!link || !linked) {
     if (expandRowTrigger) {
       return (
         <button

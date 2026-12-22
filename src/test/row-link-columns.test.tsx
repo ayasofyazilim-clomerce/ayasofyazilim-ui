@@ -39,33 +39,67 @@ describe("record names in a column built from row data", () => {
     );
   });
 
-  it("keeps a badge out of the underline, in a span of its own", () => {
-    render(
+  const badge = {
+    values: [
+      {
+        label: "New",
+        badgeClassName: "ml-auto",
+        conditions: [{ conditionAccessorKey: "name", when: () => true }],
+      },
+    ],
+  };
+
+  it.each([
+    ["a link", { link: { prefix: "/records" } }, "link"],
+    ["the expand-row button", { expandRowTrigger: true }, "button"],
+  ] as const)(
+    "keeps a badge's text out of the underline in %s, the badge still the cell's own item",
+    (_name, form, role) => {
+      render(
+        <>
+          {createCell<Item>({
+            accessorKey: "name",
+            row,
+            badge,
+            localization,
+            ...form,
+          })}
+        </>,
+      );
+      const text = screen.getByText("New");
+      expect(classTokens(text)).toContain("inline-block");
+      const element = text.closest('[data-slot="badge"]')!;
+      expect(classTokens(element)).toContain("ml-auto");
+      expect(element.parentElement).toBe(screen.getByRole(role));
+    },
+  );
+
+  it.each([
+    ["has no link", {}],
+    [
+      "does not meet the link's conditions",
+      {
+        link: {
+          prefix: "/records",
+          conditions: [{ conditionAccessorKey: "name", when: () => false }],
+        },
+      },
+    ],
+  ])("leaves the badge as it was in a cell that %s", (_name, form) => {
+    const { container } = render(
       <>
         {createCell<Item>({
           accessorKey: "name",
           row,
-          link: { prefix: "/records" },
-          badge: {
-            values: [
-              {
-                label: "New",
-                conditions: [
-                  { conditionAccessorKey: "name", when: () => true },
-                ],
-              },
-            ],
-          },
+          badge,
           localization,
+          ...form,
         })}
       </>,
     );
-    const badge = screen.getByText("New");
-    const wrapper = badge.parentElement!;
-    expect(wrapper.tagName).toBe("SPAN");
-    // A class could make the span a flex box, which would hand the underline on to the badge.
-    expect(wrapper.getAttribute("class")).toBeNull();
-    expect(wrapper.parentElement).toBe(screen.getByRole("link"));
+    const element = container.querySelector('[data-slot="badge"]')!;
+    expect(element.innerHTML).toBe("New");
+    expect(element.parentElement).toBe(container.firstElementChild);
   });
 
   it("underlines the expand-row button the same way", () => {
