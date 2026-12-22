@@ -14,7 +14,7 @@ import { AppShell, type AppShellNavGroup } from "../custom/app-shell";
  *   too, as it already did in the rail, so a squeezed header no longer runs
  *   one crumb over the next.
  * - A narrow header gives way in order: the breadcrumb first
- *   (`shrink-100000`), then the right-hand group (`min-w-0` instead of
+ *   (`shrink-1000000000000`), then the right-hand group (`min-w-0` instead of
  *   `shrink-0`), so a phone's header fits when an app's control there can
  *   cut its own label.
  *
@@ -195,7 +195,7 @@ describe("AppShell: the default tree layout", () => {
 </div>
 <div data-orientation="vertical" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px mr-2 data-[orientation=vertical]:h-4">
 </div>
-<nav aria-label="Breadcrumb" data-slot="breadcrumb" class="min-w-0 shrink-100000">
+<nav aria-label="Breadcrumb" data-slot="breadcrumb" class="min-w-0 shrink-1000000000000">
 <ol data-slot="breadcrumb-list" class="text-muted-foreground flex items-center gap-1.5 text-sm wrap-break-word sm:gap-2.5 flex-nowrap">
 <li data-slot="breadcrumb-item" class="items-center gap-1.5 min-w-0 hidden sm:inline-flex">
 <span class="block truncate">Reports</span>
@@ -323,7 +323,7 @@ describe("AppShell: the default tree layout", () => {
 </div>
 <div data-orientation="vertical" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px mr-2 data-[orientation=vertical]:h-4">
 </div>
-<nav aria-label="Breadcrumb" data-slot="breadcrumb" class="min-w-0 shrink-100000">
+<nav aria-label="Breadcrumb" data-slot="breadcrumb" class="min-w-0 shrink-1000000000000">
 <ol data-slot="breadcrumb-list" class="text-muted-foreground flex items-center gap-1.5 text-sm wrap-break-word sm:gap-2.5 flex-nowrap">
 <li data-slot="breadcrumb-item" class="items-center gap-1.5 min-w-0 hidden sm:inline-flex">
 <span class="block truncate">Reports</span>

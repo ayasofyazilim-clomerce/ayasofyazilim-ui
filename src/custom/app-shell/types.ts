@@ -148,11 +148,26 @@ export type AppShellProps = {
    * `truncate` on its label. Nothing renders when absent.
    */
   headerStart?: React.ReactNode;
-  /** Rendered in the header right after the breadcrumb, filling the space before `headerActions`. */
+  /**
+   * Rendered in the header right after the breadcrumb, filling the space
+   * before `headerActions`. When the row runs out of room, at any screen width,
+   * it gets the room its content needs: the breadcrumb is cut first, then this
+   * slot shrinks, then the right-hand group. In the rail layout the brand is
+   * cut before this slot below `lg`, down to nothing next to wide content, and
+   * after it from `lg`. Let a link here shrink with it: `min-w-0 shrink` on the
+   * link, `truncate` on its text, `shrink-0` on its icon. Wide content cuts the
+   * breadcrumb, on a desktop too: the crumbs before the page go first, the
+   * farthest one first, then the page's name down to 56px (nothing on a phone,
+   * or where even that does not fit). To keep the trail, give content that
+   * truncates or scrolls `w-0 grow lg:min-w-40`: it takes the room left over,
+   * and the minimum keeps it from ending at 0px next to a long trail on a
+   * desktop. Below `lg` it still can. Give a field a fixed width such as
+   * `w-40`.
+   */
   headerContent?: React.ReactNode;
   /**
    * Rendered on the right of the header, before the search button. The group
-   * shrinks only after the brand and the breadcrumb are cut to nothing. Then
+   * shrinks only after the brand, the breadcrumb and `headerContent`. Then
    * content here that can wrap or shrink gives way too (`shrink-0`, or
    * `whitespace-nowrap` on text, keeps it as it is), and a control can cut its
    * own label: `shrink`, a minimum width that fits its padding and avatar or

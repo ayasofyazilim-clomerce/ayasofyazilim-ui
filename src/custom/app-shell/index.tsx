@@ -991,11 +991,68 @@ function AppShellNav({
  * When the header row runs out of room, its text gives way first: the brand
  * and the breadcrumb, cut with an ellipsis. Their flex-shrink is so far above
  * the right-hand group's 1 that the group's share stays under a hundredth of
- * a pixel until the text is cut to nothing. Only then does the group shrink,
- * so an app's control there can cut its own label. The shell's buttons and
- * `headerStart` never shrink.
+ * a pixel until the text is cut to nothing. Only then do `headerContent` and,
+ * after it, the group shrink, so an app's control there can cut its own label.
+ * One exception: next to `headerContent`, from `lg`, the brand gives way after
+ * it (see `app-shell-brand`).
+ * The shell's buttons and `headerStart` never shrink.
  */
-const GIVES_WAY_FIRST = "shrink-100000";
+const GIVES_WAY_FIRST = "shrink-1000000000000";
+
+/**
+ * `headerContent` gives way second: after the text, and before the right-hand
+ * group, whose fixed buttons would run past the screen's edge if both shrank
+ * alike. The steps between these factors are wide on purpose: a tenth of a
+ * pixel lost early already puts an ellipsis on a label that fits. The slot is
+ * `flex-auto`, not `flex-1`: a zero basis would leave it nothing next to a
+ * long breadcrumb, with its content over the next button.
+ */
+const GIVES_WAY_SECOND = "shrink-10000000";
+
+/**
+ * How the breadcrumb gives way to `headerContent` from `sm` up, so that a long
+ * message or a row of tabs leaves the page's name readable. Below `sm` only
+ * the page shows, and it goes first: a phone has no room to spare.
+ *
+ * `box` asks for 56px, or all of a shorter breadcrumb, and grows to its full
+ * width before anything else takes free room. Those 56px give way after
+ * `headerContent` and before the right-hand group. They are not a minimum: next
+ * to an open sidebar that would make the page scroll sideways.
+ *
+ * In the list the crumb farthest from the page goes first (`crumbShrink`), and
+ * the page's name last. Each crumb before the page holds its own separator, so
+ * neither is left without the other. The two go together once there is no room
+ * for a letter: they are one item (`content`) that then wraps to a second line,
+ * which the crumb's fixed height clips. The empty `before:` item makes it wrap.
+ * The separator's box has 2px to spare, which take up what browsers round off
+ * the crumb, so its name is not cut for a fraction of a pixel.
+ * A link reached with the keyboard comes back, in the room of the page's name,
+ * while it has the focus.
+ */
+const MAKES_ROOM = {
+  box: "sm:max-w-max sm:grow-10000000 sm:shrink-1000 sm:basis-14",
+  list: "sm:gap-0",
+  crumb:
+    "group/crumb h-[1lh] flex-wrap gap-0 overflow-clip shrink-(--crumb-shrink) before:h-[1lh] has-[a:focus-visible]:flex-nowrap has-[a:focus-visible]:overflow-visible has-[a:focus-visible]:shrink",
+  content: "flex min-w-0 max-w-max grow basis-13 items-center",
+  separator:
+    "flex w-8.5 min-w-8 shrink-10000000 justify-center overflow-hidden group-has-[a:focus-visible]/crumb:min-w-0 [&>svg]:size-3.5 [&>svg]:shrink-0",
+  page: "sm:shrink-100",
+} as const;
+
+/**
+ * The flex-shrink of a crumb with `between` crumbs between it and the page,
+ * 10000 times that of the next one. Browsers keep it as a 32-bit float (up to
+ * 3.4e38) and multiply it by the crumb's width; WebKit appears to multiply by
+ * the missing space as well. So it stops at 1e31: seven crumbs before the page
+ * go one after the other, and farther ones shrink together with the seventh. A
+ * lower cap would cut a very short crumb next to the farthest one too early.
+ * The accepted limit: in WebKit an extremely long label (500 wide letters, about
+ * 6,500px; 100 are fine) stops shrinking.
+ */
+function crumbShrink(between: number) {
+  return { "--crumb-shrink": Math.min(1e7 * 1e4 ** between, 1e31) };
+}
 
 /**
  * From which breakpoint the crumbs before the current page show. The tree
@@ -1012,10 +1069,15 @@ function AppShellBreadcrumbs({
   crumbs,
   label,
   trailFrom = "sm",
+  makesRoom,
+  className,
 }: {
   crumbs: AppShellBreadcrumb[];
   label: string;
   trailFrom?: keyof typeof CRUMB_TRAIL_FROM;
+  /** `headerContent` is there to make room for. */
+  makesRoom: boolean;
+  className?: string;
 }) {
   const lastIndex = crumbs.length - 1;
   const trail = CRUMB_TRAIL_FROM[trailFrom];
@@ -1024,36 +1086,70 @@ function AppShellBreadcrumbs({
   const shorten = "block truncate";
   const { onNavigate } = useGuardedNavigation();
   return (
-    <Breadcrumb aria-label={label} className={cn("min-w-0", GIVES_WAY_FIRST)}>
-      <BreadcrumbList className="flex-nowrap">
+    <Breadcrumb
+      aria-label={label}
+      className={cn(
+        "min-w-0",
+        GIVES_WAY_FIRST,
+        className
+      )}
+    >
+      <BreadcrumbList
+        className={cn("flex-nowrap", makesRoom && MAKES_ROOM.list)}
+      >
         {crumbs.map((crumb, index) => {
           const isLast = index === lastIndex;
+          const name = crumb.pending ? (
+            // A record's name still on its way: keep its place.
+            <Skeleton
+              aria-hidden="true"
+              data-slot="breadcrumb-pending"
+              className={cn("h-4 w-24", makesRoom && "min-w-0")}
+            />
+          ) : isLast ? (
+            <BreadcrumbPage className="block truncate">
+              {crumb.label}
+            </BreadcrumbPage>
+          ) : crumb.href ? (
+            <BreadcrumbLink asChild className={shorten}>
+              <Link href={crumb.href} onNavigate={onNavigate(crumb.href)}>
+                {crumb.label}
+              </Link>
+            </BreadcrumbLink>
+          ) : (
+            <span className={shorten}>{crumb.label}</span>
+          );
           return (
             <React.Fragment key={`${index}-${crumb.label}`}>
-              {index > 0 ? (
+              {index > 0 && !makesRoom ? (
                 <BreadcrumbSeparator className={trail.separator} />
               ) : null}
               {/* Below `sm` only the page itself is shown. */}
-              <BreadcrumbItem className={cn("min-w-0", !isLast && trail.item)}>
-                {crumb.pending ? (
-                  // A record's name still on its way: keep its place.
-                  <Skeleton
-                    aria-hidden="true"
-                    data-slot="breadcrumb-pending"
-                    className="h-4 w-24"
-                  />
-                ) : isLast ? (
-                  <BreadcrumbPage className="block truncate">
-                    {crumb.label}
-                  </BreadcrumbPage>
-                ) : crumb.href ? (
-                  <BreadcrumbLink asChild className={shorten}>
-                    <Link href={crumb.href} onNavigate={onNavigate(crumb.href)}>
-                      {crumb.label}
-                    </Link>
-                  </BreadcrumbLink>
+              <BreadcrumbItem
+                className={cn(
+                  "min-w-0",
+                  !isLast && trail.item,
+                  makesRoom && (isLast ? MAKES_ROOM.page : MAKES_ROOM.crumb)
+                )}
+                style={
+                  makesRoom && !isLast
+                    ? (crumbShrink(lastIndex - index - 1) as React.CSSProperties)
+                    : undefined
+                }
+              >
+                {makesRoom && !isLast ? (
+                  <span className={MAKES_ROOM.content}>
+                    {name}
+                    <span
+                      aria-hidden="true"
+                      data-slot="breadcrumb-separator"
+                      className={MAKES_ROOM.separator}
+                    >
+                      <ChevronRightIcon />
+                    </span>
+                  </span>
                 ) : (
-                  <span className={shorten}>{crumb.label}</span>
+                  name
                 )}
               </BreadcrumbItem>
             </React.Fragment>
@@ -2083,12 +2179,17 @@ export function AppShell({
               </PageListSheet>
             ) : null}
             {/* With headerStart, a phone header leaves the brand to the sheet,
-                so headerStart and the page name keep the room. */}
+                so headerStart and the page name keep the room. Next to wide
+                headerContent the brand would lose all its width, a logo with
+                it. From lg it gives way after headerContent instead, and before
+                the page's last 56px. Below lg there is no room for both the
+                brand and the page's name, and the name stays. */}
             <div
               data-slot="app-shell-brand"
               className={cn(
                 "min-w-0 items-center",
                 GIVES_WAY_FIRST,
+                headerContent && "lg:shrink-10000",
                 headerStartRow ? "hidden sm:flex" : "flex"
               )}
             >
@@ -2111,23 +2212,36 @@ export function AppShell({
                   className="mx-1 hidden data-[orientation=vertical]:h-4 md:block"
                 />
                 {/* Below lg only the page shows, cut to the room left. */}
-                <div className={cn("flex min-w-0", GIVES_WAY_FIRST)}>
+                <div
+                  className={cn(
+                    "flex min-w-0",
+                    GIVES_WAY_FIRST,
+                    headerContent && MAKES_ROOM.box
+                  )}
+                >
                   <AppShellBreadcrumbs
                     crumbs={breadcrumbs}
                     label={text.breadcrumb}
                     trailFrom="lg"
+                    makesRoom={Boolean(headerContent)}
                   />
                 </div>
               </>
             ) : null}
             {pageTitle ? <h1 className="sr-only">{pageTitle}</h1> : null}
             {headerContent ? (
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+              <div
+                className={cn(
+                  "flex min-w-0 flex-auto items-center gap-2",
+                  GIVES_WAY_SECOND
+                )}
+              >
                 {headerContent}
               </div>
             ) : null}
-            {/* Shrinks after the text. Last in the row, so a control here that
-                cannot shrink runs past the end as before, over nothing. */}
+            {/* Shrinks after the text and headerContent. Last in the row, so a
+                control here that cannot shrink runs past the end as before,
+                over nothing. */}
             <div className="ml-auto flex min-w-0 items-center gap-2">
               {headerActions}
               {searchButton}
@@ -2286,15 +2400,25 @@ export function AppShell({
               </>
             ) : null}
             {hasBreadcrumbs ? (
-              <AppShellBreadcrumbs crumbs={breadcrumbs} label={text.breadcrumb} />
+              <AppShellBreadcrumbs
+                crumbs={breadcrumbs}
+                label={text.breadcrumb}
+                makesRoom={Boolean(headerContent)}
+                className={headerContent ? MAKES_ROOM.box : undefined}
+              />
             ) : null}
             {pageTitle ? <h1 className="sr-only">{pageTitle}</h1> : null}
             {headerContent ? (
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+              <div
+                className={cn(
+                  "flex min-w-0 flex-auto items-center gap-2",
+                  GIVES_WAY_SECOND
+                )}
+              >
                 {headerContent}
               </div>
             ) : null}
-            {/* Shrinks after the breadcrumb (see the rail layout's). */}
+            {/* Shrinks after headerContent (see the rail layout's). */}
             <div className="ml-auto flex min-w-0 items-center gap-2">
               {headerActions}
               {searchButton}
