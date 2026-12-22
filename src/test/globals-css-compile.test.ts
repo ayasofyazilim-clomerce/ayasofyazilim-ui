@@ -154,8 +154,8 @@ describe("globals.css layout spacing tokens", () => {
   });
 
   it("changes no class Tailwind already has", async () => {
-    const keys = [...readFileSync(GLOBALS, "utf8").matchAll(/^\s*--spacing-([a-z0-9-]+):/gm)].map(
-      ([, key]) => key,
+    const keys = [...readFileSync(GLOBALS, "utf8").matchAll(/^\s*--spacing-([a-z0-9-]+):/gm)].flatMap(
+      ([, key]) => (key ? [key] : []),
     );
 
     expect(keys).toEqual(["gutter", "card", "card-sm"]);
