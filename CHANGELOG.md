@@ -2,7 +2,7 @@
 
 ## 0.20.0 (2026-12-24)
 
-A minor release. **If you use `CustomSelectableWidget`, read the first entry under Changed before you update: a field that is missing from `formData` can lose saved items.** New: `TreeSelect`, and a legend and hint on the page map of `FeedbackNotesView`. `MasterDataGrid` keeps rows that you reload while a row is being saved. `RichTextEditor` no longer uses Tiptap. Some existing things change (see Changed): what a `MasterDataGrid` save writes and when it calls `onDataChange`, some details of `RichTextEditor`, the colours of the page map, and one new required key in `FeedbackNotesViewLabels`. Dependencies: the three `@tiptap/*` packages are gone and eight `prosemirror-*` packages, which Tiptap already brought in, are now direct. No peer dependency changes.
+A minor release. **If you use `CustomSelectableWidget`, read the first entry under Changed before you update: a field that is missing from `formData` can lose saved items. If you come from 0.18.0 or older, also do the Radix steps: see "Radix steps" at the end.** New: `TreeSelect`, and a legend and hint on the page map of `FeedbackNotesView`. `MasterDataGrid` keeps rows that you reload while a row is being saved. `RichTextEditor` no longer uses Tiptap. Some existing things change (see Changed): what a `MasterDataGrid` save writes and when it calls `onDataChange`, some details of `RichTextEditor`, the colours of the page map, and one new required key in `FeedbackNotesViewLabels`. Dependencies: the three `@tiptap/*` packages are gone and eight `prosemirror-*` packages, which Tiptap already brought in, are now direct. No peer dependency changes.
 
 ### Added
 
@@ -13,10 +13,11 @@ A minor release. **If you use `CustomSelectableWidget`, read the first entry und
 
 - `CustomSelectableWidget`: the chips come from the form value, in its order, not from `defaultValue`. A key with no matching item shows as a chip with the key itself. `defaultValue` still supplies items, before `options`, so an item that is only there keeps its label and lock. New `options` and `defaultValue` are still ignored while the form is mounted, unless a `formContext` value changes with them. **An array field that is empty, `null` or missing from `formData` shows nothing: `defaultValue` no longer selects anything there. If the field is missing from `formData`, the next edit sends only the new picks, so saved items can be lost. Before you update, fill the field from the record.** (#1353)
 - `MasterDataGrid`: after `onRowSave`, an edited field keeps your value instead of the typed one if you replaced the row with a new object during the save and the value differs there; an array or object rebuilt on every render counts as changed. Without `getRowId`, a change in any other field, for example a busy flag, keeps your whole row: pass `getRowId`. If you change an edited field in the same row object in place, the typed value is still written. When nothing is left to write, or the row left the data, `onDataChange` is not called (after a sub-row's save it still is); do work that must follow every save in `onRowSave`. A save with `onDataChange` now renders once synchronously, together with your other waiting updates. (#1354)
-- `MasterDataGrid`: `disabled` on a row action whose `render` returns a group of menu items, or a component that brings its own menu item, now disables it for the mouse and the keyboard. Screen readers skip it; to keep the items readable as disabled ones, set `disabled` on them. The action's `className` does not reach such content: set it on the items. There is one more `<div>` around it, and a group mounts twice each time the menu opens. (#1349)
-- `RichTextEditor` runs on ProseMirror directly; the `@tiptap/*` packages are gone. Import path, props, labels and toolbar stay. What is different: (#1352)
+- `MasterDataGrid`: in the row menu, `disabled` on a row action whose `render` returns a group of menu items, or a component that brings its own menu item, now disables it for the mouse and the keyboard. Screen readers skip it; to keep the items readable as disabled ones, set `disabled` on them. The action's `className` does not reach such content: set it on the items. There is one more `<div>` around it, and a group mounts twice each time the menu opens. (#1349)
+- `RichTextEditor` runs on ProseMirror directly; the `@tiptap/*` packages are gone. Import path, props, labels, toolbar and the saved HTML stay, except for this: (#1352)
   - CSS that uses the class `tiptap` on the text area needs `ProseMirror` instead.
-  - A click into a text that ends in a heading, list or rule no longer calls `onChange` or adds an empty paragraph to the posted HTML; the paragraph comes with the first change. Switching `disabled` no longer calls `onChange`.
+  - If your app uses `prosemirror-*` itself, dedupe after the update. If it imports `@tiptap/*` without listing it in its own `package.json`, list it.
+  - A click into a text that ends in a heading, list, quote, code block or rule no longer calls `onChange` or adds an empty paragraph to the posted HTML; the paragraph comes with the first change. Switching `disabled` no longer calls `onChange`.
   - A line break between two marks in the HTML stays a space (`<b>a</b>`, new line, `<i>b</i>` is "a b", not "ab").
   - Text copied from a list as plain text has one line per item.
   - Plain text with Markdown signs is pasted as text, and a paste from VS Code is no longer turned into a code block.
@@ -34,9 +35,10 @@ A minor release. **If you use `CustomSelectableWidget`, read the first entry und
 - `AppShell`: closing a rail peek (`contentMin`) gives focus back to the page without scrolling it, and Escape closes a peek that opened while an entry's tooltip was closing. (#1348)
 - `RichTextEditor`: `ftp://` addresses pasted over a selection no longer make a link with an empty address. (#1352)
 
-### Updating from 0.18.0 or older
+### Radix steps
 
-The Radix steps under **Changed** in 0.19.0 still apply, with one addition for step 2: if your app has an override (or a resolution) for a `@radix-ui/*` package, remove it **before** you update `radix-ui` and dedupe. Left in, two versions of Radix's shared parts stay; removed afterwards, it takes a second dedupe. The commands also move many unrelated lockfile entries, so expect a large lockfile diff.
+- **If you come from 0.18.0 or older:** the Radix steps under **Changed** in [0.19.0](https://github.com/ayasofyazilim-clomerce/ayasofyazilim-ui/releases/tag/ui-v0.19.0) still apply, with one addition before step 2: if your app has an override (or a resolution) for a `@radix-ui/*` package, remove it **before** you update `radix-ui` and dedupe. Left in, it can keep an old or a second version of Radix's shared parts. The commands also move many unrelated lockfile entries, so expect a large lockfile diff.
+- **If you are on 0.19.0 and still have such an override:** remove it and dedupe again.
 
 ## 0.19.0 (2026-12-23)
 
