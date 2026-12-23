@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.20.0 (2026-12-24)
+
+A minor release. **If you use `CustomSelectableWidget`, read the first entry under Changed before you update: a field that is missing from `formData` can lose saved items.** New: `TreeSelect`, and a legend and hint on the page map of `FeedbackNotesView`. `MasterDataGrid` keeps rows that you reload while a row is being saved. `RichTextEditor` no longer uses Tiptap. Some existing things change (see Changed): what a `MasterDataGrid` save writes and when it calls `onDataChange`, some details of `RichTextEditor`, the colours of the page map, and one new required key in `FeedbackNotesViewLabels`. Dependencies: the three `@tiptap/*` packages are gone and eight `prosemirror-*` packages, which Tiptap already brought in, are now direct. No peer dependency changes.
+
+### Added
+
+- `TreeSelect` (`@ayasofyazilim-clomerce/ui/custom/tree-select`): tick several leaves in a category tree that is always visible in a form. Groups open and close, the search keeps the parents of its matches, and one search box can filter several fields (`search`, `showSearch={false}`, `countTreeSelectMatches`). See `docs/components/tree-select.md`. (#1351)
+- `FeedbackNotesView`: a legend under the page map names the kinds that have a box, and a hint line says how to read the map. New label `hint`; an empty string hides the line. (#1350)
+
+### Changed
+
+- `CustomSelectableWidget`: the chips come from the form value, in its order, not from `defaultValue`. A key with no matching item shows as a chip with the key itself. `defaultValue` still supplies items, before `options`, so an item that is only there keeps its label and lock. New `options` and `defaultValue` are still ignored while the form is mounted, unless a `formContext` value changes with them. **An array field that is empty, `null` or missing from `formData` shows nothing: `defaultValue` no longer selects anything there. If the field is missing from `formData`, the next edit sends only the new picks, so saved items can be lost. Before you update, fill the field from the record.** (#1353)
+- `MasterDataGrid`: after `onRowSave`, an edited field keeps your value instead of the typed one if you replaced the row with a new object during the save and the value differs there; an array or object rebuilt on every render counts as changed. Without `getRowId`, a change in any other field, for example a busy flag, keeps your whole row: pass `getRowId`. If you change an edited field in the same row object in place, the typed value is still written. When nothing is left to write, or the row left the data, `onDataChange` is not called (after a sub-row's save it still is); do work that must follow every save in `onRowSave`. A save with `onDataChange` now renders once synchronously, together with your other waiting updates. (#1354)
+- `MasterDataGrid`: `disabled` on a row action whose `render` returns a group of menu items, or a component that brings its own menu item, now disables it for the mouse and the keyboard. Screen readers skip it; to keep the items readable as disabled ones, set `disabled` on them. The action's `className` does not reach such content: set it on the items. There is one more `<div>` around it, and a group mounts twice each time the menu opens. (#1349)
+- `RichTextEditor` runs on ProseMirror directly; the `@tiptap/*` packages are gone. Import path, props, labels and toolbar stay. What is different: (#1352)
+  - CSS that uses the class `tiptap` on the text area needs `ProseMirror` instead.
+  - A click into a text that ends in a heading, list or rule no longer calls `onChange` or adds an empty paragraph to the posted HTML; the paragraph comes with the first change. Switching `disabled` no longer calls `onChange`.
+  - A line break between two marks in the HTML stays a space (`<b>a</b>`, new line, `<i>b</i>` is "a b", not "ab").
+  - Text copied from a list as plain text has one line per item.
+  - Plain text with Markdown signs is pasted as text, and a paste from VS Code is no longer turned into a code block.
+  - No line shows where dragged text will land, and there is no blinking bar beside a rule or code block.
+  - When a typing rule applies (`**bold**`, `- `), `onChange` is called with the typed text and then with the result.
+- `FeedbackNotesView`: the boxes and numbers of the page map and the numbers on the cards are coloured by the kind of the note (blue element, green text, amber dashed area) where they were all the primary colour; a note with no kind keeps the primary colour. With a map, the view is a little taller. (#1350)
+- `FeedbackNotesViewLabels` has the new required key `hint` (code that builds the full type must add it; the `labels` prop is partial and unaffected). A test that loops over `DEFAULT_FEEDBACK_NOTES_VIEW_LABELS` will ask for it. The legend repeats the words of `labels.kinds`, so a test that reads a kind word with an unscoped text query finds it twice while a map is shown: ask inside the card. (#1350)
+
+### Fixed
+
+- `MasterDataGrid`: rows that an app reloads and awaits inside `onRowSave`, and keeps in state, are no longer replaced by the old rows when `onDataChange` is set too. Typed values no longer go over the server's or, without `getRowId`, into another record. If you reload in `onRowSave`, leave out `onDataChange`: some reloads are not covered, such as rows set in a transition or a cache that notifies later (see `docs/components/master-data-grid.md`). (#1354)
+- `MasterDataGrid`: a row action whose `render` switches between a button and a `DropdownMenuItem`, checkbox item or radio item keeps the focus in the open menu, and the item's own `ref` still works. (#1349)
+- `MasterDataGrid`: a group that a row action's `render` returns directly (`DropdownMenuRadioGroup`, or a `<div>` around menu items) is no longer an extra, empty arrow-key stop. (#1349)
+- `CustomSelectableWidget`: with `defaultValue`, an item that was added and saved could disappear from the chips after a refresh, and the next edit dropped it from the form. An edit also dropped keys with no matching item. (#1353)
+- `AppShell`: closing a rail peek (`contentMin`) gives focus back to the page without scrolling it, and Escape closes a peek that opened while an entry's tooltip was closing. (#1348)
+- `RichTextEditor`: `ftp://` addresses pasted over a selection no longer make a link with an empty address. (#1352)
+
+### Updating from 0.18.0 or older
+
+The Radix steps under **Changed** in 0.19.0 still apply, with one addition for step 2: if your app has an override (or a resolution) for a `@radix-ui/*` package, remove it **before** you update `radix-ui` and dedupe. Left in, two versions of Radix's shared parts stay; removed afterwards, it takes a second dedupe. The commands also move many unrelated lockfile entries, so expect a large lockfile diff.
+
 ## 0.19.0 (2026-12-23)
 
 A minor release. **Many apps have to update `radix-ui` and dedupe their lockfile with it: see the first entry under Changed.** New: a day strip with a typed-times dialog, `contentMin` for `AppShell` with a rail that peeks and pins, server errors on `SchemaForm` fields, a reference line on `ErrorComponent`, a test id per tab and a link colour in the theme. `MasterDataGrid` no longer loses the last character typed before Save, and row menus work with the keyboard. Some existing things change (see Changed): Radix comes from one package, links look different, wide `headerContent` in `AppShell` takes room from the breadcrumb, some row menu markup, what the select tool selects, how `Selectable` calls `renderTrigger`, and one new required key in `PageNotesReplayLabels`. No new dependencies; 26 direct `@radix-ui/react-*` dependencies are gone and `radix-ui` needs a newer minimum.
