@@ -196,10 +196,12 @@ export type AppShellProps = {
    */
   railBelow?: number;
   /**
-   * With `navLayout="rail"`: the width, in px, that `<main>` (the page) keeps.
-   * The shell folds its parts in order to keep it, from the window width: the
-   * expanded rail shows icons below `contentMin + 26.625rem`, and the page list
-   * folds behind its header button below `contentMin + 17.375rem` (below
+   * With `navLayout="rail"`: the width, in px, that `<main>` (the page) keeps,
+   * as long as the window has room for it next to the icon rail; in a smaller
+   * window the page gets what is left. The shell folds its parts in order to
+   * keep it, from the window width: the expanded rail shows icons below
+   * `contentMin + 26.625rem`, and the page list folds behind its header button
+   * below `contentMin + 17.375rem` (below
    * `contentMin + 26.625rem` with `sidebarCollapse="none"`). It replaces
    * `railBelow` and `pageListFrom` where it applies: the rail layout's left
    * rail, and the page list unless the sidebar is `"offcanvas"` (a right-hand
