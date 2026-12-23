@@ -57,12 +57,15 @@ export function useEditing<TData>({
   // so depending on `data` would rebuild the columns on every data change (a sort, a reload) and
   // remount the select and action cells under the keyboard's focus.
   const dataRef = useRef(data);
+  // The `data` of the last commit; `dataRef` can hold a save's rows instead.
+  const propRef = useRef(data);
   // The app's callbacks, read when they run for the same reason: an app that
   // writes its config inline passes new ones on every render, and the columns
   // must not rebuild (and remount every cell) because of it.
   const callbacksRef = useRef({ editing, onDataChange, getRowId });
   useLayoutEffect(() => {
     dataRef.current = data;
+    propRef.current = data;
     callbacksRef.current = { editing, onDataChange, getRowId };
   });
   const [, renderNow] = useReducer((count: number) => count + 1, 0);
@@ -138,7 +141,12 @@ export function useEditing<TData>({
         if (saved && hasChanges && callbacksRef.current.onDataChange) {
           // Render what the app has set, such as a reload it awaited, so that
           // `dataRef` holds those rows. The update makes React include it.
+          const rows = dataRef.current;
+          const prop = propRef.current;
           flushSync(renderNow);
+          // Still the old `data`: keep what another row's save has just written,
+          // which the app may render later (in a transition, say).
+          if (propRef.current === prop) dataRef.current = rows;
         }
         savingRowsRef.current.delete(rowId);
         if (!saved) {
@@ -178,7 +186,8 @@ export function useEditing<TData>({
           const updatedData = data.map((item, i) =>
             i === index ? { ...item, ...written } : item
           );
-          // Another row's save may finish before the app renders this data.
+          // Another row's save may finish before the app renders this data. The
+          // grid's next commit takes the app's rows again.
           dataRef.current = updatedData;
           onDataChange(updatedData);
         }

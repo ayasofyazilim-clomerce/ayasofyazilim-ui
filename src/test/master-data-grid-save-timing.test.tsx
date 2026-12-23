@@ -9,7 +9,7 @@ import {
   within,
 } from "@testing-library/react";
 import type { Column, Row } from "@tanstack/react-table";
-import { StrictMode, useState } from "react";
+import { StrictMode, startTransition, useState } from "react";
 import { MasterDataGrid } from "../custom/master-data-grid/components/master-data-grid";
 import { CellRenderer } from "../custom/master-data-grid/components/table/cell-renderer";
 import { useEditing } from "../custom/master-data-grid/hooks/use-editing";
@@ -241,7 +241,9 @@ const reloadedOrders = (): [OrderRow, OrderRow, OrderRow] => [
 /** Every value drawn for row "one" since it was last emptied. */
 const drawnForOne: unknown[] = [];
 
-/** One click types `typed <id>`, without the text editor's delay. */
+/** What a click on a note types, without the text editor's delay. */
+let nextNote = "";
+
 const orderRenderers: MasterDataGridConfig<OrderRow>["customRenderers"] = {
   note: ({ value, row, onUpdate }) => {
     const { id } = row.original;
@@ -250,7 +252,7 @@ const orderRenderers: MasterDataGridConfig<OrderRow>["customRenderers"] = {
       <button
         type="button"
         data-testid={`note-${id}`}
-        onClick={() => onUpdate?.(`typed ${id}`)}
+        onClick={() => onUpdate?.(nextNote)}
       >
         {String(value)}
       </button>
@@ -270,6 +272,8 @@ interface OrdersProps {
   /** The rows as the app hands them over, made again on every render. */
   derive?: (rows: OrderRow[]) => OrderRow[];
   onDataChange?: jest.Mock;
+  /** How the app keeps the rows it gets from `onDataChange`. */
+  store?: (set: SetOrders, rows: OrderRow[]) => void;
   showGrid?: boolean;
 }
 
@@ -281,6 +285,7 @@ function Orders({
   withRowId = true,
   derive = (rows) => rows,
   onDataChange,
+  store = (set, rows) => set(rows),
   showGrid = true,
 }: OrdersProps) {
   const [orders, set] = useState(() => initial ?? loadedOrders());
@@ -295,7 +300,7 @@ function Orders({
           data={derive(orders)}
           onDataChange={(rows: OrderRow[]) => {
             onDataChange?.(rows);
-            set(rows);
+            store(set, rows);
           }}
           config={
             {
@@ -339,8 +344,13 @@ const storedOrders = () => screen.getByTestId("orders").textContent;
 const drawnOrders = () =>
   screen.getAllByTestId(/^note-/).map((cell) => cell.textContent);
 
-function typeAndSave(id: string) {
+function typeNote(id: string, value = `typed ${id}`) {
+  nextNote = value;
   fireEvent.click(orderNote(id));
+}
+
+function typeAndSave(id: string, value?: string) {
+  typeNote(id, value);
   fireEvent.click(orderButton(id, "save"));
 }
 
@@ -556,12 +566,72 @@ describe.each([
 
     it("keeps another row's unsaved changes through a reload", async () => {
       renderOrders();
-      fireEvent.click(orderNote("two"));
+      typeNote("two");
       typeAndSave("one");
       await reloadAndFinish(reloadedOrders(), true);
 
       expect(orderNote("two")).toHaveTextContent("typed two");
       expect(orderNote("two").closest("tr")).toHaveAttribute("data-dirty");
+    });
+
+    it("keeps both values when two saves end together and the app stores them in a transition", async () => {
+      renderOrders({
+        store: (set, rows) => startTransition(() => set(rows)),
+      });
+      typeAndSave("one");
+      typeAndSave("two");
+      await act(async () => {
+        finish("one");
+        finish("two");
+      });
+
+      expect(storedOrders()).toBe(
+        "one: typed one, two: typed two, three: note three"
+      );
+    });
+
+    it.each([true, false])(
+      "calls onDataChange when the app put the typed value into the row object (getRowId: %s)",
+      async (withRowId) => {
+        const onDataChange = jest.fn();
+        const initial = loadedOrders();
+        renderOrders({ withRowId, onDataChange, initial });
+        typeAndSave("one");
+        initial[0].note = "typed one";
+        await act(async () => finish("one"));
+
+        const [one, two, three] = loadedOrders();
+        expect(onDataChange.mock.calls).toEqual([
+          [[{ ...one, note: "typed one" }, two, three]],
+        ]);
+      }
+    );
+
+    it("gives the parent both values when two saves end after an unmount", async () => {
+      const { update } = renderOrders();
+      typeAndSave("one");
+      typeAndSave("two");
+      update({ showGrid: false });
+      await act(async () => finish("one"));
+      await act(async () => finish("two"));
+
+      expect(storedOrders()).toBe(
+        "one: typed one, two: typed two, three: note three"
+      );
+    });
+
+    it("sends the new value when an app that ignores onDataChange saves the row again", async () => {
+      const onDataChange = jest.fn();
+      renderOrders({ onDataChange, store: () => undefined });
+      for (const value of ["a", "b"]) {
+        typeAndSave("one", value);
+        await act(async () => finish("one"));
+      }
+
+      const sent = onDataChange.mock.calls.map(
+        ([rows]: [OrderRow[]]) => rows[0]?.note
+      );
+      expect(sent).toEqual(["a", "b"]);
     });
   }
 );

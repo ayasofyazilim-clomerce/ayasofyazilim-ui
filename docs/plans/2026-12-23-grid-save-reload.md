@@ -55,7 +55,7 @@ An app that saves and reloads its rows inside `onRowSave` keeps what the reload 
 
 All in `use-editing.ts`. When the save starts, note whether the row is one of the top-level rows (`dataRef.current.includes(row)`), and copy the row: that copy is "as loaded" below. After a successful `onRowSave`:
 
-1. **Render what the app has set.** If there are changes and an `onDataChange`: `flushSync(bump)`, where `bump` is a counter update in the hook. The layout effect then puts the current rows in `dataRef`. The row is still locked and shows its typed values.
+1. **Render what the app has set.** If there are changes and an `onDataChange`: `flushSync(bump)`, where `bump` is a counter update in the hook. The layout effect then puts the current rows in `dataRef`. The row is still locked and shows its typed values. If the flush brought no new `data`, `dataRef` goes back to what it held: another row's save may have just written there, and the app may render that later. `propRef`, set in the same effect, tells the two apart.
 2. **Write only what is still as loaded.**
    - With `getRowId`: in the row with that id, each edited key whose value is still the loaded one (`Object.is`).
    - Without: in the same row object, wherever it is now, only if its **unedited** fields still equal the copy. An app that reuses row objects for other records would otherwise get the typed value in the wrong record. If that object is gone: in the row at its position, only if **all** its fields equal the copy.
@@ -68,6 +68,8 @@ All in `use-editing.ts`. When the save starts, note whether the row is one of th
 4. **End editing in the same turn.** React commits both together, so the old value never shows.
 
 The manual `dataRef` update stays. A save without `onRowSave` does not flush.
+
+The layout effect does not depend on `[data]`. With an app whose `onDataChange` ignores the rows, `dataRef` would then keep them for good: saving "a" and then "b" in the same row would send "a" twice.
 
 ### Why `flushSync` is right here
 
@@ -108,7 +110,7 @@ A second argument to `onDataChange` with the changes would not help: `setRows` i
 
 ## 5. Custom code (needs approval)
 
-About 30 to 40 lines in `use-editing.ts`: the counter and flush (about 4), the copy, the merge and the skip, replacing the current `map` (about 25), and `sameFields`, a shallow comparison for grids without `getRowId` (about 6). The library has no shallow-equal helper.
+About 40 to 50 lines in `use-editing.ts`: the counter and flush (about 4), keeping another save's rows over the flush with `propRef` (5), the copy, the merge and the skip, replacing the current `map` (about 25), and `sameFields`, a shallow comparison for grids without `getRowId` (about 6). The library has no shallow-equal helper.
 
 ## 6. Files
 
@@ -123,7 +125,7 @@ About 30 to 40 lines in `use-editing.ts`: the counter and flush (about 4), the c
 
 **Docs, "Saving"**, instead of "After a save the grid writes the changes into the rows through `onDataChange`":
 
-> After a save the grid writes the changes into the current rows through `onDataChange`. A field that you or your reload changed during the save keeps your value, and when nothing is left to write `onDataChange` is not called. **If you reload the rows in `onRowSave`, await the reload and leave out `onDataChange`:** the cells keep the typed values until the fresh rows are there. With both, the grid can still put old rows over the reload when it has not received the fresh ones yet:
+> After a save the grid writes the changes into the current rows through `onDataChange`. If you or your reload replace the row with a new object during the save, an edited field whose value differs there keeps that value. If you change that field in the same row object in place, the typed value is still written. When nothing is left to write, `onDataChange` is not called. **If you reload the rows in `onRowSave`, await the reload and leave out `onDataChange`:** the cells keep the typed values until the fresh rows are there. With both, the grid can still put old rows over the reload when it has not received the fresh ones yet:
 >
 > - rows set in `startTransition` or shown through `useDeferredValue`;
 > - a cache that notifies later, as TanStack Query does by default (`setTimeout(callback, 0)`);
@@ -137,7 +139,7 @@ About 30 to 40 lines in `use-editing.ts`: the counter and flush (about 4), the c
 
 **Type comments:**
 
-- `onDataChange`: "Called after a row with changes is saved, with the current rows and the saved changes in them. Not called when, during the save, the row left the data or all its edited fields changed (without `getRowId`: any of its fields). Leave it out when `onRowSave` reloads the rows."
+- `onDataChange`: "Called after a row with changes is saved, with the current rows and the saved changes in them. Not called when, during the save, the row left the data or a new row object changed all its edited fields (without `getRowId`: any of its fields). After a sub-row's save it is always called, with the current rows but without the sub-row's changes: write those yourself. Leave it out when `onRowSave` reloads the rows."
 - `onRowSave`, added: "To reload the rows here, await the reload and leave out `onDataChange`."
 
 **Changelog**
@@ -148,7 +150,7 @@ Fixed:
 
 Changed:
 
-> `MasterDataGrid`: after `onRowSave`, a field whose value changed in your rows during the save keeps that value instead of the typed one; an array or object rebuilt on every render counts as changed. Without `getRowId`, a change in any field of the row does this, for example a busy flag: pass `getRowId`. When nothing is left to write, or the row left the data, `onDataChange` is not called (after a sub-row's save it still is); do work that must follow every save in `onRowSave`. A save with `onDataChange` now renders once synchronously, together with your other waiting updates.
+> `MasterDataGrid`: after `onRowSave`, an edited field keeps your value instead of the typed one if you replaced the row with a new object during the save and the value differs there; an array or object rebuilt on every render counts as changed. Without `getRowId`, a change in any other field, for example a busy flag, keeps your whole row: pass `getRowId`. If you change an edited field in the same row object in place, the typed value is still written. When nothing is left to write, or the row left the data, `onDataChange` is not called (after a sub-row's save it still is); do work that must follow every save in `onRowSave`. A save with `onDataChange` now renders once synchronously, together with your other waiting updates.
 
 ## 7. Risks
 
@@ -157,7 +159,8 @@ Changed:
 - **The server resets an edited field to its old value,** also while it changes others: the typed value is written, as today. The grid cannot tell this from a field nobody touched.
 - **An app that uses `onDataChange` as its "saved" signal** no longer gets it when nothing is left to write.
 - **A skeleton that replaces the grid during a reload** still loses the reload, as today. The grid cannot tell it from a closed tab, where dropping the call would lose the value for apps that do not reload.
-- **Two saves that end in the same turn, with an `onDataChange` that updates the rows late** (in `startTransition`, or a cache that notifies later): the first saved value is missing until the next load. 0.19.0 shows both. Found while building; with `useState` both are kept.
+- **Two rows saving, with an `onDataChange` that updates the rows late** (in `startTransition`, or a cache that notifies later): both values are kept, unless the parent renders in between with a `data` array it rebuilds each time, while the rows are still on their way. The first saved value can then be missing until the next load. With any `data`, a render of the grid that is done before the second save ends does the same, as in 0.19.0.
+- **An `onDataChange` that alters other rows:** a second row that is saving then counts as changed, so its saved value can be missing until the next load.
 - **A slow page** feels the synchronous render at the end of a save.
 
 ## 8. Verification
@@ -187,6 +190,13 @@ Also fail today, added by the review, both without `getRowId`:
 11. `ends the save inside act, also when the data never changes`
 12. `keeps another row's unsaved changes through a reload`
 13. The existing `keeps both rows when two saves finish together`
+
+Added by the final review:
+
+- `keeps both values when two saves end together and the app stores them in a transition`
+- `calls onDataChange when the app put the typed value into the row object`, with and without `getRowId`
+- `gives the parent both values when two saves end after an unmount`
+- `sends the new value when an app that ignores onDataChange saves the row again`
 
 **The late cache is not proven in jsdom**, whose task order is not a browser's: no test may claim it.
 
