@@ -96,6 +96,7 @@ export interface CellEditConfig<TData = unknown> {
   /**
    * Saves a row's changes: only the changed keys. Return `false`, or reject, to keep the changes,
    * for example when the save failed; show the error yourself. Save is disabled while it runs.
+   * To reload the rows here, await the reload and leave out `onDataChange`.
    */
   onRowSave?: (
     row: TData,
@@ -706,6 +707,13 @@ export type SchemaColumns<T> =
 export interface MasterDataGridProps<TData = unknown> {
   data: TData[];
   config: MasterDataGridConfig<TData>;
+  /**
+   * Called after a row with changes is saved, with the current rows and the saved changes in them.
+   * Not called when, during the save, the row left the data or a new row object changed all its
+   * edited fields (without `getRowId`: any of its fields). After a sub-row's save it is always
+   * called, with the current rows but without the sub-row's changes: write those yourself.
+   * Leave it out when `onRowSave` reloads the rows.
+   */
   onDataChange?: (data: TData[]) => void;
 }
 
