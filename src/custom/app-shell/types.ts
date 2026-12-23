@@ -24,6 +24,15 @@ export type AppShellNavItem = {
    * folder with no items and no `href` is left out, like an empty group.
    */
   items?: AppShellNavItem[];
+  /**
+   * Heading the item is listed under, among the items of its module or folder,
+   * already translated. Items with the same text are one section. The items
+   * without a section come first, so one given after a section moves up, and a
+   * module without an `href` then opens that page. The sidebar filter and ⌘K
+   * find the item by it. On a top-level item it draws nothing: the group's
+   * `label` is the heading there.
+   */
+  section?: string;
   /** Extra terms matched by the sidebar filter and the ⌘K search. */
   keywords?: string[];
   /**
