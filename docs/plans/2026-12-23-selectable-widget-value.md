@@ -77,11 +77,11 @@ RJSF takes a new widget when a `formContext` value changes. An app whose items l
 
 ## 4. OSS used
 
-RJSF's `deepEquals`, through the existing `useExternalValueKey`. No new dependency.
+RJSF's `deepEquals`, through the existing `useExternalValueKey`, and lodash's `uniqBy` (already a dependency). No new dependency.
 
 ## 5. Custom code (approved)
 
-About 35 lines in place of today's 35. Checked: `Selectable`'s props and RJSF's option helpers, which only know schema enums.
+About 50 changed lines in one file. Checked: `Selectable`'s props and RJSF's option helpers, which only know schema enums.
 
 No new prop or public API.
 
