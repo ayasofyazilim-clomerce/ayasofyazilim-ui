@@ -71,18 +71,25 @@ Labels (`DEFAULT_FEEDBACK_NOTES_VIEW_LABELS`), the ones with a `{0}` are templat
 `otherPages` and `notOnMap` (`{0}`: the numbers), `note` (`{0}`: the number, for screen readers, before the words and on the
 "Show on page" link), `otherPage` (`{0}`: the address, on the card of a note made elsewhere), `howToFind` (`{0}`: how many
 lines are folded), `showOnPage`, `picture` (`{0}`: the number; the `alt` of a picture that has none of its own, and the
-start of its link's name), `openPicture` (said after it in the link's name: "Opens larger in a new tab"), and `kinds`
-(`element`, `text`, `area`). The kind of a note is the only word of a card that
-is not the sender's: everything else under a note is the block's own lines, word for word, in the sender's language. The
-heading of the column ("Notes on the page · 6") is the app's: `notes.notes.length` is the count. A label passed as
-`undefined` (`labels={{ note: t.note }}` before its translation has loaded) keeps its English default.
+start of its link's name), `openPicture` (said after it in the link's name: "Opens larger in a new tab"), `kinds`
+(`element`, `text`, `area`; also the words of the map's legend) and `hint` (under the map: "Point at a card or a box: both
+light up. Boxes only, never a picture of the page."; an empty string draws nothing). The kind of a note is the only word of
+a card that is not the sender's: everything else under a note is the block's own lines, word for word, in the sender's
+language. A label passed as `undefined` (`labels={{ note: t.note }}` before its translation has loaded) keeps its English
+default.
+
+**The heading is the app's, and so is the count beside it.** The view draws no heading ("Notes on the page · 6"):
+`notes.notes.length` is the count. If the app also says how many notes were made on the page the map shows and how many on
+another ("5 on this page · 1 on another page"), those are two filters of `notes.notes`: `note.path === null` and
+`note.path !== null`. Put that line beside the heading, not inside it (the heading names the list's region), leave
+"on another page" out when it is 0, and let the row wrap on a narrow screen.
 
 ## What it draws
 
 - **Nothing** for a text that holds no block of notes: show that text as it is. (No notes, no section, and the item looks as
   it did before.)
-- **Cards.** One per note, in an ordered list: its number and the sender's words (a button: pressing it selects the note),
-  then a line with its kind (a coloured badge) and the line that says what it points at, and the other lines (where it is
+- **Cards.** One per note, in an ordered list: its number (in the colour of its kind) and the sender's words (a button:
+  pressing it selects the note), then a line with its kind (a coloured badge) and the line that says what it points at, and the other lines (where it is
   and how to find it) folded under "How to find it (n)". A note of the shortest level has one line and nothing to fold. A note
   made on another page shows its address as text ("Made on another page: …"), never as a link. "Show on page ›" is at the
   top right of the card, when the app gives `onShow`.
@@ -92,10 +99,17 @@ heading of the column ("Notes on the page · 6") is the app's: `notes.notes.leng
   the line stays text, and the view draws exactly what it drew before.
 - **The map.** Above it, a caption with the size of the window and, at the right, the page the notes were made on. Then a
   frame with the shape of the sender's window, at most 240 px tall, and a numbered box for each note, solid for an element
-  or a text and dashed for an area. A window that is not one (a side over 100,000 px, or one more than 20 times the other)
+  or a text and dashed for an area, each in the colour of its kind: blue for an element, green for a text, amber for an
+  area (the colours of the kind badge on the cards). A note with no kind, which only a hand-built `notes` can have on the
+  map, is drawn in the primary colour. A window that is not one (a side over 100,000 px, or one more than 20 times the other)
   is not drawn: the cards are all there is, and the notes are said to be "not on the map". A box that is partly outside the
   frame is cut at its edge, and larger boxes are drawn under smaller ones. It is drawn from the stored boxes only: no picture of the page, nothing of its
   content. Notes made after scrolling share the frame, so two boxes may overlap although their things were far apart.
+- **The legend**, under the map: a swatch and a word for each kind that has a box on the map, in the order element, text,
+  area, with the words of `labels.kinds`. A kind with no box (its note was made on another page, or has no place) is not
+  listed. No map, no legend. Blue and green are both solid, so the colour is what tells an element from a text on the map;
+  the legend names the colours, and the card of each note says its kind in a word.
+- **The hint**, under the legend and the lines about notes that are not on the map: `labels.hint`. No map, no hint.
 - **Hover and focus follow each other.** Pointing at a card, or moving focus into it, lights up its box, and pointing at a
   box lights up its card. The selected note stays lit. The view's own selection belongs to the item's text: another text
   starts with none.
@@ -112,7 +126,9 @@ page › Note 2") so a list of links says which is which. A note's picture is a 
 by what is in it: the picture's text, then where it goes ("The picture sent with note 2 Opens larger in a new tab"; the
 second part is screen-reader-only text, so no separator is put between them). The map is a sketch of what the cards already say,
 so it is `aria-hidden` and its boxes are pointer-only (`tabIndex={-1}`): they light up their card, and moving focus to a
-card lights up its box. It is not a second list of notes to tab through.
+card lights up its box. It is not a second list of notes to tab through. The legend and the hint explain the sketch, so they
+are `aria-hidden` too: the kinds are words on the cards. A test that reads the kind words with a text query finds them twice
+while a map is on screen (once on a card, once in the legend): ask for them inside the card.
 
 ## A note's picture
 
@@ -234,7 +250,10 @@ against the live page and the item's own address, not take them from the text.
 ## Look
 
 Theme tokens only (`bg-card`, `border-primary`, `text-muted-foreground`, the `Badge` and `Button` of the library), so light
-and dark both work. It adds no stylesheet; the app's Tailwind must scan the library like for any other component.
+and dark both work. The colour of a kind is its status token (`info`, `success`, `warning`) as a tint for the fill, and the
+token mixed with the theme's foreground for what has to be seen: an outline, a number, the ring of a lit box. A token on
+its own is too pale for them on a light page. The mix reaches 3:1 for an outline against the frame and 4.5:1 for a number,
+in light and in dark, and `src/test/feedback-notes-view-contrast.test.tsx` checks it against `globals.css`. It adds no stylesheet; the app's Tailwind must scan the library like for any other component.
 
 ## Common mistakes
 
