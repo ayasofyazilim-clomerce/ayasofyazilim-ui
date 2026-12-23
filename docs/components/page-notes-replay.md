@@ -61,8 +61,8 @@ The library does not decide whether a replay may happen. The app:
    it never takes an address from the notes.
 3. **Opens the sent-from address as it is, with its language segment** (`/en/orders`, not `/tr/orders`). A note is matched to
    the page by its path, and its element names and quoted text are in the sender's language: a page in another language
-   would show every note as "made on another page" or "not on the page now". The app must not redirect the reader to their
-   own language for this page.
+   would show every note as "made on another page" or "can't be shown on the page right now". The app must not redirect the
+   reader to their own language for this page.
 4. Calls `showPageNotes`, and removes `?feedback=<id>` from the address afterwards if it wants to (the replay closes only
    when the **path** changes, not the query).
 
@@ -78,13 +78,15 @@ without the notes file, and a host reader on another tenant's item have no link 
 - **A mark for every note that is on the page now**: a frame (or a tint on each line of a piece of text) and a numbered dot.
   The shown note's mark is strong and the others are dim. A mark is cut to what the page shows: a target in a collapsed
   section, in a list that has scrolled past it, or hidden by a style (`visibility: hidden`, `content-visibility: hidden`),
-  has no mark. One at `opacity: 0` keeps its mark: it is there, and may be fading in. The page scrolls to the note that is
+  has no mark. An area in a `visibility: hidden` pane is the exception: it keeps its mark while something in the pane is
+  visible. A target at `opacity: 0` keeps its mark: it is there, and may be fading in. The page scrolls to the note that is
   shown once for each time the bar steps to it, when it is found (instantly for a person who asked for reduced motion); a
   page that draws the target again every moment does not pull the reader back after they have scrolled away.
-- **A note that is not on the page** says so and has no mark; the stored box is never drawn in its place. While the page may
-  still be loading, "Looking for it on the page…" stands first (for `searchFor`), then "This is not on the page now. The page
-  map in the item shows where it was." A note **made on another page** says "Made on another page (/reports), so it is not
-  shown here." The bar still steps to it, so "Note 3 of 5" counts every note of the item and the numbers are the cards'.
+- **A note that cannot be shown** (what it is about is gone, hidden or scrolled out of its list, or cannot be found with
+  certainty) says so and has no mark; the stored box is never drawn in its place. While the page may still be loading,
+  "Looking for it on the page…" stands first (for `searchFor`), then "This can't be shown on the page right now. The page
+  map in the item may show where it was." A note **made on another page** says "Made on another page (/reports), so it is
+  not shown here." The bar still steps to it, so "Note 3 of 5" counts every note of the item and the numbers are the cards'.
 - **A note that appears later is found:** the replay looks again when the page changes (a node added or removed, text,
   or a class, style or `hidden` attribute; about twice a second at most, and less often on a page where a look is slow) and
   when something that was found leaves the page, as a single-page app replaces it. A piece of text whose words change under
@@ -134,6 +136,8 @@ Escape ends the replay before it reaches the layer. With none open, the page is 
 - **A big page makes a look slow.** One look at a note costs time with the number of nodes on the page: on a page of 20,000
   elements, about 0.27 s each on a slow, busy machine, and the replay cannot split it. The pauses above keep the search to
   about a third of the time, but the page is stopped for a moment at each look and the other notes' marks appear one by one.
+- **Visible content in a shadow root of a hidden pane is not seen.** An area in a `visibility: hidden` pane has no mark when
+  the only visible content of the pane is inside a shadow root.
 - **`PageNotesReplay` reads `notes` and `start` once**, when it mounts. `showPageNotes` mounts a new one each time; give
   the component a `key` to show other notes.
 - **Not checked:** touch devices, a page inside a frame, and a language other than the sender's (see above).

@@ -148,12 +148,13 @@ function containsPoint(element: Element, x: number, y: number): boolean {
 }
 
 /**
- * The first child that is drawn and has a box, or the one under `toward` when a point is given and a child is there.
- * `null` when there is none. A child with no box of its own is looked into, so a wrapper does not hide what is in it.
+ * The first child that is drawn and has a box, or the one that `toward` leads to: the child that contains `part` when it is
+ * given, else the one under the point. `null` when there is none. A child with no box of its own is looked into, so a
+ * wrapper does not hide what is in it.
  */
 export function childPick(
   element: Element,
-  toward?: { x: number; y: number }
+  toward?: { x: number; y: number; part?: Element }
 ): Element | null {
   const found: Element[] = [];
   const collect = (parent: Element, depth: number) => {
@@ -166,6 +167,9 @@ export function childPick(
   collect(element, 0);
   if (found.length === 0) return null;
   if (toward) {
+    let part = toward.part ?? null;
+    while (part && !found.includes(part)) part = composedParentElement(part);
+    if (part) return part;
     const under = found.find((child) => containsPoint(child, toward.x, toward.y));
     if (under) return under;
   }

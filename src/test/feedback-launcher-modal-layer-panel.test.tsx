@@ -22,10 +22,10 @@ import type { FeedbackAttachmentTool } from "@ayasofyazilim-clomerce/ui/custom/f
 
 /**
  * The panel is put on `body`, above a modal layer that has made `body` inert. Radix keeps track of its layers per copy of
- * its `dismissable-layer` package, and an app often has two: the library takes `Popover` from the umbrella `radix-ui`, and
- * `Dialog` and `Sheet` (`@radix-ui/react-dialog`, as vaul does), `AlertDialog` (`@radix-ui/react-alert-dialog`) and
- * `DropdownMenu` (`@radix-ui/react-dropdown-menu`) from packages of their own, and the app's lockfile can resolve those to
- * different versions of it. Then the popover does not know that the dialog turned
+ * its `dismissable-layer` package, and an app can have two: the library takes its own primitives from the umbrella
+ * `radix-ui`, but `Drawer` is vaul's, which brings `@radix-ui/react-dialog` with a range of its own, and an app can have
+ * dialogs from Radix packages of its own. The app's lockfile can resolve those to another version of it. Then the popover
+ * does not know that the dialog turned
  * `pointer-events` off on `body` (the panel stays inert), the dialog does not know that the panel is a layer above it (a
  * press on a menu in the panel, or Escape, reaches the dialog as if it were the top one), and each focus trap pulls focus
  * back from the other.
@@ -76,8 +76,8 @@ beforeAll(() => {
     jest.doMock("react-dom/client", () => ReactDOMClient);
     jest.doMock("react/jsx-runtime", () => JsxRuntime);
     jest.doMock("react/jsx-dev-runtime", () => JsxDevRuntime);
-    // The library's own Dialog, Sheet and Drawer take `@radix-ui/react-dialog` directly, so the launcher's sheet is in the
-    // dialog's copy, not the popover's: it is the popover, the menus and the alert dialog that are in the other one.
+    // The launcher's sheet stays in the page's copy, with the layers under it: it is the popover, the menus and the alert
+    // dialog that are in the other one. A lockfile could split releases up to 0.18.0 this way.
     jest.doMock("@ayasofyazilim-clomerce/ui/components/sheet", () => SheetModule);
     jest.doMock("@ayasofyazilim-clomerce/ui/components/dialog", () => DialogModule);
     /* eslint-disable @typescript-eslint/no-require-imports */

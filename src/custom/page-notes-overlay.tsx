@@ -12,7 +12,7 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react";
-import { Toolbar } from "radix-ui";
+import * as Toolbar from "radix-ui/toolbar";
 import * as React from "react";
 
 import { buttonVariants } from "@ayasofyazilim-clomerce/ui/components/button";
@@ -317,10 +317,11 @@ interface Draft {
   /** Where it is on the page; `null` for an old note being edited that has no place on the page. */
   live: LiveTarget | null;
   /**
-   * Where the element was clicked, from its top left corner, so that it holds when the page scrolls. Child goes toward
-   * it; none for a pick by keyboard.
+   * What was clicked: Child goes toward it; none for a pick by keyboard. `part` is what was under the pointer. The place,
+   * from the top left corner of the element, is for what the pointer does not hit (an icon with `pointer-events: none`)
+   * and for a part that the page has replaced.
    */
-  clicked?: { element: Element; offset: Point };
+  clicked?: { element: Element; part: Element; offset: Point };
   /** What the note is about, in words. */
   heading: string;
   text: string;
@@ -579,7 +580,7 @@ export function PageNotesOverlay({
 
   /** An element or a piece of text was chosen: describe it and open the note box. */
   const startDraft = React.useCallback(
-    (live: Exclude<LiveTarget, { kind: "area" }>, clicked?: Point) => {
+    (live: Exclude<LiveTarget, { kind: "area" }>, clicked?: Point & { part: Element }) => {
       if (live.kind === "element") {
         const { element } = live;
         const rect = element.getBoundingClientRect();
@@ -588,6 +589,7 @@ export function PageNotesOverlay({
           live,
           clicked && {
             element,
+            part: clicked.part,
             offset: { x: clicked.x - rect.left, y: clicked.y - rect.top },
           }
         );
@@ -953,7 +955,7 @@ export function PageNotesOverlay({
         : eventElement(event);
       if (under && !isInOverlay(under)) {
         const element = wholeControlOf(under, describeOptions);
-        startDraft({ kind: "element", element }, clicked);
+        startDraft({ kind: "element", element }, clicked && { ...clicked, part: under });
       }
     };
 
@@ -1426,6 +1428,7 @@ export function PageNotesOverlay({
             const toward = draft.clicked && from && {
               x: from.left + draft.clicked.offset.x,
               y: from.top + draft.clicked.offset.y,
+              part: draft.clicked.part,
             };
             const next = current ? childPick(current, toward) : null;
             if (next) retarget(next);
