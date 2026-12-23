@@ -70,13 +70,13 @@ export const TanstackTableRowActions = <TData,>({
           )
             return null;
           return (
-            <DropdownMenuItem key={action.cta}>
-              <ActionButton
-                action={action}
-                table={table}
-                row={row}
-                setRowAction={setRowAction}
-              />
+            <DropdownMenuItem
+              key={action.cta}
+              className="h-11"
+              onSelect={() => runAction({ action, table, row, setRowAction })}
+            >
+              <ActionIcon action={action} />
+              {action.cta}
             </DropdownMenuItem>
           );
         })}
@@ -85,44 +85,64 @@ export const TanstackTableRowActions = <TData,>({
   );
 };
 
+interface RowActionProps<TData> {
+  action: TanstackTableRowActionsType<TData>;
+  row: Row<TData>;
+  setRowAction: (
+    actions: TanstackTableRowActionsType<TData> & { row: TData }
+  ) => void;
+  table: Table<TData>;
+}
+
+function runAction<TData>({
+  action,
+  row,
+  setRowAction,
+  table,
+}: RowActionProps<TData>) {
+  if (action.type === "simple") {
+    action.onClick(row.original);
+    return;
+  }
+  if (action.type === "delete-row") {
+    table.options.meta?.removeRow(row.index, "", null);
+    return;
+  }
+  if (action.type === "duplicate-row") {
+    table.options.meta?.duplicateRow(row.index + 1, row.original);
+    return;
+  }
+  if (action.type === "move-row-up") {
+    table.options.meta?.orderRow(row.index, row.index - 1);
+    return;
+  }
+  if (action.type === "move-row-down") {
+    table.options.meta?.orderRow(row.index, row.index + 1);
+    return;
+  }
+  setRowAction({ ...action, row: row.original });
+}
+
+function ActionIcon<TData>({
+  action,
+}: {
+  action: TanstackTableRowActionsType<TData>;
+}) {
+  if (action.icon) return <action.icon className="w-4 h-4" />;
+  if (action.type === "move-row-down") return <ArrowDown className="w-4 h-4" />;
+  if (action.type === "move-row-up") return <ArrowUp className="w-4 h-4" />;
+  if (action.type === "duplicate-row") return <Copy className="w-4 h-4" />;
+  if (action.type === "delete-row") return <Trash2 className="w-4 h-4" />;
+  return null;
+}
+
 function ActionButton<TData>({
   row,
   setRowAction,
   table,
   action,
   className,
-}: {
-  action: TanstackTableRowActionsType<TData>;
-  className?: string;
-  row: Row<TData>;
-  setRowAction: (
-    actions: TanstackTableRowActionsType<TData> & { row: TData }
-  ) => void;
-  table: Table<TData>;
-}) {
-  function handleOnActionClick(action: TanstackTableRowActionsType<TData>) {
-    if (action.type === "simple") {
-      action.onClick(row.original);
-      return;
-    }
-    if (action.type === "delete-row") {
-      table.options.meta?.removeRow(row.index, "", null);
-      return;
-    }
-    if (action.type === "duplicate-row") {
-      table.options.meta?.duplicateRow(row.index + 1, row.original);
-      return;
-    }
-    if (action.type === "move-row-up") {
-      table.options.meta?.orderRow(row.index, row.index - 1);
-      return;
-    }
-    if (action.type === "move-row-down") {
-      table.options.meta?.orderRow(row.index, row.index + 1);
-      return;
-    }
-    setRowAction({ ...action, row: row.original });
-  }
+}: RowActionProps<TData> & { className?: string }) {
   if (action.type === "move-row-down" && row.index === table.getRowCount() - 1)
     return null;
   if (action.type === "move-row-up" && row.index === 0) return null;
@@ -132,24 +152,10 @@ function ActionButton<TData>({
       size="sm"
       type="button"
       className={cn("justify-start w-full", className)}
-      onClick={() => handleOnActionClick(action)}
+      onClick={() => runAction({ action, table, row, setRowAction })}
     >
-      {action.icon && <action.icon className="w-4 h-4" />}
-      {!action.icon && action.type === "move-row-down" && (
-        <ArrowDown className="w-4 h-4" />
-      )}
-      {!action.icon && action.type === "move-row-up" && (
-        <ArrowUp className="w-4 h-4" />
-      )}
-      {!action.icon && action.type === "duplicate-row" && (
-        <Copy className="w-4 h-4" />
-      )}
-      {!action.icon && action.type === "delete-row" && (
-        <Trash2 className="w-4 h-4" />
-      )}
-      <span className="md:ml-2 in-data-[slot=dropdown-menu-item]:block hidden md:block">
-        {action.cta}
-      </span>
+      <ActionIcon action={action} />
+      <span className="md:ml-2 hidden md:block">{action.cta}</span>
     </Button>
   );
 }
