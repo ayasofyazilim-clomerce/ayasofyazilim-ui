@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.20.0 (2026-12-24)
+## 0.20.0 (2026-12-23)
 
 A minor release. **If you use `CustomSelectableWidget`, read the first entry under Changed before you update: a field that is missing from `formData` can lose saved items. If you come from 0.18.0 or older, also do the Radix steps: see "Radix steps" at the end.** New: `TreeSelect`, and a legend and hint on the page map of `FeedbackNotesView`. `MasterDataGrid` keeps rows that you reload while a row is being saved. `RichTextEditor` no longer uses Tiptap. Some existing things change (see Changed): what a `MasterDataGrid` save writes and when it calls `onDataChange`, some details of `RichTextEditor`, the colours of the page map, and one new required key in `FeedbackNotesViewLabels`. Dependencies: the three `@tiptap/*` packages are gone and eight `prosemirror-*` packages, which Tiptap already brought in, are now direct. No peer dependency changes.
 
@@ -38,7 +38,7 @@ A minor release. **If you use `CustomSelectableWidget`, read the first entry und
 ### Radix steps
 
 - **If you come from 0.18.0 or older:** the Radix steps under **Changed** in [0.19.0](https://github.com/ayasofyazilim-clomerce/ayasofyazilim-ui/releases/tag/ui-v0.19.0) still apply, with one addition before step 2: if your app has an override (or a resolution) for a `@radix-ui/*` package, remove it **before** you update `radix-ui` and dedupe. Left in, it can keep an old or a second version of Radix's shared parts. The commands also move many unrelated lockfile entries, so expect a large lockfile diff.
-- **If you are on 0.19.0 and still have such an override:** remove it and dedupe again.
+- **If you are on 0.19.0 and still have such an override:** remove it, install, and dedupe again.
 
 ## 0.19.0 (2026-12-23)
 
