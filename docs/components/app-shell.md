@@ -135,7 +135,7 @@ export function Frame({
 | `classNames`          | `{ sidebar?, header?, main?, pageList? }`     | none              | Merged onto the sidebar container, the `<header>`, the `<main>` and, in the rail layout, the page list's column.                                                                                                                                               |
 | `children`            | `ReactNode`                                   | required          | The page, inside `<main>`.                                                                                                                                                                                                                                    |
 
-`AppShellNavItem` is `{ id, label, href?, icon?, badge?, dataAttributes?, items?, keywords?, actions? }`. `icon` is an element (`<PlayIcon />`), rendered at 16px and hidden from assistive technology. `badge` sits at the right of the label in the sidebar (hidden in the icon rail) and in ⌘K. `dataAttributes` (`{ "data-tour": "…" }`) are spread onto the sidebar link, or onto the toggle of a folder that has no `href`. `items` makes the item a folder (see [Folders](#folders)); `keywords` are extra terms for the sidebar filter and ⌘K. `actions` puts buttons on the row (see [Item actions](#item-actions)). The active link gets `data-active="true"` and `aria-current="page"`. On mobile, choosing a link closes the sheet.
+`AppShellNavItem` is `{ id, label, href?, icon?, badge?, dataAttributes?, items?, section?, keywords?, actions? }`. `icon` is an element (`<PlayIcon />`), rendered at 16px and hidden from assistive technology. `badge` sits at the right of the label in the sidebar (hidden in the icon rail) and in ⌘K. `dataAttributes` (`{ "data-tour": "…" }`) are spread onto the sidebar link, or onto the toggle of a folder that has no `href`. `items` makes the item a folder (see [Folders](#folders)); `section` is the heading it is listed under inside its module or folder (see [Sections](#sections)); `keywords` are extra terms for the sidebar filter and ⌘K. `actions` puts buttons on the row (see [Item actions](#item-actions)). The active link gets `data-active="true"` and `aria-current="page"`. On mobile, choosing a link closes the sheet.
 
 An item with neither `href` nor `items`, a folder whose items are all left out and that has no `href`, and a group left with no items are not rendered. The app filters by permission before passing `nav`; the shell drops what that leaves empty.
 
@@ -205,7 +205,45 @@ const nav: AppShellNavGroup[] = [
 - **Open folders, controlled.** Pass `openFolders` and update it from `onOpenFoldersChange`. `foldersAbove(nav, pathname, isActive?)` gives the folders above a page, to seed the state or to open them on navigation.
 - **Icon rail.** A folder's items have no room in the rail, so choosing a folder there expands the sidebar with the folder open. A folder with an `href` shows its link in the rail; its toggle is hidden there. On a narrow screen (`railBelow`), choosing a link then collapses the sidebar back to the rail.
 - **Mobile sheet.** Folders work the same in the sheet and keep their state after it closes. Choosing a link closes the sheet; opening a folder does not.
-- **⌘K.** Every link is listed under its group with the folders above it (`Operations / Refunds / Open`), folders with an `href` included. Searching a folder's name finds its links, and `keywords` are matched too.
+- **⌘K.** Every link is listed under its group with the folders above it (`Operations / Refunds / Open`), folders with an `href` included. An entry is one line: without room its path is cut first, and its name only when it doesn't fit by itself. The labels follow the page's direction, as in the breadcrumb: on a right-to-left page they run from the right, module first, whatever script they are in. Searching a folder's name finds its links, and `keywords` are matched too.
+
+## Sections
+
+An item inside a module or a folder can name a `section`: a heading its siblings with the same text share. Use it when a module has many pages and folders would hide them.
+
+```tsx
+{
+  id: "hr",
+  label: t("Human resources"),
+  items: [
+    { id: "overview", href: "/hr", label: t("Overview") },
+    { id: "employees", href: "/hr/employees", label: t("Employees"), section: t("People") },
+    { id: "teams", href: "/hr/teams", label: t("Teams"), section: t("People") },
+    { id: "payslips", href: "/hr/payslips", label: t("Payslips"), section: t("Payroll") },
+  ],
+}
+```
+
+```text
+Human resources
+  Overview
+People
+  Employees
+  Teams
+Payroll
+  Payslips
+```
+
+Three things have similar names: the groups of `nav` head the modules, `section` heads the pages inside one module or folder, and [`PageSidebar`](page-sidebar.md)'s sections are the parts of a single page.
+
+- **Where they show.** In the rail layout's page list and its sheet, in the tree layout and in the phone sheet, at any depth. The rail and the breadcrumb don't show them. Each section is a list named by its heading. The heading is lighter than the module's label, with a thin line after it, and wraps when it is long.
+- **Order.** The items without a section come first, then the sections in the order they first appear in `items`. Items of one section are listed together even when they are apart in `items`. So an item without a section that you put last moves to the top; give it a section if it belongs at the end.
+- **The page a module opens.** A module without an `href` opens the first page its list shows. An item without a section that moves to the top becomes that page. Give the module an `href` to choose the page yourself.
+- **Empty sections.** A heading shows only while one of its items does, so a permission or the filter that takes the items away takes the heading too.
+- **Folders.** A folder with a `section` sits under the heading with everything in it. Its items don't inherit the section; they can have sections of their own.
+- **Filter and ⌘K.** Both find the items by the heading. ⌘K shows it in the path (`Human resources / People / Employees`, and `Human resources / People / Employees / New` for an action), and lists the items in the same order while its search is empty.
+- **On a top-level item** `section` draws nothing, and ⌘K ignores it: the group's `label` is the heading there. The sidebar filter still matches its text, like a keyword.
+- **The text is the identity.** Spaces around it are ignored, and a section of only spaces is none. Two sections of one module whose translations are the same become one. Don't save state under the text: it changes with the language.
 
 ## Icon rail and narrow screens
 
@@ -498,7 +536,7 @@ const shortcuts = useStoredShortcuts(); // localStorage, this browser only
 
 With `navFilter`, a filter box sits at the top of the sidebar (hidden in the icon rail).
 
-- From two characters, the sidebar shows only the items whose label or `keywords` contain the text, ignoring case and accents (`istanbul` finds `İstanbul`). A match keeps the folders above it, and a matching folder keeps all its items. Groups with nothing left disappear.
+- From two characters, the sidebar shows only the items whose label, `section` or `keywords` contain the text, ignoring case and accents (`istanbul` finds `İstanbul`). A match keeps the folders above it, and a matching folder keeps all its items. Groups with nothing left disappear.
 - The folders the filter shows are open for display only: `onOpenFoldersChange` is not called, and clearing the filter brings back the folders as they were.
 - Escape clears the filter.
 - The expand/collapse all button, shown when the nav has folders, closes every folder when any is open and opens them all otherwise. It is disabled while filtering.
@@ -507,7 +545,7 @@ Also exported from the same path:
 
 - `matchActiveHref(hrefs, pathname)`: the default active-item rule. It returns the `href` (exactly as given) that is the longest whole-segment prefix of `pathname`, or `null`. `/playground` matches `/playground/x` but not `/playground-x`; query strings, hashes and trailing slashes are ignored; `/` matches only `/`.
 - `useAppShellNavigate()`: `(href) => router.push(href)`, the navigation the ⌘K menu uses when no `onNavigate` is given. Inside a `NavigationGuardProvider` it asks first while a guard is on. An `onNavigate` that decides to go ahead calls it (or its own `router.push`).
-- `foldersAbove(nav, pathname, isActive?)`: the ids of the folders above the active page, outermost first. `filterNav(nav, query)`: the nav as the sidebar filter shows it, or `null` below two characters. Both are pure; a Server Component imports them from `@ayasofyazilim-clomerce/ui/custom/app-shell/nav-tree`, which also has `pruneNav`, `walkNav`, `navHrefs`, `navFolderIds`, `isNavFolder` and `foldNavText`.
+- `foldersAbove(nav, pathname, isActive?)`: the ids of the folders above the active page, outermost first. `filterNav(nav, query)`: the nav as the sidebar filter shows it, or `null` below two characters. Both are pure; a Server Component imports them from `@ayasofyazilim-clomerce/ui/custom/app-shell/nav-tree`, which also has `pruneNav`, `walkNav`, `navHrefs`, `navFolderIds`, `isNavFolder`, `foldNavText`, `currentEntry` and `firstHref`. `firstHref(item)` follows the order the nav shows ([Sections](#sections)), also for a nav you have not pruned; `walkNav` and `navHrefs` keep the order you gave.
 - `pathOf(url)`, from `@ayasofyazilim-clomerce/ui/custom/app-shell/match-active-href` only (not this path): the path of a URL, without its query string, hash or trailing slash (the helper `matchActiveHref` uses).
 - `useStoredShortcuts(storageKey?)` and `DEFAULT_SHORTCUTS_STORAGE_KEY` (see [Shortcuts](#shortcuts)), and the pure helpers `shortcutFromEvent`, `normalizeShortcut`, `isReservedShortcut`, `formatShortcut` and `RESERVED_SHORTCUTS`. The helpers are also importable from a Server Component through `@ayasofyazilim-clomerce/ui/custom/app-shell/shortcuts`, with `ariaKeyShortcut`, `itemShortcutKey` and `actionShortcutKey`.
 - The types `AppShellProps`, `AppShellShortcuts`, `AppShellNavGroup`, `AppShellNavItem`, `AppShellNavAction`, `AppShellCommand`, `AppShellBreadcrumb` and `AppShellLabels`.
@@ -522,7 +560,7 @@ Also exported from the same path:
 - **Passing the icon component instead of an element.** `icon={<PlayIcon />}`, not `icon={PlayIcon}`.
 - **Reusing a folder id.** `openFolders` holds folder ids, so two folders with the same id open and close together. Make folder ids unique across the whole nav.
 - **Reading `item.href` as a `string`.** It is optional since folders came in. Code that only builds items is unaffected; code that reads `href` from an `AppShellNavItem` must handle `undefined`.
-- **Repeating a label within a group.** ⌘K matches and selects entries by group label plus item label, so two entries with the same pair highlight together.
+- **Repeating a label within a group.** ⌘K matches and selects entries by group label, path (folders and sections) and item label, so two entries with all three the same highlight together. That includes a section and an unsectioned folder with the same name, each with a page of the same name.
 - **Long badges next to long labels.** The sidebar badge sits over the right edge of the link; keep it short (`Badge size="sm"`).
 - **Charts that stutter while the sidebar slides.** Collapsing or expanding the sidebar resizes the page on every frame
   for 200 ms, and a chart redraws on each one, which costs frames. `resizeDelay` (on `ChartContainer` and the charts in
