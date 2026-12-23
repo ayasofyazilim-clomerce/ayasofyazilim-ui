@@ -338,9 +338,10 @@ function NavItemActions({
   nextToChevron: boolean;
 }) {
   const tree = useNavTree();
+  const { side, pin } = React.useContext(ShellSidebarContext);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
   // Away from the screen edge: to the right of a left sidebar, to the left of a right one.
-  const menuSide =
-    React.useContext(ShellSidebarContext).side === "right" ? "left" : "right";
+  const menuSide = side === "right" ? "left" : "right";
   const actions = item.actions ?? [];
   if (actions.length === 0) return null;
   const position = cn(depth > 0 && "top-1", nextToChevron && "right-7");
@@ -386,6 +387,7 @@ function NavItemActions({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <SidebarMenuAction
+          ref={triggerRef}
           {...subRowAction(depth)}
           aria-label={tree.moreActionsLabel}
           title={tree.moreActionsLabel}
@@ -399,7 +401,32 @@ function NavItemActions({
         align="start"
         className="min-w-48"
         // Portalled out of the rail: a peeking rail counts it as its own.
-        data-app-shell-rail-portal={tree.rowMotion ? "" : undefined}
+        data-app-shell-rail-portal={pin && tree.rowMotion ? "" : undefined}
+        onCloseAutoFocus={
+          pin
+            ? (event) => {
+                // Choosing an action folds a peeking rail, and its trigger is
+                // hidden by then: focus would be dropped. The rail's button
+                // takes it, unless the action moved it on purpose.
+                const trigger = triggerRef.current;
+                if (trigger?.checkVisibility?.() !== false) return;
+                const active = document.activeElement;
+                if (
+                  active &&
+                  active !== document.body &&
+                  !(event.currentTarget as Element | null)?.contains(active)
+                )
+                  return;
+                event.preventDefault();
+                trigger
+                  .closest("[data-app-shell-rail]")
+                  ?.querySelector<HTMLElement>(
+                    '[data-slot="app-shell-rail-toggle"]'
+                  )
+                  ?.focus();
+              }
+            : undefined
+        }
       >
         <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
           {item.label}
@@ -1917,23 +1944,72 @@ function RailToggle({ labels }: { labels: Required<AppShellLabels> }) {
   );
 }
 
+/** The shell's rail container, which carries the id from `AppShell`. */
+function railElement(railId: string) {
+  return document.querySelector<HTMLElement>(
+    `[data-app-shell-rail="${railId}"]`
+  );
+}
+
+/** In the rail: its container, edge strip included, and its portalled menus. */
+function inRail(rail: Element | null, target: EventTarget | null) {
+  return (
+    target instanceof Element &&
+    (rail?.contains(target) === true ||
+      target.closest("[data-app-shell-rail-portal]") !== null)
+  );
+}
+
 /**
- * Closes the rail while it peeks open over the page (below its threshold, with
- * `contentMin`, unpinned): Escape, a press or focus outside the rail, the window
- * losing focus to an iframe, or another page. Renders nothing.
+ * Whether a press or focus on `target` is the rail's own: in it, or on a
+ * `SidebarTrigger` of the shell's own provider (in `headerActions`, say),
+ * which toggles the rail itself. A trigger of a `PageSidebar` has a provider of
+ * its own, so it counts as outside.
+ */
+function belongsToRail(rail: Element | null, target: EventTarget | null) {
+  if (inRail(rail, target)) return true;
+  if (!(target instanceof Element)) return false;
+  return (
+    target
+      .closest('[data-sidebar="trigger"]')
+      ?.closest('[data-slot="sidebar-wrapper"]')
+      ?.hasAttribute("data-app-shell-layout") === true
+  );
+}
+
+/**
+ * The rail's peek and where focus goes when the rail closes. Renders nothing.
  *
- * "Inside" is the whole sidebar container, edge strip included, and the rail's
- * own portalled menus. Presses and focus are read in the capture phase, so a
- * handler that stops them still closes it; Escape is read when it bubbles, so
- * an open menu or dialog that took it keeps it.
+ * While the rail peeks open over the page (below its threshold, with
+ * `contentMin`, unpinned) it closes on Escape, a press or focus outside it, the
+ * window losing focus to an iframe, or another page. "Inside" is the whole
+ * sidebar container, edge strip included, the rail's own portalled menus and the
+ * shell's own `SidebarTrigger`s. Presses and focus are read in the capture
+ * phase, so a handler that stops them still closes it; Escape is read when it
+ * bubbles, so an open menu or dialog that took it keeps it.
+ *
+ * Focus: a peek that the shortcut opened takes focus to the current entry, since
+ * Tab could not reach the rail from the page and would close it. When the rail
+ * closes (a peek, or a pin that is undone) with focus in it, by the keyboard,
+ * focus goes back to where the shortcut found it; and when what had focus is
+ * hidden by the fold (an entry's actions) or gone, to the rail's button. Focus
+ * is left alone when it moved out on purpose: a press or focus outside, a link
+ * (the page changes), a dialog an action opened.
  */
 function RailPeek({ railId }: { railId: string }) {
-  const { peek, setOpen } = useSidebar(APP_SHELL_SIDEBAR_NAME);
+  const { peek, open, isNarrow, setOpen } = useSidebar(APP_SHELL_SIDEBAR_NAME);
   const pathname = usePathname();
+  // A peek or a pin: the rail is open in its narrow range.
+  const railOpen = isNarrow && open;
   const close = React.useRef(setOpen);
-  const restoreFocus = React.useRef(false);
-  /** Where focus was when the shortcut opened the peek: Escape gives it back. */
+  /** Where focus was when the shortcut opened the peek. */
   const returnFocus = React.useRef<HTMLElement | null>(null);
+  /** Whether focus was last in the rail, while it was open. */
+  const focusInRail = React.useRef(false);
+  const lastInput = React.useRef<"key" | "pointer">("pointer");
+  /** How the rail closes, when something other than the keyboard says so. */
+  const closedFrom = React.useRef<"outside" | "link" | null>(null);
+  const wasOpen = React.useRef(false);
   const lastPathname = React.useRef(pathname);
 
   React.useEffect(() => {
@@ -1944,17 +2020,20 @@ function RailPeek({ railId }: { railId: string }) {
   React.useEffect(() => {
     if (lastPathname.current === pathname) return;
     lastPathname.current = pathname;
-    if (peek) close.current(false);
+    if (!peek) return;
+    closedFrom.current = "outside";
+    close.current(false);
   }, [pathname, peek]);
 
-  // A peek that the shortcut opened leaves focus on the page, where Tab cannot
-  // reach the rail and a Tab would close it: focus goes to the current entry.
-  // One that the edge strip opened already has it.
+  // A peek that the shortcut opened leaves focus on the page: it goes to the
+  // current entry. One that the edge strip opened already has it. A pin has no
+  // place to give focus back to.
   React.useEffect(() => {
-    if (!peek) return;
-    const container = document.querySelector<HTMLElement>(
-      `[data-app-shell-rail="${railId}"]`
-    );
+    if (!peek) {
+      if (railOpen) returnFocus.current = null;
+      return;
+    }
+    const container = railElement(railId);
     const active = document.activeElement;
     if (!container || container.contains(active)) {
       returnFocus.current = null;
@@ -1967,26 +2046,60 @@ function RailPeek({ railId }: { railId: string }) {
       container.querySelector<HTMLElement>(`${entries}[data-active="true"]`) ??
       container.querySelector<HTMLElement>(entries)
     )?.focus();
-  }, [peek, railId]);
+  }, [peek, railOpen, railId]);
+
+  // What the close needs to know, while the rail is open: where focus is, what
+  // the last input was and whether a link was followed.
+  React.useEffect(() => {
+    if (!railOpen) return;
+    const rail = () => railElement(railId);
+    focusInRail.current = inRail(rail(), document.activeElement);
+    const onFocusIn = (event: FocusEvent) => {
+      focusInRail.current = inRail(rail(), event.target);
+    };
+    const onKey = () => {
+      lastInput.current = "key";
+      if (closedFrom.current === "link") closedFrom.current = null;
+    };
+    const onPointer = () => {
+      lastInput.current = "pointer";
+      if (closedFrom.current === "link") closedFrom.current = null;
+    };
+    const onClick = (event: MouseEvent) => {
+      if (
+        inRail(rail(), event.target) &&
+        (event.target as Element).closest("a[href]")
+      )
+        closedFrom.current = "link";
+    };
+    document.addEventListener("focusin", onFocusIn, true);
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onPointer, true);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn, true);
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("pointerdown", onPointer, true);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [railOpen, railId]);
 
   React.useEffect(() => {
     if (!peek) return;
-    const rail = () =>
-      document.querySelector(`[data-app-shell-rail="${railId}"]`);
-    const inside = (target: EventTarget | null) =>
-      target instanceof Element &&
-      (rail()?.contains(target) === true ||
-        target.closest("[data-app-shell-rail-portal]") !== null);
     const onOutside = (event: Event) => {
-      if (!inside(event.target)) close.current(false);
+      if (belongsToRail(railElement(railId), event.target)) return;
+      closedFrom.current = "outside";
+      close.current(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing)
         return;
-      restoreFocus.current = rail()?.contains(document.activeElement) === true;
       close.current(false);
     };
-    const onBlur = () => close.current(false);
+    const onBlur = () => {
+      closedFrom.current = "outside";
+      close.current(false);
+    };
     document.addEventListener("pointerdown", onOutside, true);
     document.addEventListener("focusin", onOutside, true);
     document.addEventListener("keydown", onKeyDown);
@@ -2000,33 +2113,41 @@ function RailPeek({ railId }: { railId: string }) {
     };
   }, [peek, railId]);
 
-  // After Escape, focus goes back to where the shortcut found it. With focus
-  // on something the icon rail hides (an entry's actions) and nowhere to go
-  // back to, it would be dropped on the page: it goes to the rail's toggle.
+  // The rail closed, a peek or a pin: where focus goes.
   React.useEffect(() => {
-    if (peek) return;
+    const was = wasOpen.current;
+    wasOpen.current = railOpen;
+    if (railOpen || !was) return;
+    const from = closedFrom.current;
     const back = returnFocus.current;
+    const had = focusInRail.current;
+    closedFrom.current = null;
     returnFocus.current = null;
-    if (!restoreFocus.current) return;
-    restoreFocus.current = false;
-    if (back?.isConnected) {
+    focusInRail.current = false;
+    // Out of the narrow range, or focus left on purpose, or was never here.
+    if (!isNarrow || from === "outside" || !had) return;
+    const rail = railElement(railId);
+    const active = document.activeElement;
+    const hidden =
+      active === null ||
+      active === document.body ||
+      (active instanceof HTMLElement &&
+        rail?.contains(active) === true &&
+        active.checkVisibility?.() === false);
+    if (
+      lastInput.current === "key" &&
+      from !== "link" &&
+      back?.isConnected &&
+      (hidden || rail?.contains(active))
+    ) {
       back.focus();
       return;
     }
-    const container = document.querySelector(
-      `[data-app-shell-rail="${railId}"]`
-    );
-    const active = document.activeElement;
-    const hidden =
-      active === document.body ||
-      (active instanceof HTMLElement &&
-        container?.contains(active) === true &&
-        active.checkVisibility?.() === false);
     if (hidden)
-      container
+      rail
         ?.querySelector<HTMLElement>('[data-slot="app-shell-rail-toggle"]')
         ?.focus();
-  }, [peek, railId]);
+  }, [railOpen, isNarrow, railId]);
 
   return null;
 }

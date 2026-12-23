@@ -12,6 +12,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
+import { SidebarProvider, SidebarTrigger } from "../components/sidebar";
 import {
   AppShell,
   type AppShellNavGroup,
@@ -19,7 +20,6 @@ import {
 } from "../custom/app-shell";
 import {
   RAIL_PIN_COOKIE,
-  RAIL_PIN_COOKIE_MAX_AGE,
   parseRailPin,
   railPinCookie,
 } from "../custom/app-shell/rail-pin";
@@ -77,9 +77,11 @@ type Entry = { matches: boolean; listeners: Set<(event: unknown) => void> };
 const medias = new Map<string, Entry>();
 let matcher: (query: string) => boolean = () => false;
 const originalMatchMedia = window.matchMedia;
+const asked: string[] = [];
 
 function installMatchMedia() {
   window.matchMedia = ((query: string) => {
+    asked.push(query);
     let entry = medias.get(query);
     if (!entry) {
       entry = { matches: matcher(query), listeners: new Set() };
@@ -133,6 +135,7 @@ beforeEach(() => {
   mockPathname = "/reports/monthly";
   clearCookies();
   medias.clear();
+  asked.length = 0;
   matcher = inRange;
   installMatchMedia();
 });
@@ -140,7 +143,10 @@ beforeEach(() => {
 /** Roots a test hydrated by hand: still listening for keys if left mounted. */
 const hydrated: ReturnType<typeof hydrateRoot>[] = [];
 
+const originalFocus = HTMLElement.prototype.focus;
+
 afterEach(() => {
+  HTMLElement.prototype.focus = originalFocus;
   act(() => hydrated.splice(0).forEach((root) => root.unmount()));
   // Markup a test put in the page by hand.
   document.body.innerHTML = "";
@@ -222,9 +228,9 @@ function spyOnCookieWrites() {
   return () => writes.filter((write) => write.startsWith(PIN_COOKIE));
 }
 
-function pressCtrlB() {
+function pressCtrlB(target: Element = document.body) {
   act(() => {
-    document.body.dispatchEvent(
+    target.dispatchEvent(
       new KeyboardEvent("keydown", {
         key: "b",
         ctrlKey: true,
@@ -245,12 +251,11 @@ describe("the rail-pin module", () => {
   it("writes the cookie the library reads, once a year, for the whole site", () => {
     expect(RAIL_PIN_COOKIE).toBe("sidebar_pin_app-shell");
     expect(railPinCookie(true)).toBe(
-      `sidebar_pin_app-shell=open; path=/; max-age=${RAIL_PIN_COOKIE_MAX_AGE}; SameSite=Lax`,
+      `sidebar_pin_app-shell=open; path=/; max-age=31536000; SameSite=Lax`,
     );
     expect(railPinCookie(false)).toBe(
-      `sidebar_pin_app-shell=none; path=/; max-age=${RAIL_PIN_COOKIE_MAX_AGE}; SameSite=Lax`,
+      `sidebar_pin_app-shell=none; path=/; max-age=31536000; SameSite=Lax`,
     );
-    expect(RAIL_PIN_COOKIE_MAX_AGE).toBe(31536000);
   });
 
   it("can be imported by a server component: no client marker, no imports", () => {
@@ -814,5 +819,282 @@ describe("without contentMin", () => {
     await user.click(bottomToggle());
     expect(peeking()).toBe(false);
     expect(writes()).toEqual([]);
+  });
+});
+
+/**
+ * The icon rail hides an entry's actions. jsdom has no layout, so a stand-in for
+ * `checkVisibility` says so from the rail's own state, and `focus()` does what a
+ * browser's does on an element that is not displayed: nothing.
+ */
+function hideActionsWhenCollapsed() {
+  const hidden = (element: HTMLElement) =>
+    element.matches('[data-sidebar="menu-action"]') &&
+    element.closest('[data-slot="sidebar"]')?.getAttribute("data-state") ===
+      "collapsed";
+  Object.defineProperty(HTMLElement.prototype, "checkVisibility", {
+    configurable: true,
+    value(this: HTMLElement) {
+      return !hidden(this);
+    },
+  });
+  HTMLElement.prototype.focus = function focus(
+    this: HTMLElement,
+    options?: FocusOptions,
+  ) {
+    if (hidden(this)) return;
+    originalFocus.call(this, options);
+  };
+}
+
+const pageButton = () => screen.getByRole("button", { name: "Page button" });
+const moreActions = () => screen.getByRole("button", { name: "More actions" });
+
+describe("focus when the rail closes", () => {
+  beforeEach(hideActionsWhenCollapsed);
+
+  it("goes back to the page after a peek the shortcut opened, whatever in the rail had focus", async () => {
+    render(shell());
+    act(() => pageButton().focus());
+    pressCtrlB(pageButton());
+    expect(peeking()).toBe(true);
+    // Tab to an entry's actions: the icon rail hides them.
+    act(() => moreActions().focus());
+    pressCtrlB(moreActions());
+    expect(peeking()).toBe(false);
+    expect(pageButton()).toHaveFocus();
+  });
+
+  it("goes back to the page when focus is still on the entry the shortcut chose", () => {
+    render(shell());
+    act(() => pageButton().focus());
+    pressCtrlB(pageButton());
+    expect(
+      document.querySelector(
+        '[data-sidebar="menu-button"][data-active="true"]',
+      ),
+    ).toHaveFocus();
+    pressCtrlB(document.activeElement as HTMLElement);
+    expect(peeking()).toBe(false);
+    expect(pageButton()).toHaveFocus();
+  });
+
+  it("goes to the rail's button when a pin is undone with focus on what the fold hides", () => {
+    render(shell({ defaultRailPinned: true }));
+    act(() => moreActions().focus());
+    expect(state()).toBe("expanded");
+    pressCtrlB(moreActions());
+    expect(state()).toBe("collapsed");
+    expect(rootEl().getAttribute("data-rail-pin")).toBeNull();
+    expect(bottomToggle()).toHaveFocus();
+  });
+
+  it("goes to the rail's button when an action is chosen in a peek", async () => {
+    const user = userEvent.setup();
+    const onSelect = jest.fn();
+    render(
+      shell({
+        nav: [
+          {
+            ...NAV[0]!,
+            items: [
+              NAV[0]!.items[0]!,
+              {
+                ...NAV[0]!.items[1]!,
+                actions: [
+                  { id: "a", label: "New report", href: "/new" },
+                  { id: "export", label: "Export", onSelect },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    await user.click(edge());
+    await user.click(moreActions());
+    await user.click(await screen.findByRole("menuitem", { name: "Export" }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(peeking()).toBe(false);
+    await waitFor(() => expect(bottomToggle()).toHaveFocus());
+  });
+
+  it("leaves focus where an action's dialog took it", async () => {
+    const user = userEvent.setup();
+    render(
+      shell({
+        nav: [
+          {
+            ...NAV[0]!,
+            items: [
+              NAV[0]!.items[0]!,
+              {
+                ...NAV[0]!.items[1]!,
+                actions: [
+                  { id: "a", label: "New report", href: "/new" },
+                  {
+                    id: "open",
+                    label: "Open a dialog",
+                    // A dialog that opens as the menu closes takes focus.
+                    onSelect: () =>
+                      setTimeout(
+                        () => screen.getByLabelText("Outside field").focus(),
+                        0,
+                      ),
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    await user.click(edge());
+    await user.click(moreActions());
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Open a dialog" }),
+    );
+    expect(peeking()).toBe(false);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByLabelText("Outside field")).toHaveFocus();
+  });
+
+  it("leaves focus on the link that was followed, and does not go back to the page", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    act(() => pageButton().focus());
+    pressCtrlB(pageButton());
+    expect(peeking()).toBe(true);
+    act(() => home().focus());
+    await user.keyboard("{Enter}");
+    expect(peeking()).toBe(false);
+    expect(home()).toHaveFocus();
+  });
+
+  it("leaves focus alone after a press outside, and with nothing in the rail focused", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    act(() => pageButton().focus());
+    pressCtrlB(pageButton());
+    expect(peeking()).toBe(true);
+    // A press on the page: the page keeps what it takes.
+    await user.click(screen.getByText("Page body"));
+    expect(peeking()).toBe(false);
+    expect(pageButton()).not.toHaveFocus();
+    expect(bottomToggle()).not.toHaveFocus();
+    expect(home()).not.toHaveFocus();
+    // The pin undone from the page does not pull focus into the rail.
+    document.body.innerHTML = "";
+  });
+
+  it("does not take focus when a pin is undone from the page", () => {
+    render(shell({ defaultRailPinned: true }));
+    act(() => pageButton().focus());
+    pressCtrlB(pageButton());
+    expect(state()).toBe("collapsed");
+    expect(pageButton()).toHaveFocus();
+  });
+});
+
+describe("what counts as the rail's own", () => {
+  it("includes the shell's own SidebarTrigger, which toggles the peek instead of reopening it", async () => {
+    const user = userEvent.setup();
+    render(
+      shell({
+        headerActions: (
+          <SidebarTrigger name="app-shell" label="Header toggle" />
+        ),
+      }),
+    );
+    await user.click(edge());
+    expect(peeking()).toBe(true);
+    const trigger = screen.getByRole("button", { name: "Header toggle" });
+    await user.click(trigger);
+    expect(peeking()).toBe(false);
+    await user.click(trigger);
+    expect(peeking()).toBe(true);
+  });
+
+  it("does not include a PageSidebar's trigger, whose provider is its own", async () => {
+    const user = userEvent.setup();
+    render(
+      <AppShell
+        nav={NAV}
+        navLayout="rail"
+        brand={<span>Brand</span>}
+        userMenu={<button type="button">User</button>}
+        contentMin={1000}
+      >
+        <SidebarProvider>
+          <SidebarTrigger name="other" label="Other toggle" />
+        </SidebarProvider>
+      </AppShell>,
+    );
+    await user.click(edge());
+    expect(peeking()).toBe(true);
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Other toggle" }));
+    expect(peeking()).toBe(false);
+  });
+
+  it("reads presses and focus before the page can stop them", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    const stop = (event: Event) => event.stopPropagation();
+    const button = pageButton();
+    button.addEventListener("pointerdown", stop);
+    button.addEventListener("focusin", stop);
+    await user.click(edge());
+    expect(peeking()).toBe(true);
+    fireEvent.pointerDown(button);
+    expect(peeking()).toBe(false);
+    await user.click(edge());
+    expect(peeking()).toBe(true);
+    act(() => button.focus());
+    expect(peeking()).toBe(false);
+  });
+});
+
+describe("the page list beside a pinned rail", () => {
+  const CLOSED_RAIL_SUM =
+    "(width >= 48rem) and (width >= calc(1000px + 17.375rem))";
+  const OPEN_RAIL_SUM =
+    "(width >= 48rem) and (width >= calc(1000px + 26.625rem))";
+
+  it("folds at the icon rail's sum, and at the open rail's sum once pinned", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    expect(asked).toContain(CLOSED_RAIL_SUM);
+    expect(asked).not.toContain(OPEN_RAIL_SUM);
+    asked.length = 0;
+    await user.click(bottomToggle());
+    expect(asked).toContain(OPEN_RAIL_SUM);
+    asked.length = 0;
+    await user.click(bottomToggle());
+    expect(asked).toContain(CLOSED_RAIL_SUM);
+  });
+
+  it("starts at the open rail's sum when the pin is saved", () => {
+    render(shell({ defaultRailPinned: true }));
+    expect(asked).toContain(OPEN_RAIL_SUM);
+    expect(asked).not.toContain(CLOSED_RAIL_SUM);
+  });
+});
+
+describe("the rail's menus", () => {
+  it("are marked as the rail's own only where the rail can peek", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(shell({ contentMin: undefined }));
+    await user.click(moreActions());
+    expect(await screen.findByRole("menu")).not.toHaveAttribute(
+      "data-app-shell-rail-portal",
+    );
+    unmount();
+    render(shell());
+    await user.click(moreActions());
+    expect(await screen.findByRole("menu")).toHaveAttribute(
+      "data-app-shell-rail-portal",
+    );
   });
 });

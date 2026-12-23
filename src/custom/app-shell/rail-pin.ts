@@ -19,7 +19,7 @@
 export const RAIL_PIN_COOKIE = "sidebar_pin_app-shell";
 
 /** One year, in seconds. */
-export const RAIL_PIN_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+const RAIL_PIN_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 /**
  * Whether a cookie's value is a pin. Only `open` is; anything else (a missing
