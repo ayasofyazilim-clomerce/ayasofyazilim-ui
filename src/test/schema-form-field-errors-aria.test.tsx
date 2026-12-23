@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentType } from "react";
 import type { FieldValidation, RJSFSchema, UiSchema } from "@rjsf/utils";
 import {
   AsyncComboboxWidget,
@@ -8,6 +9,7 @@ import {
   SchemaForm,
   type SchemaFormProps,
 } from "../custom/schema-form";
+import { PhoneInput } from "../custom/phone-input";
 // The date widget loads this on demand, which can outlast a test's timeout.
 import "../custom/date-picker";
 
@@ -100,15 +102,8 @@ function controls(id: string): HTMLElement[] {
   const segments = el.querySelectorAll<HTMLElement>('[role="spinbutton"]');
   return segments.length ? [...segments] : [el];
 }
-/** What says the field is invalid: the control, or the group of checkboxes. */
-function markers(id: string) {
-  const parts = controls(id);
-  return /checkboxes$/.test(id)
-    ? [parts[0]!.closest<HTMLElement>('[role="group"]')]
-    : parts;
-}
 const marks = (id: string) =>
-  markers(id).map((el) => el?.getAttribute("aria-invalid") ?? null);
+  controls(id).map((el) => el.getAttribute("aria-invalid"));
 
 /** The messages a screen reader reads with the control that gets the focus. */
 function describedBy(id: string) {
@@ -251,12 +246,92 @@ describe("SchemaForm fields with an error, for screen readers", () => {
     expectInvalid("root_select", "Taken");
   });
 
-  it("names the group of checkboxes", async () => {
-    render(form("checkboxes"));
+  it("names the group of checkboxes and marks the checkboxes, not the group", async () => {
+    render(
+      form("checkboxes", {
+        serverErrors: [{ message: "Taken", members: ["checkboxes"] }],
+      })
+    );
     await settle();
 
-    expect(screen.getByRole("group", { name: "checkboxes" })).toContainElement(
-      controls("root_checkboxes")[0]!
+    const group = screen.getByRole("group", { name: "checkboxes" });
+    // ARIA 1.2 lists aria-invalid for the checkbox role, not for a group.
+    expect(group).not.toHaveAttribute("aria-invalid");
+    expect(group).toContainElement(controls("root_checkboxes")[0]!);
+  });
+
+  it("clears the marks of the checkboxes with the error", async () => {
+    const { rerender } = render(
+      form("checkboxes", {
+        serverErrors: [{ message: "Taken", members: ["checkboxes"] }],
+      })
     );
+    await settle();
+    expectInvalid("root_checkboxes", "Taken");
+
+    rerender(form("checkboxes", { serverErrors: undefined }));
+    await settle();
+    expect(new Set(marks("root_checkboxes"))).toEqual(new Set([null]));
+  });
+
+  it("does not mark a picker that the app draws inside a list", async () => {
+    const inner = (id: string) => () => <PhoneInput id={id} />;
+    render(
+      <SchemaForm
+        schema={{
+          type: "object",
+          properties: { one: text, many: list },
+        }}
+        uiSchema={{
+          one: { "ui:widget": "One" },
+          many: { "ui:widget": "Many" },
+        }}
+        widgets={{
+          One: CustomComboboxWidget<Item>({
+            languageData,
+            list: items,
+            selectIdentifier: "id",
+            selectLabel: "name",
+            customItemRenderer: inner("inOne"),
+          }),
+          Many: CustomSelectableWidget<Item>({
+            options: items,
+            getKey: (item) => item.id,
+            getLabel: (item) => item.name,
+            renderOption: inner("inMany"),
+          }),
+        }}
+        formData={{ many: ["a"] }}
+        serverErrors={[{ message: "Taken", members: ["one", "many"] }]}
+      />
+    );
+    await settle();
+    fireEvent.click(document.getElementById("root_one")!);
+    await settle();
+    fireEvent.click(document.getElementById("root_many")!);
+    await settle();
+    fireEvent.click(screen.getByText("Selected"));
+    await settle();
+
+    for (const id of ["inOne", "inMany"]) {
+      const input = document.querySelector(`input#${id}`)!;
+      expect(input).not.toHaveAttribute("aria-invalid");
+      expect(input).not.toHaveAttribute("aria-describedby");
+    }
+  });
+
+  it("draws a string array that has no id", () => {
+    const Words = CustomStringArrayWidget() as ComponentType<object>;
+    render(
+      <Words
+        {...{
+          options: {},
+          onChange: () => {},
+          registry: { translateString: String },
+        }}
+      />
+    );
+
+    expect(screen.getByRole("textbox")).not.toHaveAttribute("aria-describedby");
   });
 });

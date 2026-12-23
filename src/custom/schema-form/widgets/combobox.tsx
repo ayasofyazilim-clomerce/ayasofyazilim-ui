@@ -133,8 +133,21 @@ export function AsyncComboboxWidget<T extends SearchItem>({
     const [selectedItems, setSelectedItems] = useState<T[]>([]);
     const selectedItemsRef = useRef<T[]>(selectedItems);
     selectedItemsRef.current = selectedItems;
-    /** Stand-ins for ids without an item; the caller's onChange gets none. */
+    /**
+     * Stand-ins for ids without an item: only an id and a label, so no function
+     * of the caller (a badge's `value`, `onChange`) may get one.
+     */
     const standInsRef = useRef(new WeakSet<T>());
+    const itemBadges = badges?.map((badge) => ({
+      ...badge,
+      value: (item: T) => {
+        // AsyncSelect draws no badge for an empty value.
+        if (standInsRef.current.has(item)) return "";
+        return badge.value
+          ? badge.value(item)
+          : (item[badge.key] as string | number);
+      },
+    }));
 
     useEffect(() => {
       if (!props.value) {
@@ -227,7 +240,7 @@ export function AsyncComboboxWidget<T extends SearchItem>({
           searchText={languageData["Select.Placeholder"]}
           resultText={languageData["Select.ResultLabel"]}
           noResultText={languageData["Select.EmptyValue"]}
-          badges={badges}
+          badges={itemBadges}
           classNames={{
             trigger: cn(KEEP_FOCUS_COLORS, "aria-invalid:border-border"),
           }}

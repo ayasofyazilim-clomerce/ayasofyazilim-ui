@@ -123,6 +123,10 @@ export function CustomStringArrayWidget(config: StringArrayWidgetConfig = {}) {
     // The duplicate / invalid / max-items message is shown in a tooltip; this
     // id ties it to the input so screen readers announce it too.
     const errorId = `${props.id}__value-error`;
+    // Without a form the widget may have no id.
+    const fieldDescribedBy = props.id
+      ? ariaDescribedByIds(props.id)
+      : undefined;
 
     const handleValue = useCallback(
       (value: string) => {
@@ -266,9 +270,9 @@ export function CustomStringArrayWidget(config: StringArrayWidgetConfig = {}) {
                     !!error || (props.rawErrors ?? []).length > 0 || undefined
                   }
                   aria-describedby={
-                    error
-                      ? `${errorId} ${ariaDescribedByIds(props.id)}`
-                      : ariaDescribedByIds(props.id)
+                    [error && errorId, fieldDescribedBy]
+                      .filter(Boolean)
+                      .join(" ") || undefined
                   }
                   aria-errormessage={error ? errorId : undefined}
                   placeholder={placeholder || props.options.placeholder}

@@ -29,7 +29,11 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "../components/popover";
 import { Skeleton } from "../components/skeleton";
 import { useDebounce } from "../hooks/use-debounce";
-import { useFieldAria } from "../lib/field-aria.internal";
+import {
+  FieldAriaContext,
+  NO_FIELD_ARIA,
+  useFieldAria,
+} from "../lib/field-aria.internal";
 import { cn } from "../lib/utils";
 
 export type SelectableProps<T> = {
@@ -447,7 +451,9 @@ export function Selectable<T>({
                         onSelect={() => toggleSelection(option, false)}
                       >
                         {renderOption ? (
-                          renderOption(option)
+                          <FieldAriaContext.Provider value={NO_FIELD_ARIA}>
+                            {renderOption(option)}
+                          </FieldAriaContext.Provider>
                         ) : (
                           <>
                             {getLabel(option)}

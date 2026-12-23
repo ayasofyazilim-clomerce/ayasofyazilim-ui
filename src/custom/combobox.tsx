@@ -28,7 +28,11 @@ import {
   PopoverTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/popover";
 import { useMediaQuery } from "@ayasofyazilim-clomerce/ui/hooks/use-media-query";
-import { useFieldAria } from "../lib/field-aria.internal";
+import {
+  FieldAriaContext,
+  NO_FIELD_ARIA,
+  useFieldAria,
+} from "../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Label } from "@ayasofyazilim-clomerce/ui/components/label";
 import { Badge } from "@ayasofyazilim-clomerce/ui/components/badge";
@@ -287,12 +291,14 @@ export function Combobox<T>(props: ComboboxProps<T>) {
         {triggerLink}
       </div>
       <PopoverContent className="p-0">
-        <List
-          {...props}
-          setOpen={setOpen}
-          currentValue={currentValue}
-          handleValueChange={handleValueChange}
-        />
+        <FieldAriaContext.Provider value={NO_FIELD_ARIA}>
+          <List
+            {...props}
+            setOpen={setOpen}
+            currentValue={currentValue}
+            handleValueChange={handleValueChange}
+          />
+        </FieldAriaContext.Provider>
       </PopoverContent>
     </Popover>
   );
@@ -336,12 +342,14 @@ export function Combobox<T>(props: ComboboxProps<T>) {
           {label || props.searchPlaceholder || "Search..."}
         </DrawerTitle>
         <div className="mt-4 border-t">
-          <List
-            {...props}
-            setOpen={setOpen}
-            currentValue={currentValue}
-            handleValueChange={handleValueChange}
-          />
+          <FieldAriaContext.Provider value={NO_FIELD_ARIA}>
+            <List
+              {...props}
+              setOpen={setOpen}
+              currentValue={currentValue}
+              handleValueChange={handleValueChange}
+            />
+          </FieldAriaContext.Provider>
         </div>
       </DrawerContent>
     </Drawer>

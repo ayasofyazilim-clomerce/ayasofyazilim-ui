@@ -16,6 +16,8 @@ export type FieldAria = {
  * control that takes the focus, inside its own markup.
  */
 export const FieldAriaContext = createContext<FieldAria>({});
+/** For content an app draws inside a picker: it is not the field's control. */
+export const NO_FIELD_ARIA: FieldAria = {};
 export const useFieldAria = () => useContext(FieldAriaContext);
 
 /**

@@ -304,7 +304,8 @@ the saved ones can be lost.
 
 `AsyncComboboxWidget` finds the items behind saved ids with `resolveAction(ids)` when you pass it; without it, only
 the first page of `fetchAction("")` is searched. A saved id outside it shows empty in a single select. With `multiple` it
-is a chip with the id itself, is still sent, and is left out of the items the widget's own `onChange` gets.
+is a chip with the id itself and is still sent. It has no item, so it shows no `badges` and is left out of the items the
+widget's own `onChange` gets: that list can be shorter than the form value.
 
 `CustomStringArrayWidget` names its buttons with `addButtonLabel` and `removeButtonLabel`, else the form's
 `translateString` for `AddItemButton` and `RemoveButton` ("Add Item", "Remove"). Its `errorMessages` (duplicate,
@@ -317,8 +318,10 @@ picker is named by its own aria-label (`ui:options.labels.date`, the field label
 (`radio`, `checkboxes`, `range`, `updown`, `hidden`, `file`, `color`, …) come from the shadcn theme or RJSF core.
 
 A field with an error has `aria-invalid`, and its error, description and help in `aria-describedby`, on the control that
-takes the focus: the segments of a date, the group around `checkboxes`. RJSF's `radio` and `range` have only
-`aria-describedby`. A `renderTrigger` of `CustomSelectableWidget` draws its own control and gets neither.
+takes the focus. `checkboxes` have both on each checkbox, inside a group named by the field's label. A date has
+`aria-invalid` on each segment and the description on the first one. RJSF's `radio` and `range` have only
+`aria-describedby`. In a `renderTrigger` of `CustomSelectableWidget`, a picker of this library gets both, an app's own
+control neither.
 
 ## Templates
 

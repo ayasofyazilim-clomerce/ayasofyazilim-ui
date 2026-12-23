@@ -223,6 +223,24 @@ describe("multiple AsyncComboboxWidget with a key that is not in the results", (
     expect(onItems).toHaveBeenCalledWith([A, B]);
   });
 
+  it("asks the widget's badges about real items only", async () => {
+    const code = jest.fn((item: Item) => `code ${item.name.toUpperCase()}`);
+    renderForm(["x", "a"], {
+      badges: [{ key: "code", value: code }, { key: "name" }],
+    });
+    await settle();
+    fireEvent.click(trigger());
+    await settle();
+
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "x",
+      "Alphacode ALPHAAlpha",
+      "Betacode BETABeta",
+    ]);
+    for (const [item] of code.mock.calls) expect([A, B]).toContain(item);
+  });
+
   it("is empty when the value is null", async () => {
     renderForm(null);
     await settle();
