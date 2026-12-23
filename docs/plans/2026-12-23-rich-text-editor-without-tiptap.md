@@ -57,9 +57,9 @@ flowchart LR
 
 1. **Pin today's behaviour first.** Before touching the engine, add tests that run against TipTap and must pass
    unchanged afterwards: the 42 HTML samples listed at the end, HTML paste samples with their expected output written
-   out, and one test for every row under "What must stay the same". Tests reach the editor through the page (keys, clipboard
-   events, the DOM selection), not through TipTap's `editor` object; the present tests that use that object are moved
-   to the same helpers.
+   out, and one test for every row under "What must stay the same". Tests reach the editor through the page (keys,
+   clipboard events, the DOM selection), not through TipTap's `editor` object; the present tests that use that object
+   are moved to the same helpers.
 2. **The engine**, `src/custom/rich-text-engine.internal.ts` (built, not a public export): the schema, reading and
    writing HTML, the plugins, the commands and one function that says which buttons are on.
 3. **The component.** An effect creates the `EditorView` detached (`new EditorView(null, …)`) and puts it in state;
@@ -71,7 +71,8 @@ flowchart LR
    state. No ref is read during render. `dispatchTransaction` applies the transaction and then calls the store's
    listeners, since `EditorView` has no subscription of its own. Two traps when `Activity` or Fast Refresh runs the
    effect again: for one render the state still holds the destroyed view, so every effect checks `view.isDestroyed`
-   before `setProps`, and the ref callback uses `replaceChildren`, or two editable areas appear.
+   before it uses the view (`setProps`, a new `value`), and the ref callback uses `replaceChildren`, or
+   two editable areas appear.
 4. **Docs and packages**: remove TipTap, add the eight packages at the versions the lockfile has now, update
    `docs/components/rich-text-editor.md`, the changelog note in the PR and the older plan's status line.
 
@@ -81,13 +82,13 @@ TipTap's starter kit switches these on by itself, so each is listed here to be k
 
 | Behaviour | How |
 | --- | --- |
-| Marks: Mod+B, I, U, E, Mod+Shift+S. On a partly bold selection, the first press makes all of it bold; the button is on only when all of it is. Spaces at the ends of the selection count: a double-click on Windows selects the space too | `toggleMark` with `removeWhenPresent: false` and `includeWhitespace: true`, and our own "is it on" |
+| Marks: Mod+B, I, U, E, Mod+Shift+S. On a partly bold selection, the first press makes all of it bold; the button is on only when all of it is. Spaces at the ends of the selection count: a double-click on Windows selects the space too | our own toggle for a selection: `removeMark` when "is it on" says on, else `addMark`. `toggleMark` only for a bare cursor: on a selection it skips spaces when it decides, so "word " in `<strong>word</strong> next` and "a b" in `<strong>a</strong> <strong>b</strong>` would lose their bold. Both are pinned tests |
 | Marks go on after Enter, in paragraphs and lists; a link does not | `splitBlockKeepMarks`, `splitListItemKeepMarks`, without the link mark |
 | Blocks: Mod+Alt+2, 3 (headings), 0 (paragraph), C (code), Mod+Shift+7, 8 (lists), B (quote); a second press takes it off | `setBlockType`, `wrapIn`, `wrapInList` in our own toggles |
-| From one block to another: Heading or code in a list takes that item out of the list first (`<ul><li>a</li><li>b</li></ul>`, cursor in a, gives `<h2>a</h2><ul><li><p>b</p></li></ul>`); a list button on a heading or code makes it a paragraph first, then a list; one list type changes into the other | our own toggles: the three functions return `false` here and do nothing |
-| A new list joins a list of the same type right before or after it | our own, after `wrapInList`, which leaves them apart |
+| From one block to another: Heading or code in a list takes that item out of the list first (`<ul><li>a</li><li>b</li></ul>`, cursor in a, gives `<h2>a</h2><ul><li><p>b</p></li></ul>`); a second paragraph in an item becomes a heading in place; a list button on a heading or code makes it a paragraph first, then a list; one list type changes into the other | our own toggles: the three functions return `false` here, or nest a second list |
+| A new list joins its neighbours of the same kind and `type`: with the button before and after it, with a typing rule only the one before | our own, after `wrapInList`, which leaves them apart |
 | Lists: Enter, Tab, Shift+Tab, Backspace at the start of an item; Backspace, Delete and Tab next to a list or before a nested one | `splitListItem`, `sinkListItem`, `liftListItem`, then `baseKeymap`; where that differs from today, our own command |
-| Backspace at the start of a quote lifts it; at the very start of the text it turns a heading or code block into a paragraph; select all, then delete, leaves a plain paragraph | `lift`, our own command |
+| Backspace at the start of a quote lifts it; at the very start of the text it turns an empty heading, or a code block, into a paragraph; select all, then delete, leaves a plain paragraph | `lift`, our own command |
 | Shift+Enter and Mod+Enter: a line break; in code they leave the block | `exitCode`, then a line break |
 | Code: three Enters or ArrowDown at the end leave it, Backspace at its start turns it into a paragraph when it is empty or first in the text | our own keys |
 | Undo and redo: Mod+Z, Mod+Shift+Z, Mod+Y | `prosemirror-history` |
@@ -96,7 +97,7 @@ TipTap's starter kit switches these on by itself, so each is listed here to be k
 | Backspace right after a typing rule brings back what was typed | `undoInputRule` |
 | Typed links: `https://a.com`, `http://…` and `mailto:…` followed by a space or Enter, also inside brackets: `(https://a.com) `. Not `www.a.com`, `a@b.com` or `example.com`, and not an address followed by `.`, `,`, `!` or a lone `)` | our own rule |
 | Pasted text, also inside pasted HTML: addresses with `http(s)://` or `mailto:` become links, without the punctuation after them. An address pasted over selected text links it, with `https://` or `mailto:` added to a bare one | our own paste handler |
-| Typing at a link's end extends it; a space ends it; ArrowRight at the end of the text leaves a link or inline code by adding a space | the mark is `inclusive`; our own key |
+| Typing at a link's end extends it; a space ends it; ArrowRight at the end of its paragraph leaves a link or inline code by adding a space | the mark is `inclusive`; our own key |
 | Only `http`, `https` and `mailto` links, on load, paste, typing and in the form | one check in the schema, used everywhere |
 | An empty paragraph after a last block that is not a paragraph (also a heading or a rule) | a small plugin, see the next table |
 | Copied plain text: a blank line between blocks, a new line for a line break (lists: see the next table) | `clipboardTextSerializer` |
@@ -110,10 +111,10 @@ TipTap's starter kit switches these on by itself, so each is listed here to be k
 
 | Today | After | Why |
 | --- | --- | --- |
-| When the text ends in a heading, list or rule, a click into it adds an empty paragraph and calls `onChange`, though nobody typed; a new `value` that ends so gets the paragraph too, in the posted HTML | the paragraph comes with the person's first change | a form is no longer marked as changed by a click, and posts the value it was given; after a change the HTML is as today |
+| When the text ends in a heading, list or rule, a click into it adds an empty paragraph and calls `onChange`, though nobody typed; a new `value` that ends so gets the paragraph too, in the posted HTML | the paragraph comes with the person's first change | a form is no longer marked as changed by a click, and posts no added paragraph; after a change the HTML is as today |
 | Each switch of `disabled` calls `onChange` with the same HTML | it does not | nothing changed |
 | A line break between two marks is dropped, so `<b>a</b>`, new line, `<i>b</i>` reads "ab" | a space stays: "a b" | words no longer run together; the one wanted difference in HTML |
-| Text copied from a list as plain text has three to five blank lines between the items | one line per item, a blank line between other blocks | cleaner; the HTML on the clipboard is as today |
+| Text copied from a list as plain text has three to five blank lines around the items | one line per item, a blank line between other blocks | cleaner; the HTML on the clipboard is as today |
 | Pasting plain text with Markdown signs (`**b**`, `1. one`) formats it; a paste from VS Code becomes a code block | it pastes as text; HTML pastes keep their format | about 100 lines for people who write Markdown |
 | A line shows where dragged text will land; a blinking bar can stand before a rule or code block that has no text beside it | neither shows; dragging still works, and Enter on a selected rule adds a paragraph | two more direct dependencies |
 | Pasting `ftp://a.com` over selected text makes a link with an empty address | the text is not linked | a fault today |
@@ -197,7 +198,7 @@ Rollback: revert the PR. TipTap reads all HTML the new engine writes; the sample
 
 | Decision | Options | Cost |
 | --- | --- | --- |
-| Engine | **A. ProseMirror directly** · B. Lexical · C. delete the editor | A: about 600 lines of ours, about 33 packages fewer, half the download, the same HTML. B: a new engine, a slightly larger download, and different HTML in stored texts. C: no code, but the planned app has no editor |
+| Engine | **A. ProseMirror directly** · B. Lexical · C. delete the editor | A: about 600 lines of ours, about 33 packages fewer, half the download, the same HTML but for one line-break case. B: a new engine, a slightly larger download, and different HTML in stored texts. C: no code, but the planned app has no editor |
 | How much to keep | **A. all but the table "Left out or changed on purpose"** · B. everything | A: about 600 lines, 8 direct packages. B: about 750 lines, 10 direct packages |
 
 Links while typing stay exactly as they are, so there is nothing to decide there.
