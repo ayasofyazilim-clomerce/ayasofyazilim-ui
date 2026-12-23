@@ -1,5 +1,8 @@
 # RichTextEditor: an HTML editor on TipTap
 
+Status: the engine was replaced on 2026-12-23, see
+[2026-12-23-rich-text-editor-without-tiptap.md](2026-12-23-rich-text-editor-without-tiptap.md); the rest stands.
+
 ## Goal
 
 An editor for rich text that an app stores as HTML (a document's sections, a notice):
