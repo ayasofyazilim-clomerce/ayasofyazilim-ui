@@ -1,0 +1,937 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`markup without the new props ErrorComponent 1`] = `
+"<section role="alert" class="flex h-full min-h-96 w-full items-center justify-center px-4 py-12">
+<div data-slot="empty" class="gap-2 rounded-xl border-dashed p-6 flex w-full min-w-0 flex-1 flex-col items-center justify-center text-center text-balance">
+<div data-slot="empty-header" class="gap-2 flex max-w-sm flex-col items-center">
+<div data-slot="empty-icon" data-variant="icon" class="mb-2 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-lg [&amp;_svg:not([class*='size-'])]:size-4">
+<svg aria-hidden="true" data-lucide="TriangleAlert" data-testid="lucide-triangle-alert">
+<path d="M0 0">
+</path>
+</svg>
+</div>
+<div data-slot="empty-title" class="text-sm font-medium tracking-tight">Something went wrong</div>
+<div data-slot="empty-description" class="text-sm/relaxed text-muted-foreground [&amp;>a:hover]:text-primary [&amp;>a]:underline [&amp;>a]:underline-offset-4">The list could not be loaded.</div>
+</div>
+<div data-slot="empty-content" class="gap-2.5 text-sm flex w-full max-w-sm min-w-0 flex-col items-center text-balance">
+<ul aria-label="Missing permissions" class="flex flex-wrap justify-center gap-2">
+<li>
+<span data-slot="badge" class="inline-flex items-center justify-center rounded-full border font-medium w-fit whitespace-nowrap shrink-0 [&amp;>svg]:size-3 gap-1 [&amp;>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive transition-[color,box-shadow] overflow-hidden border-destructive/30 bg-destructive/10 text-destructive dark:bg-destructive/20 dark:border-destructive/40 [a&amp;]:hover:bg-destructive/20 focus-visible:ring-destructive/20 px-1 py-0.1 text-[10px]">Orders.Read</span>
+</li>
+</ul>
+<div class="flex flex-wrap justify-center gap-2">
+<button data-slot="button" data-variant="outline" data-size="sm" class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border text-foreground bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5" type="button" data-testid="error-component-try-again">
+<svg aria-hidden="true" data-lucide="RefreshCw" data-testid="lucide-refresh-cw">
+<path d="M0 0">
+</path>
+</svg>
+<span>Try again</span>
+</button>
+<a href="/" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border text-foreground bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5" data-testid="error-component-go-home">
+<svg aria-hidden="true" data-lucide="House" data-testid="lucide-house">
+<path d="M0 0">
+</path>
+</svg>
+<span>Go home</span>
+</a>
+</div>
+</div>
+<a href="/logout" class="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive underline-offset-4 hover:underline h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5 text-muted-foreground" data-testid="error-component-sign-out">Sign out</a>
+</div>
+</section>"
+`;
+
+exports[`markup without the new props SchemaForm with the caller's own extraErrors 1`] = `
+"<form class="rjsf" novalidate="">
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root__title" class="my-1 flex flex-col gap-0.5">
+<h5>Order</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string rjsf-field-error">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_code_label" for="root_code">Code<span class="text-destructive">*</span>
+<span id="root_code__description" class="sr-only">Short and unique</span>
+<button data-state="closed" data-slot="tooltip-trigger" type="button" tabindex="-1" aria-hidden="true" class="cursor-help">
+<svg class="size-3.5 ml-1 text-muted-foreground" data-lucide="InfoIcon" data-testid="lucide-info-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border-destructive focus-visible:ring-0" id="root_code" placeholder="" required="" aria-describedby="root_code__error root_code__description root_code__help" type="text" value="a" name="root_code">
+<div class="flex flex-col gap-1" id="root_code__error">
+<span class="text-xs font-medium text-destructive mb-1">Taken</span>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-boolean">
+<div data-wrapper="boolean" class="flex items-center gap-2 h-9 px-2 border bg-field dark:bg-input/30 rounded-md shadow-xs">
+<button type="button" role="checkbox" aria-checked="false" aria-required="false" data-state="unchecked" value="on" data-slot="checkbox" class="peer group border-input bg-field dark:bg-input/30 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground dark:data-[state=indeterminate]:bg-primary data-[state=indeterminate]:border-primary focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive size-4 shrink-0 rounded-[min(4px,var(--radius))] border shadow-xs transition-shadow outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50" id="root_active" data-testid="root_active" aria-describedby="root_active__error root_active__description root_active__help">
+</button>
+<input aria-hidden="true" tabindex="-1" style="position: absolute; pointer-events: none; opacity: 0; margin: 0px; transform: translateX(-100%); width: 0px; height: 0px;" type="checkbox" value="on" name="root_active">
+<label data-slot="label" class="flex items-center text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 w-full gap-0" id="root_active" for="root_active">Active</label>
+</div>
+</div>
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root_address__title" class="my-1 flex flex-col gap-0.5">
+<h5>Address</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_address_city_label" for="root_address_city">City<span class="text-destructive">*</span>
+</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_address_city" placeholder="" required="" aria-describedby="root_address_city__error root_address_city__description root_address_city__help" type="text" value="" name="root_address_city">
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-undefined">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_contact_label" for="root_contact">Contact</label>
+<div class="p-4 border rounded-md bg-background shadow-sm">
+<div class="mb-4">
+<div class="relative w-full">
+<button type="button" role="combobox" aria-expanded="false" aria-autocomplete="none" dir="ltr" data-state="closed" data-slot="select-trigger" data-size="default" class="border-input data-placeholder:text-muted-foreground [&amp;_svg:not([class*='text-'])]:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:bg-input/30 dark:hover:bg-input/50 flex items-center justify-between gap-2 rounded-md border bg-field px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*='size-'])]:size-4 w-full *:data-[slot=select-value]:pr-6" id="root_contact__oneof_select" aria-describedby="root_contact__oneof_select__error root_contact__oneof_select__description root_contact__oneof_select__help">
+<span data-slot="select-value" style="pointer-events: none;">Mail</span>
+<svg class="size-4 opacity-50" aria-hidden="true" data-lucide="ChevronDownIcon" data-testid="lucide-chevron-down-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+<select aria-hidden="true" tabindex="-1" name="root_contact__oneof_select" style="position: absolute; border: 0px; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; word-wrap: normal;">
+<option value="0" selected="">Mail</option>
+<option value="1">Phone</option>
+</select>
+<button type="button" aria-label="Clear" class="absolute top-1/2 right-8 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none">
+<svg class="size-4" aria-hidden="true" data-lucide="XIcon" data-testid="lucide-x-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</div>
+</div>
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root_contact__title" class="my-1 flex flex-col gap-0.5">
+<h5>Mail</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_contact_mail_label" for="root_contact_mail">Mail</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_contact_mail" placeholder="" aria-describedby="root_contact_mail__error root_contact_mail__description root_contact_mail__help" type="text" value="" name="root_contact_mail">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-array">
+<div>
+<div class="m-0 flex p-0">
+<div class="m-0 w-full p-0">
+<div id="root_lines__title" class="my-1 flex flex-col gap-0.5">
+<h5>Lines</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+<div class="p-0 m-0 w-full mb-2">
+<div class="mt-2 flex justify-end">
+<div class="p-0 m-0">
+<button data-slot="button" class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 h-9 px-4 py-2 has-[>svg]:px-3 w-fit gap-2 rjsf-array-item-add" id="root_lines__add" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-plus lucide-plus-circle" aria-hidden="true">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M8 12h8">
+</path>
+<path d="M12 8v8">
+</path>
+</svg> Add Item</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<button data-slot="button" data-variant="default" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-4 py-2 has-[>svg]:px-3 w-full mt-3" type="submit">Submit</button>
+</form>"
+`;
+
+exports[`markup without the new props SchemaForm, before and after a rejected submit (table arrays: false): fresh 1`] = `
+"<form class="rjsf" novalidate="">
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root__title" class="my-1 flex flex-col gap-0.5">
+<h5>Order</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_code_label" for="root_code">Code<span class="text-destructive">*</span>
+<span id="root_code__description" class="sr-only">Short and unique</span>
+<button data-state="closed" data-slot="tooltip-trigger" type="button" tabindex="-1" aria-hidden="true" class="cursor-help">
+<svg class="size-3.5 ml-1 text-muted-foreground" data-lucide="InfoIcon" data-testid="lucide-info-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_code" placeholder="" required="" aria-describedby="root_code__error root_code__description root_code__help" type="text" value="" name="root_code">
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-boolean">
+<div data-wrapper="boolean" class="flex items-center gap-2 h-9 px-2 border bg-field dark:bg-input/30 rounded-md shadow-xs">
+<button type="button" role="checkbox" aria-checked="false" aria-required="false" data-state="unchecked" value="on" data-slot="checkbox" class="peer group border-input bg-field dark:bg-input/30 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground dark:data-[state=indeterminate]:bg-primary data-[state=indeterminate]:border-primary focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive size-4 shrink-0 rounded-[min(4px,var(--radius))] border shadow-xs transition-shadow outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50" id="root_active" data-testid="root_active" aria-describedby="root_active__error root_active__description root_active__help">
+</button>
+<input aria-hidden="true" tabindex="-1" style="position: absolute; pointer-events: none; opacity: 0; margin: 0px; transform: translateX(-100%); width: 0px; height: 0px;" type="checkbox" value="on" name="root_active">
+<label data-slot="label" class="flex items-center text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 w-full gap-0" id="root_active" for="root_active">Active</label>
+</div>
+</div>
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root_address__title" class="my-1 flex flex-col gap-0.5">
+<h5>Address</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_address_city_label" for="root_address_city">City<span class="text-destructive">*</span>
+</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_address_city" placeholder="" required="" aria-describedby="root_address_city__error root_address_city__description root_address_city__help" type="text" value="" name="root_address_city">
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-undefined">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_contact_label" for="root_contact">Contact</label>
+<div class="p-4 border rounded-md bg-background shadow-sm">
+<div class="mb-4">
+<div class="relative w-full">
+<button type="button" role="combobox" aria-expanded="false" aria-autocomplete="none" dir="ltr" data-state="closed" data-slot="select-trigger" data-size="default" class="border-input data-placeholder:text-muted-foreground [&amp;_svg:not([class*='text-'])]:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:bg-input/30 dark:hover:bg-input/50 flex items-center justify-between gap-2 rounded-md border bg-field px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*='size-'])]:size-4 w-full *:data-[slot=select-value]:pr-6" id="root_contact__oneof_select" aria-describedby="root_contact__oneof_select__error root_contact__oneof_select__description root_contact__oneof_select__help">
+<span data-slot="select-value" style="pointer-events: none;">Mail</span>
+<svg class="size-4 opacity-50" aria-hidden="true" data-lucide="ChevronDownIcon" data-testid="lucide-chevron-down-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+<select aria-hidden="true" tabindex="-1" name="root_contact__oneof_select" style="position: absolute; border: 0px; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; word-wrap: normal;">
+<option value="0" selected="">Mail</option>
+<option value="1">Phone</option>
+</select>
+<button type="button" aria-label="Clear" class="absolute top-1/2 right-8 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none">
+<svg class="size-4" aria-hidden="true" data-lucide="XIcon" data-testid="lucide-x-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</div>
+</div>
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root_contact__title" class="my-1 flex flex-col gap-0.5">
+<h5>Mail</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_contact_mail_label" for="root_contact_mail">Mail</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_contact_mail" placeholder="" aria-describedby="root_contact_mail__error root_contact_mail__description root_contact_mail__help" type="text" value="" name="root_contact_mail">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-array">
+<div>
+<div class="m-0 flex p-0">
+<div class="m-0 w-full p-0">
+<div id="root_lines__title" class="my-1 flex flex-col gap-0.5">
+<h5>Lines</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+<div class="p-0 m-0 w-full mb-2">
+<div>
+<div class="mb-2 flex flex-row flex-wrap items-center">
+<div class="grow shrink">
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root_lines_0__title" class="my-1 flex flex-col gap-0.5">
+<h5>Lines-1</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_lines_0_name_label" for="root_lines_0_name">Name<span class="text-destructive">*</span>
+</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_lines_0_name" placeholder="" required="" aria-describedby="root_lines_0_name__error root_lines_0_name__description root_lines_0_name__help" type="text" value="a" name="root_lines_0_name">
+</div>
+</div>
+</div>
+<div class="flex items-end justify-end p-0.5">
+<div class="flex gap-2" style="margin-left: 5px;">
+<button data-slot="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 size-9 rjsf-array-item-move-up" title="Move up" id="root_lines_0__moveUp" disabled="" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-up h-4 w-4" aria-hidden="true">
+<path d="m18 15-6-6-6 6">
+</path>
+</svg>
+</button>
+<button data-slot="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 size-9 rjsf-array-item-move-down" title="Move down" id="root_lines_0__moveDown" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down h-4 w-4" aria-hidden="true">
+<path d="m6 9 6 6 6-6">
+</path>
+</svg>
+</button>
+<button data-slot="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 size-9 border-destructive" title="Remove" id="root_lines_0__remove" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash lucide-trash-2 h-4 w-4 stroke-destructive" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div>
+<div class="mb-2 flex flex-row flex-wrap items-center">
+<div class="grow shrink">
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root_lines_1__title" class="my-1 flex flex-col gap-0.5">
+<h5>Lines-2</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_lines_1_name_label" for="root_lines_1_name">Name<span class="text-destructive">*</span>
+</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_lines_1_name" placeholder="" required="" aria-describedby="root_lines_1_name__error root_lines_1_name__description root_lines_1_name__help" type="text" value="" name="root_lines_1_name">
+</div>
+</div>
+</div>
+<div class="flex items-end justify-end p-0.5">
+<div class="flex gap-2" style="margin-left: 5px;">
+<button data-slot="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 size-9 rjsf-array-item-move-up" title="Move up" id="root_lines_1__moveUp" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-up h-4 w-4" aria-hidden="true">
+<path d="m18 15-6-6-6 6">
+</path>
+</svg>
+</button>
+<button data-slot="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 size-9 rjsf-array-item-move-down" title="Move down" id="root_lines_1__moveDown" disabled="" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down h-4 w-4" aria-hidden="true">
+<path d="m6 9 6 6 6-6">
+</path>
+</svg>
+</button>
+<button data-slot="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 size-9 border-destructive" title="Remove" id="root_lines_1__remove" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash lucide-trash-2 h-4 w-4 stroke-destructive" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-2 flex justify-end">
+<div class="p-0 m-0">
+<button data-slot="button" class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 h-9 px-4 py-2 has-[>svg]:px-3 w-fit gap-2 rjsf-array-item-add" id="root_lines__add" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-plus lucide-plus-circle" aria-hidden="true">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M8 12h8">
+</path>
+<path d="M12 8v8">
+</path>
+</svg> Add Item</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<button data-slot="button" data-variant="default" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-4 py-2 has-[>svg]:px-3 w-full mt-3" type="submit">Submit</button>
+</form>"
+`;
+
+exports[`markup without the new props SchemaForm, before and after a rejected submit (table arrays: false): rejected 1`] = `
+"<form class="rjsf" novalidate="">
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root__title" class="my-1 flex flex-col gap-0.5">
+<h5>Order</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string rjsf-field-error">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_code_label" for="root_code">Code<span class="text-destructive">*</span>
+<span id="root_code__description" class="sr-only">Short and unique</span>
+<button data-state="closed" data-slot="tooltip-trigger" type="button" tabindex="-1" aria-hidden="true" class="cursor-help">
+<svg class="size-3.5 ml-1 text-muted-foreground" data-lucide="InfoIcon" data-testid="lucide-info-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border-destructive focus-visible:ring-0" id="root_code" placeholder="" required="" aria-describedby="root_code__error root_code__description root_code__help" type="text" value="" name="root_code">
+<div class="flex flex-col gap-1" id="root_code__error">
+<span class="text-xs font-medium text-destructive mb-1">must have required property 'Code'</span>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-boolean">
+<div data-wrapper="boolean" class="flex items-center gap-2 h-9 px-2 border bg-field dark:bg-input/30 rounded-md shadow-xs">
+<button type="button" role="checkbox" aria-checked="false" aria-required="false" data-state="unchecked" value="on" data-slot="checkbox" class="peer group border-input bg-field dark:bg-input/30 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground dark:data-[state=indeterminate]:bg-primary data-[state=indeterminate]:border-primary focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive size-4 shrink-0 rounded-[min(4px,var(--radius))] border shadow-xs transition-shadow outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50" id="root_active" data-testid="root_active" aria-describedby="root_active__error root_active__description root_active__help">
+</button>
+<input aria-hidden="true" tabindex="-1" style="position: absolute; pointer-events: none; opacity: 0; margin: 0px; transform: translateX(-100%); width: 0px; height: 0px;" type="checkbox" value="on" name="root_active">
+<label data-slot="label" class="flex items-center text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 w-full gap-0" id="root_active" for="root_active">Active</label>
+</div>
+</div>
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root_address__title" class="my-1 flex flex-col gap-0.5">
+<h5>Address</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string rjsf-field-error">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_address_city_label" for="root_address_city">City<span class="text-destructive">*</span>
+</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border-destructive focus-visible:ring-0" id="root_address_city" placeholder="" required="" aria-describedby="root_address_city__error root_address_city__description root_address_city__help" type="text" value="" name="root_address_city">
+<div class="flex flex-col gap-1" id="root_address_city__error">
+<span class="text-xs font-medium text-destructive mb-1">must have required property 'City'</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-undefined">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_contact_label" for="root_contact">Contact</label>
+<div class="p-4 border rounded-md bg-background shadow-sm">
+<div class="mb-4">
+<div class="relative w-full">
+<button type="button" role="combobox" aria-expanded="false" aria-autocomplete="none" dir="ltr" data-state="closed" data-slot="select-trigger" data-size="default" class="border-input data-placeholder:text-muted-foreground [&amp;_svg:not([class*='text-'])]:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:bg-input/30 dark:hover:bg-input/50 flex items-center justify-between gap-2 rounded-md border bg-field px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*='size-'])]:size-4 w-full *:data-[slot=select-value]:pr-6" id="root_contact__oneof_select" aria-describedby="root_contact__oneof_select__error root_contact__oneof_select__description root_contact__oneof_select__help">
+<span data-slot="select-value" style="pointer-events: none;">Mail</span>
+<svg class="size-4 opacity-50" aria-hidden="true" data-lucide="ChevronDownIcon" data-testid="lucide-chevron-down-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+<select aria-hidden="true" tabindex="-1" name="root_contact__oneof_select" style="position: absolute; border: 0px; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; word-wrap: normal;">
+<option value="0" selected="">Mail</option>
+<option value="1">Phone</option>
+</select>
+<button type="button" aria-label="Clear" class="absolute top-1/2 right-8 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none">
+<svg class="size-4" aria-hidden="true" data-lucide="XIcon" data-testid="lucide-x-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</div>
+</div>
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root_contact__title" class="my-1 flex flex-col gap-0.5">
+<h5>Mail</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_contact_mail_label" for="root_contact_mail">Mail</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_contact_mail" placeholder="" aria-describedby="root_contact_mail__error root_contact_mail__description root_contact_mail__help" type="text" value="" name="root_contact_mail">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-array">
+<div>
+<div class="m-0 flex p-0">
+<div class="m-0 w-full p-0">
+<div id="root_lines__title" class="my-1 flex flex-col gap-0.5">
+<h5>Lines</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+<div class="p-0 m-0 w-full mb-2">
+<div>
+<div class="mb-2 flex flex-row flex-wrap items-center">
+<div class="grow shrink">
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root_lines_0__title" class="my-1 flex flex-col gap-0.5">
+<h5>Lines-1</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_lines_0_name_label" for="root_lines_0_name">Name<span class="text-destructive">*</span>
+</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_lines_0_name" placeholder="" required="" aria-describedby="root_lines_0_name__error root_lines_0_name__description root_lines_0_name__help" type="text" value="a" name="root_lines_0_name">
+</div>
+</div>
+</div>
+<div class="flex items-end justify-end p-0.5">
+<div class="flex gap-2" style="margin-left: 5px;">
+<button data-slot="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 size-9 rjsf-array-item-move-up" title="Move up" id="root_lines_0__moveUp" disabled="" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-up h-4 w-4" aria-hidden="true">
+<path d="m18 15-6-6-6 6">
+</path>
+</svg>
+</button>
+<button data-slot="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 size-9 rjsf-array-item-move-down" title="Move down" id="root_lines_0__moveDown" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down h-4 w-4" aria-hidden="true">
+<path d="m6 9 6 6 6-6">
+</path>
+</svg>
+</button>
+<button data-slot="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 size-9 border-destructive" title="Remove" id="root_lines_0__remove" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash lucide-trash-2 h-4 w-4 stroke-destructive" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div>
+<div class="mb-2 flex flex-row flex-wrap items-center">
+<div class="grow shrink">
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root_lines_1__title" class="my-1 flex flex-col gap-0.5">
+<h5>Lines-2</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string rjsf-field-error">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_lines_1_name_label" for="root_lines_1_name">Name<span class="text-destructive">*</span>
+</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border-destructive focus-visible:ring-0" id="root_lines_1_name" placeholder="" required="" aria-describedby="root_lines_1_name__error root_lines_1_name__description root_lines_1_name__help" type="text" value="" name="root_lines_1_name">
+<div class="flex flex-col gap-1" id="root_lines_1_name__error">
+<span class="text-xs font-medium text-destructive mb-1">must have required property 'Name'</span>
+</div>
+</div>
+</div>
+</div>
+<div class="flex items-end justify-end p-0.5">
+<div class="flex gap-2" style="margin-left: 5px;">
+<button data-slot="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 size-9 rjsf-array-item-move-up" title="Move up" id="root_lines_1__moveUp" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-up h-4 w-4" aria-hidden="true">
+<path d="m18 15-6-6-6 6">
+</path>
+</svg>
+</button>
+<button data-slot="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 size-9 rjsf-array-item-move-down" title="Move down" id="root_lines_1__moveDown" disabled="" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down h-4 w-4" aria-hidden="true">
+<path d="m6 9 6 6 6-6">
+</path>
+</svg>
+</button>
+<button data-slot="button" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 size-9 border-destructive" title="Remove" id="root_lines_1__remove" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash lucide-trash-2 h-4 w-4 stroke-destructive" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-2 flex justify-end">
+<div class="p-0 m-0">
+<button data-slot="button" class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 h-9 px-4 py-2 has-[>svg]:px-3 w-fit gap-2 rjsf-array-item-add" id="root_lines__add" type="button">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-plus lucide-plus-circle" aria-hidden="true">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M8 12h8">
+</path>
+<path d="M12 8v8">
+</path>
+</svg> Add Item</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<button data-slot="button" data-variant="default" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-4 py-2 has-[>svg]:px-3 w-full mt-3" type="submit">Submit</button>
+</form>"
+`;
+
+exports[`markup without the new props SchemaForm, before and after a rejected submit (table arrays: true): fresh 1`] = `
+"<form class="rjsf" novalidate="">
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root__title" class="my-1 flex flex-col gap-0.5">
+<h5>Order</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_code_label" for="root_code">Code<span class="text-destructive">*</span>
+<span id="root_code__description" class="sr-only">Short and unique</span>
+<button data-state="closed" data-slot="tooltip-trigger" type="button" tabindex="-1" aria-hidden="true" class="cursor-help">
+<svg class="size-3.5 ml-1 text-muted-foreground" data-lucide="InfoIcon" data-testid="lucide-info-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_code" placeholder="" required="" aria-describedby="root_code__error root_code__description root_code__help" type="text" value="" name="root_code">
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-boolean">
+<div data-wrapper="boolean" class="flex items-center gap-2 h-9 px-2 border bg-field dark:bg-input/30 rounded-md shadow-xs">
+<button type="button" role="checkbox" aria-checked="false" aria-required="false" data-state="unchecked" value="on" data-slot="checkbox" class="peer group border-input bg-field dark:bg-input/30 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground dark:data-[state=indeterminate]:bg-primary data-[state=indeterminate]:border-primary focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive size-4 shrink-0 rounded-[min(4px,var(--radius))] border shadow-xs transition-shadow outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50" id="root_active" data-testid="root_active" aria-describedby="root_active__error root_active__description root_active__help">
+</button>
+<input aria-hidden="true" tabindex="-1" style="position: absolute; pointer-events: none; opacity: 0; margin: 0px; transform: translateX(-100%); width: 0px; height: 0px;" type="checkbox" value="on" name="root_active">
+<label data-slot="label" class="flex items-center text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 w-full gap-0" id="root_active" for="root_active">Active</label>
+</div>
+</div>
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root_address__title" class="my-1 flex flex-col gap-0.5">
+<h5>Address</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_address_city_label" for="root_address_city">City<span class="text-destructive">*</span>
+</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_address_city" placeholder="" required="" aria-describedby="root_address_city__error root_address_city__description root_address_city__help" type="text" value="" name="root_address_city">
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-undefined">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_contact_label" for="root_contact">Contact</label>
+<div class="p-4 border rounded-md bg-background shadow-sm">
+<div class="mb-4">
+<div class="relative w-full">
+<button type="button" role="combobox" aria-expanded="false" aria-autocomplete="none" dir="ltr" data-state="closed" data-slot="select-trigger" data-size="default" class="border-input data-placeholder:text-muted-foreground [&amp;_svg:not([class*='text-'])]:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:bg-input/30 dark:hover:bg-input/50 flex items-center justify-between gap-2 rounded-md border bg-field px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*='size-'])]:size-4 w-full *:data-[slot=select-value]:pr-6" id="root_contact__oneof_select" aria-describedby="root_contact__oneof_select__error root_contact__oneof_select__description root_contact__oneof_select__help">
+<span data-slot="select-value" style="pointer-events: none;">Mail</span>
+<svg class="size-4 opacity-50" aria-hidden="true" data-lucide="ChevronDownIcon" data-testid="lucide-chevron-down-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+<select aria-hidden="true" tabindex="-1" name="root_contact__oneof_select" style="position: absolute; border: 0px; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; word-wrap: normal;">
+<option value="0" selected="">Mail</option>
+<option value="1">Phone</option>
+</select>
+<button type="button" aria-label="Clear" class="absolute top-1/2 right-8 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none">
+<svg class="size-4" aria-hidden="true" data-lucide="XIcon" data-testid="lucide-x-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</div>
+</div>
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root_contact__title" class="my-1 flex flex-col gap-0.5">
+<h5>Mail</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_contact_mail_label" for="root_contact_mail">Mail</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_contact_mail" placeholder="" aria-describedby="root_contact_mail__error root_contact_mail__description root_contact_mail__help" type="text" value="" name="root_contact_mail">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-array">
+<div class="border rounded-md overflow-hidden">
+<div data-slot="table-container" class="relative w-full overflow-x-auto">
+<table data-slot="table" class="bg-field w-full text-sm caption-top">
+<caption data-slot="table-caption" class="text-muted-foreground text-sm border-b mt-0 [&amp;_h5]:font-medium [&amp;_h5]:text-foreground **:data-[slot=separator]:hidden">
+<div id="root_lines__title" class="my-1 flex flex-col gap-0.5">
+<h5>Lines</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</caption>
+<thead data-slot="table-header" class="[&amp;_tr]:border-b">
+<tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors divide-x">
+<th data-slot="table-head" class="text-foreground px-2 text-left align-middle font-medium whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 h-9">Name</th>
+<th data-slot="table-head" class="text-foreground text-left align-middle font-medium whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 p-0 size-9">
+<button data-slot="button" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 px-4 py-2 has-[>svg]:px-3 rounded-none h-full" id="root_lines__add" aria-label="Add Item">
+<svg class="size-4" data-lucide="PlusCircle" data-testid="lucide-plus-circle">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</th>
+</tr>
+</thead>
+<tbody data-slot="table-body" class="[&amp;_tr:last-child]:border-0 [&amp;_tr:last-child>td]:rounded-md">
+<tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors divide-x rjsf-array-item">
+<td data-slot="table-cell" class="align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 p-0 *:data-wrapper:border-0 *:data-wrapper:shadow-none *:data-wrapper:rounded-none *:data-wrapper:justify-center **:[[role=combobox]]:border-0 **:[[role=combobox]]:shadow-none **:[[role=combobox]]:rounded-none **:data-[slot=input]:border-0 **:data-[slot=input]:shadow-none **:data-[slot=input]:rounded-none **:data-rac:border-0 **:data-rac:shadow-none **:data-rac:rounded-none *:data-[slot=drawer-trigger]:border-0">
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_lines_0_name" placeholder="" required="" aria-describedby="root_lines_0_name__error root_lines_0_name__description root_lines_0_name__help" type="text" value="a" name="root_lines_0_name">
+</td>
+<td data-slot="table-cell" class="align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 p-0">
+<button data-slot="popover-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 h-9 px-4 py-2 has-[>svg]:px-3" type="button" aria-label="Row actions" aria-haspopup="dialog" aria-expanded="false" data-state="closed">
+<svg class="size-4" data-lucide="MoreHorizontal" data-testid="lucide-more-horizontal">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+<tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors divide-x rjsf-array-item">
+<td data-slot="table-cell" class="align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 p-0 *:data-wrapper:border-0 *:data-wrapper:shadow-none *:data-wrapper:rounded-none *:data-wrapper:justify-center **:[[role=combobox]]:border-0 **:[[role=combobox]]:shadow-none **:[[role=combobox]]:rounded-none **:data-[slot=input]:border-0 **:data-[slot=input]:shadow-none **:data-[slot=input]:rounded-none **:data-rac:border-0 **:data-rac:shadow-none **:data-rac:rounded-none *:data-[slot=drawer-trigger]:border-0">
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_lines_1_name" placeholder="" required="" aria-describedby="root_lines_1_name__error root_lines_1_name__description root_lines_1_name__help" type="text" value="" name="root_lines_1_name">
+</td>
+<td data-slot="table-cell" class="align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 p-0">
+<button data-slot="popover-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 h-9 px-4 py-2 has-[>svg]:px-3" type="button" aria-label="Row actions" aria-haspopup="dialog" aria-expanded="false" data-state="closed">
+<svg class="size-4" data-lucide="MoreHorizontal" data-testid="lucide-more-horizontal">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+<button data-slot="button" data-variant="default" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-4 py-2 has-[>svg]:px-3 w-full mt-3" type="submit">Submit</button>
+</form>"
+`;
+
+exports[`markup without the new props SchemaForm, before and after a rejected submit (table arrays: true): rejected 1`] = `
+"<form class="rjsf" novalidate="">
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root__title" class="my-1 flex flex-col gap-0.5">
+<h5>Order</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string rjsf-field-error">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_code_label" for="root_code">Code<span class="text-destructive">*</span>
+<span id="root_code__description" class="sr-only">Short and unique</span>
+<button data-state="closed" data-slot="tooltip-trigger" type="button" tabindex="-1" aria-hidden="true" class="cursor-help">
+<svg class="size-3.5 ml-1 text-muted-foreground" data-lucide="InfoIcon" data-testid="lucide-info-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border-destructive focus-visible:ring-0" id="root_code" placeholder="" required="" aria-describedby="root_code__error root_code__description root_code__help" type="text" value="" name="root_code">
+<div class="flex flex-col gap-1" id="root_code__error">
+<span class="text-xs font-medium text-destructive mb-1">must have required property 'Code'</span>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-boolean">
+<div data-wrapper="boolean" class="flex items-center gap-2 h-9 px-2 border bg-field dark:bg-input/30 rounded-md shadow-xs">
+<button type="button" role="checkbox" aria-checked="false" aria-required="false" data-state="unchecked" value="on" data-slot="checkbox" class="peer group border-input bg-field dark:bg-input/30 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground dark:data-[state=indeterminate]:bg-primary data-[state=indeterminate]:border-primary focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive size-4 shrink-0 rounded-[min(4px,var(--radius))] border shadow-xs transition-shadow outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50" id="root_active" data-testid="root_active" aria-describedby="root_active__error root_active__description root_active__help">
+</button>
+<input aria-hidden="true" tabindex="-1" style="position: absolute; pointer-events: none; opacity: 0; margin: 0px; transform: translateX(-100%); width: 0px; height: 0px;" type="checkbox" value="on" name="root_active">
+<label data-slot="label" class="flex items-center text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 w-full gap-0" id="root_active" for="root_active">Active</label>
+</div>
+</div>
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root_address__title" class="my-1 flex flex-col gap-0.5">
+<h5>Address</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string rjsf-field-error">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_address_city_label" for="root_address_city">City<span class="text-destructive">*</span>
+</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border-destructive focus-visible:ring-0" id="root_address_city" placeholder="" required="" aria-describedby="root_address_city__error root_address_city__description root_address_city__help" type="text" value="" name="root_address_city">
+<div class="flex flex-col gap-1" id="root_address_city__error">
+<span class="text-xs font-medium text-destructive mb-1">must have required property 'City'</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-undefined">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_contact_label" for="root_contact">Contact</label>
+<div class="p-4 border rounded-md bg-background shadow-sm">
+<div class="mb-4">
+<div class="relative w-full">
+<button type="button" role="combobox" aria-expanded="false" aria-autocomplete="none" dir="ltr" data-state="closed" data-slot="select-trigger" data-size="default" class="border-input data-placeholder:text-muted-foreground [&amp;_svg:not([class*='text-'])]:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:bg-input/30 dark:hover:bg-input/50 flex items-center justify-between gap-2 rounded-md border bg-field px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*='size-'])]:size-4 w-full *:data-[slot=select-value]:pr-6" id="root_contact__oneof_select" aria-describedby="root_contact__oneof_select__error root_contact__oneof_select__description root_contact__oneof_select__help">
+<span data-slot="select-value" style="pointer-events: none;">Mail</span>
+<svg class="size-4 opacity-50" aria-hidden="true" data-lucide="ChevronDownIcon" data-testid="lucide-chevron-down-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+<select aria-hidden="true" tabindex="-1" name="root_contact__oneof_select" style="position: absolute; border: 0px; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; word-wrap: normal;">
+<option value="0" selected="">Mail</option>
+<option value="1">Phone</option>
+</select>
+<button type="button" aria-label="Clear" class="absolute top-1/2 right-8 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none">
+<svg class="size-4" aria-hidden="true" data-lucide="XIcon" data-testid="lucide-x-icon">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</div>
+</div>
+<div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
+<div class="col-span-full flex items-start gap-1">
+<div class="flex-1">
+<div id="root_contact__title" class="my-1 flex flex-col gap-0.5">
+<h5>Mail</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-string">
+<label data-slot="label" class="text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 flex items-center gap-0 text-nowrap" data-testid="root_contact_mail_label" for="root_contact_mail">Mail</label>
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_contact_mail" placeholder="" aria-describedby="root_contact_mail__error root_contact_mail__description root_contact_mail__help" type="text" value="" name="root_contact_mail">
+</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 h-max rjsf-field rjsf-field-array">
+<div class="border rounded-md overflow-hidden">
+<div data-slot="table-container" class="relative w-full overflow-x-auto">
+<table data-slot="table" class="bg-field w-full text-sm caption-top">
+<caption data-slot="table-caption" class="text-muted-foreground text-sm border-b mt-0 [&amp;_h5]:font-medium [&amp;_h5]:text-foreground **:data-[slot=separator]:hidden">
+<div id="root_lines__title" class="my-1 flex flex-col gap-0.5">
+<h5>Lines</h5>
+<div data-orientation="horizontal" role="none" data-slot="separator" class="bg-border shrink-0 data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px my-1" dir="horizontal" style="height: 1px;">
+</div>
+</div>
+</caption>
+<thead data-slot="table-header" class="[&amp;_tr]:border-b">
+<tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors divide-x">
+<th data-slot="table-head" class="text-foreground px-2 text-left align-middle font-medium whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 h-9">Name</th>
+<th data-slot="table-head" class="text-foreground text-left align-middle font-medium whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 p-0 size-9">
+<button data-slot="button" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 px-4 py-2 has-[>svg]:px-3 rounded-none h-full" id="root_lines__add" aria-label="Add Item">
+<svg class="size-4" data-lucide="PlusCircle" data-testid="lucide-plus-circle">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</th>
+</tr>
+</thead>
+<tbody data-slot="table-body" class="[&amp;_tr:last-child]:border-0 [&amp;_tr:last-child>td]:rounded-md">
+<tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors divide-x rjsf-array-item">
+<td data-slot="table-cell" class="align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 p-0 *:data-wrapper:border-0 *:data-wrapper:shadow-none *:data-wrapper:rounded-none *:data-wrapper:justify-center **:[[role=combobox]]:border-0 **:[[role=combobox]]:shadow-none **:[[role=combobox]]:rounded-none **:data-[slot=input]:border-0 **:data-[slot=input]:shadow-none **:data-[slot=input]:rounded-none **:data-rac:border-0 **:data-rac:shadow-none **:data-rac:rounded-none *:data-[slot=drawer-trigger]:border-0">
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive" id="root_lines_0_name" placeholder="" required="" aria-describedby="root_lines_0_name__error root_lines_0_name__description root_lines_0_name__help" type="text" value="a" name="root_lines_0_name">
+</td>
+<td data-slot="table-cell" class="align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 p-0">
+<button data-slot="popover-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 h-9 px-4 py-2 has-[>svg]:px-3" type="button" aria-label="Row actions" aria-haspopup="dialog" aria-expanded="false" data-state="closed">
+<svg class="size-4" data-lucide="MoreHorizontal" data-testid="lucide-more-horizontal">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+<tr data-slot="table-row" class="hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors divide-x rjsf-array-item">
+<td data-slot="table-cell" class="align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 p-0 *:data-wrapper:border-0 *:data-wrapper:shadow-none *:data-wrapper:rounded-none *:data-wrapper:justify-center **:[[role=combobox]]:border-0 **:[[role=combobox]]:shadow-none **:[[role=combobox]]:rounded-none **:data-[slot=input]:border-0 **:data-[slot=input]:shadow-none **:data-[slot=input]:rounded-none **:data-rac:border-0 **:data-rac:shadow-none **:data-rac:rounded-none *:data-[slot=drawer-trigger]:border-0">
+<input data-slot="input" class="file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 h-9 w-full min-w-0 rounded-md border bg-field px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border-destructive focus-visible:ring-0" id="root_lines_1_name" placeholder="" required="" aria-describedby="root_lines_1_name__error root_lines_1_name__description root_lines_1_name__help" type="text" value="" name="root_lines_1_name">
+<div class="flex flex-col gap-1" id="root_lines_1_name__error">
+<span class="text-xs font-medium text-destructive mb-1">must have required property 'Name'</span>
+</div>
+</td>
+<td data-slot="table-cell" class="align-middle whitespace-nowrap [&amp;:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 p-0">
+<button data-slot="popover-trigger" data-variant="ghost" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 h-9 px-4 py-2 has-[>svg]:px-3" type="button" aria-label="Row actions" aria-haspopup="dialog" aria-expanded="false" data-state="closed">
+<svg class="size-4" data-lucide="MoreHorizontal" data-testid="lucide-more-horizontal">
+<path d="M0 0">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+<button data-slot="button" data-variant="default" data-size="default" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-4 py-2 has-[>svg]:px-3 w-full mt-3" type="submit">Submit</button>
+</form>"
+`;
