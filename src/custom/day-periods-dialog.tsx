@@ -109,9 +109,9 @@ export type DayPeriodsDialogProps = {
   labels?: DayPeriodsDialogLabels;
   /**
    * Where focus goes when the dialog closes. By default it returns to what had
-   * focus when the dialog opened, which is wrong when the dialog was opened from
-   * a menu item (the menu closes first). Return the button that owns the menu.
-   * Called when the dialog closes; `null` or `undefined` keeps the default.
+   * focus when the dialog opened, or, when that was a menu item, to the menu's
+   * button. Called when the dialog closes; `null` or `undefined` keeps the
+   * default.
    */
   returnFocusTo?: () => HTMLElement | null | undefined;
 };
@@ -135,8 +135,8 @@ export function DayPeriodsDialog({
   returnFocusTo,
 }: DayPeriodsDialogProps) {
   const text = { ...DEFAULT_LABELS, ...defined(labels) };
-  // The dialog opens from code, not from a Radix trigger, so Radix has nowhere
-  // to give focus back to: remember who had it and return it on close.
+  // `DialogContent` gives focus back by itself. The opener is remembered here
+  // too, for a `returnFocusTo` that cannot take focus.
   const returnFocus = React.useRef<HTMLElement | null>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -153,8 +153,9 @@ export function DayPeriodsDialog({
           // The page's choice first; when it cannot take focus (removed,
           // disabled, hidden) fall back to the opener. Focus is also kept
           // when it landed inside the target (a wrapper that passes it to a
-          // child, an open shadow root). If the opener is gone too, as when
-          // a menu item opened the dialog, focus ends on the body.
+          // child, an open shadow root). When neither is on the page, as when
+          // a menu item opened the dialog and the page chose nothing,
+          // `DialogContent` finds the menu's button.
           for (const target of [returnFocusTo?.(), remembered]) {
             if (!target?.isConnected) continue;
             event.preventDefault();
