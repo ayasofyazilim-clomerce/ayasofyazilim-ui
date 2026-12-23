@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { Component, lazy, memo, Suspense, useState } from "react";
 import { Button } from "../components/button";
 import { Selectable, type SelectableProps } from "../custom/selectable";
 
@@ -45,6 +45,35 @@ function Field(props: Partial<SelectableProps<Option>>) {
 }
 
 const trigger = () => screen.getByRole("button", { name: /Color/ });
+
+type TriggerProps = { children: React.ReactNode; disabled: boolean };
+
+function PlainTrigger({ children, disabled }: TriggerProps) {
+  return (
+    <Button aria-labelledby="label" disabled={disabled}>
+      {children}
+    </Button>
+  );
+}
+class ClassTrigger extends Component<TriggerProps> {
+  render() {
+    return <PlainTrigger {...this.props} />;
+  }
+}
+/** Two triggers with different hooks. */
+function OneHook(props: TriggerProps) {
+  const [name] = useState("one");
+  return <PlainTrigger {...props}>{name}</PlainTrigger>;
+}
+function TwoHooks(props: TriggerProps) {
+  const [name] = useState("two");
+  const [suffix] = useState("hooks");
+  return (
+    <PlainTrigger {...props}>
+      {name} {suffix}
+    </PlainTrigger>
+  );
+}
 
 describe("Selectable with renderTrigger", () => {
   it.each(["{Enter}", " "])(
@@ -122,6 +151,130 @@ describe("Selectable with renderTrigger", () => {
     expect(screen.queryByRole("button", { name: /Color/ })).toBeNull();
     rerender(<Field renderTrigger={renderTrigger} />);
     expect(trigger()).toHaveAttribute("data-hovered", "false");
+  });
+
+  it.each([
+    ["memo", memo(PlainTrigger)],
+    ["memo of a class", memo(ClassTrigger)],
+    ["lazy", lazy(() => Promise.resolve({ default: PlainTrigger }))],
+  ])("takes a %s component", async (_, renderTrigger) => {
+    const user = userEvent.setup();
+    await act(async () => {
+      render(
+        <Suspense fallback="Loading">
+          <Field renderTrigger={renderTrigger} />
+        </Suspense>
+      );
+    });
+    const button = await screen.findByRole("button", { name: /Color/ });
+    await user.click(button);
+    await user.keyboard("{ArrowDown}{Enter}");
+
+    expect(button).toHaveTextContent("Beta");
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it("does not take a class by type, as it cannot be called", () => {
+    // @ts-expect-error a class component has no call signature
+    const type: SelectableProps<Option>["renderTrigger"] = ClassTrigger;
+    expect(type).toBeDefined();
+  });
+
+  it("can switch between triggers with different hooks", () => {
+    const either = (one: boolean) =>
+      function Either(props: TriggerProps) {
+        return one ? <OneHook {...props} /> : <TwoHooks {...props} />;
+      };
+    const { rerender } = render(<Field renderTrigger={either(true)} />);
+    expect(trigger()).toHaveTextContent("one");
+    rerender(<Field renderTrigger={either(false)} />);
+    expect(trigger()).toHaveTextContent("two hooks");
+
+    const keyed = (key: string, renderTrigger: typeof OneHook) => (
+      <>
+        <span id="label">Color</span>
+        <Selectable<Option>
+          key={key}
+          options={options}
+          getKey={(option) => option.id}
+          getLabel={(option) => option.name}
+          onChange={jest.fn()}
+          renderTrigger={renderTrigger}
+        />
+      </>
+    );
+    rerender(keyed("one", OneHook));
+    expect(trigger()).toHaveTextContent("one");
+    rerender(keyed("two", TwoHooks));
+    expect(trigger()).toHaveTextContent("two hooks");
+  });
+
+  describe("with other controls before the opener", () => {
+    const clear = jest.fn();
+    const renderTrigger = ({ children }: TriggerProps) => (
+      <>
+        <input type="hidden" name="color" />
+        <input aria-hidden tabIndex={-1} />
+        <button type="button" disabled>
+          Off
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            clear();
+          }}
+        >
+          Clear
+        </button>
+        <Button aria-labelledby="label">{children}</Button>
+      </>
+    );
+    const closeWithEscape = async (user: ReturnType<typeof userEvent.setup>) => {
+      expect(await screen.findByRole("combobox")).toHaveFocus();
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("combobox")).toBeNull());
+    };
+
+    it("gives focus back to the one that opened the list", async () => {
+      const user = userEvent.setup();
+      render(<Field renderTrigger={renderTrigger} />);
+      trigger().focus();
+      await user.keyboard("{Enter}");
+      await closeWithEscape(user);
+
+      await waitFor(() => expect(trigger()).toHaveFocus());
+      await user.keyboard("{Enter}");
+      expect(await screen.findByRole("combobox")).toHaveFocus();
+      expect(clear).not.toHaveBeenCalled();
+    });
+
+    it("uses the first that takes focus when none had it", async () => {
+      const user = userEvent.setup();
+      render(<Field renderTrigger={renderTrigger} />);
+      // An earlier opener is not used again.
+      await user.click(trigger());
+      await closeWithEscape(user);
+      await waitFor(() => expect(trigger()).toHaveFocus());
+      trigger().blur();
+
+      // Safari: a click that does not move focus.
+      fireEvent.click(trigger());
+      await closeWithEscape(user);
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Clear" })).toHaveFocus()
+      );
+    });
+
+    it("can give focus back to a textarea", async () => {
+      const user = userEvent.setup();
+      render(
+        <Field renderTrigger={() => <textarea aria-label="Notes" readOnly />} />
+      );
+      fireEvent.click(screen.getByRole("textbox"));
+      await closeWithEscape(user);
+      await waitFor(() => expect(screen.getByRole("textbox")).toHaveFocus());
+    });
   });
 });
 

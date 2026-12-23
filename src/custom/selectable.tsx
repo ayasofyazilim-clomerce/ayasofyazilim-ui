@@ -53,6 +53,12 @@ export type SelectableProps<T> = {
   /** Accessible name of a chip's remove button. Defaults to `Remove ${label}`. */
   removeLabel?: (label: string) => string;
   renderOption?: (option: T) => React.ReactNode;
+  /**
+   * Draws the control that opens the list. Hooks in it belong to this
+   * `Selectable`, so to switch between two functions while it is mounted, give
+   * `Selectable` a `key` per function, or pass one function that returns
+   * `<A {...props} />` or `<B {...props} />`.
+   */
   renderTrigger?: ({
     children,
     disabled,
@@ -65,17 +71,24 @@ export type SelectableProps<T> = {
 /** The English default of `removeLabel`, kept stable across renders. */
 const defaultRemoveLabel = (label: string) => `Remove ${label}`;
 
-const FOCUSABLE = [
-  "button:enabled",
-  "a[href]",
-  "input:enabled",
-  "[tabindex]:not([tabindex='-1'])",
-].join();
+/** Focuses the first control in `container` that Tab reaches and that takes focus. */
+function focusFirst(container: HTMLElement | null) {
+  const controls = container?.querySelectorAll<HTMLElement>(
+    "button, a[href], input, select, textarea, [tabindex]"
+  );
+  for (const control of controls ?? []) {
+    if (control.tabIndex < 0) continue;
+    // Does nothing on a disabled or hidden control.
+    control.focus();
+    if (document.activeElement === control) return;
+  }
+}
 
 /**
  * Calls `renderTrigger`. As the component itself, an inline function would be
  * a new type on every render and remount the button; called by `Selectable`,
- * hooks in it would run or not with the prop.
+ * hooks in it would run or not with the prop. A `memo` or `lazy` component also
+ * fits the prop's type, but is an object that only React can render.
  */
 function CustomTrigger({
   render,
@@ -86,6 +99,13 @@ function CustomTrigger({
   children: React.ReactNode;
   disabled: boolean;
 }) {
+  if (typeof render !== "function") {
+    const Render = render as React.ComponentType<{
+      children: React.ReactNode;
+      disabled: boolean;
+    }>;
+    return <Render disabled={disabled}>{children}</Render>;
+  }
   return render({ children, disabled });
 }
 
@@ -117,6 +137,7 @@ export function Selectable<T>({
   const triggerId = id ?? `${baseId}-trigger`;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const customTriggerRef = useRef<HTMLSpanElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const interactedOutsideRef = useRef(false);
 
   const [searchInput, setSearchInput] = useState("");
@@ -359,6 +380,16 @@ export function Selectable<T>({
       )}
       <PopoverContent
         className="p-0"
+        // The control that opened the list still has focus here. Safari does
+        // not focus a clicked button, so there may be none.
+        onOpenAutoFocus={() => {
+          const active = document.activeElement;
+          openerRef.current =
+            active instanceof HTMLElement &&
+            customTriggerRef.current?.contains(active)
+              ? active
+              : null;
+        }}
         onInteractOutside={() => {
           interactedOutsideRef.current = true;
         }}
@@ -366,10 +397,10 @@ export function Selectable<T>({
         // Radix, leave focus alone after a click or a move outside.
         onCloseAutoFocus={() => {
           if (!interactedOutsideRef.current) {
-            customTriggerRef.current
-              ?.querySelector<HTMLElement>(FOCUSABLE)
-              ?.focus();
+            if (openerRef.current?.isConnected) openerRef.current.focus();
+            else focusFirst(customTriggerRef.current);
           }
+          openerRef.current = null;
           interactedOutsideRef.current = false;
         }}
       >
