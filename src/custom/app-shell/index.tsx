@@ -92,6 +92,11 @@ import { contentMinCss } from "./content-min-css.internal";
 import { hasContent, ItemIcon } from "./item-icon";
 import { matchActiveHref } from "./match-active-href";
 import {
+  inSectionOrder,
+  navSections,
+  type NavItemSection,
+} from "./nav-sections.internal";
+import {
   currentEntry,
   filterNav,
   firstHref,
@@ -677,9 +682,7 @@ function NavFolderRow({
         />
         <CollapsibleContent>
           <SidebarMenuSub className={depth > 0 ? "mr-0 pr-0" : undefined}>
-            {items.map((child) => (
-              <NavTreeRow key={child.id} item={child} depth={depth + 1} />
-            ))}
+            <NavRows items={items} depth={depth + 1} />
           </SidebarMenuSub>
         </CollapsibleContent>
       </Row>
@@ -693,6 +696,63 @@ function NavTreeRow({ item, depth }: { item: AppShellNavItem; depth: number }) {
   }
   // `pruneNav` has left out every item that is neither a folder nor a link.
   return <NavLinkRow item={item} href={item.href as string} depth={depth} />;
+}
+
+/**
+ * The items of one module or folder: the rows without a `section`, then each
+ * section under its heading. One flat keyed list, so a row without a section
+ * keeps its element, and its focus, when sections come and go beside it.
+ */
+function NavRows({
+  items,
+  depth,
+}: {
+  items: AppShellNavItem[];
+  depth: number;
+}) {
+  const { loose, sections } = navSections(items);
+  return [
+    ...loose.map((item) => (
+      <NavTreeRow key={item.id} item={item} depth={depth} />
+    )),
+    ...sections.map((section) => (
+      <NavSection
+        key={`section:${section.label}`}
+        section={section}
+        depth={depth}
+      />
+    )),
+  ];
+}
+
+/**
+ * A heading and the list it names. A plain `li`, not `SidebarMenuItem`: that
+ * one marks the parent a row's button looks at to make room for its action, so
+ * one row's action would pad every row of the section.
+ */
+function NavSection({
+  section,
+  depth,
+}: {
+  section: NavItemSection;
+  depth: number;
+}) {
+  const labelId = React.useId();
+  return (
+    <li data-slot="app-shell-nav-section" className="not-first:mt-2">
+      <SidebarGroupLabel
+        id={labelId}
+        className="h-auto min-h-8 py-1.5 wrap-anywhere"
+      >
+        {section.label}
+      </SidebarGroupLabel>
+      <SidebarMenu aria-labelledby={labelId}>
+        {section.items.map((item) => (
+          <NavTreeRow key={item.id} item={item} depth={depth} />
+        ))}
+      </SidebarMenu>
+    </li>
+  );
 }
 
 /** The open folders: the `openFolders` prop, or the shell's own state. */
@@ -1027,9 +1087,14 @@ function AppShellNav({
                   {group.label}
                 </SidebarGroupLabel>
                 <SidebarMenu aria-labelledby={labelId}>
-                  {group.items.map((item) => (
-                    <NavTreeRow key={item.id} item={item} depth={0} />
-                  ))}
+                  {inSidebar ? (
+                    // The modules: `section` draws nothing on them.
+                    group.items.map((item) => (
+                      <NavTreeRow key={item.id} item={item} depth={0} />
+                    ))
+                  ) : (
+                    <NavRows items={group.items} depth={0} />
+                  )}
                 </SidebarMenu>
               </SidebarGroup>
             );
@@ -1237,7 +1302,10 @@ type NavCommandEntry = {
   icon?: React.ReactNode;
   badge?: React.ReactNode;
   keywords?: string[];
-  /** The folders above an item, or the folders and the item above an action. */
+  /**
+   * The folders and section headings above an item; for an action, the item
+   * too.
+   */
   path: string[];
   href?: string;
   onSelect?: () => void;
@@ -1245,14 +1313,17 @@ type NavCommandEntry = {
 
 /**
  * Every link of the group, folders with an `href` included, each followed by
- * its actions, in tree order. A folder without an `href` lists only its
- * actions.
+ * its actions, in the order the nav shows them. A folder without an `href`
+ * lists only its actions. Among the group's own items, the modules, `section`
+ * changes neither the order nor the path, as in the sidebar.
  */
 function navCommandEntries(group: AppShellNavGroup): NavCommandEntry[] {
   const entries: NavCommandEntry[] = [];
   const visit = (items: AppShellNavItem[], ids: string[], path: string[]) => {
     for (const item of items) {
       const itemIds = [...ids, item.id];
+      const itemPath =
+        ids.length > 0 && item.section ? [...path, item.section] : path;
       if (item.href !== undefined) {
         entries.push({
           key: itemIds.join("/"),
@@ -1262,7 +1333,7 @@ function navCommandEntries(group: AppShellNavGroup): NavCommandEntry[] {
           icon: item.icon,
           badge: item.badge,
           keywords: item.keywords,
-          path,
+          path: itemPath,
           href: item.href,
         });
       }
@@ -1274,12 +1345,14 @@ function navCommandEntries(group: AppShellNavGroup): NavCommandEntry[] {
           label: action.label,
           icon: action.icon,
           keywords: action.description ? [action.description] : undefined,
-          path: [...path, item.label],
+          path: [...itemPath, item.label],
           href: action.href,
           onSelect: action.onSelect,
         });
       }
-      if (item.items) visit(item.items, itemIds, [...path, item.label]);
+      if (item.items) {
+        visit(inSectionOrder(item.items), itemIds, [...itemPath, item.label]);
+      }
     }
   };
   visit(group.items, [], []);
@@ -1459,8 +1532,8 @@ function AppShellCommandMenu({
   };
 
   // cmdk filters on `value` and selects by it, so each value carries its group
-  // label and its folders: searching a group or folder name lists its
-  // entries, and an item label that repeats in two places stays two distinct
+  // label, its folders and its sections: searching one of those names lists
+  // its entries, and an item label that repeats in two places stays two distinct
   // entries.
   return (
     <CommandDialog
