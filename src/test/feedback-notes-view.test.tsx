@@ -117,9 +117,11 @@ describe("FeedbackNotesView: the cards", () => {
         text={TEXT}
       />,
     );
-    expect(screen.getByRole("list", { name: "Notlar" })).toBeInTheDocument();
-    expect(screen.getByText("Öğe")).toBeInTheDocument();
-    expect(screen.getByText("Text")).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "Notlar" });
+    expect(list).toBeInTheDocument();
+    // The legend says the kinds too, so the cards are asked on their own.
+    expect(within(list).getByText("Öğe")).toBeInTheDocument();
+    expect(within(list).getByText("Text")).toBeInTheDocument();
     expect(screen.getByText("Nasıl bulunur (1)")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /^Not 1\s/ }),
@@ -1004,5 +1006,282 @@ describe("FeedbackNotesView: a note's picture", () => {
     expect(
       screen.getByRole("img", { name: "Not 2 ile gönderilen resim" }),
     ).toBeInTheDocument();
+  });
+});
+
+/** The number a box or a card shows, the one `aria-hidden` span that holds the note's number. */
+const numberOf = (element: HTMLElement) =>
+  element.querySelector<HTMLElement>('span[aria-hidden="true"]') as HTMLElement;
+const legendOf = (container: HTMLElement) =>
+  container.querySelector<HTMLElement>('[data-slot="feedback-notes-view-legend"]');
+const hintOf = (container: HTMLElement) =>
+  container.querySelector<HTMLElement>('[data-slot="feedback-notes-view-hint"]');
+/** The kinds the legend names, in the order it names them. */
+const legendKinds = (container: HTMLElement) =>
+  Array.from(legendOf(container)?.querySelectorAll("li") ?? []).map((item) =>
+    item.getAttribute("data-kind"),
+  );
+
+const HINT =
+  "Point at a card or a box: both light up. Boxes only, never a picture of the page.";
+
+describe("FeedbackNotesView: a colour for each kind", () => {
+  const TOKEN = {
+    "1": "--info",
+    "2": "--success",
+    "3": "--warning",
+  } as const;
+
+  it("colours a box and its number by the kind of its note, and the area stays dashed", () => {
+    const { container } = render(<FeedbackNotesView text={TEXT} />);
+    for (const [n, token] of Object.entries(TOKEN)) {
+      const box = boxOf(container, Number(n));
+      expect(box.className).toContain(`var(${token})`);
+      expect(box.className).not.toContain("primary");
+      expect(numberOf(box).className).toContain(`var(${token})`);
+      expect(numberOf(box).className).toContain("text-background");
+    }
+    expect(boxOf(container, 1)).toHaveClass("border-solid");
+    expect(boxOf(container, 2)).toHaveClass("border-solid");
+    expect(boxOf(container, 3)).toHaveClass("border-dashed");
+  });
+
+  it("colours the number on a card like the box of its note", () => {
+    const { container } = render(<FeedbackNotesView text={TEXT} />);
+    for (const [n, token] of Object.entries(TOKEN)) {
+      const number = numberOf(cardOf(container, Number(n)));
+      expect(number.className).toContain(`var(${token})`);
+      expect(number.className).not.toContain("primary");
+    }
+  });
+
+  it("keeps the primary colour for a note with no kind: the card of an old item, and a box that was built by hand", () => {
+    const old = render(
+      <FeedbackNotesView
+        text={'Notes (1) · T · /p · 800x600\n\n1. "Old"\n   - cell "x"'}
+      />,
+    );
+    expect(numberOf(cardOf(old.container, 1)).className).toContain(
+      "bg-primary",
+    );
+    old.unmount();
+
+    const note = (n: number, kind: "element" | null) => ({
+      n,
+      words: `note ${n}`,
+      kind,
+      path: null,
+      box: { x: 10 * n, y: 10 * n, w: 100, h: 50 },
+      lines: [],
+    });
+    const { container } = render(
+      <FeedbackNotesView
+        notes={{
+          title: "T",
+          path: "/p",
+          window: { w: 800, h: 600 },
+          scheme: null,
+          notes: [note(1, "element"), note(2, null)],
+          before: "",
+          block: "built by hand",
+        }}
+      />,
+    );
+    expect(boxOf(container, 1).className).toContain("var(--info)");
+    expect(boxOf(container, 2).className).toContain("border-primary/70");
+    expect(numberOf(boxOf(container, 2)).className).toContain("bg-primary");
+    expect(numberOf(cardOf(container, 2)).className).toContain("bg-primary");
+  });
+
+  it("lights a box in its own colour, and the area keeps its dashes", () => {
+    const { container } = render(<FeedbackNotesView text={TEXT} />);
+    for (const [n, token] of Object.entries(TOKEN)) {
+      expect(boxOf(container, Number(n)).className).not.toContain("ring-2");
+      fireEvent.mouseEnter(cardOf(container, Number(n)));
+      const lit = boxOf(container, Number(n));
+      expect(lit).toHaveClass("ring-2");
+      expect(lit.className).toContain(`ring-[color-mix(in_oklab,var(${token})`);
+      expect(lit.className).not.toContain("primary");
+      fireEvent.mouseLeave(cardOf(container, Number(n)));
+    }
+    fireEvent.mouseEnter(cardOf(container, 3));
+    expect(boxOf(container, 3)).toHaveClass("border-dashed");
+  });
+
+  it("lights a box with no kind in the primary colour", () => {
+    const note = (n: number, kind: "area" | null) => ({
+      n,
+      words: `note ${n}`,
+      kind,
+      path: null,
+      box: { x: 10 * n, y: 10 * n, w: 100, h: 50 },
+      lines: [],
+    });
+    const { container } = render(
+      <FeedbackNotesView
+        notes={{
+          title: "T",
+          path: "/p",
+          window: { w: 800, h: 600 },
+          scheme: null,
+          notes: [note(1, "area"), note(2, null)],
+          before: "",
+          block: "built by hand",
+        }}
+        selected={2}
+      />,
+    );
+    expect(boxOf(container, 2)).toHaveClass("ring-primary/40");
+    expect(boxOf(container, 2).className).not.toContain("var(--");
+  });
+});
+
+describe("FeedbackNotesView: the legend and the hint", () => {
+  it("names the kinds that have a box, in the order element, text, area, with the words of the cards", () => {
+    const { container } = render(<FeedbackNotesView text={TEXT} />);
+    const legend = legendOf(container) as HTMLElement;
+    expect(legendKinds(container)).toEqual(["element", "text", "area"]);
+    expect(
+      Array.from(legend.querySelectorAll("li")).map((item) => item.textContent),
+    ).toEqual(["Element", "Text", "Area"]);
+  });
+
+  it("draws each swatch like the box of its kind", () => {
+    const { container } = render(<FeedbackNotesView text={TEXT} />);
+    const swatches = Array.from(
+      (legendOf(container) as HTMLElement).querySelectorAll("li > span"),
+    );
+    const colour = (element: Element) =>
+      /border-\[color-mix\([^\]]+\]/.exec(element.className)?.[0];
+    expect(swatches).toHaveLength(3);
+    swatches.forEach((swatch, index) => {
+      const box = boxOf(container, index + 1);
+      expect(colour(swatch)).toBeDefined();
+      expect(colour(swatch)).toBe(colour(box));
+    });
+    expect(swatches[2]).toHaveClass("border-dashed");
+    expect(swatches[0]).toHaveClass("border-solid");
+  });
+
+  it("says each kind in the app's own words, and keeps the English for a word it did not give", () => {
+    const { container } = render(
+      <FeedbackNotesView
+        labels={{ kinds: { element: "Öğe", area: "Alan" } }}
+        text={TEXT}
+      />,
+    );
+    expect(
+      Array.from((legendOf(container) as HTMLElement).querySelectorAll("li")).map(
+        (item) => item.textContent,
+      ),
+    ).toEqual(["Öğe", "Text", "Alan"]);
+  });
+
+  it("names a kind once, and only a kind that has a box on the map", () => {
+    const one = render(
+      <FeedbackNotesView
+        text={[
+          "Notes (2) · Orders · /en/orders · 800x600",
+          "",
+          '1. "a" [element 10,10 100x100]',
+          '2. "b" [element 200,10 100x100]',
+        ].join("\n")}
+      />,
+    );
+    expect(legendKinds(one.container)).toEqual(["element"]);
+    one.unmount();
+
+    const other = render(
+      <FeedbackNotesView
+        text={[
+          "Notes (3) · Orders · /en/orders · 800x600",
+          "",
+          '1. "on the map" [element 10,10 100x100]',
+          '2. "elsewhere" · /en/customers [text 10,10 100x100]',
+          '3. "no place" [area]',
+        ].join("\n")}
+      />,
+    );
+    expect(legendKinds(other.container)).toEqual(["element"]);
+  });
+
+  it("draws neither the legend nor the hint without a map", () => {
+    const cases = [
+      // The window is not one: the cards are all there is.
+      'Notes (1) · T · /en/orders · 1x100000\n\n1. "x" [area 1,2 30x40]',
+      // Every box is outside the frame.
+      'Notes (1) · T · /p · 800x600\n\n1. "x" [area 5000,5000 10x10]',
+      // No note has a place.
+      'Notes (1) · T · /p · 800x600\n\n1. "x" [text]',
+      // An item sent before notes kept their place.
+      'Notes (1) · T · /p · 800x600\n\n1. "x"\n   - cell "y"',
+    ];
+    for (const text of cases) {
+      const { container, unmount } = render(<FeedbackNotesView text={text} />);
+      expect(legendOf(container)).toBeNull();
+      expect(hintOf(container)).toBeNull();
+      expect(container.textContent).not.toContain("Point at a card");
+      unmount();
+    }
+  });
+
+  it("puts the legend under the map, then the notes that are not on it, then the hint", () => {
+    const { container } = render(
+      <FeedbackNotesView
+        text={[
+          "Notes (3) · Orders · /en/orders · 800x600",
+          "",
+          '1. "on the map" [element 10,10 100x100]',
+          '2. "elsewhere" · /en/customers [text 10,10 100x100]',
+          '3. "no place" [area]',
+        ].join("\n")}
+      />,
+    );
+    const slot = (name: string) =>
+      container.querySelector(`[data-slot="feedback-notes-view-${name}"]`) as Element;
+    const before = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(slot("frame"), slot("legend"))).toBe(true);
+    expect(before(slot("legend"), slot("other-pages"))).toBe(true);
+    expect(before(slot("other-pages"), slot("not-on-map"))).toBe(true);
+    expect(before(slot("not-on-map"), slot("hint"))).toBe(true);
+    expect(before(slot("hint"), cardOf(container, 1))).toBe(true);
+  });
+
+  it("hides the legend and the hint from screen readers, like the sketch they explain", () => {
+    const { container } = render(<FeedbackNotesView text={TEXT} />);
+    expect(legendOf(container)).toHaveAttribute("aria-hidden", "true");
+    expect(hintOf(container)).toHaveAttribute("aria-hidden", "true");
+    // Nothing of the legend is in the accessibility tree, and the kinds are still said by the cards, in words.
+    const legend = legendOf(container) as HTMLElement;
+    expect(
+      screen.getAllByRole("listitem").some((item) => legend.contains(item)),
+    ).toBe(false);
+    expect(
+      within(cardOf(container, 3)).getByText("Area"),
+    ).toBeInTheDocument();
+  });
+
+  it("says how to read the map in English, in the app's words, or not at all", () => {
+    const text = render(<FeedbackNotesView text={TEXT} />);
+    expect(hintOf(text.container)).toHaveTextContent(HINT);
+    text.unmount();
+
+    const own = render(
+      <FeedbackNotesView labels={{ hint: "Bir karta bakın" }} text={TEXT} />,
+    );
+    expect(hintOf(own.container)).toHaveTextContent("Bir karta bakın");
+    own.unmount();
+
+    const left = render(
+      <FeedbackNotesView labels={{ hint: undefined }} text={TEXT} />,
+    );
+    expect(hintOf(left.container)).toHaveTextContent(HINT);
+    left.unmount();
+
+    const none = render(<FeedbackNotesView labels={{ hint: "" }} text={TEXT} />);
+    expect(hintOf(none.container)).toBeNull();
+    // The legend is not the hint: it stays.
+    expect(legendOf(none.container)).not.toBeNull();
   });
 });

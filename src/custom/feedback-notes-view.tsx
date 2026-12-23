@@ -37,8 +37,10 @@ export interface FeedbackNotesViewLabels {
   picture: string;
   /** Said after `picture` in the link's name: where the link goes. */
   openPicture: string;
-  /** The kind of a note, from the token: the only word of a card that is not the sender's. */
+  /** The kind of a note, from the token: the only word of a card that is not the sender's. It also names the kinds in the map's legend. */
   kinds: Record<ParsedNoteKind, string>;
+  /** Under the map: how to read it. Drawn only with the map; an empty string draws nothing. */
+  hint: string;
 }
 
 const DEFAULT_LABELS: FeedbackNotesViewLabels = {
@@ -56,6 +58,7 @@ const DEFAULT_LABELS: FeedbackNotesViewLabels = {
   picture: "The picture sent with note {0}",
   openPicture: "Opens larger in a new tab",
   kinds: { element: "Element", text: "Text", area: "Area" },
+  hint: "Point at a card or a box: both light up. Boxes only, never a picture of the page.",
 };
 
 /** A badge's colour tells the kind of a note apart at a glance; the word is in the badge too. */
@@ -64,6 +67,56 @@ const KIND_BADGE: Record<ParsedNoteKind, "info" | "success" | "warning"> = {
   text: "success",
   area: "warning",
 };
+
+/** The kinds in the order the legend names them. */
+const KIND_ORDER: readonly ParsedNoteKind[] = ["element", "text", "area"];
+
+/**
+ * What a kind looks like on the map and on a card's number, the same three colours as the badge. A status token on its
+ * own is too pale for a thin outline or a small number on a light page, so what has to be seen is the token mixed with the
+ * theme's foreground: the share of the token is the smallest that keeps an outline at 3:1 against the frame and a number
+ * at 4.5:1 against its disc, in light and in dark (a test checks it). The fill stays the plain token, as a tint. Every
+ * class is written out in full, because Tailwind finds classes only when they are.
+ */
+interface KindStyle {
+  /** A box at rest, and the legend's swatch. */
+  box: string;
+  /** A box that is hovered, focused through its card or selected. */
+  lit: string;
+  /** The number, on the map and on the card. */
+  number: string;
+}
+
+const KIND_STYLE: Record<ParsedNoteKind, KindStyle> = {
+  element: {
+    box: "border-solid border-[color-mix(in_oklab,var(--info)_80%,var(--foreground))] bg-info/10",
+    lit: "bg-info/25 ring-2 ring-[color-mix(in_oklab,var(--info)_80%,var(--foreground))]",
+    number:
+      "bg-[color-mix(in_oklab,var(--info)_80%,var(--foreground))] text-background",
+  },
+  text: {
+    box: "border-solid border-[color-mix(in_oklab,var(--success)_80%,var(--foreground))] bg-success/10",
+    lit: "bg-success/25 ring-2 ring-[color-mix(in_oklab,var(--success)_80%,var(--foreground))]",
+    number:
+      "bg-[color-mix(in_oklab,var(--success)_80%,var(--foreground))] text-background",
+  },
+  area: {
+    box: "border-dashed border-[color-mix(in_oklab,var(--warning)_65%,var(--foreground))] bg-warning/15",
+    lit: "bg-warning/25 ring-2 ring-[color-mix(in_oklab,var(--warning)_65%,var(--foreground))]",
+    number:
+      "bg-[color-mix(in_oklab,var(--warning)_65%,var(--foreground))] text-background",
+  },
+};
+
+/** A note with no kind (an item sent before notes kept their place) keeps the theme's primary colour. */
+const NO_KIND_STYLE: KindStyle = {
+  box: "border-solid border-primary/70 bg-primary/5",
+  lit: "border-primary bg-primary/20 ring-2 ring-primary/40",
+  number: "bg-primary text-primary-foreground",
+};
+
+const kindStyle = (kind: ParsedNoteKind | null): KindStyle =>
+  kind ? KIND_STYLE[kind] : NO_KIND_STYLE;
 
 export type FeedbackNotesViewLabelsInput = Partial<
   Omit<FeedbackNotesViewLabels, "kinds">
@@ -279,12 +332,21 @@ function placeNotes(
   return placed.sort((a, b) => b.area - a.area);
 }
 
-function NumberBadge({ n, className }: { n: number; className?: string }) {
+function NumberBadge({
+  n,
+  kind,
+  className,
+}: {
+  n: number;
+  kind: ParsedNoteKind | null;
+  className?: string;
+}) {
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "bg-primary text-primary-foreground flex size-5 shrink-0 items-center justify-center rounded-full text-xs leading-none font-medium",
+        "flex size-5 shrink-0 items-center justify-center rounded-full text-xs leading-none font-medium",
+        kindStyle(kind).number,
         className,
       )}
     >
@@ -356,6 +418,12 @@ function FeedbackNotesView({
   const hasKinds = parsed.notes.some((note) => note.kind !== null);
   const placed = placeNotes(parsed.notes, parsed.window);
   const placedIndexes = new Set(placed.map((item) => item.index));
+  // The legend names the kinds that have a box on the map, and the hint is about the map's boxes: neither without a map.
+  const frame = parsed.window;
+  const showMap = frame !== null && placed.length > 0;
+  const legend = KIND_ORDER.filter((kind) =>
+    placed.some((item) => parsed.notes[item.index]?.kind === kind),
+  );
   const numbers = (list: readonly ParsedPageNote[]) =>
     list.map((note) => note.n).join(", ");
   const elsewhere = parsed.notes.filter((note) => note.path !== null);
@@ -391,17 +459,17 @@ function FeedbackNotesView({
           className="m-0 flex flex-col gap-1.5"
           data-slot="feedback-notes-view-map"
         >
-          {(parsed.window && placed.length > 0) || parsed.path !== "" ? (
+          {showMap || parsed.path !== "" ? (
             <figcaption
               className="text-muted-foreground flex flex-wrap justify-between gap-x-3 text-xs"
               data-slot="feedback-notes-view-caption"
             >
-              {parsed.window && placed.length > 0 ? (
+              {showMap ? (
                 <span>
                   {fillTemplate(
                     labels.mapCaption,
-                    parsed.window.w,
-                    parsed.window.h,
+                    frame.w,
+                    frame.h,
                   )}
                 </span>
               ) : null}
@@ -415,15 +483,15 @@ function FeedbackNotesView({
               ) : null}
             </figcaption>
           ) : null}
-          {parsed.window && placed.length > 0 ? (
+          {showMap ? (
             /* The same facts are in the cards, so the sketch is for those who see it: pointers only, no tab stops. */
             <div
               aria-hidden="true"
               className="bg-muted/40 relative mx-auto w-full overflow-hidden rounded-md border"
               data-slot="feedback-notes-view-frame"
               style={{
-                aspectRatio: `${parsed.window.w} / ${parsed.window.h}`,
-                width: `min(100%, ${Math.round((MAP_MAX_HEIGHT * parsed.window.w) / parsed.window.h)}px)`,
+                aspectRatio: `${frame.w} / ${frame.h}`,
+                width: `min(100%, ${Math.round((MAP_MAX_HEIGHT * frame.w) / frame.h)}px)`,
               }}
             >
               {placed.map((item) => {
@@ -433,10 +501,9 @@ function FeedbackNotesView({
                 return (
                   <button
                     className={cn(
-                      "border-primary/70 bg-primary/5 absolute min-h-1 min-w-1 border outline-none",
-                      note.kind === "area" ? "border-dashed" : "border-solid",
-                      on &&
-                        "border-primary bg-primary/20 ring-primary/40 ring-2",
+                      "absolute min-h-1 min-w-1 border outline-none",
+                      kindStyle(note.kind).box,
+                      on && kindStyle(note.kind).lit,
                     )}
                     data-active={on ? "true" : undefined}
                     data-kind={note.kind ?? undefined}
@@ -459,12 +526,34 @@ function FeedbackNotesView({
                   >
                     <NumberBadge
                       className="absolute top-0 left-0 size-4 rounded-none rounded-br text-[10px]"
+                      kind={note.kind}
                       n={note.n}
                     />
                   </button>
                 );
               })}
             </div>
+          ) : null}
+          {legend.length > 0 ? (
+            /* A key to the sketch, so it is hidden from screen readers like the sketch: the kinds are words on the cards. */
+            <ul
+              aria-hidden="true"
+              className="text-muted-foreground m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-xs"
+              data-slot="feedback-notes-view-legend"
+            >
+              {legend.map((kind) => (
+                <li
+                  className="flex items-center gap-1.5"
+                  data-kind={kind}
+                  key={kind}
+                >
+                  <span
+                    className={cn("block h-2.5 w-4 border", KIND_STYLE[kind].box)}
+                  />
+                  {labels.kinds[kind]}
+                </li>
+              ))}
+            </ul>
           ) : null}
           {elsewhere.length > 0 ? (
             <p
@@ -480,6 +569,15 @@ function FeedbackNotesView({
               data-slot="feedback-notes-view-not-on-map"
             >
               {fillTemplate(labels.notOnMap, numbers(unplaced))}
+            </p>
+          ) : null}
+          {showMap && labels.hint !== "" ? (
+            <p
+              aria-hidden="true"
+              className="text-muted-foreground m-0 text-xs"
+              data-slot="feedback-notes-view-hint"
+            >
+              {labels.hint}
             </p>
           ) : null}
         </figure>
@@ -527,7 +625,7 @@ function FeedbackNotesView({
                   onClick={() => press(note.n)}
                   type="button"
                 >
-                  <NumberBadge n={note.n} />
+                  <NumberBadge kind={note.kind} n={note.n} />
                   <span className="sr-only">
                     {fillTemplate(labels.note, note.n)}{" "}
                   </span>
