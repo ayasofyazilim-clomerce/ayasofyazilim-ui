@@ -52,6 +52,7 @@ function Nothing() {
     </button>
   );
 }
+const goButton = () => <Button onClick={go}>Go</Button>;
 class ClassButton extends React.Component {
   render() {
     return <Nothing />;
@@ -176,16 +177,16 @@ describe("a render action in the row menu", () => {
     );
   });
 
-  it.each<[string, React.ReactNode, React.ReactNode]>([
-    ["a button to a component", <Button onClick={go}>Go</Button>, <Nothing />],
-    ["a component to a button", <Nothing />, <Button onClick={go}>Go</Button>],
-    ["a button to a text", <Button onClick={go}>Go</Button>, "Go"],
+  it.each<[string, () => React.ReactNode, () => React.ReactNode]>([
+    ["a button to a component", goButton, () => <Nothing />],
+    ["a component to a button", () => <Nothing />, goButton],
+    ["a button to a text", goButton, () => "Go"],
   ])("keeps the focus when render goes from %s", async (_name, from, to) => {
     const user = userEvent.setup();
     let content = from;
     const config = {
       columns,
-      rowActions: [{ id: "r", render: () => content }, lastAction],
+      rowActions: [{ id: "r", render: () => content() }, lastAction],
       localization,
     } as unknown as MasterDataGridConfig<Row>;
     const grid = () => <MasterDataGrid data={data} config={{ ...config }} />;
@@ -202,7 +203,7 @@ describe("a render action in the row menu", () => {
     expect(before).not.toBeInTheDocument();
     expect(item).toHaveFocus();
     await user.keyboard("{Enter}");
-    expect(go).toHaveBeenCalledTimes(to === "Go" ? 0 : 1);
+    expect(go).toHaveBeenCalledTimes(to() === "Go" ? 0 : 1);
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("menuitem", { name: "Last" })).toHaveFocus();
   });
