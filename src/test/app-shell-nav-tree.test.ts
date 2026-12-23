@@ -126,6 +126,20 @@ describe("navSections", () => {
   });
 });
 
+describe("navSections with spaces around the text", () => {
+  it("trims a section, and counts one of only spaces as none", () => {
+    const { loose, sections } = navSections([
+      page("employees", "People"),
+      page("teams", " People "),
+      page("blank", "   "),
+    ]);
+    expect(loose.map((item) => item.id)).toEqual(["blank"]);
+    expect(sections.map(({ label, items }) => [label, items.length])).toEqual([
+      ["People", 2],
+    ]);
+  });
+});
+
 describe("filterNav with sections", () => {
   const nav: AppShellNavGroup[] = [
     {
@@ -238,6 +252,22 @@ describe("firstHref", () => {
       "/employees",
       "/overview",
     ]);
+  });
+
+  it("skips items with nothing to show, as the shell does", () => {
+    const x: AppShellNavItem = {
+      id: "hr",
+      label: "HR",
+      items: [
+        // Dropped by `pruneNav`, so its section is not the first one shown.
+        { id: "x", label: "X", section: "B" },
+        page("a", "A"),
+        page("b", "B"),
+      ],
+    };
+    expect(firstHref(x)).toBe("/a");
+    const [pruned] = pruneNav([{ id: "g", label: "G", items: [x] }]);
+    expect(firstHref(pruned!.items[0]!)).toBe("/a");
   });
 
   it("follows the sections of a nested folder too", () => {

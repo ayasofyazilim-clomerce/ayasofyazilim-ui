@@ -100,10 +100,11 @@ export function navHrefs(nav: AppShellNavGroup[]): string[] {
 /**
  * The item's own `href`, or the first `href` under it in the order the nav
  * shows its items: those without a `section` first, then section by section.
+ * Items `pruneNav` leaves out don't count, so the nav need not be pruned.
  */
 export function firstHref(item: AppShellNavItem): string | undefined {
   if (item.href !== undefined) return item.href;
-  for (const child of inSectionOrder(item.items ?? [])) {
+  for (const child of inSectionOrder(pruneItems(item.items ?? []))) {
     const href = firstHref(child);
     if (href !== undefined) return href;
   }

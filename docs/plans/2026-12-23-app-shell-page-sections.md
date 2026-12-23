@@ -65,7 +65,7 @@ Payroll
   Payslips
 ```
 
-A string is enough. An id would serve saved state, a link target or two sections with the same text, and none of these is wanted now. Items of one module are the same section when the text is the same. An empty string counts as no section.
+A string is enough. An id would serve saved state, a link target or two sections with the same text, and none of these is wanted now. Items of one module are the same section when the text is the same. Spaces around the text are ignored, and an empty string or only spaces counts as no section.
 
 **Growth path, not built now.** If an id is ever needed, it can be added without a break: an optional `sections?: { id, label }[]` on the module, where `section` matches a listed id and otherwise stays the heading's text. Until then the text is the only identity, and it changes with the language, so an app must not save state under it.
 
@@ -87,7 +87,7 @@ What needs no new field was checked too. A folder per section adds a toggle and 
 - **Order.** Items without a section come first, then the sections in the order they are first seen, each item in its given order. Items of one section that are not consecutive are merged under one heading. An item without a section that comes after a section moves to the top, because left in place it would look like part of the section above it.
 - **One order everywhere.** `firstHref` and ⌘K follow the same order, so a module without an `href` opens the first page the list shows. In ⌘K this holds while the search is empty; with a search, cmdk sorts by score. `navHrefs` and `walkNav` keep the order the app gave.
 - **Filter.** A heading shows while at least one of its items does, with only those items. Typing the heading's text matches all its items, as typing a folder's name does. The module's label stays on top, also when only sectioned items match.
-- **⌘K.** The section joins the path: `Human resources / People / Employees`. So the heading is searchable, and "Settings" under two sections stays two entries. An item's action follows its item: `Human resources / People / Employees / New`. The shortcut bar shows the same path. An entry stays one line; without room the path is cut first, then the separator goes, and the page's name is cut only when it alone is wider than the line. Folder entries get this too. Saved shortcuts keep working.
+- **⌘K.** The section joins the path: `Human resources / People / Employees`. So the heading is searchable, and "Settings" under two sections stays two entries. An item's action follows its item: `Human resources / People / Employees / New`. The shortcut bar shows the same path. An entry stays one line; without room the path is cut first, then the separator goes, and the page's name is cut only when it alone is wider than the line. Folder entries get this too. Each label is isolated (`<bdi>`), so the labels follow the page's direction, as the breadcrumb's do; before, labels in the other direction's script ran as one text the opposite way. Saved shortcuts keep working.
 - **Breadcrumb.** Not included. A section has no page, and folders and pages already give the trail.
 - **Server components.** The field is a string, so it passes from a server component to a client one. The new helper is pure and goes in `nav-sections.internal.ts`, which has no `"use client"`, like `nav-tree.ts` that imports it.
 
@@ -192,6 +192,8 @@ Each test asserts the new part, so it fails without the change. The guards are m
 18. An unsectioned row keeps its DOM node and its focus when the sections beside it appear and disappear.
 19. ⌘K and the shortcut bar have the path and the name in separate boxes, folder entries included, with the same text as before.
 20. A heading's style differs from the module's label.
+21. A section is trimmed, in the lists and in the ⌘K path; one of only spaces draws nothing.
+22. `firstHref` gives the same page for a nav that is not pruned.
 
 ### Commands
 

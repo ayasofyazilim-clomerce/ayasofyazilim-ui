@@ -234,6 +234,24 @@ describe("AppShell sections: where they show", () => {
     expect(screen.queryByText("Hidden section")).toBeNull();
   });
 
+  it("draws no heading for a section of only spaces", () => {
+    render(
+      shell({
+        nav: navOf([
+          { ...PAGES[0]!, section: "People " },
+          { ...PAGES[3]!, section: "People" },
+          { ...PAGES[2]!, section: "  " },
+        ]),
+      })
+    );
+    expect(headings(pageList())).toEqual(["People"]);
+    expect(
+      within(pageList())
+        .getByRole("link", { name: "Overview" })
+        .closest('[data-slot="app-shell-nav-section"]')
+    ).toBeNull();
+  });
+
   it("opens and closes a folder inside a section, with sections of its own", async () => {
     render(shell());
     const payroll = within(pageList()).getByRole("list", { name: "Payroll" });
@@ -394,6 +412,23 @@ describe("AppShell sections: the command menu", () => {
     ]);
   });
 
+  it("trims the heading in the path, and leaves out one of only spaces", () => {
+    render(
+      shell({
+        nav: navOf([
+          { ...PAGES[3]!, section: " People " },
+          { ...PAGES[2]!, section: "  " },
+        ]),
+      })
+    );
+    openMenu();
+    expect(options()).toEqual([
+      "Human resources / Overview",
+      "Human resources / People / Teams",
+      "Home",
+    ]);
+  });
+
   it("finds entries by the heading and keeps equal names apart", async () => {
     render(shell());
     openMenu();
@@ -437,7 +472,8 @@ describe("AppShell sections: the command menu", () => {
     openMenu();
     const parts = (root: Element) =>
       [
-        ...root.querySelectorAll('[data-slot="app-shell-entry-name"] > span'),
+        ...(root.querySelector('[data-slot="app-shell-entry-name"]')
+          ?.children ?? []),
       ].map((part) => part.textContent);
     const [folder, sectioned, action, plain] = screen.getAllByRole("option");
     expect(parts(folder!)).toEqual(["Human resources", " / ", "Teams"]);
@@ -453,14 +489,32 @@ describe("AppShell sections: the command menu", () => {
     ]);
     expect(parts(plain!)).toEqual([]);
     expect(plain).toHaveTextContent("Home");
-    // Every part may shrink, and the spaces around the separator are kept.
+    // Every part may shrink. Only the separator keeps its spaces as they are:
+    // a line break in a label must not make the row taller.
     const line = folder!.querySelector('[data-slot="app-shell-entry-name"]')!;
-    expect(line).toHaveClass("flex", "min-w-0", "whitespace-pre");
+    expect(line).toHaveClass("flex", "min-w-0");
+    expect(line).not.toHaveClass("whitespace-pre");
     const [path, separator, name] = Array.from(line.children);
-    expect(path).toHaveClass("shrink-1000000000000", "text-ellipsis");
-    expect(separator).toHaveClass("shrink-10000000", "overflow-hidden");
-    expect(name).toHaveClass("overflow-hidden", "text-ellipsis");
+    expect(path).toHaveClass("shrink-1000000000000", "truncate");
+    expect(separator).toHaveClass(
+      "shrink-10000000",
+      "overflow-hidden",
+      "whitespace-pre"
+    );
+    expect(name).toHaveClass("truncate");
     expect(name!.className).not.toContain("shrink");
+
+    // Each label is isolated, so the labels follow the page's direction
+    // whatever their own script is.
+    const labels = (root: Element) =>
+      [...root.querySelectorAll("bdi")].map((label) => label.textContent);
+    expect(labels(folder!)).toEqual(["Human resources", "Teams"]);
+    expect(labels(action!)).toEqual([
+      "Human resources",
+      "People",
+      "Employees",
+      "New",
+    ]);
 
     // The shortcut bar names the highlighted entry the same way.
     const bar = document.querySelector('[data-slot="app-shell-shortcut-bar"]')!;

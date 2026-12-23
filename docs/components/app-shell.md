@@ -205,7 +205,7 @@ const nav: AppShellNavGroup[] = [
 - **Open folders, controlled.** Pass `openFolders` and update it from `onOpenFoldersChange`. `foldersAbove(nav, pathname, isActive?)` gives the folders above a page, to seed the state or to open them on navigation.
 - **Icon rail.** A folder's items have no room in the rail, so choosing a folder there expands the sidebar with the folder open. A folder with an `href` shows its link in the rail; its toggle is hidden there. On a narrow screen (`railBelow`), choosing a link then collapses the sidebar back to the rail.
 - **Mobile sheet.** Folders work the same in the sheet and keep their state after it closes. Choosing a link closes the sheet; opening a folder does not.
-- **⌘K.** Every link is listed under its group with the folders above it (`Operations / Refunds / Open`), folders with an `href` included. An entry is one line: without room its path is cut first, and its name only when it doesn't fit by itself. Searching a folder's name finds its links, and `keywords` are matched too.
+- **⌘K.** Every link is listed under its group with the folders above it (`Operations / Refunds / Open`), folders with an `href` included. An entry is one line: without room its path is cut first, and its name only when it doesn't fit by itself. The labels follow the page's direction, as in the breadcrumb: on a right-to-left page they run from the right, module first, whatever script they are in. Searching a folder's name finds its links, and `keywords` are matched too.
 
 ## Sections
 
@@ -243,7 +243,7 @@ Three things have similar names: the groups of `nav` head the modules, `section`
 - **Folders.** A folder with a `section` sits under the heading with everything in it. Its items don't inherit the section; they can have sections of their own.
 - **Filter and ⌘K.** Both find the items by the heading. ⌘K shows it in the path (`Human resources / People / Employees`, and `Human resources / People / Employees / New` for an action), and lists the items in the same order while its search is empty.
 - **On a top-level item** `section` draws nothing, and ⌘K ignores it: the group's `label` is the heading there. The sidebar filter still matches its text, like a keyword.
-- **The text is the identity.** Two sections of one module whose translations are the same become one. Don't save state under the text: it changes with the language.
+- **The text is the identity.** Spaces around it are ignored, and a section of only spaces is none. Two sections of one module whose translations are the same become one. Don't save state under the text: it changes with the language.
 
 ## Icon rail and narrow screens
 
@@ -545,7 +545,7 @@ Also exported from the same path:
 
 - `matchActiveHref(hrefs, pathname)`: the default active-item rule. It returns the `href` (exactly as given) that is the longest whole-segment prefix of `pathname`, or `null`. `/playground` matches `/playground/x` but not `/playground-x`; query strings, hashes and trailing slashes are ignored; `/` matches only `/`.
 - `useAppShellNavigate()`: `(href) => router.push(href)`, the navigation the ⌘K menu uses when no `onNavigate` is given. Inside a `NavigationGuardProvider` it asks first while a guard is on. An `onNavigate` that decides to go ahead calls it (or its own `router.push`).
-- `foldersAbove(nav, pathname, isActive?)`: the ids of the folders above the active page, outermost first. `filterNav(nav, query)`: the nav as the sidebar filter shows it, or `null` below two characters. Both are pure; a Server Component imports them from `@ayasofyazilim-clomerce/ui/custom/app-shell/nav-tree`, which also has `pruneNav`, `walkNav`, `navHrefs`, `navFolderIds`, `isNavFolder`, `foldNavText`, `currentEntry` and `firstHref`. `firstHref(item)` follows the order the nav shows ([Sections](#sections)); `walkNav` and `navHrefs` keep the order you gave.
+- `foldersAbove(nav, pathname, isActive?)`: the ids of the folders above the active page, outermost first. `filterNav(nav, query)`: the nav as the sidebar filter shows it, or `null` below two characters. Both are pure; a Server Component imports them from `@ayasofyazilim-clomerce/ui/custom/app-shell/nav-tree`, which also has `pruneNav`, `walkNav`, `navHrefs`, `navFolderIds`, `isNavFolder`, `foldNavText`, `currentEntry` and `firstHref`. `firstHref(item)` follows the order the nav shows ([Sections](#sections)), also for a nav you have not pruned; `walkNav` and `navHrefs` keep the order you gave.
 - `pathOf(url)`, from `@ayasofyazilim-clomerce/ui/custom/app-shell/match-active-href` only (not this path): the path of a URL, without its query string, hash or trailing slash (the helper `matchActiveHref` uses).
 - `useStoredShortcuts(storageKey?)` and `DEFAULT_SHORTCUTS_STORAGE_KEY` (see [Shortcuts](#shortcuts)), and the pure helpers `shortcutFromEvent`, `normalizeShortcut`, `isReservedShortcut`, `formatShortcut` and `RESERVED_SHORTCUTS`. The helpers are also importable from a Server Component through `@ayasofyazilim-clomerce/ui/custom/app-shell/shortcuts`, with `ariaKeyShortcut`, `itemShortcutKey` and `actionShortcutKey`.
 - The types `AppShellProps`, `AppShellShortcuts`, `AppShellNavGroup`, `AppShellNavItem`, `AppShellNavAction`, `AppShellCommand`, `AppShellBreadcrumb` and `AppShellLabels`.

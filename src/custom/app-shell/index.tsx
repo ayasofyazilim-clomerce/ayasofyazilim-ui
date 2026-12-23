@@ -94,6 +94,7 @@ import { matchActiveHref } from "./match-active-href";
 import {
   inSectionOrder,
   navSections,
+  sectionOf,
   type NavItemSection,
 } from "./nav-sections.internal";
 import {
@@ -1324,8 +1325,8 @@ function navCommandEntries(group: AppShellNavGroup): NavCommandEntry[] {
   const visit = (items: AppShellNavItem[], ids: string[], path: string[]) => {
     for (const item of items) {
       const itemIds = [...ids, item.id];
-      const itemPath =
-        ids.length > 0 && item.section ? [...path, item.section] : path;
+      const section = ids.length > 0 ? sectionOf(item) : undefined;
+      const itemPath = section === undefined ? path : [...path, section];
       if (item.href !== undefined) {
         entries.push({
           key: itemIds.join("/"),
@@ -1378,7 +1379,10 @@ function entryShortcutKey(entry: NavCommandEntry): string {
 /**
  * An entry's path and name on one line: "Orders / New order". Without room the
  * path is cut first, then the separator goes, and the name is cut last. The
- * spaces are kept (`whitespace-pre`), so the text reads the same as one string.
+ * text reads the same as one string: the separator keeps its spaces
+ * (`whitespace-pre`), which a flex item would drop. Each label is a `bdi`, so
+ * the labels follow the page's direction, as the breadcrumb's do, whatever
+ * script each is in.
  */
 function EntryName({
   path,
@@ -1400,21 +1404,26 @@ function EntryName({
     <span
       {...props}
       data-slot="app-shell-entry-name"
-      className={cn("flex min-w-0 whitespace-pre", className)}
+      className={cn("flex min-w-0", className)}
     >
+      <span className={cn("truncate", GIVES_WAY_FIRST, pathClassName)}>
+        {path.map((part, index) => (
+          <React.Fragment key={index}>
+            {index > 0 ? " / " : null}
+            <bdi>{part}</bdi>
+          </React.Fragment>
+        ))}
+      </span>
       <span
         className={cn(
-          "overflow-hidden text-ellipsis",
-          GIVES_WAY_FIRST,
+          "overflow-hidden whitespace-pre",
+          GIVES_WAY_SECOND,
           pathClassName
         )}
       >
-        {path.join(" / ")}
-      </span>
-      <span className={cn("overflow-hidden", GIVES_WAY_SECOND, pathClassName)}>
         {" / "}
       </span>
-      <span className="overflow-hidden text-ellipsis">{label}</span>
+      <bdi className="truncate">{label}</bdi>
     </span>
   );
 }
