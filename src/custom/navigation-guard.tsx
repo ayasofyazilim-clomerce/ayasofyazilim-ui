@@ -101,34 +101,6 @@ function navigate(
   else router.push(href, routerOptions);
 }
 
-/**
- * Where focus goes when the dialog closes: the element that asked to leave.
- * A menu closes as the dialog opens and takes its items with it, so for a
- * choice made in a menu it is the button that opened the menu, the element
- * whose `aria-controls` names it (for a submenu, the outer menu's button).
- */
-function focusReturnTarget(): HTMLElement | null {
-  if (typeof document === "undefined") return null;
-  let target =
-    document.activeElement instanceof HTMLElement &&
-    document.activeElement !== document.body
-      ? document.activeElement
-      : null;
-  // A few levels cover nested submenus; the limit stops a loop in odd markup.
-  for (let depth = 0; target && depth < 5; depth += 1) {
-    const menu = target.closest<HTMLElement>('[role="menu"]');
-    if (!menu?.id) break;
-    const opener = Array.from(
-      document.querySelectorAll<HTMLElement>("[aria-controls]")
-    ).find((element) =>
-      element.getAttribute("aria-controls")?.split(/\s+/).includes(menu.id)
-    );
-    if (!opener) break;
-    target = opener;
-  }
-  return target;
-}
-
 type PendingNavigation = {
   href: string;
   options?: GuardedNavigateOptions;
@@ -156,8 +128,6 @@ export function NavigationGuardProvider({
   // animates out.
   const [pending, setPending] = React.useState<PendingNavigation | null>(null);
   const [open, setOpen] = React.useState(false);
-  // Found when the dialog opens, while a menu that asked is still open.
-  const returnFocus = React.useRef<HTMLElement | null>(null);
   const text = { ...DEFAULT_LABELS, ...labels };
 
   const value = React.useMemo<NavigationGuardContextValue>(
@@ -181,7 +151,6 @@ export function NavigationGuardProvider({
         const message = Array.from(guards.current.values()).find(
           (guard) => guard.current.message
         )?.current.message;
-        returnFocus.current = focusReturnTarget();
         setPending({ href, options, message });
         setOpen(true);
       },
@@ -209,19 +178,7 @@ export function NavigationGuardProvider({
     <NavigationGuardContext.Provider value={value}>
       {children}
       <AlertDialog open={open} onOpenChange={setOpen}>
-        <AlertDialogContent
-          data-slot="navigation-guard-dialog"
-          onCloseAutoFocus={(event) => {
-            const target = returnFocus.current;
-            returnFocus.current = null;
-            // Radix gives focus back to the dialog's trigger, and this dialog
-            // has none: it opens from code. Focus would fall to the page.
-            if (target?.isConnected) {
-              event.preventDefault();
-              target.focus();
-            }
-          }}
-        >
+        <AlertDialogContent data-slot="navigation-guard-dialog">
           <AlertDialogHeader>
             <AlertDialogTitle>{text.title}</AlertDialogTitle>
             <AlertDialogDescription>
