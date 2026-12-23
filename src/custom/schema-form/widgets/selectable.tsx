@@ -3,43 +3,71 @@ import {
   SelectableProps,
 } from "@ayasofyazilim-clomerce/ui/custom/selectable";
 import { WidgetProps } from "@rjsf/utils";
+import _ from "lodash";
 import { useExternalValueKey } from "./use-external-value-key";
 
+/**
+ * `Selectable` on the keys in the form value: the value is the selection, and
+ * `defaultValue`, `options` and search results only supply the keys' items.
+ */
 export function CustomSelectableWidget<T>(
   selectableProps: Omit<SelectableProps<T>, "onChange">
 ) {
-  const { getKey, options, defaultValue } = selectableProps;
+  const { getKey, getLabel, getGroup, getDisabled, renderOption, onSearch } =
+    selectableProps;
+  const { options = [], defaultValue = [] } = selectableProps;
+  const toEntry = (item: T) => [String(getKey(item)), item] as const;
+  // The last one wins: only defaultValue's item may carry the record's lock.
+  const items = new Map([...options, ...defaultValue].map(toEntry));
+  const found = new Map<string, T>();
+  const byKey =
+    <R,>(read: (item: T) => R, withoutItem: (key: unknown) => R) =>
+    (key: unknown) => {
+      const item = items.get(String(key)) ?? found.get(String(key));
+      return item === undefined ? withoutItem(key) : read(item);
+    };
+  // The selection holds the form's own values, so 1 is not sent back as "1".
+  const keyProps: Omit<SelectableProps<unknown>, "onChange"> = {
+    ...selectableProps,
+    options: selectableProps.options?.map(getKey),
+    defaultValue: selectableProps.defaultValue?.map(getKey),
+    getKey: String,
+    getLabel: byKey(getLabel, String),
+    getGroup: getGroup && byKey(getGroup, String),
+    getDisabled: getDisabled && byKey(getDisabled, () => false),
+    renderOption: renderOption && byKey(renderOption, String),
+    onSearch:
+      onSearch &&
+      (async (search) => {
+        const results = await onSearch(search);
+        results.forEach((item) => found.set(...toEntry(item)));
+        return results.map(getKey);
+      }),
+  };
 
   function Widget(widgetProps: Omit<WidgetProps, "options">) {
-    const { key, markEmitted } = useExternalValueKey(widgetProps.value);
-    const handleChange = (values: T[]) => {
-      const next = values.map((item) => getKey(item));
-      markEmitted(next);
-      widgetProps.onChange(next);
-    };
-    // Selectable keeps the selection in internal state seeded from
-    // defaultValue, so a field that already holds keys has to be matched back
-    // to its options or an existing record opens with nothing selected.
-    const selectedKeys: unknown[] = Array.isArray(widgetProps.value)
-      ? widgetProps.value
-      : [];
-    const valueAsOptions = options?.filter((option) =>
-      selectedKeys.includes(getKey(option))
-    );
+    const { value } = widgetProps;
+    const { key, markEmitted } = useExternalValueKey(value);
+    const selection = Array.isArray(value)
+      ? _.uniqBy(value, String)
+      : value === null
+        ? []
+        : keyProps.defaultValue;
     return (
       // Only the field id and the lock come from RJSF: spreading all widget
       // props handed Selectable RJSF's ui-options object as `options`.
-      <Selectable<T>
-        {...selectableProps}
+      <Selectable<unknown>
+        {...keyProps}
         key={key}
         id={widgetProps.id}
         disabled={
-          widgetProps.disabled ||
-          widgetProps.readonly ||
-          selectableProps.disabled
+          widgetProps.disabled || widgetProps.readonly || keyProps.disabled
         }
-        defaultValue={defaultValue ?? valueAsOptions}
-        onChange={handleChange}
+        defaultValue={selection}
+        onChange={(next) => {
+          markEmitted(next);
+          widgetProps.onChange(next);
+        }}
       />
     );
   }
