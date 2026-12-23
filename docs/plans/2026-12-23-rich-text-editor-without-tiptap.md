@@ -13,7 +13,9 @@ Built with these changes to the plan:
   `useSyncExternalStore`: less code for the same result.
 - Small differences the review found and that stay: a bare website name pasted over text links it only with a
   two-letter or common ending (`first.last` stays text); an address pasted inside a link becomes part of that link's text;
-  a list button on code keeps its lines as line breaks.
+  a list button on code keeps its lines as line breaks; a mark can't be switched on inside a code block, where it never
+  showed; Delete at the end of a list keeps the next list's first item an item; `- ` or `## ` typed over a selected
+  link starts the list or heading.
 - The tests of the intended differences are in `src/test/rich-text-engine.test.tsx`; the pinned ones are in
   `src/test/rich-text-editor-behaviour.test.tsx`.
 
