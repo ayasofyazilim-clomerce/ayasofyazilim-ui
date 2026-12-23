@@ -600,6 +600,82 @@ describe("PageNotesReplay: what the page does not draw is not marked", () => {
     }
   });
 
+  describe("an area in a pane that is hidden itself", () => {
+    /** A pane with 200 elements and a note on an area of it. */
+    function panePage() {
+      document.body.innerHTML = `<main><div id="pane"><p id="p">Body</p>${"<i></i>".repeat(199)}</div></main>`;
+      const pane = document.getElementById("pane") as HTMLElement;
+      const body = document.getElementById("p") as HTMLElement;
+      scrollerAt(pane, { left: 100, top: 50, width: 400, height: 300 });
+      document.elementsFromPoint = () => [body, pane];
+      const area = describeArea({ x: 110, y: 60, w: 200, h: 100 }, document);
+      delete (document as unknown as { elementsFromPoint?: unknown }).elementsFromPoint;
+      return { pane, body, notes: [noteOf(1, "This part", area, { kind: "area" })] };
+    }
+
+    const pass = (ms: number) => act(() => void jest.advanceTimersByTime(ms));
+    const redrawNow = () => {
+      redraw();
+      pass(16);
+    };
+
+    beforeEach(() => void jest.useFakeTimers());
+    afterEach(() => {
+      jest.restoreAllMocks();
+      jest.useRealTimers();
+    });
+
+    it("searches the pane once for ten redraws, and again after 200 ms", () => {
+      const { pane, body, notes } = panePage();
+      pane.style.visibility = "hidden";
+      replay(notes);
+      pass(1000);
+      expect(marks()).toEqual([]);
+
+      const search = jest.spyOn(pane, "querySelectorAll");
+      // The first of the ten is the one that finds the last answer too old.
+      for (let round = 0; round < 20 && search.mock.calls.length === 0; round += 1) redrawNow();
+      for (let round = 0; round < 9; round += 1) redrawNow();
+      expect(search).toHaveBeenCalledTimes(1);
+
+      body.style.visibility = "visible";
+      pass(200);
+      redrawNow();
+      expect(search.mock.calls.length).toBeGreaterThan(1);
+      expect(marks().map((mark) => mark.number)).toEqual(["1"]);
+    });
+
+    it("draws no mark when the pane is content-visibility: hidden: nothing in it is drawn", () => {
+      const { pane, notes } = panePage();
+      const real = window.getComputedStyle.bind(window);
+      let hidden = false;
+      // jsdom does not know the property.
+      jest.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+        const style = real(element, pseudo);
+        if (element !== pane) return style;
+        return new Proxy(style, {
+          get(target, key) {
+            if (key === "getPropertyValue") {
+              return (name: string) =>
+                name === "content-visibility" && hidden ? "hidden" : target.getPropertyValue(name);
+            }
+            const held = Reflect.get(target, key) as unknown;
+            return typeof held === "function" ? held.bind(target) : held;
+          },
+        });
+      });
+      replay(notes);
+      pass(1000);
+      expect(marks()).toHaveLength(1);
+      hidden = true;
+      redrawNow();
+      expect(marks()).toEqual([]);
+      hidden = false;
+      redrawNow();
+      expect(marks()).toHaveLength(1);
+    });
+  });
+
   it("keeps the mark of a target that is hidden from assistive technology only", async () => {
     const page = buildPage();
     replay([threeNotes(page)[0] as PageNote]);
