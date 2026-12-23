@@ -1555,6 +1555,10 @@
         "types": "./dist/custom/tree.d.ts",
         "default": "./dist/custom/tree.js"
       },
+      "./custom/tree-select": {
+        "types": "./dist/custom/tree-select.d.ts",
+        "default": "./dist/custom/tree-select.js"
+      },
       "./custom/tscanify": {
         "types": "./dist/custom/tscanify/index.d.ts",
         "default": "./dist/custom/tscanify/index.js"
@@ -2084,6 +2088,7 @@
     "./custom/theme-toggle": "./src/custom/theme-toggle.tsx",
     "./custom/timeline": "./src/custom/timeline.tsx",
     "./custom/tree": "./src/custom/tree.tsx",
+    "./custom/tree-select": "./src/custom/tree-select.tsx",
     "./custom/tscanify": "./src/custom/tscanify/index.ts",
     "./custom/tscanify/browser": "./src/custom/tscanify/browser.ts",
     "./custom/tscanify/tscanify": "./src/custom/tscanify/tscanify.ts",
