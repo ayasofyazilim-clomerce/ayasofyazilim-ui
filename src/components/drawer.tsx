@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Drawer as DrawerPrimitive } from "vaul";
 
-import { useFocusReturn } from "@ayasofyazilim-clomerce/ui/lib/focus-return.internal";
+import { useFocusReturn } from "../lib/focus-return.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
 function Drawer({

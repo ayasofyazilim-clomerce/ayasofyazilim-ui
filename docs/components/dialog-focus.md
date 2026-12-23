@@ -69,6 +69,7 @@ Focus stays on the page's body when:
 - the opener is in a popover that closes in the same click;
 - a route's loading state is itself a `Sheet`;
 - the opener is a context menu item, or is inside a shadow root;
+- the dialog opens a moment after its menu closed (after an `await`, say) and the menu's button has an `id` of its own;
 - the click disabled the opener before the dialog opened;
 - the browser did not focus the opener: Safari does not focus a button on a mouse click.
 

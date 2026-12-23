@@ -3,7 +3,7 @@
 import * as React from "react";
 import * as AlertDialogPrimitive from "radix-ui/alert-dialog";
 
-import { useFocusReturn } from "@ayasofyazilim-clomerce/ui/lib/focus-return.internal";
+import { useFocusReturn } from "../lib/focus-return.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { buttonVariants } from "@ayasofyazilim-clomerce/ui/components/button";
 

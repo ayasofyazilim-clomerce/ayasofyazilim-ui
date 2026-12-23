@@ -7,7 +7,7 @@ import { XIcon } from "lucide-react";
 import {
   DialogModalContext,
   useFocusReturn,
-} from "@ayasofyazilim-clomerce/ui/lib/focus-return.internal";
+} from "../lib/focus-return.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
