@@ -865,6 +865,21 @@ describe("focus when the rail closes", () => {
     expect(pageButton()).toHaveFocus();
   });
 
+  it("goes back without scrolling the page to it, which may have scrolled meanwhile", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    act(() => pageButton().focus());
+    pressCtrlB(pageButton());
+    expect(peeking()).toBe(true);
+    // jsdom does not scroll, so what the browser is asked for is checked.
+    const focus = jest.spyOn(pageButton(), "focus");
+    await user.keyboard("{Escape}");
+    expect(peeking()).toBe(false);
+    expect(pageButton()).toHaveFocus();
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
   it("goes back to the page when focus is still on the entry the shortcut chose", () => {
     render(shell());
     act(() => pageButton().focus());
