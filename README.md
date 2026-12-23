@@ -205,6 +205,7 @@ The stylesheet adds three keys to Tailwind's spacing scale, so every spacing and
 - [ErrorComponent](docs/components/error-component.md) (a page area that could not load, and the session-expired view)
 - [NotFoundComponent](docs/components/not-found-component.md) (a record that does not exist, inside the app's frame)
 - [FormReadyComponent](docs/components/form-ready.md) (a form covered by a message while something it needs is missing)
+- [TreeSelect](docs/components/tree-select.md) (tick several leaves in a category tree, always visible in the form)
 
 ## Using the source in a monorepo
 

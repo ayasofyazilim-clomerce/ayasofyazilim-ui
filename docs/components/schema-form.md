@@ -246,23 +246,61 @@ import {
   CustomStringArrayWidget,
 } from "@ayasofyazilim-clomerce/ui/custom/schema-form/widgets";
 
+// At module level: a mounted form keeps the first widgets it got.
+const widgets = {
+  country: CustomComboboxWidget<Country>({
+    list: countries,
+    selectIdentifier: "id",
+    selectLabel: "name",
+    // English here; for translated texts make the widget in a useMemo, as below.
+    languageData: {
+      "Select.Placeholder": "Search",
+      "Select.ResultLabel": "Results",
+      "Select.EmptyValue": "Choose a country",
+    },
+  }),
+};
+const uiSchema = { countryId: { "ui:widget": "country" } };
+
+<SchemaForm schema={schema} uiSchema={uiSchema} widgets={widgets} />;
+```
+
+**Lists or texts that arrive at run time.** Make the widget in a `useMemo`, and put the list, or the language, in
+`formContext` too. A mounted form keeps its first widgets: RJSF compares all functions as equal, so it ignores the new
+widget, also the one from `useMemo`, until a `formContext` value (compared by content) or the schema changes with it.
+The widget is then mounted again with the new items, the form's values stay, and an open list closes.
+
+```tsx
+const widgets = useMemo(
+  () => ({
+    scopes: CustomSelectableWidget<Scope>({
+      options: scopes,
+      getKey: (scope) => scope.id,
+      getLabel: (scope) => scope.name,
+      getDisabled: (scope) => scope.locked,
+    }),
+  }),
+  [scopes]
+);
+
 <SchemaForm
   schema={schema}
-  uiSchema={{ countryId: { "ui:widget": "country" } }}
-  widgets={{
-    country: CustomComboboxWidget<Country>({
-      list: countries,
-      selectIdentifier: "id",
-      selectLabel: "name",
-      languageData: {
-        "Select.Placeholder": t("Search"),
-        "Select.ResultLabel": t("Results"),
-        "Select.EmptyValue": t("Choose a country"),
-      },
-    }),
-  }}
+  uiSchema={{ scopeIds: { "ui:widget": "scopes" } }}
+  widgets={widgets}
+  formContext={{ scopes }}
 />;
 ```
+
+A widget function placed directly in `ui:widget` does not see new items until the form data changes.
+
+`CustomSelectableWidget` shows the keys in the form value, in their order. `defaultValue`, then `options`, then search
+results supply the label and the lock of each key; an item that is only in `defaultValue` works too. A key without an item
+shows as a chip with the key itself, can be removed, and is still sent. `getDisabled` needs the item, so such a key is
+never locked: enforce locks on the server.
+
+`defaultValue` does not select anything in an array field: one that is empty, `null` or missing from `formData` shows
+nothing. **Fill the field from the record.** If it is missing from `formData`, the next edit sends only the new picks and
+the saved ones can be lost.
 
 `AsyncComboboxWidget` finds the items behind saved ids with `resolveAction(ids)` when you pass it; without it, only
 the first page of `fetchAction("")` is searched, so a saved id outside it shows empty.
