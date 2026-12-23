@@ -169,5 +169,45 @@ export declare const lazy: () => Promise<import("./folder").Folder | Sibling>;
     expect(check.output).toContain('dist/lib/bad.js imports "./sibling"');
     expect(check.output).toContain('dist/lib/bad.js imports "./folder"');
     expect(check.output).toContain('dist/lib/bad.d.ts imports "./gone"');
+    expect(check.output).toContain("does not name a file in dist");
+    rmSync(join(dir, "dist/lib/bad.js"));
+    rmSync(join(dir, "dist/lib/bad.d.ts"));
+  });
+
+  it("are not looked for in comments and strings by the dist check", () => {
+    const example = `/**
+ * import { Dialog } from "radix-ui";
+ * import { gone } from "./gone";
+ * const lazy = import("not-installed");
+ */
+`;
+    write({
+      "dist/lib/example.js": `${example}export const text = \`
+import { Dialog } from "radix-ui";
+import "./gone";
+\`;
+`,
+      "dist/lib/example.d.ts": `${example}export declare const text: string;\n`,
+    });
+    const check = node("scripts/exports.mjs", "--dist");
+    expect(check.output).toContain("ok");
+    expect(check.status).toBe(0);
+  });
+
+  it.each([
+    ["the root of radix-ui", "js", 'export { Dialog } from "radix-ui";', 'imports "radix-ui", which loads every primitive'],
+    ["an undeclared package", "js", 'export const lazy = () => import("gone/sub");', 'imports "gone", which is not a dependency or peer'],
+    ["an undeclared require", "js", 'export const old = require("gone");', 'imports "gone", which is not a dependency or peer'],
+    ["undeclared types", "d.ts", '/// <reference types="gone" />\nexport {};', 'imports "gone", which is not a dependency or peer'],
+  ])("fail the dist check for %s", (_, extension, code, message) => {
+    const name = `dist/lib/package.${extension}`;
+    write({ [name]: `${code}\n` });
+    try {
+      const check = node("scripts/exports.mjs", "--dist");
+      expect(check.status).toBe(1);
+      expect(check.output).toContain(`${name} ${message}`);
+    } finally {
+      rmSync(join(dir, name));
+    }
   });
 });

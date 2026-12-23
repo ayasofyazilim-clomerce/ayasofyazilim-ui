@@ -186,6 +186,7 @@ async function checkDist() {
   if (!existsSync(join(root, "dist"))) return ["dist is missing: run `pnpm build`."];
   stripCssFromDeclarations();
   await completeDeclarationImports();
+  const { importedModules } = await import("./relative-imports.mjs");
   const targets = Object.values(pkg.publishConfig?.exports ?? {}).flatMap(
     (t) => (typeof t === "string" ? [t] : Object.values(t)),
   );
@@ -201,12 +202,12 @@ async function checkDist() {
   for (const file of walk(join(root, "dist"))) {
     const isDts = file.endsWith(".d.ts");
     if (!isDts && !file.endsWith(".js")) continue;
-    for (const spec of specifiers(readFileSync(file, "utf8"))) {
+    for (const spec of importedModules(readFileSync(file, "utf8"), file)) {
       if (spec.startsWith(".")) {
         // Node, or a consumer's bundler, fails with "module not found" on these.
         if (!relativeTargetExists(file, spec, isDts)) {
           errors.push(
-            `${toPosix(relative(root, file))} imports "${spec}", which dist does not have`,
+            `${toPosix(relative(root, file))} imports "${spec}", which does not name a file in dist (the extension is part of the name)`,
           );
         }
         continue;
@@ -245,21 +246,6 @@ const isFile = (p) => existsSync(p) && statSync(p).isFile();
 function relativeTargetExists(file, spec, isDts) {
   const base = join(dirname(file), spec);
   return isFile(isDts ? base.replace(/\.js$/, ".d.ts") : base);
-}
-
-/** Module specifiers in emitted JS or declarations. */
-function specifiers(code) {
-  const patterns = [
-    /\bfrom\s*["']([^"'\s]+)["']/g,
-    /\bimport\s*\(\s*["']([^"'\s]+)["']\s*\)/g,
-    /^\s*import\s*["']([^"'\s]+)["']/gm,
-    /\brequire\s*\(\s*["']([^"'\s]+)["']\s*\)/g,
-    /reference types=["']([^"'\s]+)["']/g,
-  ];
-  const valid = /^(@[\w.-]+\/)?[\w.-]+(\/[^\s]*)?$|^\.{1,2}\//;
-  return patterns
-    .flatMap((re) => [...code.matchAll(re)].map((m) => m[1]))
-    .filter((s) => valid.test(s));
 }
 
 /** Whether an installed package carries its own type declarations. */
