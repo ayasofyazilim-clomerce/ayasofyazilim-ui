@@ -19,8 +19,11 @@ type FocusReturnProps = {
   ) => void;
 };
 
+/** An opener can be a shape in a drawing. */
+type Place = HTMLElement | SVGElement;
+
 /** The places each panel can return focus to, the best one first. */
-const placesOfPanel = new WeakMap<Element, HTMLElement[]>();
+const placesOfPanel = new WeakMap<Element, Place[]>();
 
 // Radix puts menus and popovers in this wrapper. A popover's own role is
 // "dialog", so the role cannot tell it from a dialog.
@@ -32,6 +35,8 @@ const OUT_OF_REACH =
 
 /** The button that opened a menu or a popover. */
 function buttonOf(layer: Element): HTMLElement | null {
+  // A hover card has no id, so nothing can point to it.
+  if (!layer.id) return null;
   const button = Array.from(
     document.querySelectorAll<HTMLElement>("[aria-controls]"),
   ).find((element) =>
@@ -47,11 +52,11 @@ function buttonOf(layer: Element): HTMLElement | null {
 }
 
 /** The element that had focus, then what to use when it is gone. */
-function findPlaces(from: EventTarget | null, panel: Element): HTMLElement[] {
-  if (!(from instanceof HTMLElement)) return [];
+function findPlaces(from: EventTarget | null, panel: Element): Place[] {
+  if (!(from instanceof HTMLElement || from instanceof SVGElement)) return [];
   if (from === document.body || panel.contains(from)) return [];
-  const places = [from];
-  let place = from;
+  const places: Place[] = [from];
+  let place: Place = from;
   // A few levels cover nested submenus; the limit stops a loop in odd markup.
   for (let depth = 0; depth < 5; depth += 1) {
     const layer = place.closest(LAYER);

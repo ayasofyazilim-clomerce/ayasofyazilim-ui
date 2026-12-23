@@ -5,7 +5,8 @@ holds for everything built on them too: `CommandDialog`, `useConfirm`, the phone
 
 ## The rule
 
-- **With a trigger** (`DialogTrigger`, `SheetTrigger` …): focus goes to the trigger. That is Radix's own behaviour.
+- **With a trigger** (`DialogTrigger`, `SheetTrigger` …): focus goes to the trigger. That is Radix's own behaviour. If
+  the trigger cannot take focus, the next rule applies.
 - **Opened from state:** focus returns to what had it before the dialog opened. You do not have to do anything.
 
 ```tsx
@@ -68,7 +69,7 @@ Focus stays on the page's body when:
 - one dialog replaces another in the same moment and the app has turned animations off;
 - the opener is in a popover that closes in the same click;
 - a route's loading state is itself a `Sheet`;
-- the opener is a context menu item, or is inside a shadow root;
+- the opener is a context menu item, or is inside a shadow root or another document (an `iframe`);
 - the dialog opens a moment after its menu closed (after an `await`, say) and the menu's button has an `id` of its own;
 - the click disabled the opener before the dialog opened;
 - the browser did not focus the opener: Safari does not focus a button on a mouse click.

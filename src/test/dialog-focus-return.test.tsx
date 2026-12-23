@@ -39,6 +39,11 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../components/dropdown-menu";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "../components/hover-card";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/popover";
 import {
   Sheet,
@@ -299,6 +304,65 @@ describe("a dialog without a trigger gives focus back to its opener", () => {
     await user.click(button("Delete"));
     await user.click(button("Cancel"));
     await waitFor(() => expect(button("More")).toHaveFocus());
+  });
+
+  it("takes no unrelated element for the button of a layer without an id", async () => {
+    // Radix gives a hover card no id, and nothing points to it.
+    function Page() {
+      const [card, setCard] = React.useState(true);
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button aria-controls="">Unrelated</button>
+          <HoverCard open={card}>
+            <HoverCardTrigger>Card</HoverCardTrigger>
+            <HoverCardContent>
+              <button onClick={() => setOpen(true)}>Open</button>
+            </HoverCardContent>
+          </HoverCard>
+          <Plain
+            open={open}
+            setOpen={(next) => {
+              setCard(false);
+              setOpen(next);
+            }}
+          />
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Page />);
+    await user.click(button("Open"));
+    await user.click(button("Cancel"));
+    await settle();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("goes back to an opener in an SVG drawing", async () => {
+    function Page() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <svg>
+            <g
+              role="button"
+              aria-label="Shape"
+              tabIndex={0}
+              onClick={() => setOpen(true)}
+            />
+          </svg>
+          <Plain open={open} setOpen={setOpen} />
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Page />);
+    act(() => button("Shape").focus());
+    expect(button("Shape")).toHaveFocus();
+    await user.click(button("Shape"));
+    await user.click(button("Cancel"));
+    await waitFor(() => expect(button("Shape")).toHaveFocus());
   });
 
   it("looks past a portalled popover that is open from the start", async () => {
