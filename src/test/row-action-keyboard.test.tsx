@@ -14,6 +14,7 @@ import { Button } from "../components/button";
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuItem,
+  DropdownMenuPortal,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSub,
@@ -374,6 +375,22 @@ describe("a render action in the row menu", () => {
       expect(screen.getByRole("menuitemradio", { name: "A" })).toHaveFocus();
     });
 
+    it("skips a disabled first item of that group", async () => {
+      const { user, show } = await openChanging(goButton);
+      await user.keyboard("{ArrowDown}");
+
+      show(() => (
+        <DropdownMenuRadioGroup value="b">
+          <DropdownMenuRadioItem value="a" disabled>
+            A
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="b">B</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      ));
+
+      expect(screen.getByRole("menuitemradio", { name: "B" })).toHaveFocus();
+    });
+
     it("moves the focus from one kind of group to another", async () => {
       const { user, show } = await openChanging(div);
       await user.keyboard("{ArrowDown}");
@@ -561,9 +578,11 @@ describe("a render action in the row menu", () => {
         const OwnSub = () => (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>Sub</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
-              <DropdownMenuItem onSelect={select}>Inner</DropdownMenuItem>
-            </DropdownMenuSubContent>
+            <DropdownMenuPortal>
+              <DropdownMenuSubContent>
+                <DropdownMenuItem onSelect={select}>Inner</DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuPortal>
           </DropdownMenuSub>
         );
         const { user, disable } = await openWith(() => <OwnSub />, false);

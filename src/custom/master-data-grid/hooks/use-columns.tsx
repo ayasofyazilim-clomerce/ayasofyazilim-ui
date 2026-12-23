@@ -182,8 +182,8 @@ function RenderedMenuItem({
       bareHadItemsRef.current = false;
     } else if (bare.querySelector(MENU_ITEM)) {
       bareHadItemsRef.current = true;
-      // The focus moves on to an item that still works. An open submenu is
-      // outside `bare` in the page; it closes when the menu takes the focus.
+      // The focus moves on to an item that still works. A submenu in a portal
+      // is outside `bare`; it closes when the menu takes the focus.
       if (
         disabled &&
         (bare.contains(document.activeElement) ||
