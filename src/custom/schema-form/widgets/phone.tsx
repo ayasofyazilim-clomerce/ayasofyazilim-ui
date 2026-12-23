@@ -7,6 +7,7 @@ import {
   PhoneInputValues,
 } from "@ayasofyazilim-clomerce/ui/custom/phone-input";
 import { WidgetProps } from "@rjsf/utils";
+import { WidgetAria } from "./widget-aria.internal";
 
 /**
  * PhoneInput for use outside a form's widget registry: `onChange` gets
@@ -44,24 +45,25 @@ export const PhoneWithParseWidget = function PhoneWithParseWidget(
   const { onChange, options, uiSchema } = props;
   const required = uiSchema?.["ui:required"] || props.required;
   const onParsedChange = options.onParsedChange as
-    | ((parsed: PhoneInputValues["parsed"]) => void)
-    | undefined;
+    ((parsed: PhoneInputValues["parsed"]) => void) | undefined;
   return (
-    <PhoneInput
-      id={props.id}
-      name={props.htmlName || props.name}
-      placeholder={props.placeholder}
-      value={typeof props.value === "string" ? props.value : undefined}
-      defaultCountry={props.defaultCountry}
-      className={props.className}
-      disabled={props.disabled || props.readonly}
-      required={required}
-      labels={options.labels as PhoneInputLabels | undefined}
-      onChange={(values) => {
-        onChange(values.value || options.emptyValue);
-        onParsedChange?.(values.parsed);
-      }}
-    />
+    <WidgetAria id={props.id} rawErrors={props.rawErrors}>
+      <PhoneInput
+        id={props.id}
+        name={props.htmlName || props.name}
+        placeholder={props.placeholder}
+        value={typeof props.value === "string" ? props.value : undefined}
+        defaultCountry={props.defaultCountry}
+        className={props.className}
+        disabled={props.disabled || props.readonly}
+        required={required}
+        labels={options.labels as PhoneInputLabels | undefined}
+        onChange={(values) => {
+          onChange(values.value || options.emptyValue);
+          onParsedChange?.(values.parsed);
+        }}
+      />
+    </WidgetAria>
   );
 };
 
@@ -71,15 +73,17 @@ export const PhoneWithValueWidget = function CustomPhoneFieldWithValue(
   const { onChange, uiSchema } = props;
   const required = uiSchema?.["ui:required"] || props.required;
   return (
-    <PhoneInput
-      {...props}
-      disabled={props.disabled || props.readonly}
-      required={required}
-      defaultValue={undefined}
-      labels={props.options?.labels as PhoneInputLabels | undefined}
-      onChange={(values) => {
-        onChange(values.value);
-      }}
-    />
+    <WidgetAria id={props.id} rawErrors={props.rawErrors}>
+      <PhoneInput
+        {...props}
+        disabled={props.disabled || props.readonly}
+        required={required}
+        defaultValue={undefined}
+        labels={props.options?.labels as PhoneInputLabels | undefined}
+        onChange={(values) => {
+          onChange(values.value);
+        }}
+      />
+    </WidgetAria>
   );
 };

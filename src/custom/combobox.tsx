@@ -28,6 +28,11 @@ import {
   PopoverTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/popover";
 import { useMediaQuery } from "@ayasofyazilim-clomerce/ui/hooks/use-media-query";
+import {
+  FieldAriaContext,
+  NO_FIELD_ARIA,
+  useFieldAria,
+} from "../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Label } from "@ayasofyazilim-clomerce/ui/components/label";
 import { Badge } from "@ayasofyazilim-clomerce/ui/components/badge";
@@ -205,6 +210,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
     link,
     onValueChange,
   } = props;
+  const fieldAria = useFieldAria();
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const [open, setOpen] = useState(false);
   const generatedId = useId();
@@ -256,6 +262,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
             type="button"
             variant="outline"
             role="combobox"
+            {...fieldAria}
             aria-labelledby={labelId}
             aria-required={required || undefined}
             className={cn(
@@ -284,12 +291,14 @@ export function Combobox<T>(props: ComboboxProps<T>) {
         {triggerLink}
       </div>
       <PopoverContent className="p-0">
-        <List
-          {...props}
-          setOpen={setOpen}
-          currentValue={currentValue}
-          handleValueChange={handleValueChange}
-        />
+        <FieldAriaContext.Provider value={NO_FIELD_ARIA}>
+          <List
+            {...props}
+            setOpen={setOpen}
+            currentValue={currentValue}
+            handleValueChange={handleValueChange}
+          />
+        </FieldAriaContext.Provider>
       </PopoverContent>
     </Popover>
   );
@@ -304,6 +313,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
             disabled={disabled}
             type="button"
             variant="outline"
+            {...fieldAria}
             aria-labelledby={labelId ? `${labelId} ${valueId}` : undefined}
             className={cn(
               "text-muted-foreground w-full justify-between font-normal",
@@ -332,12 +342,14 @@ export function Combobox<T>(props: ComboboxProps<T>) {
           {label || props.searchPlaceholder || "Search..."}
         </DrawerTitle>
         <div className="mt-4 border-t">
-          <List
-            {...props}
-            setOpen={setOpen}
-            currentValue={currentValue}
-            handleValueChange={handleValueChange}
-          />
+          <FieldAriaContext.Provider value={NO_FIELD_ARIA}>
+            <List
+              {...props}
+              setOpen={setOpen}
+              currentValue={currentValue}
+              handleValueChange={handleValueChange}
+            />
+          </FieldAriaContext.Provider>
         </div>
       </DrawerContent>
     </Drawer>

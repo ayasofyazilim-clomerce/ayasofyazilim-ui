@@ -29,6 +29,11 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "../components/popover";
 import { Skeleton } from "../components/skeleton";
 import { useDebounce } from "../hooks/use-debounce";
+import {
+  FieldAriaContext,
+  NO_FIELD_ARIA,
+  useFieldAria,
+} from "../lib/field-aria.internal";
 import { cn } from "../lib/utils";
 
 export type SelectableProps<T> = {
@@ -134,6 +139,7 @@ export function Selectable<T>({
 }: SelectableProps<T>) {
   const [open, setOpen] = useState(false);
   const baseId = useId();
+  const fieldAria = useFieldAria();
   const triggerId = id ?? `${baseId}-trigger`;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const customTriggerRef = useRef<HTMLSpanElement>(null);
@@ -327,6 +333,7 @@ export function Selectable<T>({
               ref={triggerRef}
               variant="outline"
               disabled={disabled}
+              {...fieldAria}
               aria-labelledby={triggerLabelledBy}
             >
               {chips ? null : TriggerContent}
@@ -444,7 +451,9 @@ export function Selectable<T>({
                         onSelect={() => toggleSelection(option, false)}
                       >
                         {renderOption ? (
-                          renderOption(option)
+                          <FieldAriaContext.Provider value={NO_FIELD_ARIA}>
+                            {renderOption(option)}
+                          </FieldAriaContext.Provider>
                         ) : (
                           <>
                             {getLabel(option)}
