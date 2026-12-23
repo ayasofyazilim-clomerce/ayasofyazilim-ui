@@ -212,6 +212,51 @@ describe("narrowOpen", () => {
       ).toBeNull();
     });
 
+    it("drops a tooltip that is still closing when it peeks, and keeps the entry and its focus", async () => {
+      // jsdom has no animations: give the tooltip the one its classes name, so
+      // that it stays mounted while it closes.
+      const real = window.getComputedStyle.bind(window);
+      const styles = jest
+        .spyOn(window, "getComputedStyle")
+        .mockImplementation((element, pseudo) => {
+          const style = real(element, pseudo);
+          if (!element.matches('[data-slot="tooltip-content"]')) return style;
+          return new Proxy(style, {
+            get(target, key) {
+              if (key === "animationName") {
+                return element.getAttribute("data-state") === "closed"
+                  ? "exit"
+                  : "enter";
+              }
+              const value = Reflect.get(target, key, target) as unknown;
+              return typeof value === "function" ? value.bind(target) : value;
+            },
+          });
+        });
+      const content = () =>
+        document.querySelector('[data-slot="tooltip-content"]');
+      const user = userEvent.setup();
+      render(<Shell narrowOpen="peek" />);
+      const home = screen.getByRole("button", { name: "Home" });
+      act(() => home.focus());
+      expect(content()).not.toBeNull();
+      await user.keyboard("{Escape}");
+      expect(content()).toHaveAttribute("data-state", "closed");
+
+      pressCtrlB();
+
+      expect(probe()).toBe("true/true/true");
+      // Left mounted, it would be hidden and take every Escape.
+      expect(content()).toBeNull();
+      expect(screen.getByRole("button", { name: "Home" })).toBe(home);
+      expect(home).toHaveFocus();
+      pressCtrlB();
+      expect(probe()).toBe("false/false/true");
+      expect(screen.getByRole("button", { name: "Home" })).toBe(home);
+      expect(home).toHaveFocus();
+      styles.mockRestore();
+    });
+
     it("keeps the mounted, hidden tooltip of an expanded sidebar that does not peek", async () => {
       const user = userEvent.setup();
       render(<Shell narrowOpen="push" />);
