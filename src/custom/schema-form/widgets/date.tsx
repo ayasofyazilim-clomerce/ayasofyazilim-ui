@@ -1,4 +1,5 @@
 import { LazyDatePicker as DatePicker } from "@ayasofyazilim-clomerce/ui/custom/date-picker/lazy";
+import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { WidgetProps } from "@rjsf/utils";
 import { useExternalValueKey } from "./use-external-value-key";
 
@@ -50,6 +51,7 @@ function SchemaDatePicker({
     schema,
     options,
     label,
+    rawErrors = [],
   } = props;
   const locale = registry.formContext?.locale;
   const labels = options.labels as
@@ -80,7 +82,10 @@ function SchemaDatePicker({
         "DatePicker.to": labels?.to,
       }}
       classNames={{
-        dateInput: "shadow-xs date-input",
+        dateInput: cn(
+          "shadow-xs date-input",
+          rawErrors.length > 0 && "border-destructive"
+        ),
       }}
       onClear={() => emit(options.emptyValue)}
       {...(schema.format === "date"

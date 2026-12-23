@@ -1316,6 +1316,10 @@
         "types": "./dist/custom/schema-form/fields/table-array/row-class-name.d.ts",
         "default": "./dist/custom/schema-form/fields/table-array/row-class-name.js"
       },
+      "./custom/schema-form/server-errors": {
+        "types": "./dist/custom/schema-form/server-errors.d.ts",
+        "default": "./dist/custom/schema-form/server-errors.js"
+      },
       "./custom/schema-form/templates": {
         "types": "./dist/custom/schema-form/templates/index.d.ts",
         "default": "./dist/custom/schema-form/templates/index.js"
@@ -2032,6 +2036,7 @@
     "./custom/schema-form/fields/table-array/array-field-item": "./src/custom/schema-form/fields/table-array/array-field-item.tsx",
     "./custom/schema-form/fields/table-array/array-field-template": "./src/custom/schema-form/fields/table-array/array-field-template.tsx",
     "./custom/schema-form/fields/table-array/row-class-name": "./src/custom/schema-form/fields/table-array/row-class-name.ts",
+    "./custom/schema-form/server-errors": "./src/custom/schema-form/server-errors.tsx",
     "./custom/schema-form/templates": "./src/custom/schema-form/templates/index.tsx",
     "./custom/schema-form/templates/description": "./src/custom/schema-form/templates/description.tsx",
     "./custom/schema-form/templates/submit": "./src/custom/schema-form/templates/submit.tsx",
