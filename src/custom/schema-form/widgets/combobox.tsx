@@ -1,4 +1,9 @@
 import { WidgetProps } from "@rjsf/utils";
+import {
+  KEEP_FOCUS_COLORS,
+  KEEP_OUTLINE_COLORS,
+} from "@ayasofyazilim-clomerce/ui/lib/field-aria.internal";
+import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { useEffect, useRef, useState } from "react";
 import AsyncSelect, {
   BadgeConfig,
@@ -8,6 +13,7 @@ import {
   Combobox,
   ComboboxProps,
 } from "@ayasofyazilim-clomerce/ui/custom/combobox";
+import { WidgetAria } from "./widget-aria.internal";
 
 export function CustomComboboxWidget<T>({
   languageData,
@@ -48,36 +54,42 @@ export function CustomComboboxWidget<T>({
           String(item[selectIdentifier]) === String(currentValue)
       ) ?? null;
     return (
-      <Combobox<T>
-        id={props.id}
-        disabled={props.disabled || props.readonly}
-        required={props.required}
-        list={uiList}
-        value={selectedItem}
-        selectIdentifier={selectIdentifier}
-        selectLabel={selectLabel}
-        searchPlaceholder={languageData["Select.Placeholder"]}
-        searchResultLabel={languageData["Select.ResultLabel"]}
-        emptyValue={languageData["Select.EmptyValue"]}
-        classNames={{ trigger: { button: "shadow-xs hover:bg-background" } }}
-        disabledItems={disabledItems}
-        badges={badges}
-        link={link}
-        customItemRenderer={customItemRenderer}
-        onValueChange={(item) => {
-          const clickedId = item?.[selectIdentifier];
-          const newValue =
-            allowEmpty && String(clickedId) === String(currentValue)
-              ? props.options.emptyValue
-              : clickedId;
-          props.onChange(newValue);
-          onChange?.(
-            newValue === undefined
-              ? null
-              : uiList.find((i) => i[selectIdentifier] === newValue) ?? null
-          );
-        }}
-      />
+      <WidgetAria id={props.id} rawErrors={props.rawErrors}>
+        <Combobox<T>
+          id={props.id}
+          disabled={props.disabled || props.readonly}
+          required={props.required}
+          list={uiList}
+          value={selectedItem}
+          selectIdentifier={selectIdentifier}
+          selectLabel={selectLabel}
+          searchPlaceholder={languageData["Select.Placeholder"]}
+          searchResultLabel={languageData["Select.ResultLabel"]}
+          emptyValue={languageData["Select.EmptyValue"]}
+          classNames={{
+            trigger: {
+              button: cn("shadow-xs hover:bg-background", KEEP_OUTLINE_COLORS),
+            },
+          }}
+          disabledItems={disabledItems}
+          badges={badges}
+          link={link}
+          customItemRenderer={customItemRenderer}
+          onValueChange={(item) => {
+            const clickedId = item?.[selectIdentifier];
+            const newValue =
+              allowEmpty && String(clickedId) === String(currentValue)
+                ? props.options.emptyValue
+                : clickedId;
+            props.onChange(newValue);
+            onChange?.(
+              newValue === undefined
+                ? null
+                : (uiList.find((i) => i[selectIdentifier] === newValue) ?? null)
+            );
+          }}
+        />
+      </WidgetAria>
     );
   }
   return Widget;
@@ -90,6 +102,8 @@ export function CustomComboboxWidget<T>({
  * To show a saved value, the widget needs the item behind each id: it asks
  * `resolveAction(ids)` when given, and otherwise looks in the first page of
  * results, `fetchAction("")` - where an id outside that page is not found.
+ * With `multiple`, an id without an item is a chip with the id itself, and is
+ * still sent.
  */
 export function AsyncComboboxWidget<T extends SearchItem>({
   languageData,
@@ -119,6 +133,8 @@ export function AsyncComboboxWidget<T extends SearchItem>({
     const [selectedItems, setSelectedItems] = useState<T[]>([]);
     const selectedItemsRef = useRef<T[]>(selectedItems);
     selectedItemsRef.current = selectedItems;
+    /** Stand-ins for ids without an item; the caller's onChange gets none. */
+    const standInsRef = useRef(new WeakSet<T>());
 
     useEffect(() => {
       if (!props.value) {
@@ -144,10 +160,19 @@ export function AsyncComboboxWidget<T extends SearchItem>({
       lookup.then((results) => {
         if (stale) return;
         const matched = ids
-          .map((id) =>
-            results.find((r) => String(r[selectIdentifier]) === String(id))
-          )
-          .filter(Boolean) as T[];
+          .map((id) => {
+            const isMatch = (item: T) =>
+              String(item[selectIdentifier]) === String(id);
+            const item = results.find(isMatch) ?? current.find(isMatch);
+            if (item || !multiple) return item;
+            const standIn = {
+              [selectIdentifier]: id,
+              [selectLabel]: String(id),
+            } as T;
+            standInsRef.current.add(standIn);
+            return standIn;
+          })
+          .filter((item) => item !== undefined);
         setSelectedItems(matched);
       });
       return () => {
@@ -156,37 +181,58 @@ export function AsyncComboboxWidget<T extends SearchItem>({
     }, [props.value]);
 
     return (
-      <AsyncSelect<T>
-        id={props.id}
-        disabled={props.disabled || props.readonly}
-        fetchAction={fetchAction}
-        value={selectedItems}
-        onChange={(items) => {
-          setSelectedItems(items);
-          if (multiple) {
-            const newValue = items.map((item) => item[selectIdentifier]);
-            props.onChange(newValue);
-            if (onChange) {
-              onChange(items);
+      <WidgetAria id={props.id} rawErrors={props.rawErrors}>
+        <AsyncSelect<T>
+          id={props.id}
+          disabled={props.disabled || props.readonly}
+          fetchAction={fetchAction}
+          value={selectedItems}
+          onChange={(items) => {
+            setSelectedItems(items);
+            if (multiple) {
+              const has = (list: T[], id: unknown) =>
+                list.some(
+                  (item) => String(item[selectIdentifier]) === String(id)
+                );
+              const saved: unknown[] = Array.isArray(props.value)
+                ? props.value
+                : [];
+              // Keep the saved ids as they are, also one whose lookup is not
+              // done yet: the user has not seen it, so did not remove it.
+              const kept = saved.filter(
+                (id) => has(items, id) || !has(selectedItems, id)
+              );
+              const added = items
+                .map((item) => item[selectIdentifier])
+                .filter((id) => !kept.some((k) => String(k) === String(id)));
+              props.onChange([...kept, ...added]);
+              if (onChange) {
+                onChange(
+                  items.filter((item) => !standInsRef.current.has(item))
+                );
+              }
+            } else {
+              const item = items[0];
+              const newValue = item ? item[selectIdentifier] : undefined;
+              props.onChange(newValue);
+              if (onChange) {
+                onChange(item ?? null);
+              }
             }
-          } else {
-            const item = items[0];
-            const newValue = item ? item[selectIdentifier] : undefined;
-            props.onChange(newValue);
-            if (onChange) {
-              onChange(item ?? null);
-            }
-          }
-        }}
-        multiple={multiple}
-        closeOnSelect={!multiple}
-        identifierKey={selectIdentifier}
-        labelKey={selectLabel}
-        searchText={languageData["Select.Placeholder"]}
-        resultText={languageData["Select.ResultLabel"]}
-        noResultText={languageData["Select.EmptyValue"]}
-        badges={badges}
-      />
+          }}
+          multiple={multiple}
+          closeOnSelect={!multiple}
+          identifierKey={selectIdentifier}
+          labelKey={selectLabel}
+          searchText={languageData["Select.Placeholder"]}
+          resultText={languageData["Select.ResultLabel"]}
+          noResultText={languageData["Select.EmptyValue"]}
+          badges={badges}
+          classNames={{
+            trigger: cn(KEEP_FOCUS_COLORS, "aria-invalid:border-border"),
+          }}
+        />
+      </WidgetAria>
     );
   }
   return Widget;
