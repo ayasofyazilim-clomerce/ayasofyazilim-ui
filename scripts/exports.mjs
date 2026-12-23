@@ -163,11 +163,29 @@ function stripCssFromDeclarations() {
   }
 }
 
-function checkDist() {
+/**
+ * tsc keeps src's extensionless relative imports in declarations. Under
+ * `moduleResolution: "nodenext"` they do not resolve, and with `skipLibCheck`
+ * the types behind them silently become `any`.
+ */
+async function completeDeclarationImports() {
+  // Loaded here because it needs `typescript`: CI runs `--check` for docs-only
+  // changes without an install.
+  const { withFileExtensions } = await import("./relative-imports.mjs");
+  for (const file of walk(join(root, "dist"))) {
+    if (!file.endsWith(".d.ts")) continue;
+    const code = readFileSync(file, "utf8");
+    const next = withFileExtensions(code, file, [".d.ts"]);
+    if (next !== code) writeFileSync(file, next);
+  }
+}
+
+async function checkDist() {
   const pkg = readPkg();
   const errors = [];
   if (!existsSync(join(root, "dist"))) return ["dist is missing: run `pnpm build`."];
   stripCssFromDeclarations();
+  await completeDeclarationImports();
   const targets = Object.values(pkg.publishConfig?.exports ?? {}).flatMap(
     (t) => (typeof t === "string" ? [t] : Object.values(t)),
   );
@@ -185,7 +203,7 @@ function checkDist() {
     if (!isDts && !file.endsWith(".js")) continue;
     for (const spec of specifiers(readFileSync(file, "utf8"))) {
       if (spec.startsWith(".")) {
-        // A consumer's bundler fails with "Module not found" on these.
+        // Node, or a consumer's bundler, fails with "module not found" on these.
         if (!relativeTargetExists(file, spec, isDts)) {
           errors.push(
             `${toPosix(relative(root, file))} imports "${spec}", which dist does not have`,
@@ -220,15 +238,13 @@ function checkDist() {
 const isFile = (p) => existsSync(p) && statSync(p).isFile();
 
 /**
- * Whether a relative import in a dist file resolves to a file in dist, the way
- * a bundler resolves the extensionless specifiers tsup and tsc emit.
+ * Whether a relative import in a dist file names a file in dist as written:
+ * Node's ESM loader adds no extension or `/index.js`, and TypeScript's
+ * `nodenext` resolution neither. In a declaration, `./x.js` means `./x.d.ts`.
  */
 function relativeTargetExists(file, spec, isDts) {
   const base = join(dirname(file), spec);
-  const candidates = isDts
-    ? [base, `${base}.d.ts`, join(base, "index.d.ts")]
-    : [base, `${base}.js`, join(base, "index.js")];
-  return candidates.some(isFile);
+  return isFile(isDts ? base.replace(/\.js$/, ".d.ts") : base);
 }
 
 /** Module specifiers in emitted JS or declarations. */
@@ -263,7 +279,7 @@ function shipsTypes(name) {
 const mode = process.argv[2];
 let errors = [];
 if (mode === "--check") errors = check();
-else if (mode === "--dist") errors = checkDist();
+else if (mode === "--dist") errors = await checkDist();
 else write();
 
 if (errors.length) {

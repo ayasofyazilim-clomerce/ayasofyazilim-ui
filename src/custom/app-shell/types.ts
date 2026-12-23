@@ -191,9 +191,34 @@ export type AppShellProps = {
    * a link collapses it again, and growing past `railBelow` brings back the
    * saved state. The server renders the saved state, so a narrow screen sees
    * it until hydration, then the rail without an animation. Passed to the
-   * `SidebarProvider` as `collapseBelow`. Off unless passed.
+   * `SidebarProvider` as `collapseBelow`. Off unless passed. `contentMin`
+   * replaces it where `contentMin` applies.
    */
   railBelow?: number;
+  /**
+   * With `navLayout="rail"`: the width, in px, that `<main>` (the page) keeps,
+   * as long as the window has room for it next to the icon rail (next to the
+   * open rail with `sidebarCollapse="none"`); in a smaller window the page gets
+   * what is left. The shell folds its parts in order to
+   * keep it, from the window width: the expanded rail shows icons below
+   * `contentMin + 26.625rem`, and the page list folds behind its header button
+   * below `contentMin + 17.375rem` (below
+   * `contentMin + 26.625rem` with `sidebarCollapse="none"`). It replaces
+   * `railBelow` and `pageListFrom` where it applies: the rail layout's left
+   * rail, and the page list unless the sidebar is `"offcanvas"` (a right-hand
+   * sidebar renders as that). The tree layout ignores it. Must be a finite
+   * number above 0; anything else counts as not passed.
+   *
+   * The sums are `calc()` lengths in px and rem, so they follow the browser's
+   * default font size as Tailwind's breakpoints do, not a root `font-size`, and
+   * a window width includes a classic scrollbar. Custom widths through
+   * `classNames` make them wrong. The shell renders one `<style>` for the page
+   * list: under a Content-Security-Policy allow inline styles or pass `nonce`.
+   * Off unless passed.
+   */
+  contentMin?: number;
+  /** The nonce of the `<style>` that `contentMin` renders. */
+  nonce?: string;
   /**
    * How the sidebar collapses on a desktop (phones always get the sheet).
    *
@@ -255,7 +280,8 @@ export type AppShellProps = {
    * With `navLayout="rail"`: the Tailwind breakpoint from which the page list
    * shows next to the rail. Below it, from 768px up, a header button opens it
    * in a sheet over the page. A CSS breakpoint, so the server's HTML is right
-   * at every width. Default `"md"`: always next to the rail.
+   * at every width. Default `"md"`: always next to the rail. `contentMin`
+   * replaces it where `contentMin` applies.
    */
   pageListFrom?: "md" | "lg" | "xl" | "2xl";
   /**

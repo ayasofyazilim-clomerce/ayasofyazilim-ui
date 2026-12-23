@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   DEFAULT_ERROR_COMPONENT_LABELS,
@@ -192,6 +192,83 @@ describe("ErrorComponent", () => {
       expect(signOut).toHaveBeenLastCalledWith({ redirectTo: "/en" });
       expect(mockPush).not.toHaveBeenCalled();
       await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/en"));
+    });
+  });
+
+  describe("reference", () => {
+    const line = () => screen.queryByTestId("error-component-reference");
+    const writeText = jest.fn();
+    beforeEach(() => {
+      writeText.mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true,
+      });
+    });
+
+    it("shows the code, the label and the id, and copies the id", async () => {
+      render(
+        <ErrorComponent
+          reference={{ code: "Orders:0042", requestId: "4f1c9a" }}
+        />
+      );
+      expect(line()).toHaveTextContent("Orders:0042Request ID 4f1c9a");
+      fireEvent.click(screen.getByRole("button", { name: "Copy request ID" }));
+      expect(
+        await screen.findByRole("button", { name: "Copied" })
+      ).toBeInTheDocument();
+      expect(writeText).toHaveBeenCalledWith("4f1c9a");
+    });
+
+    it("shows an id without a code", () => {
+      render(<ErrorComponent reference={{ requestId: "4f1c9a", code: null }} />);
+      expect(line()).toHaveTextContent(/^Request ID 4f1c9a$/);
+    });
+
+    it("shows a code without an id, without the id's label, and copies the code", async () => {
+      render(<ErrorComponent reference={{ code: "Orders:0042" }} />);
+      expect(line()).toHaveTextContent(/^Orders:0042$/);
+      fireEvent.click(screen.getByRole("button", { name: "Copy error code" }));
+      await screen.findByRole("button", { name: "Copied" });
+      expect(writeText).toHaveBeenCalledWith("Orders:0042");
+    });
+
+    it.each([undefined, {}, { code: "", requestId: "" }, { code: null, requestId: null }])(
+      "shows nothing for %j",
+      (reference) => {
+        render(<ErrorComponent reference={reference} />);
+        expect(line()).toBeNull();
+        expect(screen.getAllByRole("button")).toHaveLength(1);
+      }
+    );
+
+    it("uses the labels passed in, and keeps a default for undefined", async () => {
+      render(
+        <ErrorComponent
+          reference={{ requestId: "4f1c9a" }}
+          labels={{
+            requestId: "İstek no",
+            copyRequestId: "İstek numarasını kopyala",
+            copied: undefined,
+          }}
+        />
+      );
+      expect(line()).toHaveTextContent("İstek no 4f1c9a");
+      fireEvent.click(
+        screen.getByRole("button", { name: "İstek numarasını kopyala" })
+      );
+      expect(
+        await screen.findByRole("button", { name: "Copied" })
+      ).toBeInTheDocument();
+    });
+
+    it("leaves the session-expired view alone", async () => {
+      const signOut = jest.fn().mockResolvedValue(undefined);
+      render(
+        <ErrorComponent signOut={signOut} reference={{ requestId: "4f1c9a" }} />
+      );
+      expect(line()).toBeNull();
+      await waitFor(() => expect(mockReplace).toHaveBeenCalled());
     });
   });
 });

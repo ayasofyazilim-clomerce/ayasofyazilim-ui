@@ -14,6 +14,11 @@ import {
   roleOf,
 } from "@ayasofyazilim-clomerce/ui/lib/accessible-name";
 import type { Box } from "@ayasofyazilim-clomerce/ui/lib/page-anchors";
+import {
+  FOCUSABLE_SELECTOR,
+  composedParentElement,
+  hasBox,
+} from "./page-control.internal";
 
 /** Everything the overlay draws is inside an element with this attribute, so the page's own handling can skip it. */
 export const OVERLAY_ATTRIBUTE = "data-page-notes-overlay";
@@ -56,11 +61,6 @@ export function eventElement(event: Event): Element | null {
 /** An element a person can see: not `display: none`, `visibility: hidden`, `content-visibility: hidden` or inert. */
 export function isDrawn(element: Element): boolean {
   return !isHiddenElement(element, { aria: false });
-}
-
-function hasBox(element: Element): boolean {
-  const rect = element.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0;
 }
 
 function isRootElement(element: Element): boolean {
@@ -124,16 +124,6 @@ export function elementUnder(
   );
 }
 
-/** The element's parent in the composed tree (a shadow root's parent is its host). */
-function composedParentElement(element: Element): Element | null {
-  const parent = element.parentNode;
-  if (!parent) return null;
-  if (parent.nodeType === 11 && "host" in parent) {
-    return (parent as ShadowRoot).host;
-  }
-  return parent.nodeType === 1 ? (parent as Element) : null;
-}
-
 /**
  * The nearest ancestor that is drawn and has a box, never `html` or `body`; `null` when there is none. An ancestor that
  * is not drawn, or has no box of its own (`display: contents`), is stepped over.
@@ -181,21 +171,6 @@ export function childPick(
   }
   return found[0] ?? null;
 }
-
-/** What a keyboard user steps through with Tab, and a few more that carry a role (a summary, a media control). */
-const FOCUSABLE_SELECTOR = [
-  "a[href]",
-  "area[href]",
-  "button",
-  "input:not([type='hidden'])",
-  "select",
-  "textarea",
-  "summary",
-  "[tabindex]",
-  "[contenteditable]:not([contenteditable='false'])",
-  "audio[controls]",
-  "video[controls]",
-].join(",");
 
 /**
  * The elements a person would step through with Tab, in document order: drawn, with a box, not the tool's own

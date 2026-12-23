@@ -37,6 +37,15 @@ return (
 );
 ```
 
+With the error's code and the id of the failed request, so a user can hand them to support:
+
+```tsx
+<ErrorComponent
+  message={response.message}
+  reference={{ code: response.code, requestId: response.requestId }}
+/>
+```
+
 Translated, with the app's routes. An app usually wraps this once and uses its wrapper everywhere:
 
 ```tsx
@@ -51,7 +60,7 @@ import { useTranslations } from "@/i18n"; // the app's own texts
 export function AppError(
   props: Pick<
     ErrorComponentProps,
-    "message" | "signOut" | "showHomeButton" | "missingPolicies"
+    "message" | "signOut" | "showHomeButton" | "missingPolicies" | "reference"
   >
 ) {
   const { lang } = useParams<{ lang: string }>();
@@ -73,6 +82,11 @@ export function AppError(
         sessionExpiredTitle: t["SessionExpired.Title"],
         sessionExpiredDescription: t["SessionExpired.Description"],
         logIn: t.LogInAgain,
+        requestId: t.RequestId,
+        // The copy button's name, before and right after copying.
+        copyRequestId: t.CopyRequestId,
+        copyCode: t.CopyErrorCode,
+        copied: t.Copied,
       }}
     />
   );
@@ -102,6 +116,7 @@ For an app that kept its own copy of this view, as the app template did:
 | `loginHref` | `string` | `"/login"` | Where the session-expired view sends the user. |
 | `signOutHref` | `string` | none | When given, a "Sign out" link to it is shown under the buttons (not in the session-expired view). |
 | `missingPolicies` | `string[]` | none | Permissions the user lacks, as a list of badges. |
+| `reference` | `{ code?: string \| null; requestId?: string \| null }` | none | One line under the buttons: the code, then "Request ID" and the id, and a copy button. Nothing when both are empty, or in the session-expired view. |
 | `className` | `string` | none | Merged onto the outer `section`. |
 
 `DEFAULT_ERROR_COMPONENT_LABELS` holds the defaults:
@@ -117,12 +132,17 @@ For an app that kept its own copy of this view, as the app template did:
 | `sessionExpiredTitle` | Your session has expired |
 | `sessionExpiredDescription` | For your security, you have been signed out. Log in again to continue. |
 | `logIn` | Log in again |
+| `requestId` | Request ID |
+| `copyRequestId` | Copy request ID (the copy button's accessible name) |
+| `copyCode` | Copy error code (the same, when there is no request id) |
+| `copied` | Copied (its name right after copying) |
 
 ## Behaviour
 
 - Session expired: on mount it calls `signOut({ redirectTo: loginHref })` once (a ref keeps StrictMode's second effect run from repeating it), then `router.replace(loginHref)` whether the call resolved or failed, for a `signOut` that returns instead of redirecting. "Log in again" is a link to `loginHref`. "Go home" calls `signOut({ redirectTo: homeHref })` instead of following the link, and goes to `homeHref` if that fails.
 - Other errors: "Try again" runs `onRetry`, or `router.refresh()`, which re-runs the server components of the current route.
-- The outer `section` has `role="alert"`. The buttons keep stable `data-testid`s for end-to-end tests: `error-component-try-again`, `error-component-go-home`, `error-component-sign-out`, `error-component-login-now`.
+- The reference line: the button copies the request id alone, ready to paste into a log search. With a code and no id, the line is the code and the button copies that. A long id or code wraps, so it stays readable in full on a phone. The session-expired view leaves the line out: it is no fault to report, and the view is on its way to the login page.
+- The outer `section` has `role="alert"`. The buttons keep stable `data-testid`s for end-to-end tests: `error-component-try-again`, `error-component-go-home`, `error-component-sign-out`, `error-component-login-now`, `error-component-reference`.
 
 ## Common mistakes
 
