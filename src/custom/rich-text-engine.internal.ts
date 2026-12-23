@@ -13,7 +13,14 @@ import {
   toggleMark,
   wrapIn,
 } from "prosemirror-commands";
-import { history, redo, redoDepth, undo, undoDepth } from "prosemirror-history";
+import {
+  closeHistory,
+  history,
+  redo,
+  redoDepth,
+  undo,
+  undoDepth,
+} from "prosemirror-history";
 import {
   InputRule,
   inputRules,
@@ -40,6 +47,7 @@ import {
 } from "prosemirror-schema-list";
 import {
   EditorState,
+  NodeSelection,
   Plugin,
   Selection,
   TextSelection,
@@ -348,10 +356,10 @@ function isMarkOn({ doc, selection, storedMarks }: EditorState, type: MarkType) 
   if (empty) return !!type.isInSet(storedMarks ?? $from.marks());
   let on = false;
   let off = false;
-  doc.nodesBetween(from, to, (node, pos) => {
-    if (!node.isText || Math.min(to, pos + node.nodeSize) <= from) return;
-    if (type.isInSet(node.marks)) on = true;
+  doc.nodesBetween(from, to, (node, _pos, parent) => {
     // Code can't have it, so code doesn't count.
+    if (!node.isText || !parent?.type.allowsMarkType(type)) return;
+    if (type.isInSet(node.marks)) on = true;
     else if (!node.marks.some((mark) => mark.type.excludes(type))) off = true;
   });
   return on && !off;
@@ -370,22 +378,31 @@ const toggle =
     return true;
   };
 
-/** Takes each selected block out of its lists and quotes, as a paragraph. */
-const clearBlocks: Command = ({ doc, selection, tr }, dispatch) => {
-  const { from, to } = selection;
-  doc.nodesBetween(from, to, (node, pos) => {
-    if (!node.isTextblock) return;
-    const liftOnce = () =>
-      lift(
-        EditorState.create({
-          doc: tr.doc,
-          selection: TextSelection.create(tr.doc, tr.mapping.map(pos + 1)),
-        }),
-        (part) => part.steps.forEach((step) => tr.step(step)),
-      );
-    while (liftOnce());
-  });
-  tr.setBlockType(tr.mapping.map(from), tr.mapping.map(to), nodes.paragraph);
+/** Takes the selected blocks out of their lists and quotes, as paragraphs. */
+const clearBlocks: Command = ({ selection, tr }, dispatch) => {
+  let before: Node;
+  do {
+    before = tr.doc;
+    const { mapping } = tr;
+    const done = mapping.maps.length;
+    // Outer blocks first: what is around a block goes before the block can.
+    before.nodesBetween(
+      mapping.map(selection.from),
+      mapping.map(selection.to),
+      (_node, pos) => {
+        const at = tr.mapping.slice(done).map(pos);
+        if (!tr.doc.nodeAt(at)?.isBlock) return;
+        const block = NodeSelection.create(tr.doc, at);
+        lift(EditorState.create({ doc: tr.doc, selection: block }), (part) =>
+          part.steps.forEach((step) => tr.step(step)),
+        );
+      },
+    );
+  } while (!tr.doc.eq(before));
+  const [from, to] = [selection.from, selection.to].map((pos) =>
+    tr.mapping.map(pos),
+  );
+  tr.setBlockType(from, to, nodes.paragraph);
   dispatch?.(tr);
   return tr.docChanged;
 };
@@ -557,14 +574,14 @@ export function toolbarState(state: EditorState) {
 
 /** The web and email addresses in a text, without the punctuation after them. */
 function addressesIn(text: string) {
-  return [...text.matchAll(/\b(?:https?:\/\/|mailto:)[^\s<>"]+/gi)].flatMap(
+  return [...text.matchAll(/\b(?:https?:\/\/|mailto:)[^\s<>"“”]+/gi)].flatMap(
     ({ 0: found, index }) => {
       let address = found;
       const isLoose = (open: string, close: string) =>
         address.endsWith(close) &&
         address.split(close).length > address.split(open).length;
       while (
-        /[.,!?:;']$/.test(address) ||
+        /[.,!?:;'’…]$/.test(address) ||
         isLoose("(", ")") ||
         isLoose("[", "]")
       ) {
@@ -582,7 +599,7 @@ function linkWord(tr: Transaction, end: number) {
   const $end = tr.doc.resolve(end);
   const before = $end.parent.textBetween(0, $end.parentOffset, "", " ");
   const word = /\S+$/.exec(before)?.[0] ?? "";
-  const inside = /^(?:\(.+\)|\[.+\])$/.test(word) ? word.slice(1, -1) : word;
+  const inside = /^(?:\(.+\)|\[.+\]|“.+”)$/.test(word) ? word.slice(1, -1) : word;
   if (addressesIn(inside)[0]?.address !== inside) return false;
   const from = end - word.length + (inside === word ? 0 : 1);
   const to = from + inside.length;
@@ -624,14 +641,14 @@ function withLinks(content: Fragment): Fragment {
   );
 }
 
+/** A website's name without https://, not a file's or a person's. */
+const BARE_ADDRESS =
+  /^(?![^/]+\.(?:js|ts|md|py|sh|cs)$)([\p{L}\d-]+\.)+(\p{L}{2}|com|org|net|edu|gov|info|biz|app|dev|online|site|shop|store|cloud|tech)(:\d+)?([/?#]\S*)?$/iu;
+
 /** A pasted text that is an address from start to end, ready to link. */
 function wholeAddress(text: string) {
-  if (/^[^\s@:/]+@[^\s@/]+\.[a-z]{2,}$/i.test(text)) return `mailto:${text}`;
-  const isBare =
-    /^([a-z\d-]+\.)+[a-z]{2,}(:\d+)?([/?#]\S*)?$/i.test(text) &&
-    // More likely a file than a website.
-    !/^[^/?#]+\.(pdf|docx?|xlsx?|pptx?|txt|csv|zip|png|jpe?g)$/i.test(text);
-  const address = isBare ? `https://${text}` : text;
+  if (/^[^\s@:/]+@[^\s@/]+\.\p{L}{2,}$/iu.test(text)) return `mailto:${text}`;
+  const address = BARE_ADDRESS.test(text) ? `https://${text}` : text;
   return addressesIn(address)[0]?.address === address ? address : undefined;
 }
 
@@ -689,19 +706,18 @@ const typingRules = inputRules({
     markRule(/(?:^|\s)(_(?!\s+_)([^_]+)_)$/, marks.italic),
     markRule(/(?:^|\s)(~~(?!\s+~~)([^~]+)~~)$/, marks.strike),
     markRule(/(?:^|[^`])(`([^`]+)`)$/, marks.code),
-    // A space links the address before it, and ends the link it follows.
+    // A space links the address before it, and is not part of a link itself.
     new InputRule(
-      /\S\s$/,
-      ({ tr, doc }, _match, start, end, text) => {
-        const wordEnd = start + 1;
-        const { nodeAfter } = doc.resolve(end);
+      /\s$/,
+      ({ tr }, _match, start, end, text) => {
+        // An input method has put the space in the text already.
+        if (text) tr.insertText(text, start, end);
+        const { nodeAfter } = tr.doc.resolve(start + 1);
         const goesOn = nodeAfter && marks.link.isInSet(nodeAfter.marks);
-        const inLink = marks.link.isInSet(doc.resolve(wordEnd).marks());
-        tr.insertText(text, wordEnd, end);
-        if (inLink && !goesOn) {
-          return tr.removeMark(wordEnd, wordEnd + text.length, marks.link);
+        if (tr.doc.rangeHasMark(start, start + 1, marks.link) && !goesOn) {
+          return tr.removeMark(start, start + 1, marks.link);
         }
-        return linkWord(tr, wordEnd) ? tr : null;
+        return linkWord(tr, start) ? tr : null;
       },
       { undoable: false, inCodeMark: false },
     ),
@@ -934,17 +950,48 @@ function plainText(content: Fragment, inItem = false): string {
 
 const editing = new Plugin({
   props: {
+    /** Before a typing rule changes the text, what was typed is a step to undo. */
+    handleTextInput(view, from, to, text, deflt) {
+      const { handleTextInput } = typingRules.props;
+      const run = (
+        dispatch: (tr: Transaction) => void,
+        ...typed: [from: number, to: number, text: string]
+      ) =>
+        handleTextInput?.call(
+          typingRules,
+          { state: view.state, composing: view.composing, dispatch } as EditorView,
+          ...typed,
+          deflt,
+        );
+      let isRule = false;
+      run(
+        (tr) => {
+          isRule = !!tr.getMeta(typingRules);
+        },
+        from,
+        to,
+        text,
+      );
+      if (!isRule) return false;
+      view.dispatch(view.state.tr.insertText(text, from, to));
+      const end = from + text.length;
+      run((tr) => view.dispatch(closeHistory(tr)), end, end, "");
+      return true;
+    },
     clipboardTextSerializer: (slice) => plainText(slice.content),
     transformPasted: ({ content, openStart, openEnd }) =>
       new Slice(withLinks(content), openStart, openEnd),
     // An address pasted over text links the text.
     handlePaste(view, _event, slice) {
-      const { from, to, empty, $from } = view.state.selection;
+      const { from, to, empty } = view.state.selection;
       const text = slice.content.textBetween(0, slice.content.size, "\n");
-      const href = wholeAddress(text);
-      if (empty || !href || $from.parent.type.spec.code) return false;
-      const link = marks.link.create({ href });
-      view.dispatch(view.state.tr.addMark(from, to, link).scrollIntoView());
+      const href = wholeAddress(text.trim());
+      if (empty || !href) return false;
+      const { tr } = view.state;
+      tr.addMark(from, to, marks.link.create({ href }));
+      // Code and rules can't have a link: there the address replaces them.
+      if (tr.doc.eq(view.state.doc)) return false;
+      view.dispatch(tr.scrollIntoView());
       return true;
     },
     handleDOMEvents: {
@@ -1006,8 +1053,9 @@ export const createState = (doc: Node) =>
   EditorState.create({
     doc,
     plugins: [
-      typingRules,
+      // Before the typing rules, whose text input it handles.
       editing,
+      typingRules,
       keymap(keys),
       keymap(baseKeymap),
       history(),

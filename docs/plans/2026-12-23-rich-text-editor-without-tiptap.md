@@ -11,6 +11,9 @@ Built with these changes to the plan:
   sees is what the plan says, and the first change behaves as it did.
 - The toolbar's state is React state set by `dispatchTransaction`, compared field by field, instead of
   `useSyncExternalStore`: less code for the same result.
+- Small differences the review found and that stay: a bare website name pasted over text links it only with a
+  two-letter or common ending (`first.last` stays text); an address pasted inside a link becomes part of that link's text;
+  a list button on code keeps its lines as line breaks.
 - The tests of the intended differences are in `src/test/rich-text-engine.test.tsx`; the pinned ones are in
   `src/test/rich-text-editor-behaviour.test.tsx`.
 

@@ -105,6 +105,138 @@ it("reads a deletion on Android at once", async () => {
   agent.mockRestore();
 });
 
+/** What an input method does: writes in the page, then says it is done. */
+async function compose(area: HTMLElement, text: string) {
+  act(() => {
+    area.dispatchEvent(new Event("compositionstart", { bubbles: true }));
+    const paragraph = area.querySelector("p") as HTMLElement;
+    paragraph.textContent = text;
+    document.getSelection()?.collapse(paragraph.firstChild, text.length);
+  });
+  await settle();
+  act(() => {
+    area.dispatchEvent(new Event("compositionend", { bubbles: true }));
+  });
+  await settle(120);
+}
+
+it("keeps the space an input method puts after an address", async () => {
+  const page = await openEditor();
+  await page.select(["p"]);
+  await compose(page.area, "https://a.com ");
+  expect(page.html()).toMatch(/^<p><a [^>]+>https:\/\/a\.com<\/a> <\/p>$/);
+});
+
+describe("undo right after a typing rule brings back what was typed", () => {
+  it.each([
+    ["- ", "<p>hello</p><p>- </p>"],
+    ["---", "<p>hello</p><p>---</p>"],
+    ["a **b**", "<p>hello</p><p>a **b**</p>"],
+  ])("%s", async (typed, expected) => {
+    const page = await openEditor();
+    await page.select(["p"]);
+    await page.type(`hello\n${typed}`);
+    expect(page.html()).not.toBe(expected);
+    await page.press("{Control>}z{/Control}");
+    expect(page.html()).toBe(expected);
+  });
+});
+
+it("undoes a typed address and its link together", async () => {
+  const page = await openEditor();
+  await page.select(["p"]);
+  await page.type("https://a.com ");
+  await page.press("{Control>}z{/Control}");
+  expect(page.html()).toBe("");
+});
+
+it("switches a mark off when the selection holds a code block", async () => {
+  const page = await openEditor({
+    defaultValue: "<p>one</p><pre><code>x</code></pre><p>two</p>",
+  });
+  await page.select(["one", 0], ["two", 3]);
+  await page.click("Underline");
+  expect(page.pressed("Underline")).toBe("true");
+  await page.click("Underline");
+  expect(page.html()).toBe("<p>one</p><pre><code>x</code></pre><p>two</p>");
+});
+
+describe("a block in a nested list", () => {
+  it("becomes one list with the block after it", async () => {
+    const page = await openEditor({
+      defaultValue:
+        "<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul><p>e</p>",
+    });
+    await page.select(["a", 0], ["e", 1]);
+    await page.click("Bulleted list");
+    expect(page.html()).toBe(
+      "<ul><li><p>a</p></li><li><p>b</p></li><li><p>e</p></li></ul><p></p>",
+    );
+  });
+
+  it("leaves the outer list too when it becomes a heading", async () => {
+    const page = await openEditor({
+      defaultValue:
+        "<ul><li><p>a</p><ul><li><p>b</p></li><li><p>c</p></li></ul></li></ul>",
+    });
+    await page.select(["b", 0]);
+    await page.click("Heading");
+    expect(page.html()).toBe(
+      "<ul><li><p>a</p></li></ul><h2>b</h2><ul><li><p>c</p></li></ul><p></p>",
+    );
+  });
+});
+
+describe("an address pasted over", () => {
+  const over = async (html: string, word: string, text = "https://a.com") => {
+    const page = await openEditor({ defaultValue: html });
+    await page.select([word, 0], [word, word.length]);
+    await page.paste({ text });
+    return page.html()?.replace(/<a [^>]*href="([^"]+)">/g, "<a $1>");
+  };
+
+  it("inline code replaces it", async () => {
+    expect(await over("<p><code>ab</code></p>", "ab")).toBe(
+      "<p><code>https://a.com</code></p>",
+    );
+  });
+
+  it.each([
+    ["with a new line after it", "https://a.com\n", "https://a.com"],
+    ["without https://", "türkiye.com", "https://türkiye.com"],
+  ])("text links it %s", async (_name, pasted, href) => {
+    expect(await over("<p>word</p>", "word", pasted)).toBe(
+      `<p><a ${href}>word</a></p>`,
+    );
+  });
+
+  it.each(["node.js", "first.last", "notes.docx"])(
+    "text is only text when it is %s",
+    async (name) => {
+      expect(await over("<p>word</p>", "word", name)).toBe(`<p>${name}</p>`);
+    },
+  );
+});
+
+it.each([
+  ["“https://a.com” ", "<p>“<a>https://a.com</a>” </p>"],
+  ["https://a.com… ", "<p>https://a.com… </p>"],
+])("links a typed %s without its signs", async (typed, expected) => {
+  const page = await openEditor();
+  await page.select(["p"]);
+  await page.type(typed);
+  expect(page.html()?.replace(/<a [^>]+>/g, "<a>")).toBe(expected);
+});
+
+it("ends a link that is typed over with a space", async () => {
+  const page = await openEditor({
+    defaultValue: '<p>a <a href="https://a.com">word</a></p>',
+  });
+  await page.select(["word", 0], ["word", 4]);
+  await page.type(" b");
+  expect(page.html()).toBe("<p>a  b</p>");
+});
+
 describe("in React", () => {
   const typeAtEnd = async (text: string) => {
     const area = await screen.findByRole("textbox", { name: "Text" });

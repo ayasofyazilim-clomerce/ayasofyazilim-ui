@@ -67,7 +67,8 @@ name), `bold`, `italic`, `underline`, `strike`, `heading2`, `heading3`, `bulletL
 - The toolbar is a named `toolbar`: Tab reaches it once, and the arrow keys move between its buttons. Toggles say
   whether they are on with `aria-pressed`. Link opens a small dialog for the address, and needs selected text or
   the cursor in a link.
-- Tab in a list makes the item a sub-item and Shift+Tab brings it back; elsewhere they move the focus.
+- Tab in a list makes the item a sub-item of the one before it, and Shift+Tab brings it back. Tab at the start of the
+  text after a list moves that text into the last item. Elsewhere both keys move the focus.
 
 ## Keys and typing
 

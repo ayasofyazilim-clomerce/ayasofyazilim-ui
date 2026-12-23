@@ -29,6 +29,7 @@ import {
 import { Skeleton } from "@ayasofyazilim-clomerce/ui/components/skeleton";
 import { toggleVariants } from "@ayasofyazilim-clomerce/ui/components/toggle";
 import { htmlContentClassName } from "@ayasofyazilim-clomerce/ui/custom/html-content";
+import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import {
   ALLOWED_LINK,
   commands,
@@ -37,8 +38,7 @@ import {
   readHtml,
   setLink,
   toolbarState,
-} from "@ayasofyazilim-clomerce/ui/custom/rich-text-engine.internal";
-import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
+} from "./rich-text-engine.internal";
 
 /**
  * A rich text editor on ProseMirror: headings, bold, italic, underline,
