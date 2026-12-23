@@ -65,6 +65,30 @@ export type SelectableProps<T> = {
 /** The English default of `removeLabel`, kept stable across renders. */
 const defaultRemoveLabel = (label: string) => `Remove ${label}`;
 
+const FOCUSABLE = [
+  "button:enabled",
+  "a[href]",
+  "input:enabled",
+  "[tabindex]:not([tabindex='-1'])",
+].join();
+
+/**
+ * Calls `renderTrigger`. As the component itself, an inline function would be
+ * a new type on every render and remount the button; called by `Selectable`,
+ * hooks in it would run or not with the prop.
+ */
+function CustomTrigger({
+  render,
+  children,
+  disabled,
+}: {
+  render: NonNullable<SelectableProps<unknown>["renderTrigger"]>;
+  children: React.ReactNode;
+  disabled: boolean;
+}) {
+  return render({ children, disabled });
+}
+
 export function Selectable<T>({
   id,
   className,
@@ -86,12 +110,14 @@ export function Selectable<T>({
   removeLabel = defaultRemoveLabel,
   disabled = false,
   renderOption,
-  renderTrigger: Trigger,
+  renderTrigger,
 }: SelectableProps<T>) {
   const [open, setOpen] = useState(false);
   const baseId = useId();
   const triggerId = id ?? `${baseId}-trigger`;
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const customTriggerRef = useRef<HTMLSpanElement>(null);
+  const interactedOutsideRef = useRef(false);
 
   const [searchInput, setSearchInput] = useState("");
   const searchValue = useDebounce(searchInput, 500);
@@ -202,11 +228,12 @@ export function Selectable<T>({
                 return <Fragment key={key}>{label}</Fragment>;
               }
 
+              const locked = getDisabled?.(option) ?? false;
               return (
                 <Badge
                   key={key}
                   variant={"secondary"}
-                  className="hover:animate-pulse"
+                  className={locked ? undefined : "hover:animate-pulse"}
                   onClick={(e) => {
                     if (disabled) return;
                     e.stopPropagation();
@@ -214,7 +241,7 @@ export function Selectable<T>({
                   }}
                 >
                   {label}
-                  <XIcon className="size-4" aria-hidden />
+                  {!locked && <XIcon className="size-4" aria-hidden />}
                 </Badge>
               );
             })}
@@ -235,7 +262,7 @@ export function Selectable<T>({
   // The default trigger shows the chips in a layer over it (below), outside the
   // trigger button, so each chip can be a remove button of its own.
   const chips =
-    !Trigger && !singular && !singleLine && selectedOptions?.length
+    !renderTrigger && !singular && !singleLine && selectedOptions?.length
       ? selectedOptions
       : undefined;
   const chipLabelId = (index: number) => `${baseId}-chip-${index}`;
@@ -247,7 +274,7 @@ export function Selectable<T>({
 
   return (
     <Popover open={open} onOpenChange={onPopoverOpenChange}>
-      {Trigger ? (
+      {renderTrigger ? (
         <PopoverTrigger
           id={id}
           className={cn(
@@ -257,8 +284,10 @@ export function Selectable<T>({
           disabled={disabled}
           asChild
         >
-          <span>
-            <Trigger disabled={disabled}>{TriggerContent}</Trigger>
+          <span ref={customTriggerRef}>
+            <CustomTrigger render={renderTrigger} disabled={disabled}>
+              {TriggerContent}
+            </CustomTrigger>
           </span>
         </PopoverTrigger>
       ) : (
@@ -292,6 +321,13 @@ export function Selectable<T>({
               <div className="flex flex-wrap gap-1 overflow-hidden w-full">
                 {chips.map((option, index) => {
                   const label = getLabel(option);
+                  if (getDisabled?.(option)) {
+                    return (
+                      <Badge key={getKey(option)} variant={"secondary"}>
+                        <span id={chipLabelId(index)}>{label}</span>
+                      </Badge>
+                    );
+                  }
                   return (
                     <Badge
                       key={getKey(option)}
@@ -302,7 +338,7 @@ export function Selectable<T>({
                       <button
                         type="button"
                         aria-label={removeLabel(label)}
-                        disabled={disabled || (getDisabled?.(option) ?? false)}
+                        disabled={disabled}
                         onClick={() => {
                           toggleSelection(option, false);
                           // The chip goes away, so focus returns to the trigger.
@@ -321,7 +357,22 @@ export function Selectable<T>({
           )}
         </div>
       )}
-      <PopoverContent className="p-0">
+      <PopoverContent
+        className="p-0"
+        onInteractOutside={() => {
+          interactedOutsideRef.current = true;
+        }}
+        // Radix focuses its trigger, here a span that cannot take focus. Like
+        // Radix, leave focus alone after a click or a move outside.
+        onCloseAutoFocus={() => {
+          if (!interactedOutsideRef.current) {
+            customTriggerRef.current
+              ?.querySelector<HTMLElement>(FOCUSABLE)
+              ?.focus();
+          }
+          interactedOutsideRef.current = false;
+        }}
+      >
         <Command shouldFilter={!onSearch}>
           <CommandInput
             placeholder={searchPlaceholderText}
