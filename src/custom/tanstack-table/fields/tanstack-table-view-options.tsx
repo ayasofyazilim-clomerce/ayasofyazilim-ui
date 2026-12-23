@@ -152,19 +152,15 @@ export function TanstackTableViewOptions<TData>(
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-40">
               {otherActions?.map((action) => (
-                <DropdownMenuItem key={action.cta}>
-                  <Button
-                    variant="ghost"
-                    type="button"
-                    size="sm"
-                    className="justify-start w-full"
-                    onClick={() =>
-                      handleActionOnClick(table, action, setRowAction)
-                    }
-                  >
-                    {action.icon && <action.icon className="w-4 h-4" />}
-                    <span className="ml-2">{action.cta}</span>
-                  </Button>
+                <DropdownMenuItem
+                  key={action.cta}
+                  className="h-11"
+                  onSelect={() =>
+                    handleActionOnClick(table, action, setRowAction)
+                  }
+                >
+                  {action.icon && <action.icon className="w-4 h-4" />}
+                  {action.cta}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
