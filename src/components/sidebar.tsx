@@ -960,16 +960,19 @@ function SidebarMenuButton({
   }
 
   // A tooltip that cannot show still takes the first Escape: while the sidebar
-  // peeks open over the page, Escape must close it, so none opens.
+  // peeks open over the page, Escape must close it, so none opens, and one that
+  // is still closing goes at once: hidden, its exit animation may never end.
   return (
     <Tooltip open={peek ? false : undefined}>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent
-        side="right"
-        align="center"
-        hidden={state !== "collapsed" || isMobile}
-        {...tooltip}
-      />
+      {peek ? null : (
+        <TooltipContent
+          side="right"
+          align="center"
+          hidden={state !== "collapsed" || isMobile}
+          {...tooltip}
+        />
+      )}
     </Tooltip>
   );
 }

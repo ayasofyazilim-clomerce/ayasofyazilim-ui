@@ -2130,7 +2130,8 @@ function RailPeek({ railId }: { railId: string }) {
       back?.isConnected &&
       (hidden || rail?.contains(active))
     ) {
-      back.focus();
+      // The page may have scrolled since: it stays where it is.
+      back.focus({ preventScroll: true });
       // It may have been disabled or hidden meanwhile: then focus did not move.
       if (document.activeElement === back) return;
     }
