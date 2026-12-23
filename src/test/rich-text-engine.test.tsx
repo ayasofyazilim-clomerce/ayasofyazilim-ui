@@ -358,3 +358,17 @@ it("undoes a typing rule alone after an input method", async () => {
   await page.press("{Control>}z{/Control}");
   expect(page.html()).toBe("<p>a **b**</p>");
 });
+
+it("adds a line at the end of code in a list item", async () => {
+  const page = await openEditor({
+    defaultValue: "<ul><li><p>a</p><pre><code>bcd</code></pre></li></ul>",
+  });
+  await page.select(["bcd", 3]);
+  await page.press("{Enter}");
+  await page.type("x");
+  expect(page.area.querySelectorAll("li")).toHaveLength(1);
+  expect(page.area.querySelector("pre")?.textContent).toBe("bcd\nx");
+  await page.press("{Enter}{Enter}{Enter}");
+  await page.type("y");
+  expect(page.area.querySelector("li > pre + p")).toHaveTextContent("y");
+});

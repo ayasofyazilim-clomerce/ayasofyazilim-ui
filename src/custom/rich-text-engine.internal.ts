@@ -799,8 +799,8 @@ const enter = chain(
     chainCommands(
       startCode,
       leaveCode,
-      splitListItemKeepMarks(nodes.listItem),
       newlineInCode,
+      splitListItemKeepMarks(nodes.listItem),
       createParagraphNear,
       liftEmptyBlock,
       splitBlockKeepMarks,
@@ -961,6 +961,7 @@ function plainText(content: Fragment, inItem = false): string {
 
 const editing = new Plugin({
   // What a typing rule does is a step of its own to undo, after what was typed.
+  // This filter doesn't see the last paragraph this plugin adds: that stays in it.
   filterTransaction(tr) {
     if (tr.getMeta(typingRules)) closeHistory(tr);
     return true;

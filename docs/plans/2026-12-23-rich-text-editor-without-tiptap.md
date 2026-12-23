@@ -16,7 +16,9 @@ Built with these changes to the plan:
   a list button on code keeps its lines as line breaks; a mark can't be switched on inside a code block, where it never
   showed; Delete at the end of a list keeps the next list's first item an item; `- ` or `## ` typed over a selected
   link starts the list or heading; `onChange` is called twice when a typing rule applies, with the typed text and with the
-  result, so that undo brings the typed text back.
+  result, so that undo brings the typed text back; Backspace after a list that ends in a rule makes the text a new item;
+  Delete in an empty last item or quote pulls the next block in; Enter over a whole text selected by hand leaves one empty
+  paragraph, not two.
 - The tests of the intended differences are in `src/test/rich-text-engine.test.tsx`; the pinned ones are in
   `src/test/rich-text-editor-behaviour.test.tsx`.
 
