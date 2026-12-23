@@ -8,7 +8,7 @@ import {
   isOrderedDragTarget,
 } from "@headless-tree/core";
 import { ChevronDownIcon, GripVerticalIcon } from "lucide-react";
-import { Slot } from "radix-ui";
+import * as Slot from "radix-ui/slot";
 export {
   AssistiveDndState,
   CheckedState,

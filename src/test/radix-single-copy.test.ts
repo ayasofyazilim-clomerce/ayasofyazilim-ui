@@ -9,10 +9,10 @@ import path from "path";
  * focus traps in `@radix-ui/react-focus-scope`. Two copies of such a package do not know each other's layers: a popover
  * in a dialog closes the dialog with it, Escape reaches both, and the two focus traps pull focus from each other.
  *
- * The library takes Radix from the umbrella `radix-ui`, which pins its packages exactly, and from direct `@radix-ui/*`
- * packages with caret ranges; `vaul`, `cmdk` and `@rjsf/shadcn` bring `@radix-ui/*` packages of their own. A bump of one
- * of them alone (the umbrella, say) can leave the others on older versions of the same packages. This test reads the
- * lockfile and fails when that happens.
+ * The library takes Radix only from the umbrella `radix-ui`, which pins its packages exactly: a direct `@radix-ui/*`
+ * package would have a range of its own and could land on another release. `vaul`, `cmdk` and `@rjsf/shadcn` still bring
+ * `@radix-ui/*` packages with ranges of their own, so a bump of the umbrella alone can leave them on older versions of the
+ * same packages. This test reads the lockfile and fails when either happens.
  */
 
 const ROOT = path.join(__dirname, "..", "..");
@@ -20,7 +20,7 @@ const UMBRELLA = "radix-ui";
 const RADIX = /^@radix-ui\//;
 /** Packages that bring `@radix-ui/*` packages of their own. */
 const DEPENDENTS = ["vaul", "cmdk", "@rjsf/shadcn"];
-const FIX = "Run `pnpm dedupe`, or bump `radix-ui` and the direct `@radix-ui/*` packages together.";
+const FIX = "Run `pnpm dedupe`.";
 
 interface Lockfile {
   /** The root importer's dependencies of every kind: name to version (with peers). */
@@ -107,10 +107,10 @@ function radixProblems(text: string): string[] {
     return version === undefined ? undefined : withoutPeers(version);
   };
 
-  for (const [name, version] of lock.root) {
-    const pin = pinned(name);
-    if (RADIX.test(name) && pin !== undefined && withoutPeers(version) !== pin) {
-      problems.push(`${name} is ${withoutPeers(version)} in the library, but \`${UMBRELLA}\` pins ${pin}. ${FIX}`);
+  for (const name of lock.root.keys()) {
+    if (RADIX.test(name)) {
+      const subpath = name.replace(RADIX, "").replace(/^react-/, "");
+      problems.push(`${name} is a direct dependency of the library: import \`${UMBRELLA}/${subpath}\` instead.`);
     }
   }
 
@@ -139,10 +139,9 @@ function edited(text: string, from: RegExp, to: (match: string) => string): stri
 }
 
 describe("one copy of each Radix package in the lockfile", () => {
-  it("reads the lockfile: the umbrella, the direct packages and the packages that bring their own", () => {
+  it("reads the lockfile: the umbrella and the packages that bring their own", () => {
     const lock = readLockfile(LOCKFILE);
     expect(lock.root.get(UMBRELLA)).toBeDefined();
-    expect([...lock.root.keys()].filter((name) => RADIX.test(name)).length).toBeGreaterThan(20);
     for (const dependent of DEPENDENTS) {
       expect([...lock.snapshots.keys()].some((key) => splitKey(key).name === dependent)).toBe(true);
     }
@@ -177,12 +176,17 @@ describe("one copy of each Radix package in the lockfile", () => {
     ]);
   });
 
-  it("would catch a direct package that is not the version the umbrella pins", () => {
-    const direct = /^ {6}'@radix-ui\/react-dialog':\n {8}specifier: [^\n]*\n {8}version: \d+\.\d+\.\d+/m;
-    const problems = radixProblems(edited(LOCKFILE, direct, (match) => match.replace(/\d+\.\d+\.\d+$/, "1.0.0")));
-    expect(problems).toContainEqual(
-      expect.stringMatching(/^@radix-ui\/react-dialog is 1\.0\.0 in the library, but `radix-ui` pins \d+\.\d+\.\d+\. /)
+  it("would catch a direct package, also one on the version the umbrella pins", () => {
+    const version = /^ {6}'@radix-ui\/react-dialog': (\d+\.\d+\.\d+)/m.exec(LOCKFILE)?.[1];
+    expect(version).toBeDefined();
+    const text = edited(
+      LOCKFILE,
+      /^ {6}radix-ui:\n/m,
+      (line) => `      '@radix-ui/react-dialog':\n        specifier: ^${version}\n        version: ${version}\n${line}`
     );
+    expect(radixProblems(text)).toEqual([
+      "@radix-ui/react-dialog is a direct dependency of the library: import `radix-ui/dialog` instead.",
+    ]);
   });
 
   it.each(DEPENDENTS)("would catch %s on another version of a Radix package than the umbrella pins", (dependent) => {

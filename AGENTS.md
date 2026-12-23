@@ -46,6 +46,9 @@ Every non-trivial task runs **Research → Plan → Implement → Verify → Exp
 - **A test for every fix.** A bug fix lands with a test that fails without it.
 - **Dependencies.** Peer dependency ranges are a promise to consumers: widen or narrow them only on purpose, with a
   `CHANGELOG.md` entry. A new runtime dependency needs a reason in the PR. The lockfile is committed.
+- **Radix comes from the umbrella's subpaths.** `import * as DialogPrimitive from "radix-ui/dialog"`, never from
+  `@radix-ui/*` (a direct package can land on another Radix release than the rest) nor from the root `radix-ui` (it
+  loads every primitive, also in server modules). shadcn's generator writes the root form: change that line.
 - **OSS first.** Use what the installed libraries ship; custom code needs approval with the options checked.
 - **Secrets.** Never in git, logs, PRs or chat. The library reads no environment variables and needs no token to build.
 - **Public repository.** No customer or person names, hosts, IPs or real data in code, tests, docs, commits or PRs.

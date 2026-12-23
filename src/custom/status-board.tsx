@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Slot } from "radix-ui";
+import * as Slot from "radix-ui/slot";
 import { Button } from "@ayasofyazilim-clomerce/ui/components/button";
 import { Skeleton } from "@ayasofyazilim-clomerce/ui/components/skeleton";
 import { Spinner } from "@ayasofyazilim-clomerce/ui/components/spinner";

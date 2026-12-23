@@ -4,7 +4,7 @@ import * as React from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import type { Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { Toolbar } from "radix-ui";
+import * as Toolbar from "radix-ui/toolbar";
 import {
   Bold,
   Heading2,
