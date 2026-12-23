@@ -86,6 +86,7 @@ import {
   type LinkNavigateEvent,
 } from "@ayasofyazilim-clomerce/ui/custom/navigation-guard";
 import { useMediaQuery } from "@ayasofyazilim-clomerce/ui/hooks/use-media-query";
+import { contentMinCss } from "./content-min-css.internal";
 import { hasContent, ItemIcon } from "./item-icon";
 import { matchActiveHref } from "./match-active-href";
 import {
@@ -98,6 +99,14 @@ import {
   navHrefs,
   pruneNav,
 } from "./nav-tree";
+import {
+  DESKTOP_MIN,
+  PAGE_LIST_WIDTH_CLASS,
+  RAIL_WIDTHS,
+  contentMinAttribute,
+  contentMinFolds,
+  isContentMin,
+} from "./rail-widths.internal";
 import {
   actionShortcutKey,
   ariaKeyShortcut,
@@ -1591,10 +1600,7 @@ function useShortcutFiring(
 const NO_COMMANDS: readonly AppShellCommand[] = [];
 
 /** The rail layout's widths: the rail expanded and collapsed. */
-const RAIL_WIDTHS = {
-  "--sidebar-width": "13.5rem",
-  "--sidebar-width-icon": "4.25rem",
-} as React.CSSProperties;
+const RAIL_STYLE = RAIL_WIDTHS as React.CSSProperties;
 
 /*
  * The rail's start side: a 2rem entry sits in the middle of the collapsed
@@ -1657,6 +1663,7 @@ function longest(hrefs: readonly string[]): string | null {
  */
 function PageListSheet({
   from,
+  fold,
   title,
   description,
   labels,
@@ -1664,6 +1671,11 @@ function PageListSheet({
   children,
 }: {
   from: NonNullable<AppShellProps["pageListFrom"]>;
+  /**
+   * With `contentMin`: the value, and the media query that is true while the
+   * page list is a column. It replaces `from`.
+   */
+  fold?: { value: number; column: string };
   /** The sidebar's side: the sheet opens from it. */
   side: "left" | "right";
   title: string;
@@ -1674,10 +1686,15 @@ function PageListSheet({
   const pathname = usePathname();
   const [open, setOpen] = React.useState(false);
   const [openedOn, setOpenedOn] = React.useState(pathname);
-  const column = useMediaQuery(PAGE_LIST_MEDIA[from]);
-  // Another page (Back, ⌘K, a shortcut), or a window wide enough for the
-  // column, closes the sheet.
-  if (open && (openedOn !== pathname || column)) setOpen(false);
+  const column = useMediaQuery(fold ? fold.column : PAGE_LIST_MEDIA[from]);
+  const [wasColumn, setWasColumn] = React.useState(column);
+  if (wasColumn !== column) setWasColumn(column);
+  // Another page (Back, ⌘K, a shortcut), or a window that grows wide enough
+  // for the column while the sheet is open, closes the sheet. A window that
+  // already is wide enough does not: with the generated CSS of `contentMin`
+  // blocked, the button stays and must open the sheet at any width.
+  if (open && (openedOn !== pathname || (column && !wasColumn)))
+    setOpen(false);
   return (
     <Sheet
       open={open}
@@ -1694,7 +1711,15 @@ function PageListSheet({
           aria-label={title}
           title={title}
           data-slot="app-shell-page-list-button"
-          className={cn("-ml-1", PAGE_LIST_BUTTON[from])}
+          data-app-shell-content-min={
+            fold ? contentMinAttribute(fold.value) : undefined
+          }
+          className={cn(
+            "-ml-1",
+            // With contentMin the generated CSS hides it above the fold. If
+            // that CSS is blocked the button stays, and so do the pages.
+            fold ? "hidden md:inline-flex" : PAGE_LIST_BUTTON[from]
+          )}
         >
           <PanelLeftIcon aria-hidden="true" />
         </Button>
@@ -1955,6 +1980,8 @@ export function AppShell({
   defaultOpen,
   onOpenChange,
   railBelow,
+  contentMin,
+  nonce,
   sidebarCollapse = "icon",
   sidebarVariant = "sidebar",
   sidebarSide = "left",
@@ -2004,8 +2031,35 @@ export function AppShell({
     () => ({ collapse, side }),
     [collapse, side]
   );
+  // `contentMin` folds the rail layout's left rail and its page list. An
+  // off-screen rail (and the tree layout) keeps `railBelow` and `pageListFrom`.
+  const minValue =
+    rail && collapse !== "offcanvas" && isContentMin(contentMin)
+      ? contentMin
+      : undefined;
+  const minFolds =
+    minValue === undefined ? undefined : contentMinFolds(minValue);
+  const minAttribute =
+    minValue === undefined ? undefined : contentMinAttribute(minValue);
+  const minCss =
+    minValue === undefined
+      ? undefined
+      : contentMinCss({
+          contentMin: minValue,
+          rail: collapse === "none" ? "none" : "icon",
+        });
+  const pageListFold =
+    minValue === undefined || minFolds === undefined
+      ? undefined
+      : {
+          value: minValue,
+          column: `(width >= ${DESKTOP_MIN}) and (width >= ${
+            collapse === "none" ? minFolds.pageListRailOpen : minFolds.pageList
+          })`,
+        };
   // A column never collapses, so the narrow range does not apply to it.
-  const collapseBelow = collapse === "none" ? undefined : railBelow;
+  const collapseBelow =
+    collapse === "none" ? undefined : (minFolds?.railIcons ?? railBelow);
   // The rail's active page and current entry, the top-level item that holds
   // it. With `isActive`, the longest href it accepts is the page.
   const { current, activeHref } = React.useMemo(() => {
@@ -2148,10 +2202,18 @@ export function AppShell({
           onOpenChange={handleOpenChange}
           collapseBelow={collapseBelow}
           className={cn("flex-col", className)}
-          style={RAIL_WIDTHS}
+          style={RAIL_STYLE}
           data-app-shell-layout="rail"
           data-app-shell-chrome={chromeAttribute}
+          data-app-shell-content-min={minAttribute}
         >
+          {/* First, so the rules exist before the shell paints. */}
+          {minCss ? (
+            <style
+              nonce={nonce}
+              dangerouslySetInnerHTML={{ __html: minCss }}
+            />
+          ) : null}
           <header
             data-slot="app-shell-header"
             className={cn(
@@ -2171,6 +2233,7 @@ export function AppShell({
               <PageListSheet
                 side={side}
                 from={pageListFrom}
+                fold={pageListFold}
                 title={text.pages}
                 description={current?.label}
                 labels={text}
@@ -2293,10 +2356,12 @@ export function AppShell({
             {pages ? (
               <div
                 data-slot="app-shell-page-list"
+                data-app-shell-content-min={minAttribute}
                 className={cn(
-                  "bg-sidebar text-sidebar-foreground sticky top-16 hidden h-[calc(100svh-4rem)] w-[13.125rem] shrink-0 flex-col self-start",
+                  `bg-sidebar text-sidebar-foreground sticky top-16 hidden h-[calc(100svh-4rem)] ${PAGE_LIST_WIDTH_CLASS} shrink-0 flex-col self-start`,
                   side === "right" ? "border-l" : "border-r",
-                  PAGE_LIST_FROM[pageListFrom],
+                  // With contentMin the generated CSS shows it from its fold up.
+                  minValue === undefined && PAGE_LIST_FROM[pageListFrom],
                   // An off-screen rail takes its page list with it.
                   collapse === "offcanvas" &&
                     "peer-data-[collapsible=offcanvas]:hidden",
