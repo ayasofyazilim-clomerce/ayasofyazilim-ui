@@ -4,6 +4,7 @@ import type { ButtonVariant } from "@ayasofyazilim-clomerce/ui/components/button
 import { GenericObjectType } from "@rjsf/utils";
 import type { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal, Pencil, Save, X } from "lucide-react";
+import { useComposedRefs } from "radix-ui/internal";
 import {
   cloneElement,
   Fragment,
@@ -132,7 +133,8 @@ type RenderedItemMode = "child" | "wrapped" | "bare";
 /**
  * The menu item of a `render` action. An element that takes the item's props
  * and ref is the item itself ("child"). Radix cannot focus anything else, so
- * that gets an item around it ("wrapped"), unless it brings its own ("bare").
+ * that gets an item around it ("wrapped"). What brings its own menu items, a
+ * group of them included, gets nothing around it ("bare").
  */
 function RenderedMenuItem({
   children,
@@ -145,11 +147,19 @@ function RenderedMenuItem({
 }) {
   const itemRef = useRef<HTMLDivElement>(null);
   const shownRef = useRef<HTMLElement | null>(null);
+  // "bare" content has no element here to look at, so its type is kept.
+  const bareTypeRef = useRef<unknown>(undefined);
   const menuRef = useRef<HTMLElement | null>(null);
   const element =
     isValidElement(children) && children.type !== Fragment ? children : null;
   const type = element?.type ?? null;
-  const isMenuItem = MENU_ITEMS.includes(type);
+  const own =
+    element && MENU_ITEMS.includes(type)
+      ? (element as React.ReactElement<
+          React.ComponentProps<typeof DropdownMenuItem>
+        >)
+      : null;
+  const ownRef = useComposedRefs(itemRef, own?.props.ref);
   // What the page showed about this element type; another type starts over.
   const [found, setFound] = useState<{
     type: typeof type;
@@ -162,12 +172,12 @@ function RenderedMenuItem({
   // `setFound` runs at most twice per element type, so this ends.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    if (isMenuItem) return;
     const node = elementOf(itemRef.current);
     if (node) menuRef.current = node.closest("[role=menu]");
+    if (own) return;
     if (mode === "child" && !node?.matches("[data-row-action-item]")) {
       setFound({ type, mode: "wrapped" });
-    } else if (mode === "wrapped" && node?.querySelector("[role^=menuitem]")) {
+    } else if (node?.querySelector("[role^=menuitem]")) {
       setFound({ type, mode: "bare" });
     }
   });
@@ -177,23 +187,21 @@ function RenderedMenuItem({
   useEffect(() => {
     const now = elementOf(itemRef.current);
     // `setFound` is about to replace this commit's item; wait for the next one.
-    if (mode === "child" && !isMenuItem && !now) return;
-    const before = shownRef.current;
+    if (mode === "child" && !own && !now) return;
+    const replaced = shownRef.current
+      ? !shownRef.current.isConnected
+      : bareTypeRef.current !== undefined && bareTypeRef.current !== type;
     shownRef.current = now;
-    if (
-      before?.isConnected === false &&
-      document.activeElement === document.body
-    ) {
+    bareTypeRef.current = mode === "bare" ? type : undefined;
+    if (replaced && document.activeElement === document.body) {
       (now ?? menuRef.current)?.focus();
     }
   });
 
   if (children == null || typeof children === "boolean") return null;
-  if (element && isMenuItem) {
-    const own = element as React.ReactElement<
-      React.ComponentProps<typeof DropdownMenuItem>
-    >;
+  if (own) {
     return cloneElement(own, {
+      ref: ownRef,
       disabled: disabled || own.props.disabled,
       className: cn("w-full", className, own.props.className),
     });

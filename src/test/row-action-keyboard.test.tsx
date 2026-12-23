@@ -14,6 +14,7 @@ import { Button } from "../components/button";
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -206,6 +207,167 @@ describe("a render action in the row menu", () => {
     expect(go).toHaveBeenCalledTimes(to() === "Go" ? 0 : 1);
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("menuitem", { name: "Last" })).toHaveFocus();
+  });
+
+  describe("a menu item that render returns itself", () => {
+    const first = jest.fn();
+    const firstAction: RowAction<Row> = {
+      id: "first",
+      label: "First",
+      onClick: first,
+    };
+    const select = (e: Event) => {
+      e.preventDefault();
+      go();
+    };
+    const item = () => <DropdownMenuItem onSelect={select}>Go</DropdownMenuItem>;
+    const checkbox = () => (
+      <DropdownMenuCheckboxItem checked={false} onSelect={select}>
+        Go
+      </DropdownMenuCheckboxItem>
+    );
+    const radio = () => (
+      <DropdownMenuRadioItem value="go" onSelect={select}>
+        Go
+      </DropdownMenuRadioItem>
+    );
+    const goItem = () => screen.getByText("Go").closest("[role^=menuitem]");
+
+    /** The menu opened from the keyboard, with a `render` a test can change. */
+    async function openChanging(from: () => React.ReactNode) {
+      const user = userEvent.setup();
+      let content = from;
+      const config = {
+        columns,
+        rowActions: [
+          firstAction,
+          { id: "r", render: () => content() },
+          lastAction,
+        ],
+        localization,
+      } as unknown as MasterDataGridConfig<Row>;
+      const grid = () => <MasterDataGrid data={data} config={{ ...config }} />;
+      const { rerender } = render(grid());
+      screen.getByRole("button", { name: "Open menu" }).focus();
+      await user.keyboard("{Enter}");
+      const show = (next: () => React.ReactNode) => {
+        content = next;
+        rerender(grid());
+      };
+      return { user, show };
+    }
+
+    it.each<[string, () => React.ReactNode, () => React.ReactNode]>([
+      ["a button to a menu item", goButton, item],
+      ["a menu item to a button", item, goButton],
+      ["a button to a checkbox item", goButton, checkbox],
+      ["a checkbox item to a button", checkbox, goButton],
+      ["a button to a radio item", goButton, radio],
+      ["a radio item to a button", radio, goButton],
+      ["a menu item to a component", item, () => <Nothing />],
+      ["a component to a menu item", () => <Nothing />, item],
+      ["a menu item to a checkbox item", item, checkbox],
+    ])("keeps the focus when it goes from %s", async (_name, from, to) => {
+      const { user, show } = await openChanging(from);
+      await user.keyboard("{ArrowDown}");
+      const before = goItem();
+      expect(before).toHaveFocus();
+
+      show(to);
+
+      expect(before).not.toBeInTheDocument();
+      expect(goItem()).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(go).toHaveBeenCalledTimes(1);
+      expect(first).not.toHaveBeenCalled();
+      await user.keyboard("{ArrowDown}");
+      expect(screen.getByRole("menuitem", { name: "Last" })).toHaveFocus();
+    });
+
+    it("keeps its own ref too", async () => {
+      const object = React.createRef<HTMLDivElement>();
+      const cleanup = jest.fn();
+      const callback = jest.fn((_node: HTMLDivElement | null) => cleanup);
+      const { user, show } = await openChanging(() => (
+        <DropdownMenuItem ref={object} onSelect={select}>
+          Go
+        </DropdownMenuItem>
+      ));
+      await user.keyboard("{ArrowDown}");
+      expect(object.current).toBe(goItem());
+
+      show(goButton);
+      expect(object.current).toBeNull();
+      expect(goItem()).toHaveFocus();
+
+      show(() => (
+        <DropdownMenuItem ref={callback} onSelect={select}>
+          Go
+        </DropdownMenuItem>
+      ));
+      expect(callback).toHaveBeenLastCalledWith(goItem());
+      expect(goItem()).toHaveFocus();
+      const cleaned = cleanup.mock.calls.length;
+      show(goButton);
+      expect(cleanup).toHaveBeenCalledTimes(cleaned + 1);
+    });
+
+    const twoItems = (
+      <>
+        <DropdownMenuRadioItem value="a">A</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="b">B</DropdownMenuRadioItem>
+      </>
+    );
+    const radioGroup = () => (
+      <DropdownMenuRadioGroup value="a">{twoItems}</DropdownMenuRadioGroup>
+    );
+    const div = () => <div>{twoItems}</div>;
+    const PassingGroup = (props: React.ComponentProps<"div">) => (
+      <div {...props}>{twoItems}</div>
+    );
+
+    async function expectOneStopEach(user: ReturnType<typeof userEvent.setup>) {
+      const stops: (string | null | undefined)[] = [];
+      await user.keyboard("{Home}");
+      for (let i = 0; i < 4; i++) {
+        stops.push(document.activeElement?.textContent);
+        await user.keyboard("{ArrowDown}");
+      }
+      expect(stops).toEqual(["First", "A", "B", "Last"]);
+    }
+
+    it.each<[string, () => React.ReactNode]>([
+      ["a radio group", radioGroup],
+      ["a div", div],
+      ["a component that passes its props on", () => <PassingGroup />],
+    ])("adds no stop for a group around menu items: %s", async (_name, group) => {
+      const { user } = await openChanging(group);
+
+      await expectOneStopEach(user);
+    });
+
+    const OwnItem = () => <DropdownMenuItem>Own</DropdownMenuItem>;
+
+    it.each<[string, () => React.ReactNode]>([
+      ["a radio group", radioGroup],
+      ["a div", div],
+      ["a component with its own item", () => <OwnItem />],
+    ])("keeps the focus when it goes from %s to a button", async (_name, from) => {
+      const { user, show } = await openChanging(from);
+      await user.keyboard("{ArrowDown}");
+      expect(screen.getByRole("menuitem", { name: "First" })).not.toHaveFocus();
+
+      show(goButton);
+
+      expect(goItem()).toHaveFocus();
+    });
+
+    it("adds no stop for an element that gets its menu items later", async () => {
+      const { user, show } = await openChanging(() => <div>Loading</div>);
+      show(div);
+
+      await expectOneStopEach(user);
+    });
   });
 
   it("keeps a checkbox or radio item as the menu item", async () => {
