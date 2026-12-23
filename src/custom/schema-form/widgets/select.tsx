@@ -126,7 +126,7 @@ export function SelectWidget<
         id={id}
         name={htmlName || id}
         readOnly
-        className={cn(cnClassName, KEEP_FOCUS_COLORS)}
+        className={cn(cnClassName, hasErrors && KEEP_FOCUS_COLORS)}
         value={label}
         aria-invalid={hasErrors || undefined}
         aria-describedby={ariaDescribedByIds(id)}

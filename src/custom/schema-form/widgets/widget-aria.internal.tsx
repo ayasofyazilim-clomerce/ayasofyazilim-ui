@@ -18,7 +18,8 @@ export function WidgetAria({
   const aria = useMemo<FieldAria>(
     () => ({
       "aria-invalid": invalid,
-      "aria-describedby": ariaDescribedByIds(id),
+      // A widget may also be used without a form, and then have no id.
+      "aria-describedby": id ? ariaDescribedByIds(id) : undefined,
     }),
     [id, invalid]
   );

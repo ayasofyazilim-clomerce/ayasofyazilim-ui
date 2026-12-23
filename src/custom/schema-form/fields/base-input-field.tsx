@@ -63,8 +63,10 @@ export function BaseInputTemplate({
         disabled={disabled}
         readOnly={readonly}
         className={cn(
-          { "border-destructive focus-visible:ring-0": rawErrors.length > 0 },
-          KEEP_FOCUS_COLORS,
+          rawErrors.length > 0 && [
+            "border-destructive focus-visible:ring-0",
+            KEEP_FOCUS_COLORS,
+          ],
           className
         )}
         list={schema.examples ? examplesId(id) : undefined}

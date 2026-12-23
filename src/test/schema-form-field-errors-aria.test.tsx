@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { RJSFSchema, UiSchema } from "@rjsf/utils";
+import type { FieldValidation, RJSFSchema, UiSchema } from "@rjsf/utils";
 import {
   AsyncComboboxWidget,
   CustomComboboxWidget,
@@ -172,7 +172,8 @@ describe("SchemaForm fields with an error, for screen readers", () => {
     render(
       form(name, {
         customValidate: (_, errors) => {
-          errors[name as keyof typeof errors]?.addError("Not allowed");
+          const byName = errors as unknown as Record<string, FieldValidation>;
+          byName[name]!.addError("Not allowed");
           return errors;
         },
       })
