@@ -32,6 +32,8 @@ const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 /** The width where the mobile sheet ends, as in `hooks/use-mobile`. */
 const SIDEBAR_NARROW_MIN_WIDTH = 768;
+/** The same, as Tailwind's `md`, for a `collapseBelow` given as a CSS length. */
+const SIDEBAR_NARROW_MIN_REM = 48;
 
 type SidebarState = {
   /** The saved (wide-screen) state: written to the cookie and reported by `onOpenChange`. */
@@ -118,12 +120,25 @@ function useSidebar(name: string) {
  * below `collapseBelow`. False without `collapseBelow`, on the server and on
  * the first client render; `undefined` comes back until the first
  * measurement. `matchMedia` is only called with `collapseBelow`.
+ *
+ * A number is a width in px, decided by `window.innerWidth`. A string is a CSS
+ * length (`calc(1000px + 26.625rem)`) that the browser compares itself, so a
+ * rem sum follows the font size: `matches` decides, from `48rem` up.
  */
-function useNarrowScreen(collapseBelow: number | undefined) {
+function useNarrowScreen(collapseBelow: number | string | undefined) {
   const [narrow, setNarrow] = React.useState<boolean | undefined>(undefined);
 
   React.useLayoutEffect(() => {
     if (collapseBelow === undefined) return;
+    if (typeof collapseBelow === "string") {
+      const mql = window.matchMedia(
+        `(${SIDEBAR_NARROW_MIN_REM}rem <= width < ${collapseBelow})`
+      );
+      const onChange = () => setNarrow(mql.matches);
+      mql.addEventListener("change", onChange);
+      onChange();
+      return () => mql.removeEventListener("change", onChange);
+    }
     const mql = window.matchMedia(
       `(min-width: ${SIDEBAR_NARROW_MIN_WIDTH}px) and (max-width: ${collapseBelow - 1}px)`
     );
@@ -147,7 +162,7 @@ function useNarrowScreen(collapseBelow: number | undefined) {
  * transitions stay off for that one change.
  */
 function useNarrowSettling(
-  collapseBelow: number | undefined,
+  collapseBelow: number | string | undefined,
   measured: boolean
 ) {
   const [settled, setSettled] = React.useState(false);
@@ -183,13 +198,18 @@ function SidebarProvider({
   open?: string[];
   onOpenChange?: (open: string[]) => void;
   /**
-   * A width in px. From the mobile breakpoint (768px) up to just below it,
-   * every sidebar in the provider starts collapsed (an icon rail with
-   * `collapsible="icon"`), whatever the saved state. Opening one there is not
-   * saved: the cookie and `onOpenChange` keep the wide-screen state, which
+   * A width in px, or a CSS length. From the mobile breakpoint (768px) up to
+   * just below it, every sidebar in the provider starts collapsed (an icon rail
+   * with `collapsible="icon"`), whatever the saved state. Opening one there is
+   * not saved: the cookie and `onOpenChange` keep the wide-screen state, which
    * comes back when the screen grows past `collapseBelow`.
+   *
+   * A string is a CSS length such as `calc(1000px + 26.625rem)`; the range then
+   * runs from `48rem`, and the browser's media query decides, so a length in
+   * rem follows the browser's font size. A string without a unit (`"1280"`) is
+   * not a length: the query is invalid and never matches.
    */
-  collapseBelow?: number;
+  collapseBelow?: number | string;
 }) {
   const isMobile = useIsMobile();
   const narrowScreen = useNarrowScreen(collapseBelow);
