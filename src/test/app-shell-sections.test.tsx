@@ -402,6 +402,65 @@ describe("AppShell sections: the command menu", () => {
     expect(dialog.querySelectorAll('[aria-selected="true"]')).toHaveLength(1);
   });
 
+  it("puts the path and the name in their own boxes, so the path is cut first", async () => {
+    render(
+      shell({
+        nav: [
+          {
+            id: "main",
+            label: "Main",
+            items: [
+              {
+                id: "hr",
+                label: "Human resources",
+                items: [
+                  { id: "teams", href: "/hr/teams", label: "Teams" },
+                  PAGES[0]!,
+                ],
+              },
+              { id: "home", href: "/", label: "Home" },
+            ],
+          },
+        ],
+        shortcuts: { value: {}, onChange: jest.fn() },
+      })
+    );
+    openMenu();
+    const parts = (root: Element) =>
+      [
+        ...root.querySelectorAll('[data-slot="app-shell-entry-name"] > span'),
+      ].map((part) => part.textContent);
+    const [folder, sectioned, action, plain] = screen.getAllByRole("option");
+    expect(parts(folder!)).toEqual(["Human resources", " / ", "Teams"]);
+    expect(parts(sectioned!)).toEqual([
+      "Human resources / People",
+      " / ",
+      "Employees",
+    ]);
+    expect(parts(action!)).toEqual([
+      "Human resources / People / Employees",
+      " / ",
+      "New",
+    ]);
+    expect(parts(plain!)).toEqual([]);
+    expect(plain).toHaveTextContent("Home");
+    // Every part may shrink, and the spaces around the separator are kept.
+    const line = folder!.querySelector('[data-slot="app-shell-entry-name"]')!;
+    expect(line).toHaveClass("flex", "min-w-0", "whitespace-pre");
+    const [path, separator, name] = Array.from(line.children);
+    expect(path).toHaveClass("shrink-1000000000000", "text-ellipsis");
+    expect(separator).toHaveClass("shrink-10000000", "overflow-hidden");
+    expect(name).toHaveClass("overflow-hidden", "text-ellipsis");
+    expect(name!.className).not.toContain("shrink");
+
+    // The shortcut bar names the highlighted entry the same way.
+    const bar = document.querySelector('[data-slot="app-shell-shortcut-bar"]')!;
+    expect(parts(bar)).toEqual(["Human resources", " / ", "Teams"]);
+    expect(
+      within(bar as HTMLElement).getByRole("button", { name: "Assign shortcut" })
+    ).toHaveAccessibleDescription("Human resources / Teams");
+  });
+
   it("ignores a top-level module's own section, for its path and its order", () => {
     render(shell({ nav: navOf([PAGES[0]!], { section: "Back office" }) }));
     openMenu();

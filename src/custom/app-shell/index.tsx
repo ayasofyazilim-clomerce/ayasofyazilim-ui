@@ -1373,9 +1373,48 @@ function entryShortcutKey(entry: NavCommandEntry): string {
     : actionShortcutKey(entry.id);
 }
 
-/** An entry as the shortcut bar names it: "Orders / New order". */
-function entryDisplay(entry: NavCommandEntry): string {
-  return [...entry.path, entry.label].join(" / ");
+/**
+ * An entry's path and name on one line: "Orders / New order". Without room the
+ * path is cut first, then the separator goes, and the name is cut last. The
+ * spaces are kept (`whitespace-pre`), so the text reads the same as one string.
+ */
+function EntryName({
+  path,
+  label,
+  pathClassName,
+  className,
+  ...props
+}: Pick<NavCommandEntry, "path" | "label"> & {
+  pathClassName?: string;
+} & React.ComponentProps<"span">) {
+  if (path.length === 0) {
+    return (
+      <span {...props} className={cn("truncate", className)}>
+        {label}
+      </span>
+    );
+  }
+  return (
+    <span
+      {...props}
+      data-slot="app-shell-entry-name"
+      className={cn("flex min-w-0 whitespace-pre", className)}
+    >
+      <span
+        className={cn(
+          "overflow-hidden text-ellipsis",
+          GIVES_WAY_FIRST,
+          pathClassName
+        )}
+      >
+        {path.join(" / ")}
+      </span>
+      <span className={cn("overflow-hidden", GIVES_WAY_SECOND, pathClassName)}>
+        {" / "}
+      </span>
+      <span className="overflow-hidden text-ellipsis">{label}</span>
+    </span>
+  );
 }
 
 type NavCommandGroup = { group: AppShellNavGroup; entries: NavCommandEntry[] };
@@ -1398,7 +1437,7 @@ function ShortcutKeys({
 }
 
 /** The entry a shortcut is being recorded for. */
-type Recording = { key: string; display: string };
+type Recording = { key: string } & Pick<NavCommandEntry, "path" | "label">;
 
 /**
  * The bar under the ⌘K list that assigns and removes the highlighted entry's
@@ -1429,7 +1468,8 @@ function ShortcutBar({
       for (const entry of entries) {
         map.set(entryValue(group, entry), {
           key: entryShortcutKey(entry),
-          display: entryDisplay(entry),
+          path: entry.path,
+          label: entry.label,
         });
       }
     }
@@ -1448,12 +1488,12 @@ function ShortcutBar({
       // on the document).
       onKeyDown={(event) => event.stopPropagation()}
     >
-      <span
+      <EntryName
         id={labelId}
-        className="text-muted-foreground min-w-0 flex-1 truncate"
-      >
-        {target.display}
-      </span>
+        path={target.path}
+        label={target.label}
+        className="text-muted-foreground min-w-0 flex-1"
+      />
       {recording ? (
         <span role="status" className="text-foreground">
           {labels.pressShortcut}
@@ -1562,14 +1602,11 @@ function AppShellCommandMenu({
                   onSelect={() => choose(() => run(entry))}
                 >
                   <ItemIcon icon={entry.icon} />
-                  <span className="truncate">
-                    {entry.path.length > 0 ? (
-                      <span className="text-muted-foreground">
-                        {`${entry.path.join(" / ")} / `}
-                      </span>
-                    ) : null}
-                    {entry.label}
-                  </span>
+                  <EntryName
+                    path={entry.path}
+                    label={entry.label}
+                    pathClassName="text-muted-foreground"
+                  />
                   {hasContent(entry.badge) ? (
                     <span className="ml-auto">{entry.badge}</span>
                   ) : null}
