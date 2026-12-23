@@ -287,7 +287,9 @@ describe("a render action in the row menu", () => {
     it("keeps its own ref too", async () => {
       const object = React.createRef<HTMLDivElement>();
       const cleanup = jest.fn();
-      const callback = jest.fn((_node: HTMLDivElement | null) => cleanup);
+      const callback = jest.fn<() => void, [HTMLDivElement | null]>(
+        () => cleanup
+      );
       const { user, show } = await openChanging(() => (
         <DropdownMenuItem ref={object} onSelect={select}>
           Go
