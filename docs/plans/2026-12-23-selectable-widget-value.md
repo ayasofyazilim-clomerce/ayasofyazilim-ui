@@ -129,7 +129,7 @@ Guards:
 
 ## 7. Risks
 
-- **Gate for updating: apps fill the field from the record first.** Otherwise the form opens empty and the next edit loses the saved items. One app has a change pending for this; the other still has to check its forms.
+- **Gate for updating: apps fill the field from the record first.** Otherwise the form opens empty and the next edit loses the saved items.
 - An app that forgets the `formContext` rule keeps old labels, and a newly locked item stays removable. The server must enforce locks.
 - Objects in the form value show as one `[object Object]` chip, and the next edit drops the others. Such data does not fit a list of keys.
 - An unknown key cannot be picked again once removed.

@@ -252,6 +252,7 @@ const widgets = {
     list: countries,
     selectIdentifier: "id",
     selectLabel: "name",
+    // English here; for translated texts make the widget in a useMemo, as below.
     languageData: {
       "Select.Placeholder": "Search",
       "Select.ResultLabel": "Results",
@@ -264,10 +265,10 @@ const uiSchema = { countryId: { "ui:widget": "country" } };
 <SchemaForm schema={schema} uiSchema={uiSchema} widgets={widgets} />;
 ```
 
-**Lists or texts that arrive at run time.** Make the widget in a `useMemo`, and put the list in `formContext` too. A mounted
-form keeps its first widgets: RJSF compares all functions as equal, so it ignores the new widget, also the one from
-`useMemo`, until a `formContext` value (compared by content) or the schema changes with it. The widget is then mounted
-again with the new items, the form's values stay, and an open list closes.
+**Lists or texts that arrive at run time.** Make the widget in a `useMemo`, and put the list, or the language, in
+`formContext` too. A mounted form keeps its first widgets: RJSF compares all functions as equal, so it ignores the new
+widget, also the one from `useMemo`, until a `formContext` value (compared by content) or the schema changes with it.
+The widget is then mounted again with the new items, the form's values stay, and an open list closes.
 
 ```tsx
 const widgets = useMemo(

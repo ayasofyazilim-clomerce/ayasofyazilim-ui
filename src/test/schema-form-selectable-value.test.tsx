@@ -237,6 +237,36 @@ describe("CustomSelectableWidget follows the form value", () => {
   });
 
   it.each([
+    { change: "without", locked: false, chip: "N" },
+    { change: "without", locked: true, chip: "N" },
+    { change: "with", locked: false, chip: "Item N" },
+    { change: "with", locked: true, chip: "Item N (locked)" },
+  ])(
+    "takes new items and a new value in one render $change a formContext change (new item locked: $locked)",
+    ({ change, locked, chip }) => {
+      const N = item("N", locked);
+      const { rerender } = render(
+        <PicksForm
+          widget={picks({ defaultValue: [A, B] })}
+          value={["A", "B"]}
+          formContext={{ version: 1 }}
+        />
+      );
+      rerender(
+        <PicksForm
+          widget={picks({ options: [A, B, N], defaultValue: [N, B, A] })}
+          value={["N", "B", "A"]}
+          formContext={{ version: change === "with" ? 2 : 1 }}
+        />
+      );
+
+      expect(chips()).toEqual([chip, "Item B", "Item A"]);
+      remove("Item A");
+      expect(sent).toEqual(["N", "B"]);
+    }
+  );
+
+  it.each([
     ["empty", []],
     ["null", null],
     ["missing", undefined],
