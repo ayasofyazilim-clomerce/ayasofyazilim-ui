@@ -114,6 +114,10 @@ describe("TreeSelect structure", () => {
     ).toBeInTheDocument();
     const list = within(field).getByRole("list", { name: "Delivery" });
     expect(within(list).getAllByRole("checkbox")).toHaveLength(3);
+    // Explicit, because Safari drops the role from an unstyled list.
+    for (const ul of field.querySelectorAll("ul")) {
+      expect(ul).toHaveAttribute("role", "list");
+    }
     expect(leaf("Box damaged")).toHaveAccessibleDescription(
       "The outer box was torn or wet"
     );
@@ -238,6 +242,11 @@ describe("TreeSelect groups", () => {
     const { unmount } = setup({ initial: ["screw", "gone", "product"] });
     expect(group("Product").textContent).toBe("Product 1 chosen");
     expect(group("Delivery").textContent).toBe("Delivery");
+    // Muted text has too little contrast on the hovered row.
+    expect(group("Product")).toHaveClass("group/row");
+    expect(screen.getByText("1 chosen")).toHaveClass(
+      "group-hover/row:text-accent-foreground"
+    );
     unmount();
     setup({ initial: ["screw"], showGroupCount: false });
     expect(group("Product").textContent).toBe("Product");
@@ -263,6 +272,15 @@ describe("TreeSelect groups", () => {
       );
       expect(open()).toEqual([]);
       rerender(<TreeSelect {...props} nodes={reasons} />);
+      expect(open()).toEqual(expected);
+      // Read once: a later change doesn't open or close anything.
+      rerender(
+        <TreeSelect
+          {...props}
+          nodes={reasons}
+          defaultExpanded={defaultExpanded !== true}
+        />
+      );
       expect(open()).toEqual(expected);
       unmount();
     }
@@ -337,6 +355,11 @@ describe("TreeSelect leaves", () => {
     const box = leaf("Arrived late");
     expect(box).toHaveAttribute("aria-disabled", "true");
     expect(box).not.toHaveAttribute("disabled");
+    // jsdom has no layout: these keep the focused row in view and its ring bright.
+    expect(box).toHaveClass(
+      "scroll-my-2.5",
+      "aria-disabled:not-focus-visible:opacity-50"
+    );
     await user.click(box);
     expect(box).toHaveFocus();
     // Without preventDefault, Radix stops this click and sends one from its

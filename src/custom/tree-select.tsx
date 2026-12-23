@@ -143,7 +143,7 @@ function GroupRow({ node, field }: RowProps) {
       >
         <CollapsibleTrigger
           data-testid={field.testId(node.id)}
-          className="hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring/50 flex min-h-9 w-full scroll-my-1 items-start gap-2 rounded-md px-2 py-2 text-start text-sm leading-5 font-medium outline-none focus-visible:ring-[3px] [&[data-state=open]>svg]:rotate-90"
+          className="hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring/50 group/row flex min-h-9 w-full scroll-my-1 items-start gap-2 rounded-md px-2 py-2 text-start text-sm leading-5 font-medium outline-none focus-visible:ring-[3px] [&[data-state=open]>svg]:rotate-90"
         >
           <ChevronRightIcon
             aria-hidden
@@ -155,7 +155,7 @@ function GroupRow({ node, field }: RowProps) {
           {/* A real space: without it the button's name is "Delivery2 chosen". */}
           {count && " "}
           {count && (
-            <span className="text-muted-foreground max-w-1/2 shrink-0 text-end font-normal">
+            <span className="text-muted-foreground group-hover/row:text-accent-foreground max-w-1/2 shrink-0 text-end font-normal">
               {count}
             </span>
           )}
