@@ -13,6 +13,8 @@ import {
   PanelLeftCloseIcon,
   PanelLeftIcon,
   PanelLeftOpenIcon,
+  PinIcon,
+  PinOffIcon,
   PlusIcon,
   SearchIcon,
   XIcon,
@@ -99,6 +101,7 @@ import {
   navHrefs,
   pruneNav,
 } from "./nav-tree";
+import { railPinCookie } from "./rail-pin";
 import {
   DESKTOP_MIN,
   PAGE_LIST_WIDTH_CLASS,
@@ -159,6 +162,8 @@ function resolveLabels(
       labels?.shortcutReserved ?? "That combination is reserved. Try another.",
     collapseRail: labels?.collapseRail ?? "Collapse sidebar",
     expandRail: labels?.expandRail ?? "Expand sidebar",
+    pinRail: labels?.pinRail ?? "Pin sidebar",
+    unpinRail: labels?.unpinRail ?? "Unpin sidebar",
     pages: labels?.pages ?? "Pages",
   };
 }
@@ -204,16 +209,22 @@ type IntentPrefetchProps = {
 
 const NavTreeContext = React.createContext<NavTreeState | null>(null);
 
+/** The rail's pin, with `contentMin`: saved, and read by the toggle and the shell. */
+type RailPin = { pinned: boolean; setPinned: (next: boolean) => void };
+
 type ShellSidebarOptions = {
   /** What renders: a right sidebar's "icon" is already "offcanvas" here. */
   collapse: NonNullable<AppShellProps["sidebarCollapse"]>;
   side: NonNullable<AppShellProps["sidebarSide"]>;
+  /** Where the rail can be pinned (`contentMin`, the icon rail); otherwise null. */
+  pin: RailPin | null;
 };
 
 /** AppShell's sidebar options, for the pieces inside it. */
 const ShellSidebarContext = React.createContext<ShellSidebarOptions>({
   collapse: "icon",
   side: "left",
+  pin: null,
 });
 
 /**
@@ -327,9 +338,10 @@ function NavItemActions({
   nextToChevron: boolean;
 }) {
   const tree = useNavTree();
+  const { side, pin } = React.useContext(ShellSidebarContext);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
   // Away from the screen edge: to the right of a left sidebar, to the left of a right one.
-  const menuSide =
-    React.useContext(ShellSidebarContext).side === "right" ? "left" : "right";
+  const menuSide = side === "right" ? "left" : "right";
   const actions = item.actions ?? [];
   if (actions.length === 0) return null;
   const position = cn(depth > 0 && "top-1", nextToChevron && "right-7");
@@ -375,6 +387,7 @@ function NavItemActions({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <SidebarMenuAction
+          ref={triggerRef}
           {...subRowAction(depth)}
           aria-label={tree.moreActionsLabel}
           title={tree.moreActionsLabel}
@@ -383,7 +396,38 @@ function NavItemActions({
           <EllipsisIcon aria-hidden="true" />
         </SidebarMenuAction>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side={menuSide} align="start" className="min-w-48">
+      <DropdownMenuContent
+        side={menuSide}
+        align="start"
+        className="min-w-48"
+        // Portalled out of the rail: a peeking rail counts it as its own.
+        data-app-shell-rail-portal={pin && tree.rowMotion ? "" : undefined}
+        onCloseAutoFocus={
+          pin
+            ? (event) => {
+                // Choosing an action folds a peeking rail, and its trigger is
+                // hidden by then: focus would be dropped. The rail's button
+                // takes it, unless the action moved it on purpose.
+                const trigger = triggerRef.current;
+                if (trigger?.checkVisibility?.() !== false) return;
+                const active = document.activeElement;
+                if (
+                  active &&
+                  active !== document.body &&
+                  !(event.currentTarget as Element | null)?.contains(active)
+                )
+                  return;
+                event.preventDefault();
+                trigger
+                  .closest("[data-app-shell-rail]")
+                  ?.querySelector<HTMLElement>(
+                    '[data-slot="app-shell-rail-toggle"]'
+                  )
+                  ?.focus();
+              }
+            : undefined
+        }
+      >
         <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
           {item.label}
         </DropdownMenuLabel>
@@ -1845,12 +1889,26 @@ function RailNav({
   );
 }
 
-/** The rail's bottom button: collapses it to icons or expands it again. */
+/**
+ * The rail's bottom button: collapses it to icons or expands it again. Where
+ * the rail can be pinned (`contentMin`, below its threshold) it pins it open or
+ * unpins it instead, and the wide-screen choice is left alone.
+ */
 function RailToggle({ labels }: { labels: Required<AppShellLabels> }) {
-  const { state, toggleSidebar } = useSidebar(APP_SHELL_SIDEBAR_NAME);
+  const { state, toggleSidebar, isNarrow, narrowPending, setOpen } =
+    useSidebar(APP_SHELL_SIDEBAR_NAME);
+  const { pin } = React.useContext(ShellSidebarContext);
   const expanded = state === "expanded";
-  const label = expanded ? labels.collapseRail : labels.expandRail;
-  const Icon = expanded ? PanelLeftCloseIcon : PanelLeftOpenIcon;
+  // Until the width is known, a pinned rail shows what it will in the narrow
+  // range, where a pin is made: its text is on screen, and does not change
+  // when the page hydrates.
+  const pinning = pin !== null && (isNarrow || (narrowPending && pin.pinned));
+  let label = expanded ? labels.collapseRail : labels.expandRail;
+  let Icon = expanded ? PanelLeftCloseIcon : PanelLeftOpenIcon;
+  if (pin && pinning) {
+    label = pin.pinned ? labels.unpinRail : labels.pinRail;
+    Icon = pin.pinned ? PinOffIcon : PinIcon;
+  }
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -1859,18 +1917,230 @@ function RailToggle({ labels }: { labels: Required<AppShellLabels> }) {
           tooltip={label}
           aria-label={label}
           data-slot="app-shell-rail-toggle"
-          onClick={toggleSidebar}
+          onClick={() => {
+            if (!pin || !pinning) {
+              toggleSidebar();
+              return;
+            }
+            // Pinning from a peek ends the peek, so that unpinning later
+            // lands on icons and not on a peek.
+            if (!pin.pinned) setOpen(false);
+            pin.setPinned(!pin.pinned);
+          }}
           className={RAIL_MOTION.button}
         >
           <Icon aria-hidden="true" />
           {/* Shown only while the rail is expanded, so it keeps that text: a
               swap to "expand" on the first frame would show while the label
-              is still on screen. The button's name follows the state. */}
-          <span className={RAIL_MOTION.label}>{labels.collapseRail}</span>
+              is still on screen. The button's name follows the state. Where it
+              pins, the text is the name, since it shows in a peek and when
+              pinned. */}
+          <span className={RAIL_MOTION.label}>
+            {pinning ? label : labels.collapseRail}
+          </span>
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>
   );
+}
+
+/** The shell's rail container, which carries the id from `AppShell`. */
+function railElement(railId: string) {
+  return document.querySelector<HTMLElement>(
+    `[data-app-shell-rail="${railId}"]`
+  );
+}
+
+/** In the rail: its container, edge strip included, and its portalled menus. */
+function inRail(rail: Element | null, target: EventTarget | null) {
+  return (
+    target instanceof Element &&
+    (rail?.contains(target) === true ||
+      target.closest("[data-app-shell-rail-portal]") !== null)
+  );
+}
+
+/**
+ * Whether a press or focus on `target` is the rail's own: in it, or on a
+ * `SidebarTrigger` of the shell's own provider (in `headerActions`, say),
+ * which toggles the rail itself. A trigger of a `PageSidebar` has a provider of
+ * its own, so it counts as outside.
+ */
+function belongsToRail(rail: Element | null, target: EventTarget | null) {
+  if (inRail(rail, target)) return true;
+  if (!(target instanceof Element)) return false;
+  return (
+    target
+      .closest('[data-sidebar="trigger"]')
+      ?.closest('[data-slot="sidebar-wrapper"]')
+      ?.hasAttribute("data-app-shell-layout") === true
+  );
+}
+
+/**
+ * The rail's peek and where focus goes when the rail closes. Renders nothing.
+ *
+ * While the rail peeks open over the page (below its threshold, with
+ * `contentMin`, unpinned) it closes on Escape, a press or focus outside it, the
+ * window losing focus to an iframe, or another page. "Inside" is the whole
+ * sidebar container, edge strip included, the rail's own portalled menus and the
+ * shell's own `SidebarTrigger`s. Presses and focus are read in the capture
+ * phase, so a handler that stops them still closes it; Escape is read when it
+ * bubbles, so an open menu or dialog that took it keeps it.
+ *
+ * Focus: a peek that the shortcut opened takes focus to the current entry, since
+ * Tab could not reach the rail from the page and would close it. When the rail
+ * closes (a peek, or a pin that is undone) with focus in it, focus goes back to
+ * where the shortcut found it; and when that is gone or cannot take focus, or
+ * what had focus is hidden by the fold (an entry's actions), to the rail's
+ * button. Focus is left alone when it moved out on purpose: a press or focus
+ * outside, a link (the page changes), a dialog an action opened. An action
+ * chosen in an entry's menu is handled by the menu (`NavItemActions`).
+ */
+function RailPeek({ railId }: { railId: string }) {
+  const { peek, open, isNarrow, setOpen } = useSidebar(APP_SHELL_SIDEBAR_NAME);
+  const pathname = usePathname();
+  // A peek or a pin: the rail is open in its narrow range.
+  const railOpen = isNarrow && open;
+  const close = React.useRef(setOpen);
+  /** Where focus was when the shortcut opened the peek. */
+  const returnFocus = React.useRef<HTMLElement | null>(null);
+  /** Whether focus was last in the rail, while it was open. */
+  const focusInRail = React.useRef(false);
+  /** How the rail closes, when focus left it on purpose. */
+  const closedFrom = React.useRef<"outside" | "link" | null>(null);
+  const wasOpen = React.useRef(false);
+  const lastPathname = React.useRef(pathname);
+
+  React.useEffect(() => {
+    close.current = setOpen;
+  });
+
+  // Another page: Back, ⌘K, a shortcut, a link outside the rail.
+  React.useEffect(() => {
+    if (lastPathname.current === pathname) return;
+    lastPathname.current = pathname;
+    if (!peek) return;
+    closedFrom.current = "outside";
+    close.current(false);
+  }, [pathname, peek]);
+
+  // A peek that the shortcut opened leaves focus on the page: it goes to the
+  // current entry. One that the edge strip opened already has it. A pin has no
+  // place to give focus back to.
+  React.useEffect(() => {
+    if (!peek) {
+      if (railOpen) returnFocus.current = null;
+      return;
+    }
+    const container = railElement(railId);
+    const active = document.activeElement;
+    if (!container || container.contains(active)) {
+      returnFocus.current = null;
+      return;
+    }
+    returnFocus.current =
+      active instanceof HTMLElement && active !== document.body ? active : null;
+    const entries = '[data-slot="app-shell-rail"] [data-sidebar="menu-button"]';
+    (
+      container.querySelector<HTMLElement>(`${entries}[data-active="true"]`) ??
+      container.querySelector<HTMLElement>(entries)
+    )?.focus();
+  }, [peek, railOpen, railId]);
+
+  // What the close needs to know, while the rail is open: where focus is and
+  // whether a link was followed.
+  React.useEffect(() => {
+    if (!railOpen) return;
+    const rail = () => railElement(railId);
+    focusInRail.current = inRail(rail(), document.activeElement);
+    const onFocusIn = (event: FocusEvent) => {
+      focusInRail.current = inRail(rail(), event.target);
+    };
+    const onClick = (event: MouseEvent) => {
+      if (
+        inRail(rail(), event.target) &&
+        (event.target as Element).closest("a[href]")
+      )
+        closedFrom.current = "link";
+    };
+    document.addEventListener("focusin", onFocusIn, true);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn, true);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [railOpen, railId]);
+
+  React.useEffect(() => {
+    if (!peek) return;
+    const onOutside = (event: Event) => {
+      if (belongsToRail(railElement(railId), event.target)) return;
+      closedFrom.current = "outside";
+      close.current(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing)
+        return;
+      close.current(false);
+    };
+    const onBlur = () => {
+      // A press inside an iframe moves focus to the frame: that is on purpose.
+      // Alt+Tab leaves it where it was, so it still counts as in the rail.
+      if (!inRail(railElement(railId), document.activeElement))
+        closedFrom.current = "outside";
+      close.current(false);
+    };
+    document.addEventListener("pointerdown", onOutside, true);
+    document.addEventListener("focusin", onOutside, true);
+    document.addEventListener("keydown", onKeyDown);
+    // A press inside an iframe never reaches the document: the window loses focus.
+    window.addEventListener("blur", onBlur);
+    return () => {
+      document.removeEventListener("pointerdown", onOutside, true);
+      document.removeEventListener("focusin", onOutside, true);
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [peek, railId]);
+
+  // The rail closed, a peek or a pin: where focus goes.
+  React.useEffect(() => {
+    const was = wasOpen.current;
+    wasOpen.current = railOpen;
+    if (railOpen || !was) return;
+    const from = closedFrom.current;
+    const back = returnFocus.current;
+    const had = focusInRail.current;
+    closedFrom.current = null;
+    returnFocus.current = null;
+    focusInRail.current = false;
+    // Out of the narrow range, or focus left on purpose, or was never here.
+    if (!isNarrow || from === "outside" || !had) return;
+    const rail = railElement(railId);
+    const active = document.activeElement;
+    const hidden =
+      active === null ||
+      active === document.body ||
+      (active instanceof HTMLElement &&
+        rail?.contains(active) === true &&
+        active.checkVisibility?.() === false);
+    if (
+      from !== "link" &&
+      back?.isConnected &&
+      (hidden || rail?.contains(active))
+    ) {
+      back.focus();
+      // It may have been disabled or hidden meanwhile: then focus did not move.
+      if (document.activeElement === back) return;
+    }
+    if (hidden)
+      rail
+        ?.querySelector<HTMLElement>('[data-slot="app-shell-rail-toggle"]')
+        ?.focus();
+  }, [railOpen, isNarrow, railId]);
+
+  return null;
 }
 
 /**
@@ -1982,6 +2252,8 @@ export function AppShell({
   railBelow,
   contentMin,
   nonce,
+  defaultRailPinned,
+  onRailPinChange,
   sidebarCollapse = "icon",
   sidebarVariant = "sidebar",
   sidebarSide = "left",
@@ -2027,10 +2299,6 @@ export function AppShell({
       : sidebarCollapse;
   // The rail layout and a column have no style of their own.
   const variant = rail || collapse === "none" ? "sidebar" : sidebarVariant;
-  const sidebarOptions = React.useMemo(
-    () => ({ collapse, side }),
-    [collapse, side]
-  );
   // `contentMin` folds the rail layout's left rail and its page list. An
   // off-screen rail (and the tree layout) keeps `railBelow` and `pageListFrom`.
   const minValue =
@@ -2041,20 +2309,54 @@ export function AppShell({
     minValue === undefined ? undefined : contentMinFolds(minValue);
   const minAttribute =
     minValue === undefined ? undefined : contentMinAttribute(minValue);
+  // With `contentMin` an icon rail can be pinned open in its narrow range. The
+  // pin is saved here, once per change, and reported to the app.
+  const pinnable = minValue !== undefined && collapse === "icon";
+  const [railPinned, setRailPinned] = React.useState(defaultRailPinned === true);
+  const pinned = pinnable && railPinned;
+  const railId = React.useId();
+  const changeRailPin = React.useCallback(
+    (next: boolean) => {
+      document.cookie = railPinCookie(next);
+      setRailPinned(next);
+      onRailPinChange?.(next);
+    },
+    [onRailPinChange]
+  );
+  // On a pinned rail the edge strip and ⌘B / Ctrl+B mean "close it".
+  const handleNarrowToggle = React.useCallback(
+    (name: string) => {
+      if (name === APP_SHELL_SIDEBAR_NAME) changeRailPin(false);
+    },
+    [changeRailPin]
+  );
+  const sidebarOptions = React.useMemo<ShellSidebarOptions>(
+    () => ({
+      collapse,
+      side,
+      pin: pinnable ? { pinned, setPinned: changeRailPin } : null,
+    }),
+    [collapse, side, pinnable, pinned, changeRailPin]
+  );
   const minCss =
     minValue === undefined
       ? undefined
       : contentMinCss({
           contentMin: minValue,
           rail: collapse === "none" ? "none" : "icon",
+          pin: pinnable,
         });
+  // A rail that stays open (a column, or pinned) leaves the page list room
+  // only from the open rail's sum.
   const pageListFold =
     minValue === undefined || minFolds === undefined
       ? undefined
       : {
           value: minValue,
           column: `(width >= ${DESKTOP_MIN}) and (width >= ${
-            collapse === "none" ? minFolds.pageListRailOpen : minFolds.pageList
+            collapse === "none" || pinned
+              ? minFolds.pageListRailOpen
+              : minFolds.pageList
           })`,
         };
   // A column never collapses, so the narrow range does not apply to it.
@@ -2201,11 +2503,17 @@ export function AppShell({
           defaultOpen={defaultOpen}
           onOpenChange={handleOpenChange}
           collapseBelow={collapseBelow}
+          narrowOpen={pinnable ? (pinned ? "pinned" : "peek") : undefined}
+          onNarrowToggle={pinnable ? handleNarrowToggle : undefined}
           className={cn("flex-col", className)}
           style={RAIL_STYLE}
           data-app-shell-layout="rail"
           data-app-shell-chrome={chromeAttribute}
           data-app-shell-content-min={minAttribute}
+          data-rail-pin={pinned ? "open" : undefined}
+          data-rail-wide={
+            pinnable && defaultOpen === false ? "closed" : undefined
+          }
         >
           {/* First, so the rules exist before the shell paints. */}
           {minCss ? (
@@ -2214,6 +2522,7 @@ export function AppShell({
               dangerouslySetInnerHTML={{ __html: minCss }}
             />
           ) : null}
+          {pinnable ? <RailPeek railId={railId} /> : null}
           <header
             data-slot="app-shell-header"
             className={cn(
@@ -2333,6 +2642,7 @@ export function AppShell({
                 "max-md:hidden md:sticky shrink-0 self-start",
                 COLUMN_BORDER[side]
               )}
+              data-app-shell-rail={pinnable ? railId : undefined}
             >
               <RailSidebarBody
                 brand={brand}
@@ -2373,8 +2683,15 @@ export function AppShell({
                 </div>
               </div>
             ) : null}
+            {/* With contentMin a peeking rail opens over the page: the page's
+                own z-indexes stay inside it, below the rail. */}
             <SidebarInset
-              className={cn("min-w-0", FILLED.canvas, classNames?.main)}
+              className={cn(
+                "min-w-0",
+                minValue !== undefined && "isolate",
+                FILLED.canvas,
+                classNames?.main
+              )}
             >
               {children}
             </SidebarInset>

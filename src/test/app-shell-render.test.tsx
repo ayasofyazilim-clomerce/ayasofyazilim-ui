@@ -138,6 +138,8 @@ const TURKISH: Required<AppShellLabels> = {
   shortcutReserved: "Bu bileşim ayrılmış. Başkasını deneyin.",
   collapseRail: "Kenar çubuğunu daralt",
   expandRail: "Kenar çubuğunu genişlet",
+  pinRail: "Kenar çubuğunu sabitle",
+  unpinRail: "Kenar çubuğunu serbest bırak",
   pages: "Sayfalar",
 };
 
@@ -632,6 +634,8 @@ describe("AppShell: labels", () => {
       shortcutReserved: "That combination is reserved. Try another.",
       collapseRail: "Collapse sidebar",
       expandRail: "Expand sidebar",
+      pinRail: "Pin sidebar",
+      unpinRail: "Unpin sidebar",
       pages: "Pages",
     });
   });

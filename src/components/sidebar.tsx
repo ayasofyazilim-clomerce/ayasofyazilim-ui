@@ -66,7 +66,22 @@ type SidebarContextProps = {
   getInitialOpen: (name: string) => boolean;
   isMobile: boolean;
   isNarrow: boolean;
+  /** How an opened sidebar behaves while the screen is narrow. */
+  narrowOpen: SidebarNarrowOpen;
+  /** Whether the width is not known yet (the server, the first client render). */
+  narrowPending: boolean;
+  onNarrowToggle?: (name: string) => void;
 };
+
+/**
+ * What opening a sidebar means while the screen is narrow (see `collapseBelow`):
+ *
+ * - `"push"`: it opens in the page's flow, so the page narrows (the default).
+ * - `"peek"`: it opens over the page, which keeps its width.
+ * - `"pinned"`: it stays open, and a toggle gesture is reported through
+ *   `onNarrowToggle` instead of changing it.
+ */
+type SidebarNarrowOpen = "push" | "peek" | "pinned";
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
 
@@ -94,13 +109,25 @@ function useSidebar(name: string) {
   };
 
   // On a narrow screen the sidebar follows its own unsaved state, so the
-  // saved one keeps the wide-screen choice.
-  const open = context.isNarrow ? sidebarState.openNarrow : sidebarState.open;
+  // saved one keeps the wide-screen choice. A pinned provider keeps it open
+  // there, and until the width is known it shows the state the narrow range
+  // will have, which a layout corrects in CSS for a wide window.
+  const pinned =
+    context.narrowOpen === "pinned" && (context.isNarrow || context.narrowPending);
+  const open = pinned
+    ? true
+    : context.isNarrow
+      ? sidebarState.openNarrow
+      : sidebarState.open;
   const state = open ? "expanded" : "collapsed";
 
   return {
     state,
     open,
+    /** Open over the page: the narrow range, with `narrowOpen="peek"`. */
+    peek: context.narrowOpen === "peek" && context.isNarrow && open,
+    /** Whether the width is not known yet: the server, and the first client render. */
+    narrowPending: context.narrowPending,
     setOpen: (next: boolean) =>
       context.isNarrow
         ? context.setSidebarState(name, { openNarrow: next }, false)
@@ -189,6 +216,8 @@ function SidebarProvider({
   open: openProp,
   onOpenChange: setOpenProp,
   collapseBelow,
+  narrowOpen = "push",
+  onNarrowToggle,
   className,
   style,
   children,
@@ -210,6 +239,23 @@ function SidebarProvider({
    * not a length: the query is invalid and never matches.
    */
   collapseBelow?: number | string;
+  /**
+   * With `collapseBelow`: what opening a sidebar does while the screen is
+   * narrow. `"push"` (the default) opens it in the page's flow. `"peek"` opens
+   * it over the page, which keeps its width (the sidebar's gap stays at the
+   * icon width). `"pinned"` keeps it open: the toggle gestures (⌘B / Ctrl+B and
+   * the edge strip) do not change it but call `onNarrowToggle`, which is where
+   * the app decides what unpinning means. Until the width is known (the server,
+   * the first client render) a pinned provider shows its sidebars open, the
+   * state the narrow range has; a layout whose wide state differs corrects it
+   * in CSS. Not saved, and ignored outside the narrow range.
+   */
+  narrowOpen?: SidebarNarrowOpen;
+  /**
+   * With `narrowOpen="pinned"`: called with the sidebar's name for a toggle
+   * gesture on a narrow screen (⌘B / Ctrl+B, the edge strip, a trigger).
+   */
+  onNarrowToggle?: (name: string) => void;
 }) {
   const isMobile = useIsMobile();
   const narrowScreen = useNarrowScreen(collapseBelow);
@@ -321,6 +367,11 @@ function SidebarProvider({
   const toggleSidebar = React.useCallback(
     (name: string) => {
       if (isNarrow) {
+        // A pinned sidebar has no state of its own to flip: the app decides.
+        if (narrowOpen === "pinned") {
+          onNarrowToggle?.(name);
+          return;
+        }
         setSidebarState(
           name,
           (prev: SidebarState) => ({ openNarrow: !prev.openNarrow }),
@@ -334,7 +385,7 @@ function SidebarProvider({
           : { open: !prev.open };
       });
     },
-    [isMobile, isNarrow, setSidebarState]
+    [isMobile, isNarrow, narrowOpen, onNarrowToggle, setSidebarState]
   );
 
   // A narrow screen starts with every sidebar collapsed, and leaving the
@@ -393,6 +444,9 @@ function SidebarProvider({
       getInitialOpen,
       isMobile,
       isNarrow,
+      narrowOpen,
+      narrowPending: narrowScreen === undefined,
+      onNarrowToggle,
     }),
     [
       sidebars,
@@ -404,6 +458,9 @@ function SidebarProvider({
       getInitialOpen,
       isMobile,
       isNarrow,
+      narrowOpen,
+      narrowScreen,
+      onNarrowToggle,
     ]
   );
 
@@ -472,7 +529,10 @@ function Sidebar({
     return () => setSidebarFixed(name, false);
   }, [name, collapsible, setSidebarFixed]);
 
-  const { state, openMobile, setOpenMobile } = useSidebar(name);
+  const { state, peek, openMobile, setOpenMobile } = useSidebar(name);
+  // Only a provider that peeks has the class and the attribute: nothing else
+  // changes the markup of a sidebar.
+  const peeks = context.narrowOpen === "peek";
 
   if (collapsible === "none") {
     return (
@@ -537,6 +597,7 @@ function Sidebar({
       data-collapsible={state === "collapsed" ? collapsible : ""}
       data-variant={variant}
       data-side={side}
+      data-peek={peek ? "true" : undefined}
       data-slot="sidebar"
     >
       <div
@@ -547,7 +608,13 @@ function Sidebar({
           "group-data-[side=right]:rotate-180",
           variant === "floating" || variant === "inset"
             ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
-            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
+            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
+          // A peeking sidebar is open over the page: the page keeps the room
+          // of the icons.
+          peeks &&
+            (variant === "floating" || variant === "inset"
+              ? "group-data-[peek=true]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
+              : "group-data-[peek=true]:w-(--sidebar-width-icon)")
         )}
       />
       <div
@@ -560,6 +627,7 @@ function Sidebar({
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
+          peeks && "group-data-[peek=true]:shadow-xl",
           className
         )}
         {...props}
@@ -868,7 +936,7 @@ function SidebarMenuButton({
   name: string;
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const Comp = asChild ? Slot : "button";
-  const { isMobile, state } = useSidebar(name);
+  const { isMobile, state, peek } = useSidebar(name);
 
   const button = (
     <Comp
@@ -891,8 +959,10 @@ function SidebarMenuButton({
     };
   }
 
+  // A tooltip that cannot show still takes the first Escape: while the sidebar
+  // peeks open over the page, Escape must close it, so none opens.
   return (
-    <Tooltip>
+    <Tooltip open={peek ? false : undefined}>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
       <TooltipContent
         side="right"

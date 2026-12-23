@@ -254,6 +254,42 @@ describe("the generated CSS", () => {
     );
   });
 
+  it("adds the pin's rules only when asked, and keeps the rest as it was", () => {
+    const plain = contentMinCss({ contentMin: 1000, rail: "icon" });
+    const pinned = contentMinCss({ contentMin: 1000, rail: "icon", pin: true });
+    const root = '[data-app-shell-content-min="1000"]';
+    expect(plain).not.toContain("data-rail-pin");
+    expect(plain).not.toContain("data-rail-wide");
+    // The narrow-range clamp stays for a rail that is not pinned.
+    expect(pinned).toContain(
+      `${root}:not([data-rail-pin="open"])[data-sidebar-settling="true"]{--sidebar-width:4.25rem!important}`,
+    );
+    expect(pinned).not.toContain(`${root}[data-sidebar-settling="true"]{`);
+    // A pinned rail keeps its room: the page list is a button until the open
+    // rail's sum, and a pinned rail with a closed wide state looks folded above.
+    expect(pinned).toContain(
+      [
+        "@media (width >= calc(1000px + 17.375rem)) and (width < calc(1000px + 26.625rem)) {",
+        `${root}[data-rail-pin="open"] > [data-slot="app-shell-body"]>[data-slot="app-shell-page-list"]{display:none}`,
+        `${root}[data-rail-pin="open"] > [data-slot="app-shell-header"] > [data-slot="app-shell-page-list-button"]{display:inline-flex}`,
+        "}",
+      ].join("\n"),
+    );
+    expect(pinned).toContain(
+      [
+        "@media (width >= calc(1000px + 26.625rem)) {",
+        `${root}[data-rail-pin="open"][data-rail-wide="closed"][data-sidebar-settling="true"]{--sidebar-width:4.25rem!important}`,
+      ].join("\n"),
+    );
+    expect(pinned).toContain(
+      `${root}[data-rail-pin="open"][data-rail-wide="closed"][data-sidebar-settling="true"] > [data-slot="app-shell-body"] > [data-slot="sidebar"] [data-sidebar="menu-button"]{width:2rem;height:2rem;padding:.5rem}`,
+    );
+    // Nothing is pinned without an icon rail.
+    expect(
+      contentMinCss({ contentMin: 1000, rail: "none", pin: true }),
+    ).toBe(contentMinCss({ contentMin: 1000, rail: "none" }));
+  });
+
   it("scopes every rule, and never reaches a part by its slot alone", () => {
     const css = contentMinCss({ contentMin: 1000, rail: "icon" });
     const selectors = css
@@ -280,8 +316,9 @@ describe("AppShell with contentMin: the markup", () => {
     const style = wrapper.firstElementChild as HTMLStyleElement;
     expect(style.tagName).toBe("STYLE");
     expect(style.getAttribute("nonce")).toBe("abc");
+    // The icon rail can be pinned open, so its CSS knows the pin.
     expect(style.textContent).toBe(
-      contentMinCss({ contentMin: 1000, rail: "icon" }),
+      contentMinCss({ contentMin: 1000, rail: "icon", pin: true }),
     );
     expect(pageList()).toHaveAttribute("data-app-shell-content-min", "1000");
     expect(pageListButton()).toHaveAttribute(

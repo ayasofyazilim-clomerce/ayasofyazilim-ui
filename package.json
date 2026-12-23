@@ -478,6 +478,10 @@
         "types": "./dist/custom/app-shell/page-sidebar.d.ts",
         "default": "./dist/custom/app-shell/page-sidebar.js"
       },
+      "./custom/app-shell/rail-pin": {
+        "types": "./dist/custom/app-shell/rail-pin.d.ts",
+        "default": "./dist/custom/app-shell/rail-pin.js"
+      },
       "./custom/app-shell/shortcuts": {
         "types": "./dist/custom/app-shell/shortcuts.d.ts",
         "default": "./dist/custom/app-shell/shortcuts.js"
@@ -1807,6 +1811,7 @@
     "./custom/app-shell/match-active-href": "./src/custom/app-shell/match-active-href.ts",
     "./custom/app-shell/nav-tree": "./src/custom/app-shell/nav-tree.ts",
     "./custom/app-shell/page-sidebar": "./src/custom/app-shell/page-sidebar.tsx",
+    "./custom/app-shell/rail-pin": "./src/custom/app-shell/rail-pin.ts",
     "./custom/app-shell/shortcuts": "./src/custom/app-shell/shortcuts.ts",
     "./custom/app-shell/types": "./src/custom/app-shell/types.ts",
     "./custom/app-shell/use-app-shell-navigate": "./src/custom/app-shell/use-app-shell-navigate.ts",
