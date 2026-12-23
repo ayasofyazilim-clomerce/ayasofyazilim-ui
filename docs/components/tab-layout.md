@@ -43,9 +43,12 @@ disabled. There is no default: a tab without `testId` has no `data-testid`.
 - Keep it stable: the same in every release and language, with no counts and no names that change.
 - Keep it unique on the page: with the same id on two elements, neither can be told from the other.
 
-A page note finds the tab by its `testId` only when the note is on the tab itself: click the tab's edge, or press Parent
-until the note says `tab`. A note on the text, icon or badge inside a tab with a badge is usually not found again, even
-when nothing has changed, and one on a plain tab's link is lost when its words change.
+With a unique `testId`, pointing at the text, icon or badge of a tab makes the page note about the whole tab, so the note
+finds the tab again after its label or badge has changed. Without one, the note is about the part that was pointed at,
+which is often not found again.
+
+A note can still be made on the badge alone: click it, then press Child three times. Such a note is usually not found
+again, even when nothing has changed. More in [Select on page](feedback-select-tool.md#whole-controls).
 
 ## The active tab
 
