@@ -197,8 +197,9 @@ export type AppShellProps = {
   railBelow?: number;
   /**
    * With `navLayout="rail"`: the width, in px, that `<main>` (the page) keeps,
-   * as long as the window has room for it next to the icon rail; in a smaller
-   * window the page gets what is left. The shell folds its parts in order to
+   * as long as the window has room for it next to the icon rail (next to the
+   * open rail with `sidebarCollapse="none"`); in a smaller window the page gets
+   * what is left. The shell folds its parts in order to
    * keep it, from the window width: the expanded rail shows icons below
    * `contentMin + 26.625rem`, and the page list folds behind its header button
    * below `contentMin + 17.375rem` (below
