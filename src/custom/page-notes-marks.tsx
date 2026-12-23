@@ -2,7 +2,11 @@
 
 import * as React from "react";
 
-import { isHiddenElement, reading } from "@ayasofyazilim-clomerce/ui/lib/accessible-name";
+import {
+  computedStyleOf,
+  isHiddenElement,
+  reading,
+} from "@ayasofyazilim-clomerce/ui/lib/accessible-name";
 import {
   findAnchor,
   isAreaAnchor,
@@ -171,13 +175,30 @@ function isDrawn(element: Element): boolean {
 }
 
 /**
+ * How long the answer of a search in a hidden pane is kept, in milliseconds. Less than the time at which the replay and the
+ * select tool redraw a page where nothing happens (400 ms), so a mark is at most one redraw late.
+ */
+const SEARCH_KEPT_MS = 200;
+
+/** For a pane that is not drawn itself: whether something in it is, and when that was found out (`performance.now()`). */
+const searched = new WeakMap<Element, { drawn: boolean; at: number }>();
+
+/**
  * Whether the page draws a scroller or anything in it. `visibility: hidden` on the scroller alone does not say: what is in it
- * can be visible again (a pane that shows only its scrollbar when it is pointed at).
+ * can be visible again (a pane that shows only its scrollbar when it is pointed at). That search reads the style of every
+ * element in the pane, and is asked for by each mark on each redraw, so its answer is kept for a moment.
  */
 function drawsAny(scroller: Element): boolean {
-  return reading(
-    () => isDrawn(scroller) || Array.from(scroller.querySelectorAll("*")).some(isDrawn)
-  );
+  return reading(() => {
+    // Its box is drawn, but nothing in it.
+    if (computedStyleOf(scroller)?.getPropertyValue("content-visibility") === "hidden") return false;
+    if (isDrawn(scroller)) return true;
+    const known = searched.get(scroller);
+    if (known && performance.now() - known.at < SEARCH_KEPT_MS) return known.drawn;
+    const drawn = Array.from(scroller.querySelectorAll("*")).some(isDrawn);
+    searched.set(scroller, { drawn, at: performance.now() });
+    return drawn;
+  });
 }
 
 /**

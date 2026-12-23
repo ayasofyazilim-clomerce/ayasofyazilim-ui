@@ -64,7 +64,10 @@ export interface PageNotesReplayLabels {
   close: string;
   /** While the page is still being looked through for the note. */
   searching: string;
-  /** For a note that is not on the page now. It points at the page map the item shows. */
+  /**
+   * For a note made on this page that cannot be shown now: what it is about is gone, hidden or scrolled out of its list, or
+   * cannot be found with certainty. It points at the page map of the item, where something small is not always drawn.
+   */
   missing: string;
   /** For a note that was made on another page; `{0}` is that page's path. */
   elsewhere: string;
@@ -82,7 +85,8 @@ export const DEFAULT_PAGE_NOTES_REPLAY_LABELS: PageNotesReplayLabels = {
   next: "Next note",
   close: "Close",
   searching: "Looking for it on the page…",
-  missing: "This is not on the page now. The page map in the item shows where it was.",
+  missing:
+    "This can't be shown on the page right now. The page map in the item may show where it was.",
   elsewhere: "Made on another page ({0}), so it is not shown here.",
   sentenceEnd: ".",
 };

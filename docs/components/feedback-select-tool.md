@@ -46,7 +46,7 @@ const selectOnPage = createSelectOnPageTool({
 
 1. Press **Select on page**. The panel and the button leave the screen and a small bar appears at the top.
 2. Choose what to select:
-   - **Element:** the page under the pointer is outlined with its name; a click selects it. Pointing at the text, the icon or the badge of a tab or a button selects the whole tab or button when it has a test id (see [Whole controls](#whole-controls)). **Parent** and **Child** in the note box move the selection up and down the tree; Child goes toward the point that was clicked.
+   - **Element:** the page under the pointer is outlined with its name; a click selects it. Pointing at the text, the icon or the badge of a tab or a button selects the whole tab or button when it has a test id (see [Whole controls](#whole-controls)). **Parent** and **Child** in the note box move the selection up and down the tree; Child goes toward the part that was clicked.
    - **Text:** select text as usual and press the note button that appears by it. The page stays live in this mode, so links are not followed.
    - **Area:** drag a rectangle.
 3. Write the note (at most 500 characters) and press **Add note** (or Ctrl or Cmd + Enter). The note gets a numbered mark on the page.

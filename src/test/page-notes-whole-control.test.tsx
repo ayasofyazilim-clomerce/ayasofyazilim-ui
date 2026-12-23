@@ -278,6 +278,64 @@ it("goes toward the clicked point with Child after the page has scrolled", () =>
   expect(heading()).toBe("Note on i");
 });
 
+describe("Child goes to the part that was clicked, not to what is at its place now", () => {
+  // The badge was at 200 to 300. After the change it is at 400, and the title is under the clicked point.
+  const place = (title: [number, number], badge: [number, number]) => {
+    boxes.set(at("b"), title);
+    boxes.set(at("i"), badge);
+  };
+  const clickThenMove = (part: Element) => {
+    place([100, 100], [200, 100]);
+    click(part, 210);
+    place([100, 300], [400, 100]);
+    child();
+  };
+
+  it("when the control has changed its size", () => {
+    html(`<button data-testid="c"><b>Title</b><i>12</i></button>`);
+    overlay();
+    clickThenMove(at("i"));
+    expect(heading()).toBe("Note on i");
+  });
+
+  it("when the pointer was on something deeper in it, in a shadow tree", () => {
+    html(`<button data-testid="c"><b>Title</b><i><x-icon></x-icon></i></button>`);
+    const root = at("x-icon").attachShadow({ mode: "open" });
+    root.innerHTML = "<svg><path></path></svg>";
+    overlay();
+    // `elementsFromPoint` of the document answers the host, and that of the shadow tree what is in it.
+    Object.defineProperty(root, "elementsFromPoint", { value: () => [root.querySelector("path")] });
+    clickThenMove(at("x-icon"));
+    expect(heading()).toBe("Note on i");
+    child();
+    expect(heading()).toBe("Note on x-icon");
+    child();
+    child();
+    expect(heading()).toBe("Note on path");
+  });
+
+  // These two hold without the part too: they are why the point is still remembered.
+  it("or by the point, for an icon that takes no pointer events", () => {
+    html(`<button data-testid="c"><b>Title</b><i></i></button>`);
+    overlay();
+    place([100, 100], [200, 100]);
+    click(at("button"), 210);
+    child();
+    expect(heading()).toBe("Note on i");
+  });
+
+  it("or by the point, when the page has replaced the part", () => {
+    html(`<button data-testid="c"><b>Title</b><i>12</i></button>`);
+    overlay();
+    place([100, 100], [200, 100]);
+    click(at("i"), 210);
+    at("i").replaceWith(document.createElement("i"));
+    place([100, 100], [200, 100]);
+    child();
+    expect(heading()).toBe("Note on i");
+  });
+});
+
 it("goes toward the clicked point with Child, here to the badge after the text", () => {
   tabs();
   const { onDone } = overlay();
