@@ -241,7 +241,7 @@ Three things have similar names: the groups of `nav` head the modules, `section`
 - **The page a module opens.** A module without an `href` opens the first page its list shows. An item without a section that moves to the top becomes that page. Give the module an `href` to choose the page yourself.
 - **Empty sections.** A heading shows only while one of its items does, so a permission or the filter that takes the items away takes the heading too.
 - **Folders.** A folder with a `section` sits under the heading with everything in it. Its items don't inherit the section; they can have sections of their own.
-- **Filter and ⌘K.** Both find the items by the heading. ⌘K shows it in the path (`Human resources / People / Employees`, and `Human resources / People / Employees / New` for an action), and lists the items in the same order while its search is empty.
+- **Filter and ⌘K.** Both find the items by the heading. ⌘K shows it in the path (`Human resources / People / Employees`, and `Human resources / People / Employees / New` for an action), and lists the items in the same order while its search is empty. An entry is one line there, cut at its end, so a long module name and a long heading can hide the page's name on a phone: keep both short.
 - **On a top-level item** `section` draws nothing, and ⌘K ignores it: the group's `label` is the heading there. The sidebar filter still matches its text, like a keyword.
 - **The text is the identity.** Two sections of one module whose translations are the same become one. Don't save state under the text: it changes with the language.
 

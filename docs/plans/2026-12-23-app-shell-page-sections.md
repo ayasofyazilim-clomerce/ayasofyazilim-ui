@@ -158,7 +158,7 @@ About 100 lines of library code with comments. The new module is internal, so `p
 - **Heading text is the identity.** Two sections of a module whose translations are the same become one, and anything saved under the text is lost when the language changes. The docs say both.
 - **Equal names in ⌘K.** A section and an unsectioned folder with the same name, each with a page of the same name, have the same path and highlight together. The docs say so.
 - **A `section` on a module draws nothing, but the sidebar filter still matches its text,** since the filter works on items without knowing their level. It acts like a keyword. Accepted and said in the docs.
-- **Longer ⌘K entries.** The line is cut at its end, so a long path can hide the page's name, as a deep folder's path does today. Path and label share one line, so the page's name is cut first. Check at phone width with long Turkish labels; if it is bad, report it with a proposal and do not redesign it here.
+- **Longer ⌘K entries.** The line is cut at its end, so a long path can hide the page's name, as a deep folder's path does today. Path and label share one line, so the page's name is cut first. Check at phone width with long Turkish labels; if it is bad, report it with a proposal and do not redesign it here. **Checked:** it is bad. At 375px, long Turkish module names and headings use up the 309px line, so the pages of one section look the same. The proposal is a separate change, for folders too: let the path shrink first and keep the page's name.
 - **Extra nesting for screen readers:** a list in a list item in a list. This is the structure folders already have.
 
 ## 8. Verification
