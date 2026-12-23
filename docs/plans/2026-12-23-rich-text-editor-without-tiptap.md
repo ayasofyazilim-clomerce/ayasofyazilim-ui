@@ -3,6 +3,17 @@
 Status: approved on 2026-12-23. Replaces the engine decision in
 [2026-12-14-rich-text-editor.md](2026-12-14-rich-text-editor.md); the rest of that plan stands.
 
+Built with these changes to the plan:
+
+- The engine is about 1,000 lines, not 600. The build stopped at the first draft and the owner chose to keep every
+  behaviour (2026-12-23).
+- The empty last paragraph is in the view from the start; the HTML gets it with the person's first change. What an app
+  sees is what the plan says, and the first change behaves as it did.
+- The toolbar's state is React state set by `dispatchTransaction`, compared field by field, instead of
+  `useSyncExternalStore`: less code for the same result.
+- The tests of the intended differences are in `src/test/rich-text-engine.test.tsx`; the pinned ones are in
+  `src/test/rich-text-editor-behaviour.test.tsx`.
+
 ## Goal
 
 Take the three `@tiptap/*` packages out of the library and keep `RichTextEditor` as it is for the apps.

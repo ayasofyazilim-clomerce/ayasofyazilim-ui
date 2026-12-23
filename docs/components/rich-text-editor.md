@@ -1,6 +1,6 @@
 # RichTextEditor
 
-A rich text editor on [TipTap](https://tiptap.dev) that reads and writes HTML: headings, bold, italic, underline,
+A rich text editor on [ProseMirror](https://prosemirror.net) that reads and writes HTML: headings, bold, italic, underline,
 strikethrough, bulleted and numbered lists, quotes and links, with undo and redo. It has no images.
 
 ```tsx
@@ -30,11 +30,16 @@ without sanitizing it.
   underline, strikethrough and links. Anything else in `defaultValue` or `value`, such as images, is dropped.
 - Links: web (`http`, `https`) and email (`mailto`) addresses only. An address without a scheme gets `https://`.
   Links open in a new tab with `rel="noopener noreferrer"`. A click on a link while editing doesn't follow it.
+- Pasted HTML keeps the formatting in this list. Pasted plain text stays text, Markdown signs too; web and email
+  addresses in it become links. An address pasted over selected text links that text.
+
+When the text ends in a heading, list, quote or rule, the editor shows an empty paragraph after it to type in. It
+becomes part of the HTML with the person's first change, not before.
 
 ## On the server
 
-TipTap creates the editor only in the browser (`immediatelyRender: false`), so the server render and the first
-render show `fallback`, a skeleton by default.
+The editor is created only in the browser, so the server render and the first render show `fallback`, a skeleton by
+default.
 
 ## Props
 
@@ -62,4 +67,25 @@ name), `bold`, `italic`, `underline`, `strike`, `heading2`, `heading3`, `bulletL
 - The toolbar is a named `toolbar`: Tab reaches it once, and the arrow keys move between its buttons. Toggles say
   whether they are on with `aria-pressed`. Link opens a small dialog for the address, and needs selected text or
   the cursor in a link.
-- TipTap's keyboard shortcuts work: Ctrl or Cmd with B, I, U, Z, and Shift+Z.
+- Tab in a list makes the item a sub-item and Shift+Tab brings it back; elsewhere they move the focus.
+
+## Keys and typing
+
+Ctrl is Cmd on a Mac.
+
+| Keys | What |
+| --- | --- |
+| Ctrl+B, I, U · Ctrl+Shift+S · Ctrl+E | bold, italic, underline · strikethrough · code |
+| Ctrl+Alt+2, 3, 0 · Ctrl+Alt+C | heading, subheading, paragraph · code block |
+| Ctrl+Shift+7, 8, B | numbered list, bulleted list, quote |
+| Ctrl+Z · Ctrl+Shift+Z or Ctrl+Y | undo · redo |
+| Shift+Enter | a line break; leaves a code block |
+
+At the start of a line, `## `, `### `, `- `, `1. `, `> `, `---` and three backticks with a space make the block they
+stand for; `**bold**`, `*italic*`, `~~strikethrough~~` and a word in backticks format as they are typed. Backspace right
+after brings back what was typed.
+
+## If your app uses ProseMirror too
+
+Two copies of `prosemirror-model` in one app don't work together. If your app also depends on `prosemirror-*`, run your
+package manager's dedupe after an update (`pnpm dedupe`).

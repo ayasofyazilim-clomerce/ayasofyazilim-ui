@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import type { Editor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
+import type { Command } from "prosemirror-state";
+import { EditorView } from "prosemirror-view";
 import * as Toolbar from "radix-ui/toolbar";
 import {
   Bold,
@@ -30,15 +29,23 @@ import {
 import { Skeleton } from "@ayasofyazilim-clomerce/ui/components/skeleton";
 import { toggleVariants } from "@ayasofyazilim-clomerce/ui/components/toggle";
 import { htmlContentClassName } from "@ayasofyazilim-clomerce/ui/custom/html-content";
+import {
+  ALLOWED_LINK,
+  commands,
+  createState,
+  htmlOf,
+  readHtml,
+  setLink,
+  toolbarState,
+} from "@ayasofyazilim-clomerce/ui/custom/rich-text-engine.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
 /**
- * A rich text editor on TipTap: headings, bold, italic, underline,
+ * A rich text editor on ProseMirror: headings, bold, italic, underline,
  * strikethrough, lists, quotes and links, with undo and redo. It reads and
  * writes HTML, and has no images.
  *
- * The editor exists only in the browser (TipTap's `immediatelyRender: false`),
- * so the server render shows `fallback`. Show what it writes with
+ * The editor exists only in the browser, so the server render shows `fallback`. Show what it writes with
  * `HtmlContent`, which sanitizes it and uses the same prose styles.
  */
 
@@ -95,8 +102,6 @@ function resolveLabels(
   return resolved;
 }
 
-const ALLOWED_LINK = /^(https?:\/\/|mailto:)/i;
-
 /** A link address the editor accepts, with https:// added when it has no scheme. */
 function normalizeLink(address: string): string | undefined {
   const trimmed = address.trim();
@@ -107,10 +112,11 @@ function normalizeLink(address: string): string | undefined {
   return ALLOWED_LINK.test(withScheme) ? withScheme : undefined;
 }
 
-/** The editor's HTML, or "" when it holds no text. */
-function htmlOf(editor: Editor) {
-  return editor.isEmpty ? "" : editor.getHTML();
-}
+/** What ProseMirror needs from the page's CSS to edit text, with its own look off. */
+const editingClassName =
+  "relative break-words whitespace-break-spaces [font-variant-ligatures:none] [font-feature-settings:'liga'_0] [&_pre]:whitespace-pre-wrap [&_.ProseMirror-separator]:m-0! [&_.ProseMirror-separator]:inline! [&_.ProseMirror-separator]:size-0! [&_.ProseMirror-separator]:border-none! [&.ProseMirror-hideselection_*]:caret-transparent [&.ProseMirror-hideselection_*::selection]:bg-transparent";
+
+type ToolbarState = ReturnType<typeof toolbarState>;
 
 export interface RichTextEditorProps {
   /** The HTML to start with, when the editor keeps its own value. */
@@ -143,6 +149,15 @@ export interface RichTextEditorProps {
   contentClassName?: string;
 }
 
+/** Marks a change that came in through `value`, which isn't sent back. */
+const FROM_OUTSIDE = "fromOutside";
+
+/** The toolbar's old state when nothing in it changed, so it isn't drawn again. */
+function keepSame(shown: ToolbarState | null, next: ToolbarState) {
+  const keys = Object.keys(next) as (keyof ToolbarState)[];
+  return shown && keys.every((key) => shown[key] === next[key]) ? shown : next;
+}
+
 /** A rich text editor that reads and writes HTML. */
 function RichTextEditor({
   defaultValue,
@@ -165,10 +180,6 @@ function RichTextEditor({
   // The last HTML the editor sent, so a `value` that only echoes it back
   // doesn't reset the content (and the cursor).
   const sent = React.useRef(html);
-  const onChangeRef = React.useRef(onChange);
-  React.useEffect(() => {
-    onChangeRef.current = onChange;
-  });
 
   const attributes = React.useMemo(() => {
     const result: Record<string, string> = {
@@ -176,6 +187,7 @@ function RichTextEditor({
       "aria-multiline": "true",
       class: cn(
         htmlContentClassName,
+        editingClassName,
         "min-h-40 px-3 py-2 outline-none",
         contentClassName,
       ),
@@ -186,6 +198,7 @@ function RichTextEditor({
     if (ariaDescribedBy) result["aria-describedby"] = ariaDescribedBy;
     if (ariaInvalid) result["aria-invalid"] = "true";
     if (disabled) result["aria-disabled"] = "true";
+    else result.tabindex = "0";
     return result;
   }, [
     id,
@@ -197,60 +210,75 @@ function RichTextEditor({
     contentClassName,
   ]);
 
-  const editor = useEditor({
-    extensions: [
-      StarterKit.configure({
-        heading: { levels: [2, 3] },
-        link: {
-          openOnClick: false,
-          autolink: true,
-          defaultProtocol: "https",
-          isAllowedUri: (url) => ALLOWED_LINK.test(url),
-          HTMLAttributes: { rel: "noopener noreferrer", target: "_blank" },
-        },
-      }),
-    ],
-    content: value ?? defaultValue ?? "",
-    editable: !disabled,
-    immediatelyRender: false,
-    shouldRerenderOnTransaction: false,
-    editorProps: { attributes },
-    // The HTML as the editor keeps it, without what it dropped (images, say).
-    onCreate: ({ editor: current }) => {
-      const next = htmlOf(current);
-      sent.current = next;
-      setHtml(next);
-    },
-    onUpdate: ({ editor: current }) => {
-      const next = htmlOf(current);
-      sent.current = next;
-      setHtml(next);
-      onChangeRef.current?.(next);
-    },
+  // What the view reads when it needs it, so it isn't made again for new props.
+  const latest = React.useRef({ onChange, attributes, disabled });
+  React.useEffect(() => {
+    latest.current = { onChange, attributes, disabled };
   });
 
+  const [view, setView] = React.useState<EditorView | null>(null);
+  const [toolbar, setToolbar] = React.useState<ToolbarState | null>(null);
   React.useEffect(() => {
-    editor?.setOptions({ editorProps: { attributes } });
-  }, [editor, attributes]);
+    // The last HTML sent, not `defaultValue`: this runs again with the state
+    // kept in Strict Mode and when `Activity` shows the editor again.
+    const start = readHtml(sent.current);
+    const next = new EditorView(null, {
+      state: createState(start.doc),
+      attributes: () => latest.current.attributes,
+      editable: () => !latest.current.disabled,
+      dispatchTransaction(transaction) {
+        const before = next.state.doc;
+        next.updateState(next.state.apply(transaction));
+        const { state } = next;
+        setToolbar((shown) => keepSame(shown, toolbarState(state)));
+        if (state.doc === before || transaction.getMeta(FROM_OUTSIDE)) return;
+        sent.current = htmlOf(state.doc);
+        setHtml(sent.current);
+        latest.current.onChange?.(sent.current);
+      },
+    });
+    // The HTML as the editor keeps it, without what it dropped (images, say).
+    sent.current = start.html;
+    setHtml(start.html);
+    setToolbar(toolbarState(next.state));
+    setView(next);
+    return () => next.destroy();
+  }, []);
+
+  // When `Activity` shows the editor again, `view` is the destroyed one for
+  // one render: the effects below leave that one alone.
+  React.useEffect(() => {
+    if (view && !view.isDestroyed) view.setProps({});
+  }, [view, attributes, disabled]);
 
   React.useEffect(() => {
-    if (editor && editor.isEditable === disabled) editor.setEditable(!disabled);
-  }, [editor, disabled]);
+    if (!view || view.isDestroyed) return;
+    if (value === undefined || value === sent.current) return;
+    // What the editor kept, as at the start, so the form posts what it shows.
+    const next = readHtml(value);
+    if (next.html === sent.current) return;
+    sent.current = next.html;
+    setHtml(next.html);
+    const { tr } = view.state;
+    view.dispatch(
+      tr
+        .replaceWith(0, tr.doc.content.size, next.doc.content)
+        .setMeta(FROM_OUTSIDE, true),
+    );
+  }, [view, value]);
 
-  React.useEffect(() => {
-    if (!editor || value === undefined || value === sent.current) return;
-    editor.commands.setContent(value, { emitUpdate: false });
-    // What the editor kept, as on create, so the form posts what it shows.
-    const next = htmlOf(editor);
-    sent.current = next;
-    setHtml(next);
-  }, [editor, value]);
+  const host = React.useCallback(
+    (element: HTMLDivElement | null) => {
+      if (view) element?.replaceChildren(view.dom);
+    },
+    [view],
+  );
 
   const hidden = name ? (
     <input type="hidden" name={name} value={html} disabled={disabled} />
   ) : null;
 
-  if (!editor) {
+  if (!view || !toolbar) {
     return (
       <div
         data-slot="rich-text-editor"
@@ -274,8 +302,13 @@ function RichTextEditor({
         className,
       )}
     >
-      <RichTextToolbar editor={editor} labels={labels} disabled={disabled} />
-      <EditorContent editor={editor} />
+      <RichTextToolbar
+        view={view}
+        state={toolbar}
+        labels={labels}
+        disabled={disabled}
+      />
+      <div ref={host} />
       {hidden}
     </div>
   );
@@ -342,35 +375,21 @@ function ToolbarAction({
 }
 
 function RichTextToolbar({
-  editor,
+  view,
+  state,
   labels,
   disabled,
 }: {
-  editor: Editor;
+  view: EditorView;
+  state: ToolbarState;
   labels: RichTextEditorLabels;
   disabled: boolean;
 }) {
-  const state = useEditorState({
-    editor,
-    selector: ({ editor: current }) => ({
-      bold: current.isActive("bold"),
-      italic: current.isActive("italic"),
-      underline: current.isActive("underline"),
-      strike: current.isActive("strike"),
-      heading2: current.isActive("heading", { level: 2 }),
-      heading3: current.isActive("heading", { level: 3 }),
-      bulletList: current.isActive("bulletList"),
-      orderedList: current.isActive("orderedList"),
-      quote: current.isActive("blockquote"),
-      link: current.isActive("link"),
-      empty: current.state.selection.empty,
-      canUndo: current.can().undo(),
-      canRedo: current.can().redo(),
-    }),
-  });
   const [linkOpen, setLinkOpen] = React.useState(false);
-  const run = (command: (chain: ReturnType<Editor["chain"]>) => void) => () =>
-    command(editor.chain().focus());
+  const run = (command: Command) => () => {
+    view.focus();
+    command(view.state, view.dispatch, view);
+  };
 
   return (
     <Popover open={linkOpen} onOpenChange={setLinkOpen}>
@@ -383,7 +402,7 @@ function RichTextToolbar({
             label={labels.bold}
             pressed={state.bold}
             disabled={disabled}
-            onClick={run((c) => c.toggleBold().run())}
+            onClick={run(commands.bold)}
           >
             <Bold />
           </ToolbarToggle>
@@ -391,7 +410,7 @@ function RichTextToolbar({
             label={labels.italic}
             pressed={state.italic}
             disabled={disabled}
-            onClick={run((c) => c.toggleItalic().run())}
+            onClick={run(commands.italic)}
           >
             <Italic />
           </ToolbarToggle>
@@ -399,7 +418,7 @@ function RichTextToolbar({
             label={labels.underline}
             pressed={state.underline}
             disabled={disabled}
-            onClick={run((c) => c.toggleUnderline().run())}
+            onClick={run(commands.underline)}
           >
             <Underline />
           </ToolbarToggle>
@@ -407,7 +426,7 @@ function RichTextToolbar({
             label={labels.strike}
             pressed={state.strike}
             disabled={disabled}
-            onClick={run((c) => c.toggleStrike().run())}
+            onClick={run(commands.strike)}
           >
             <Strikethrough />
           </ToolbarToggle>
@@ -416,7 +435,7 @@ function RichTextToolbar({
             label={labels.heading2}
             pressed={state.heading2}
             disabled={disabled}
-            onClick={run((c) => c.toggleHeading({ level: 2 }).run())}
+            onClick={run(commands.heading2)}
           >
             <Heading2 />
           </ToolbarToggle>
@@ -424,7 +443,7 @@ function RichTextToolbar({
             label={labels.heading3}
             pressed={state.heading3}
             disabled={disabled}
-            onClick={run((c) => c.toggleHeading({ level: 3 }).run())}
+            onClick={run(commands.heading3)}
           >
             <Heading3 />
           </ToolbarToggle>
@@ -432,7 +451,7 @@ function RichTextToolbar({
             label={labels.bulletList}
             pressed={state.bulletList}
             disabled={disabled}
-            onClick={run((c) => c.toggleBulletList().run())}
+            onClick={run(commands.bulletList)}
           >
             <List />
           </ToolbarToggle>
@@ -440,7 +459,7 @@ function RichTextToolbar({
             label={labels.orderedList}
             pressed={state.orderedList}
             disabled={disabled}
-            onClick={run((c) => c.toggleOrderedList().run())}
+            onClick={run(commands.orderedList)}
           >
             <ListOrdered />
           </ToolbarToggle>
@@ -448,7 +467,7 @@ function RichTextToolbar({
             label={labels.quote}
             pressed={state.quote}
             disabled={disabled}
-            onClick={run((c) => c.toggleBlockquote().run())}
+            onClick={run(commands.quote)}
           >
             <Quote />
           </ToolbarToggle>
@@ -467,7 +486,7 @@ function RichTextToolbar({
           <ToolbarAction
             label={labels.removeLink}
             disabled={disabled || !state.link}
-            onClick={run((c) => c.extendMarkRange("link").unsetLink().run())}
+            onClick={run(commands.removeLink)}
           >
             <Link2Off />
           </ToolbarAction>
@@ -475,14 +494,14 @@ function RichTextToolbar({
           <ToolbarAction
             label={labels.undo}
             disabled={disabled || !state.canUndo}
-            onClick={run((c) => c.undo().run())}
+            onClick={run(commands.undo)}
           >
             <Undo2 />
           </ToolbarAction>
           <ToolbarAction
             label={labels.redo}
             disabled={disabled || !state.canRedo}
-            onClick={run((c) => c.redo().run())}
+            onClick={run(commands.redo)}
           >
             <Redo2 />
           </ToolbarAction>
@@ -494,13 +513,14 @@ function RichTextToolbar({
         // Back to the text, where the link is, rather than the page.
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          if (!editor.isDestroyed) editor.commands.focus();
+          if (!view.isDestroyed) view.focus();
         }}
       >
         {linkOpen ? (
           <LinkForm
-            editor={editor}
+            href={state.href}
             labels={labels}
+            onApply={(href) => run(setLink(href))()}
             onDone={() => setLinkOpen(false)}
           />
         ) : null}
@@ -510,19 +530,20 @@ function RichTextToolbar({
 }
 
 function LinkForm({
-  editor,
+  href: current = "",
   labels,
+  onApply,
   onDone,
 }: {
-  editor: Editor;
+  /** The address of the link that is there. */
+  href?: string;
   labels: RichTextEditorLabels;
+  onApply: (href: string) => void;
   onDone: () => void;
 }) {
   const inputId = React.useId();
   const errorId = React.useId();
-  const [address, setAddress] = React.useState(
-    () => (editor.getAttributes("link").href as string | undefined) ?? "",
-  );
+  const [address, setAddress] = React.useState(current);
   const [invalid, setInvalid] = React.useState(false);
 
   const apply = () => {
@@ -531,7 +552,7 @@ function LinkForm({
       setInvalid(true);
       return;
     }
-    editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
+    onApply(href);
     onDone();
   };
 
