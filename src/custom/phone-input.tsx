@@ -14,7 +14,7 @@ import { Input } from "@ayasofyazilim-clomerce/ui/components/input";
 import {
   KEEP_FOCUS_COLORS,
   useFieldAria,
-} from "@ayasofyazilim-clomerce/ui/lib/field-aria.internal";
+} from "../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import {
   Select,

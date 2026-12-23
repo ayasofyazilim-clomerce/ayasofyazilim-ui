@@ -14,7 +14,7 @@ import {
   TimeValue as TimeValueRac,
   composeRenderProps,
 } from "react-aria-components";
-import { useFieldAria } from "@ayasofyazilim-clomerce/ui/lib/field-aria.internal";
+import { useFieldAria } from "../../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
 const DateField = <T extends DateValueRac>({

@@ -2,7 +2,7 @@ import {
   Selectable,
   SelectableProps,
 } from "@ayasofyazilim-clomerce/ui/custom/selectable";
-import { KEEP_OUTLINE_COLORS } from "@ayasofyazilim-clomerce/ui/lib/field-aria.internal";
+import { KEEP_OUTLINE_COLORS } from "../../../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { WidgetProps } from "@rjsf/utils";
 import _ from "lodash";

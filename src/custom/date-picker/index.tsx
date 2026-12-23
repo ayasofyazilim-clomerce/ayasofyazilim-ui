@@ -19,7 +19,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/tooltip";
-import { useFieldAria } from "@ayasofyazilim-clomerce/ui/lib/field-aria.internal";
+import { useFieldAria } from "../../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Separator } from "@ayasofyazilim-clomerce/ui/components/separator";
 import { Calendar, RangeCalendar } from "./calendar-rac";

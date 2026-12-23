@@ -25,7 +25,7 @@ import {
 } from "@ayasofyazilim-clomerce/ui/components/popover";
 import { Separator } from "@ayasofyazilim-clomerce/ui/components/separator";
 import { Skeleton } from "@ayasofyazilim-clomerce/ui/components/skeleton";
-import { useFieldAria } from "@ayasofyazilim-clomerce/ui/lib/field-aria.internal";
+import { useFieldAria } from "../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { useDebounce } from "../hooks/use-debounce";
 

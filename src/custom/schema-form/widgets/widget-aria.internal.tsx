@@ -1,7 +1,7 @@
 import {
   type FieldAria,
   FieldAriaContext,
-} from "@ayasofyazilim-clomerce/ui/lib/field-aria.internal";
+} from "../../../lib/field-aria.internal";
 import { ariaDescribedByIds, type WidgetProps } from "@rjsf/utils";
 import { type ReactNode, useMemo } from "react";
 

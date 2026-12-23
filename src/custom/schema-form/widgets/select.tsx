@@ -25,7 +25,7 @@ import { Selectable } from "@ayasofyazilim-clomerce/ui/custom/selectable";
 import {
   KEEP_FOCUS_COLORS,
   KEEP_OUTLINE_COLORS,
-} from "@ayasofyazilim-clomerce/ui/lib/field-aria.internal";
+} from "../../../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Input } from "@ayasofyazilim-clomerce/ui/components/input";
 import _ from "lodash";

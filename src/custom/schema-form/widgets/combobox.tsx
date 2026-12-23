@@ -2,7 +2,7 @@ import { WidgetProps } from "@rjsf/utils";
 import {
   KEEP_FOCUS_COLORS,
   KEEP_OUTLINE_COLORS,
-} from "@ayasofyazilim-clomerce/ui/lib/field-aria.internal";
+} from "../../../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { useEffect, useRef, useState } from "react";
 import AsyncSelect, {

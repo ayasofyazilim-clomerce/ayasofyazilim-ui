@@ -28,7 +28,7 @@ import {
   PopoverTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/popover";
 import { useMediaQuery } from "@ayasofyazilim-clomerce/ui/hooks/use-media-query";
-import { useFieldAria } from "@ayasofyazilim-clomerce/ui/lib/field-aria.internal";
+import { useFieldAria } from "../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Label } from "@ayasofyazilim-clomerce/ui/components/label";
 import { Badge } from "@ayasofyazilim-clomerce/ui/components/badge";

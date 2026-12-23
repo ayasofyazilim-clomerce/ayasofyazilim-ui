@@ -1,5 +1,5 @@
 import { Textarea } from "@ayasofyazilim-clomerce/ui/components/textarea";
-import { KEEP_FOCUS_COLORS } from "@ayasofyazilim-clomerce/ui/lib/field-aria.internal";
+import { KEEP_FOCUS_COLORS } from "../../../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { ariaDescribedByIds, type WidgetProps } from "@rjsf/utils";
 
