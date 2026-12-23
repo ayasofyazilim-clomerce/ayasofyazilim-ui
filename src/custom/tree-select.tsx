@@ -258,8 +258,9 @@ export function TreeSelect({
   if (closed.query !== query) setClosed({ query, ids: [] });
 
   const {
-    chosen = (count) => `${count} chosen`,
-    results = (count) => (count === 1 ? "1 result" : `${count} results`),
+    chosen = (count: number) => `${count} chosen`,
+    results = (count: number) =>
+      count === 1 ? "1 result" : `${count} results`,
   } = labels ?? {};
   const shown = shownIds(nodes, text);
   const matches = countTreeSelectMatches(nodes, text);
