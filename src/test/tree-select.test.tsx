@@ -324,9 +324,9 @@ describe("TreeSelect leaves", () => {
   it("take the focus but don't toggle when disabled, also inside a form", async () => {
     const user = userEvent.setup();
     const onValueChange = jest.fn();
-    const onFormClick = jest.fn();
+    const clicked: EventTarget[] = [];
     render(
-      <form onClick={onFormClick}>
+      <form onClick={(event) => clicked.push(event.target)}>
         <Field
           nodes={withDisabled("late")}
           onValueChange={onValueChange}
@@ -339,8 +339,9 @@ describe("TreeSelect leaves", () => {
     expect(box).not.toHaveAttribute("disabled");
     await user.click(box);
     expect(box).toHaveFocus();
-    // Radix's hidden input would send a second click up the form.
-    expect(onFormClick).toHaveBeenCalledTimes(1);
+    // Without preventDefault, Radix stops this click and sends one from its
+    // hidden input instead, as if the check box had changed.
+    expect(clicked).toEqual([box]);
     await user.keyboard(" ");
     await user.click(screen.getByText("Arrived late"));
     expect(box).not.toBeChecked();
