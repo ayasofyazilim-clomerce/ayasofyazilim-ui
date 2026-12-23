@@ -36,7 +36,7 @@ Looked at and fine: the app shell's action links (`next/link` takes props and re
 - `asChild`: the child must spread the props and take the ref ("If your component doesn't accept a `ref`, then it will break", composition guide).
 - The current docs say nothing about a dialog opened from a menu item. They give the parts: `preventDefault()` in `onSelect` keeps the menu open, and `onCloseAutoFocus` decides where focus goes. The grid already keeps the menu open, which also keeps a dialog rendered inside it mounted.
 - **1.9.1 changes nothing here.** Bugs 1, 1a (`null`), 1b, 1c and 2 are the same on it, and the prototype below gave the same output on 1.8.1 and 1.9.1.
-- PR 1339 (one Radix copy) does not fix any of these: they happen with one copy. It touches import lines in some of the same files, so whichever merges second takes a small merge.
+- PR 1339 (one Radix copy) does not fix any of these: they happen with one copy. Of the files below it touches only one import line in `tanstack-table-view-options.tsx`.
 
 ## Options for 1
 
@@ -104,7 +104,7 @@ These go in the changelog of the next release, under Changed and Fixed.
 | Combobox's phone drawer takes no focus | Yes. Focus stays on the trigger and the arrow keys do nothing. In a plain `Drawer`, Tab goes to the page behind it | vaul's `autoFocus` defaults to `false`, and it then cancels Radix's focus. Not the two copies | vaul's default, our `Drawer` can set it | `fix(drawer)`. To decide: focus the drawer itself or its first field, which opens the phone's keyboard |
 | Toast button over a modal | Yes, over a `Sheet` and a `Drawer`. The click lands on what is under the toast | A modal Radix layer sets `pointer-events: none` on `body`, and the toaster inherits it | Two libraries together; our `Toaster` can handle it | `fix(sonner)`, probably with `lib/modal-layer`, so that the click does not close the layer either |
 | Escape on Add Filter leaves focus on `body` | Yes | `server-filter-bar.tsx` cancels the focus return always, though only a picked filter needs that | Yes | `fix(master-data-grid)`, a few lines |
-| Escape on a dropdown | Not for a plain one: focus returns, also with two Radix copies. It does go to `body` when the menu's button is replaced meanwhile: a grid whose `config` is rebuilt on every render remounts its cells | New `rowActions` (or another column option) identity rebuilds the columns | The app can memoize; the grid could remount less | Ask the reporter which dropdown. In a sheet with two Radix copies the menu gets no focus and Escape closes the sheet; PR 1339 fixes that |
+| Escape on a dropdown | Not for a plain one: focus returns, also with two Radix copies (made in the test bundle). It does go to `body` when the menu's button is replaced meanwhile: a grid whose `config` is rebuilt on every render remounts its cells | New `rowActions` (or another column option) identity rebuilds the columns | The app can memoize; the grid could remount less | Ask the reporter which dropdown. In a sheet with two Radix copies the menu gets no focus and Escape closes the sheet; PR 1339 fixes that |
 | Escape on a `Sheet` | Only when it is opened from state, without `SheetTrigger`; `Dialog` too. One copy or two, 1.8.1 or 1.9.1 | As 1b | Radix's design; our `Dialog` and `Sheet` can handle it | `fix(dialog)`: remember the opener, as `DayPeriodsDialog` does. It touches every dialog, so it needs its own review |
 
 Also found, not reported:
