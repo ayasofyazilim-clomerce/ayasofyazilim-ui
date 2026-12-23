@@ -128,6 +128,14 @@ export type AppShellLabels = {
   /** The rail's bottom button while the rail is collapsed (`navLayout="rail"`). */
   expandRail?: string;
   /**
+   * The rail's bottom button where it pins the rail open: below the rail's
+   * threshold, with `contentMin`. Its visible text while the rail is open, and
+   * its accessible name. Default "Pin sidebar".
+   */
+  pinRail?: string;
+  /** The same button while the rail is pinned. Default "Unpin sidebar". */
+  unpinRail?: string;
+  /**
    * The page list's accessible name, its header button and its sheet's title
    * (`navLayout="rail"`).
    */
@@ -219,6 +227,27 @@ export type AppShellProps = {
   contentMin?: number;
   /** The nonce of the `<style>` that `contentMin` renders. */
   nonce?: string;
+  /**
+   * With `contentMin` and the icon rail: whether the rail starts pinned open in
+   * its narrow range. Read it from the cookie on the server with
+   * `parseRailPin(cookie)` (`custom/app-shell/rail-pin`), so the first paint
+   * has the pin and nothing moves. Only the first render reads it.
+   *
+   * Below the rail's threshold the rail is icons. The edge strip and ⌘B /
+   * Ctrl+B peek: they open it over the page, unsaved, and a link, Escape, a
+   * press outside or another page close it. The rail's bottom button pins it
+   * open, saved: a pinned rail pushes the page, a link leaves it open, and the
+   * button, the edge strip or ⌘B / Ctrl+B unpin it. The wide-screen choice
+   * (`defaultOpen`) is neither read nor changed by the pin.
+   */
+  defaultRailPinned?: boolean;
+  /**
+   * Called after the rail is pinned or unpinned, with the new state. The shell
+   * has already written the cookie (`RAIL_PIN_COOKIE`) from script, which
+   * Safari keeps for 7 days: an app that wants it longer sets the cookie from
+   * the server here.
+   */
+  onRailPinChange?: (pinned: boolean) => void;
   /**
    * How the sidebar collapses on a desktop (phones always get the sheet).
    *

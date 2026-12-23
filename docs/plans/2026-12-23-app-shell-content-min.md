@@ -1,6 +1,6 @@
 # AppShell: `contentMin`, folds that keep the page wide enough
 
-**Status:** approved with changes after an independent review, 2026-12-23; the changes are folded in. Two PRs, the second from `main` after the first merges: (a) the folds, (b) the pin. (b) gets a second review of its part of this plan before its code.
+**Status:** approved with changes after an independent review, 2026-12-23; the changes are folded in. Two PRs, the second from `main` after the first merges: (a) the folds, (b) the pin. (b) gets a second review of its part of this plan before its code. (a) is merged (`beb45f0e`); (b) is built from this plan with its required changes 1 to 5, on `feat/app-shell-rail-pin`.
 
 ## Goal
 

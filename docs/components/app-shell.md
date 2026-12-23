@@ -119,6 +119,8 @@ export function Frame({
 | `pageListFrom`        | `"md" \| "lg" \| "xl" \| "2xl"`               | `"md"`            | With `navLayout="rail"`: the breakpoint from which the page list is a column next to the rail. Below it, from 768px up, a header button opens it in a sheet. See [Rail layout](#rail-layout). `contentMin` replaces it where it applies.                      |
 | `contentMin`          | `number` (px)                                 | none              | With `navLayout="rail"`: the width the page (`<main>`) keeps. The rail folds to icons, then the page list folds into its button, early enough that the page is at least this wide, as long as the window has room for it next to the icon rail (next to the open rail with `sidebarCollapse="none"`) (at the browser's default font size). Replaces `railBelow` and `pageListFrom`. A number that is not finite and above 0 counts as not passed. See [Keeping the page wide](#keeping-the-page-wide-contentmin). |
 | `nonce`               | `string`                                      | none              | The CSP nonce for the one `<style>` element `contentMin` renders. Without a `contentMin` nothing is rendered. See [Keeping the page wide](#keeping-the-page-wide-contentmin).                                                                                |
+| `defaultRailPinned`   | `boolean`                                     | `false`           | With `contentMin` and the icon rail: whether the rail starts pinned open in its narrow range. Read the cookie on the server with `parseRailPin`, so the first paint has the pin. Only the first render reads it. See [Peek and pin](#peek-and-pin). |
+| `onRailPinChange`     | `(pinned: boolean) => void`                   | none              | Called after the rail is pinned or unpinned. The shell has already written the cookie from script, which Safari keeps for 7 days: an app that wants it longer sets it from the server here. See [Peek and pin](#peek-and-pin). |
 | `currentEntryBadge`   | `boolean`                                     | `true`            | With `navLayout="rail"`: the current entry's name as a badge in the header, after `headerStart`. `false` leaves it out, for an app whose rail already marks the current entry; the page list sheet still names it. |
 | `chrome`              | `"default" \| "filled"`                       | `"default"`       | With `navLayout="rail"`: `"filled"` paints the header and the rail in the theme's chrome colours. See [Filled chrome](#filled-chrome).                                                                                                                      |
 | `isActive`            | `(href: string, pathname: string) => boolean` | `matchActiveHref` | Decides the highlighted item. Without it, the item whose `href` is the longest whole-segment prefix of the path is highlighted.                                                                                                                               |
@@ -158,6 +160,8 @@ An item with neither `href` nor `items`, a folder whose items are all left out a
 | `shortcutReserved`   | `"That combination is reserved. Try another."`                | Shown when the pressed combo is reserved (`shortcuts`).                 |
 | `collapseRail`       | `"Collapse sidebar"`                                          | The rail's bottom button while it is expanded (`navLayout="rail"`).     |
 | `expandRail`         | `"Expand sidebar"`                                            | The rail's bottom button while it is collapsed (`navLayout="rail"`).    |
+| `pinRail`            | `"Pin sidebar"`                                               | The rail's bottom button where it pins the rail: the narrow range with `contentMin`. Its visible text and name. |
+| `unpinRail`          | `"Unpin sidebar"`                                             | The same button while the rail is pinned.                               |
 | `pages`              | `"Pages"`                                                     | The page list's `<nav>`, its header button and its sheet title (rail).  |
 
 The primitives' own English defaults never reach the page: the ⌘K dialog's description, its input's name and its list's label, and the mobile sheet's description all reuse the keys above.
@@ -317,7 +321,7 @@ theme config (`sidebarCollapse`, `sidebarVariant` and `sidebarSide`, which the t
 - **The header** comes first and spans the width. From the left: the mobile toggle (phones only), the page-list button (see below), `brand`, `headerStart`, the current entry's label as a chip, the breadcrumb and `headerContent`. On the right: `headerActions`, the search button and `userMenu`. `brand` and `userMenu` live in the header here, not in the sidebar, so pass a `userMenu` made for a header: a compact dropdown trigger such as an avatar, not `SidebarMenuButton`s. `headerStart` never shrinks; the right-hand group shrinks only after the brand, the breadcrumb and `headerContent` (see [A narrow header](#a-narrow-header)). The breadcrumb shows the current page at every width, in the room left after `headerStart`, cut with an ellipsis; the crumbs before it show from 1024px (`lg`) and shorten the same way. Below 768px the chip is hidden, and with `headerStart` the brand is too below 640px (`sm`): the phone sheet shows it instead. The brand's slot may shrink, so let a long brand truncate (`min-w-0` and `truncate` inside it).
 - **The rail** is the sidebar, under the header. It lists each group's top-level items, with the group's label above them while it is expanded. Expanded it is 13.5rem, with icons and labels. Collapsed it is 4.25rem of icons, and a tooltip names each entry on hover and keyboard focus. The entries sit 1.125rem in from the rail's start side in both states (the middle of the collapsed rail), so they stay still while it collapses or expands. Their labels fade in step with the rail (200ms, linear), and each button resizes at the same pace; with reduced motion both snap. A label is clipped at the button's edge, not ellipsized, so it stays still while the rail moves; keep module names short enough for the expanded rail (about 150px of text). An entry links to its `href`, or to the first page under it, and shows its own `badge`, `actions` (while the rail is expanded, as in the tree's icon rail) and shortcut. Its folders are not in the rail: they are in the page list.
 - **The current entry** is the top-level item that is, or holds, the active page: `matchActiveHref` over the whole tree or, with `isActive`, the longest `href` it accepts. It gets `data-active="true"`, and `aria-current="page"` when its own `href` is the page or `aria-current="true"` when it only holds it.
-- **The rail's toggle** is a button at its bottom, named `labels.collapseRail` or `labels.expandRail` after the state (`aria-label` and tooltip). Its visible text is always `labels.collapseRail`, since it shows only while the rail is expanded. It, ⌘B / Ctrl+B and the edge strip collapse or expand the rail, saved in the same cookie (`sidebar_state_app-shell`) and reported through `onOpenChange`, as in the tree layout. `railBelow` works as described above: below it the rail is icons, and opening it there is not saved.
+- **The rail's toggle** is a button at its bottom, named `labels.collapseRail` or `labels.expandRail` after the state (`aria-label` and tooltip). Its visible text is always `labels.collapseRail`, since it shows only while the rail is expanded. It, ⌘B / Ctrl+B and the edge strip collapse or expand the rail, saved in the same cookie (`sidebar_state_app-shell`) and reported through `onOpenChange`, as in the tree layout. `railBelow` works as described above: below it the rail is icons, and opening it there is not saved. With `contentMin`, the narrow range has a [peek and a pin](#peek-and-pin) instead, and the button pins.
 - **The page list** is a column, 13.125rem wide, next to the rail. It shows the current entry's items under the entry's label, with the tree's folders, badges, actions, filter (`navFilter`) and shortcuts. Its `<nav>` is named `labels.pages`. It has no state of its own: it is always shown when the current entry has items. With no current entry, or one without items (a home page), there is no page list and the page takes the width. It never changes the rail: a folder opened in it opens in place, even while the rail is collapsed, and its rows have no tooltips.
 - **Narrow screens.** From `pageListFrom` up the page list is a column. Below it, from 768px up, the column is hidden and a header button (`labels.pages`) opens the list in a sheet over the page. Choosing a page, any other navigation, or a window that grows to `pageListFrom` closes it, and focus goes back to the button. This is a CSS breakpoint, so the server's HTML is right at every width and nothing moves after hydration.
 - **The header is 4rem tall** (`h-16`), and the rail and the page list start under it (`top-16`). Keep that height if `classNames.header` changes the header.
@@ -343,7 +347,7 @@ With `contentMin={1000}`, at the browser's default font size (16px) and from 768
 The sums are widths in rem, so they follow the shell's own widths: the expanded rail is 13.5rem, the icon rail 4.25rem and the page list 13.125rem.
 
 - **The rail shows icons** below `calc(<N>px + 26.625rem)`, the expanded rail plus the page list, and the saved state applies from there up. Narrow is a range, as with `railBelow`: below it opening the rail is not saved, `onOpenChange` is not called and choosing a link folds it again.
-- **The page list becomes a column** from `calc(<N>px + 17.375rem)` up, the icon rail plus the page list, and folds into the header's button below it. Opening the rail in its narrow range (768px to 1425px for 1000) takes 148px from the page until the rail is folded again. That can leave the page narrower than `contentMin`: about 884px at 1100px, where the icon rail leaves 1032px, and 852px at 1278px. Only from 1216px to 1277px, where the page list is folded and the window is wide enough, does the page still keep 1000px.
+- **The page list becomes a column** from `calc(<N>px + 17.375rem)` up, the icon rail plus the page list, and folds into the header's button below it. A rail opened in its narrow range (768px to 1425px for 1000) is a [peek, over the page, or a pin, which pushes it](#peek-and-pin): a peek takes nothing from the page. A pin takes 148px from it, and folds the page list into its button up to the open rail's sum (1426px), so the page is the window minus 216px: 552px at 768px, 884px at 1100px, and 1000px or more from 1216px.
 - **Every threshold only applies from 768px up** (`48rem`). A small `contentMin` never shows the page list on a phone.
 - **A window's width includes a classic scrollbar**; the thresholds are for the window, so with a 15px scrollbar `<main>` is that much narrower than `contentMin`.
 - **First paint.** The server does not know the width, so the shell renders a small `<style>` element that carries the thresholds as media queries: the page list column, its button and the rail's first paint (the rail at icon width, labels and actions hidden) are right in the server's HTML at every width, and nothing moves when the page hydrates.
@@ -358,6 +362,50 @@ Limits:
 - The phone sheet's breakpoint (768px) is a width in pixels in script, while the page list's is in rem, so with a 20px default font the two disagree between 768px and 959px, as they do without `contentMin`.
 - Widths set through `classNames` (a wider rail or page list) are not in the sums.
 - The rules the shell generates are unlayered, so they beat Tailwind's layered classes: a class an app adds through `classNames.pageList` to change its display, such as `lg:hidden`, does not take effect above the fold while `contentMin` is on.
+
+### Peek and pin
+
+With `contentMin` and the icon rail, the rail opens two ways in its narrow range (768px to 1425px for 1000), and neither changes the wide-screen choice (`defaultOpen`, the `sidebar_state_app-shell` cookie):
+
+- **A peek** opens it over the page, so it takes no width from it: the edge strip and ⌘B / Ctrl+B. It is not saved and `onOpenChange` is not called. A link, Escape, a press or focus outside the rail, the window losing focus (a press inside an iframe never reaches the page) and another page close it. A menu of an entry's actions belongs to the rail: Escape closes the menu first, and a press inside it keeps the peek open. The shortcut moves focus to the current entry, so Tab reaches the rest of the rail (a Tab out of it closes the peek), and Escape gives focus back to where it was. If Escape hides the element that had focus and there is nowhere to go back to, focus goes to the rail's button.
+- **A pin** opens it and pushes the page. The rail's bottom button pins it (`labels.pinRail`; while pinned, `labels.unpinRail`), the cookie `sidebar_pin_app-shell` saves it, and `onRailPinChange` reports it. A link leaves a pinned rail open. The button, the edge strip and ⌘B / Ctrl+B unpin it.
+
+| From | Gesture | To |
+| --- | --- | --- |
+| icons | the edge strip, ⌘B / Ctrl+B | peek |
+| peek | the edge strip, ⌘B / Ctrl+B, Escape, a press or focus outside, a link, another page | icons |
+| icons or a peek | the bottom button | pinned, saved. A peek's own state is cleared first, so unpinning never lands in a peek |
+| pinned | the bottom button, the edge strip, ⌘B / Ctrl+B | icons, unpinned, saved |
+| pinned | a link, Escape, a press or focus outside | stays |
+| a peek | the window grows past the rail's threshold, or shrinks to a phone | dropped |
+| pinned | the same | the pin is ignored there, and comes back when the window is narrow again |
+
+On a wide screen the bottom button collapses and expands the rail, as before, and the pin is neither read nor changed. The button's visible text and its name are one: `labels.pinRail` or `labels.unpinRail` in the narrow range, since a peek and a pinned rail show it. The server's HTML names a pinned rail's button for the narrow range, where it is made, so its text does not change when the page hydrates there. It has no `aria-pressed`, because its name already changes.
+
+Read the pin on the server, so the first paint has it:
+
+```tsx
+import { cookies } from "next/headers";
+import { RAIL_PIN_COOKIE, parseRailPin } from "@ayasofyazilim-clomerce/ui/custom/app-shell/rail-pin";
+
+const jar = await cookies();
+<AppShell
+  navLayout="rail"
+  contentMin={1000}
+  defaultOpen={jar.get("sidebar_state_app-shell")?.value !== "false"}
+  defaultRailPinned={parseRailPin(jar.get(RAIL_PIN_COOKIE)?.value)}
+  nonce={nonce}
+  …
+/>
+```
+
+`custom/app-shell/rail-pin` has no `"use client"` and imports nothing, so a server component can use it. `railPinCookie(pinned)` returns the `document.cookie` string the shell writes (`sidebar_pin_app-shell=open; path=/; max-age=31536000; SameSite=Lax`).
+
+- **Safari keeps a cookie that script writes for 7 days.** An app that wants the pin longer sets the cookie itself from the server, with the same name and value (`open` or `none`) and its own `Set-Cookie` attributes, in `onRailPinChange` (a server action).
+- **First paint.** The server renders a pinned rail open, whatever the saved wide state is, and does not know the width. Each of the four combinations of the saved wide state and the pin is right in the server's HTML, with scripts off, on both sides of the rail's threshold: in the narrow range a pinned rail is expanded and an unpinned one is icons (as before), and above it a pinned rail with a closed wide state takes the icon look in CSS until the script has measured. The root carries `data-rail-pin="open"` from the pin's state, and `data-rail-wide="closed"` when `defaultOpen` is `false`; both are there only with `contentMin` and an icon rail.
+- **Layers.** `<main>` is `isolate` with `contentMin`, so the page's own z-indexes stay inside it and a peeking rail (z-10) opens over them, grids' sticky parts (z-10, z-20) and a `PageSidebar` (z-50 and above) included. The header is z-20. A full-window overlay that an app renders inside the page without a portal (`fixed inset-0 z-50`) is under the header and the rail for the same reason: portal it, as the library's dialogs and sheets do.
+- **Accepted limits.** Pressing ⌘B / Ctrl+B twice on a pinned rail ends in a peek, not a pin: the first press unpins it. Touch has no new gesture, since there is no edge to hover: opening the rail there is the pin. A pinned rail leaves `<main>` 552px at 768px.
+- `SidebarProvider` takes `narrowOpen` for this: `"push"` (the default) is today's behaviour, `"peek"` opens a sidebar over the page and `"pinned"` keeps it open in the narrow range and reports a toggle through `onNarrowToggle(name)` instead of changing it. `useSidebar(name)` also returns `peek`. `AppShell` sets them itself.
 
 ### Filled chrome
 
