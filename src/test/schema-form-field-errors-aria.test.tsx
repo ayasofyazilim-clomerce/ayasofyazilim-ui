@@ -275,7 +275,6 @@ describe("SchemaForm fields with an error, for screen readers", () => {
   });
 
   it("does not mark a picker that the app draws inside a list", async () => {
-    const inner = (id: string) => () => <PhoneInput id={id} />;
     render(
       <SchemaForm
         schema={{
@@ -292,13 +291,13 @@ describe("SchemaForm fields with an error, for screen readers", () => {
             list: items,
             selectIdentifier: "id",
             selectLabel: "name",
-            customItemRenderer: inner("inOne"),
+            customItemRenderer: () => <PhoneInput id="inOne" />,
           }),
           Many: CustomSelectableWidget<Item>({
             options: items,
             getKey: (item) => item.id,
             getLabel: (item) => item.name,
-            renderOption: inner("inMany"),
+            renderOption: () => <PhoneInput id="inMany" />,
           }),
         }}
         formData={{ many: ["a"] }}
