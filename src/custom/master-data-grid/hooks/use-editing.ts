@@ -47,7 +47,7 @@ export function useEditing<TData>({
   getRowId,
   onDataChange,
   editingRows,
-  setEditingRows,
+  setEditingRows: setRowsState,
   editing,
 }: UseEditingProps<TData>): UseEditingReturn<TData> {
   const editingRowsRef = useRef<Record<string, Record<string, unknown>>>({});
@@ -65,6 +65,20 @@ export function useEditing<TData>({
     callbacksRef.current = { editing, onDataChange, getRowId };
   });
   const savingRowsRef = useRef(new Set<string>());
+  // What a save reads: every change handed over so far, also one React has not
+  // rendered yet (`editingRowsRef` is what the cells draw). A commit takes the
+  // state again, so a reset from outside this hook counts here too.
+  const latestRowsRef = useRef(editingRows);
+  useLayoutEffect(() => {
+    latestRowsRef.current = editingRows;
+  }, [editingRows]);
+  const setEditingRows = useCallback<typeof setRowsState>(
+    (updater) => {
+      latestRowsRef.current = updater(latestRowsRef.current);
+      setRowsState(updater);
+    },
+    [setRowsState]
+  );
 
   const isRowSaving = useCallback(
     (rowId: string) => savingRowsRef.current.has(rowId),
@@ -94,7 +108,7 @@ export function useEditing<TData>({
   const saveEditingRow = useCallback(
     async (rowId: string, row: TData) => {
       if (savingRowsRef.current.has(rowId)) return false;
-      const changes = editingRowsRef.current[rowId] || {};
+      const changes = latestRowsRef.current[rowId] || {};
       const typedChanges = changes as Partial<TData>;
       const { editing: current } = callbacksRef.current;
 
@@ -130,6 +144,8 @@ export function useEditing<TData>({
             : String(data.indexOf(item));
           return itemId === rowId ? { ...item, ...typedChanges } : item;
         });
+        // Another row's save may finish before the app renders this data.
+        dataRef.current = updatedData;
         onDataChange(updatedData);
       }
 

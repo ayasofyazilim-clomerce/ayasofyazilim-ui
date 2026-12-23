@@ -103,6 +103,7 @@ export function CellRenderer<TData = unknown>({
   columnId,
   schemaProperty,
   editable = false,
+  isEditing,
   disabled = false,
   onUpdate,
   t,
@@ -121,6 +122,7 @@ export function CellRenderer<TData = unknown>({
   // that differs from it came from outside (Cancel, a save, new data), so the
   // editor follows it; the echo of the cell's own change does not reset it.
   const sentValueRef = useRef<unknown>(value);
+  const seenValueRef = useRef<unknown>(value);
   const [validationError, setValidationError] = useState<string | null>(
     error || null
   );
@@ -141,12 +143,18 @@ export function CellRenderer<TData = unknown>({
   );
 
   useEffect(() => {
+    const sameValue = Object.is(value, seenValueRef.current);
+    seenValueRef.current = value;
     if (!editable) {
       setLocalValue(value);
       sentValueRef.current = value;
-    } else if (!Object.is(value, sentValueRef.current)) {
+    } else if (
+      !Object.is(value, sentValueRef.current) &&
+      !(isEditing && sameValue)
+    ) {
       // A value from outside (Cancel, a save, new data) wins over a keystroke
-      // still waiting to be sent.
+      // still waiting to be sent. Cancel can drop a change before it was ever
+      // rendered: `value` is then the same, but the row is no longer editing.
       if (updateTimeoutRef.current) {
         clearTimeout(updateTimeoutRef.current);
         updateTimeoutRef.current = null;
@@ -155,7 +163,7 @@ export function CellRenderer<TData = unknown>({
       sentValueRef.current = value;
       setDatePickerKey((key) => key + 1);
     }
-  }, [value, editable]);
+  }, [value, editable, isEditing]);
 
   useEffect(() => {
     return () => {
