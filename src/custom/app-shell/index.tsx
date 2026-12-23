@@ -728,7 +728,9 @@ function NavRows({
 /**
  * A heading and the list it names. A plain `li`, not `SidebarMenuItem`: that
  * one marks the parent a row's button looks at to make room for its action, so
- * one row's action would pad every row of the section.
+ * one row's action would pad every row of the section. The line after the
+ * heading sets it apart from the module's label right above it: the lighter
+ * weight alone is lost in a font that has no medium one.
  */
 function NavSection({
   section,
@@ -742,7 +744,7 @@ function NavSection({
     <li data-slot="app-shell-nav-section" className="not-first:mt-2">
       <SidebarGroupLabel
         id={labelId}
-        className="h-auto min-h-8 py-1.5 wrap-anywhere"
+        className="after:bg-sidebar-border h-auto min-h-8 gap-2 py-1.5 font-normal wrap-anywhere after:h-px after:min-w-4 after:flex-1"
       >
         {section.label}
       </SidebarGroupLabel>

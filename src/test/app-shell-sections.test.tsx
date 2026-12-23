@@ -219,6 +219,15 @@ describe("AppShell sections: where they show", () => {
     }
   );
 
+  it("sets a heading apart from the module's label by weight and a line", () => {
+    render(shell());
+    const heading = within(pageList()).getByText("People");
+    expect(heading).toHaveClass("font-normal", "after:bg-sidebar-border");
+    const label = within(pageList()).getByText("Human resources");
+    expect(label).toHaveClass("font-medium");
+    expect(label.className).not.toContain("after:");
+  });
+
   it("draws no heading for a section with nothing to show", () => {
     render(shell());
     expect(headings(pageList())).toHaveLength(2);
