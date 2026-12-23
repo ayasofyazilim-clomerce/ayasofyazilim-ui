@@ -1,4 +1,5 @@
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useReducer, useRef } from "react";
+import { flushSync } from "react-dom";
 
 export interface UseEditingProps<TData> {
   data: TData[];
@@ -64,6 +65,7 @@ export function useEditing<TData>({
     dataRef.current = data;
     callbacksRef.current = { editing, onDataChange, getRowId };
   });
+  const [, renderNow] = useReducer((count: number) => count + 1, 0);
   const savingRowsRef = useRef(new Set<string>());
   // What a save reads: every change handed over so far, also one React has not
   // rendered yet (`editingRowsRef` is what the cells draw). A commit takes the
@@ -110,7 +112,11 @@ export function useEditing<TData>({
       if (savingRowsRef.current.has(rowId)) return false;
       const changes = latestRowsRef.current[rowId] || {};
       const typedChanges = changes as Partial<TData>;
+      const hasChanges = Object.keys(changes).length > 0;
       const { editing: current } = callbacksRef.current;
+      // The row as loaded; an app may write into the object during the save.
+      const loaded = { ...row };
+      const isTopLevel = dataRef.current.includes(row);
 
       if (current?.onRowSave) {
         // The row's editors are locked while the save runs, so nothing typed
@@ -129,6 +135,11 @@ export function useEditing<TData>({
         } catch {
           saved = false;
         }
+        if (saved && hasChanges && callbacksRef.current.onDataChange) {
+          // Render what the app has set, such as a reload it awaited, so that
+          // `dataRef` holds those rows. The update makes React include it.
+          flushSync(renderNow);
+        }
         savingRowsRef.current.delete(rowId);
         if (!saved) {
           relock();
@@ -136,17 +147,41 @@ export function useEditing<TData>({
         }
       }
       const { onDataChange, getRowId } = callbacksRef.current;
-      if (onDataChange && Object.keys(changes).length > 0) {
+      if (onDataChange && hasChanges) {
         const data = dataRef.current;
-        const updatedData = data.map((item) => {
-          const itemId = getRowId
-            ? getRowId(item, data.indexOf(item))
-            : String(data.indexOf(item));
-          return itemId === rowId ? { ...item, ...typedChanges } : item;
-        });
-        // Another row's save may finish before the app renders this data.
-        dataRef.current = updatedData;
-        onDataChange(updatedData);
+        let index = data.findIndex((item, i) =>
+          getRowId ? getRowId(item, i) === rowId : item === row
+        );
+        if (!getRowId && index < 0) {
+          index = data.findIndex((_, i) => String(i) === rowId);
+        }
+        const target = data[index];
+        const isSameObject = target === row;
+        // Without ids, only a row that is otherwise as loaded is the saved one:
+        // a reload can move the rows, or reuse their objects.
+        const typed = isSameObject ? typedChanges : {};
+        const isSavedRow = getRowId
+          ? index >= 0
+          : sameFields({ ...target, ...typed }, { ...loaded, ...typed });
+        // A field that changed during the save keeps the app's value.
+        const toWrite = (Object.keys(changes) as (keyof TData)[]).filter(
+          (key) =>
+            isSavedRow &&
+            (isSameObject || Object.is(target?.[key], loaded[key]))
+        );
+        // With nothing to write, a call could put old rows over a reload that
+        // is still on its way. Sub-rows are the app's to write: it hears of them.
+        if (toWrite.length > 0 || !isTopLevel) {
+          const written = Object.fromEntries(
+            toWrite.map((key) => [key, typedChanges[key]])
+          );
+          const updatedData = data.map((item, i) =>
+            i === index ? { ...item, ...written } : item
+          );
+          // Another row's save may finish before the app renders this data.
+          dataRef.current = updatedData;
+          onDataChange(updatedData);
+        }
       }
 
       setEditingRows((prev) => withoutKey(prev, rowId));
@@ -189,6 +224,17 @@ export function useEditing<TData>({
     saveEditingRow,
     updateCellValue,
   };
+}
+
+function sameFields(a: object, b: object) {
+  const fields = new Map(Object.entries(b));
+  const entries = Object.entries(a);
+  return (
+    entries.length === fields.size &&
+    entries.every(
+      ([key, value]) => fields.has(key) && Object.is(value, fields.get(key))
+    )
+  );
 }
 
 function withoutKey<T>(record: Record<string, T>, key: string) {

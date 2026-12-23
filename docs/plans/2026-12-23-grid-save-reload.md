@@ -157,6 +157,7 @@ Changed:
 - **The server resets an edited field to its old value,** also while it changes others: the typed value is written, as today. The grid cannot tell this from a field nobody touched.
 - **An app that uses `onDataChange` as its "saved" signal** no longer gets it when nothing is left to write.
 - **A skeleton that replaces the grid during a reload** still loses the reload, as today. The grid cannot tell it from a closed tab, where dropping the call would lose the value for apps that do not reload.
+- **Two saves that end in the same turn, with an `onDataChange` that updates the rows late** (in `startTransition`, or a cache that notifies later): the first saved value is missing until the next load. 0.19.0 shows both. Found while building; with `useState` both are kept.
 - **A slow page** feels the synchronous render at the end of a save.
 
 ## 8. Verification
