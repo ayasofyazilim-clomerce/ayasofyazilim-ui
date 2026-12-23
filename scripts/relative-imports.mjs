@@ -41,6 +41,40 @@ function moduleSpecifiers(sourceFile) {
 }
 
 /**
+ * Every module that a dist file names, also with `require("x")` and
+ * `/// <reference types="x" />`. Text in comments and strings names none.
+ *
+ * @param {string} code
+ * @param {string} fileName tells the parser whether it is JavaScript or a declaration
+ */
+export function importedModules(code, fileName) {
+  const sourceFile = ts.createSourceFile(
+    fileName,
+    code,
+    ts.ScriptTarget.Latest,
+  );
+  const names = [
+    ...moduleSpecifiers(sourceFile).map((specifier) => specifier.text),
+    ...sourceFile.typeReferenceDirectives.map((directive) => directive.fileName),
+  ];
+  const visit = (node) => {
+    let required;
+    if (ts.isExternalModuleReference(node)) required = node.expression;
+    else if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "require"
+    ) {
+      required = node.arguments[0];
+    }
+    if (required && ts.isStringLiteralLike(required)) names.push(required.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return names;
+}
+
+/**
  * `code` with `./x` written as `./x.js`, or as `./x/index.js` for a folder. A
  * path that names a file as it is (`./x.json`, `./x.css`, `./x.js`) stays, and
  * so does one that names no module: the dist check reports it.

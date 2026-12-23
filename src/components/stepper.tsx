@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createContext, useContext } from "react";
 import { CheckIcon, LoaderCircleIcon } from "lucide-react";
-import { Slot } from "radix-ui";
+import * as Slot from "radix-ui/slot";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
 // Types

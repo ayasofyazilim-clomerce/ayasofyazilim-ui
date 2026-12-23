@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Slot } from "radix-ui";
+import * as Slot from "radix-ui/slot";
 import { useComposedRefs } from "radix-ui/internal";
 import { cva } from "class-variance-authority";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";

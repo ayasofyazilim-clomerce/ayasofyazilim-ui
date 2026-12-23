@@ -4,7 +4,17 @@ import type { ButtonVariant } from "@ayasofyazilim-clomerce/ui/components/button
 import { GenericObjectType } from "@rjsf/utils";
 import type { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal, Pencil, Save, X } from "lucide-react";
-import { useMemo, useRef, useState, type RefObject } from "react";
+import {
+  cloneElement,
+  Fragment,
+  isValidElement,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { Button } from "../../../components/button";
 import { Checkbox } from "../../../components/checkbox";
 import {
@@ -16,8 +26,10 @@ import {
 } from "../../../components/dialog";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "../../../components/dropdown-menu";
 import {
@@ -89,6 +101,165 @@ function getDropdownItemProps(variant: ButtonVariant | undefined): {
   }
 }
 
+/** On the element `render` returns, to see whether it reached the page. */
+const ITEM_MARKER = { "data-row-action-item": "" };
+const ITEM_CONTROL = "button, a[href], [role=button]";
+
+/**
+ * A dialog inside the menu item sends its events here through React. Radix
+ * skips its own handler for a prevented one; it would focus the item instead.
+ */
+function ignoreFromOutside(event: React.PointerEvent) {
+  if (!event.currentTarget.contains(event.target as Node)) {
+    event.preventDefault();
+  }
+}
+
+/** A class instance or an imperative handle in the ref is not an element. */
+function elementOf(item: unknown) {
+  return item instanceof HTMLElement ? item : null;
+}
+
+/** Menu items already. Two on one element would hold the arrow keys there. */
+const MENU_ITEMS: unknown[] = [
+  DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  DropdownMenuRadioItem,
+];
+
+type RenderedItemMode = "child" | "wrapped" | "bare";
+
+/**
+ * The menu item of a `render` action. An element that takes the item's props
+ * and ref is the item itself ("child"). Radix cannot focus anything else, so
+ * that gets an item around it ("wrapped"), unless it brings its own ("bare").
+ */
+function RenderedMenuItem({
+  children,
+  disabled,
+  className,
+}: {
+  children: React.ReactNode;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const itemRef = useRef<HTMLDivElement>(null);
+  const shownRef = useRef<HTMLElement | null>(null);
+  const menuRef = useRef<HTMLElement | null>(null);
+  const element =
+    isValidElement(children) && children.type !== Fragment ? children : null;
+  const type = element?.type ?? null;
+  const isMenuItem = MENU_ITEMS.includes(type);
+  // What the page showed about this element type; another type starts over.
+  const [found, setFound] = useState<{
+    type: typeof type;
+    mode: RenderedItemMode;
+  } | null>(null);
+  const mode =
+    found && found.type === type ? found.mode : element ? "child" : "wrapped";
+
+  // After every commit: what `render` returns can change in an open menu.
+  // `setFound` runs at most twice per element type, so this ends.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (isMenuItem) return;
+    const node = elementOf(itemRef.current);
+    if (node) menuRef.current = node.closest("[role=menu]");
+    if (mode === "child" && !node?.matches("[data-row-action-item]")) {
+      setFound({ type, mode: "wrapped" });
+    } else if (mode === "wrapped" && node?.querySelector("[role^=menuitem]")) {
+      setFound({ type, mode: "bare" });
+    }
+  });
+
+  // The item that had focus may be the one just replaced. Not every Radix
+  // version brings the focus back then. The items have registered by now.
+  useEffect(() => {
+    const now = elementOf(itemRef.current);
+    // `setFound` is about to replace this commit's item; wait for the next one.
+    if (mode === "child" && !isMenuItem && !now) return;
+    const before = shownRef.current;
+    shownRef.current = now;
+    if (
+      before?.isConnected === false &&
+      document.activeElement === document.body
+    ) {
+      (now ?? menuRef.current)?.focus();
+    }
+  });
+
+  if (children == null || typeof children === "boolean") return null;
+  if (element && isMenuItem) {
+    const own = element as React.ReactElement<
+      React.ComponentProps<typeof DropdownMenuItem>
+    >;
+    return cloneElement(own, {
+      disabled: disabled || own.props.disabled,
+      className: cn("w-full", className, own.props.className),
+    });
+  }
+  if (mode === "bare") return children;
+  if (mode === "child") {
+    return (
+      <DropdownMenuItem
+        key="child"
+        ref={itemRef}
+        {...ITEM_MARKER}
+        disabled={disabled}
+        className={cn("w-full", className)}
+        onSelect={(e) => e.preventDefault()}
+        asChild
+      >
+        {children}
+      </DropdownMenuItem>
+    );
+  }
+  return (
+    <DropdownMenuItem
+      key="wrapped"
+      ref={itemRef}
+      disabled={disabled}
+      className={cn("w-full p-0 has-[>div:empty]:hidden", className)}
+      onSelect={(e) => e.preventDefault()}
+      onClick={(e) => {
+        if (e.target !== e.currentTarget) return;
+        e.currentTarget.querySelector<HTMLElement>(ITEM_CONTROL)?.click();
+      }}
+      // The arrow keys work from the item only, so it takes the focus its
+      // control gets, such as when the control's dialog closes.
+      onFocus={(e) => {
+        if (
+          e.target !== e.currentTarget &&
+          e.currentTarget.contains(e.target) &&
+          e.target.matches(ITEM_CONTROL)
+        ) {
+          e.currentTarget.focus();
+        }
+      }}
+      onPointerMove={ignoreFromOutside}
+      onPointerLeave={ignoreFromOutside}
+      onPointerUp={ignoreFromOutside}
+    >
+      <div
+        className="contents"
+        // Radix prevents mousedown on a disabled item, which would keep the
+        // inputs of a dialog that is still open from taking focus.
+        onMouseDown={
+          disabled
+            ? (e) => {
+                if (!e.currentTarget.contains(e.target as Node)) {
+                  e.stopPropagation();
+                }
+              }
+            : undefined
+        }
+      >
+        {children}
+      </div>
+    </DropdownMenuItem>
+  );
+}
+
 // Used in dropdown mode - avoids nesting a Button inside a DropdownMenuItem
 function DropdownDialogMenuItem<TData>({
   action,
@@ -99,6 +270,7 @@ function DropdownDialogMenuItem<TData>({
   row: TData;
   disabled?: boolean;
 }) {
+  const openerRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [preventClose, setPreventClose] = useState(
     action.preventClose ?? false
@@ -126,6 +298,7 @@ function DropdownDialogMenuItem<TData>({
   return (
     <>
       <DropdownMenuItem
+        ref={openerRef}
         variant={dmVariant}
         disabled={disabled}
         className={cn(extraClassName, action.className)}
@@ -153,6 +326,11 @@ function DropdownDialogMenuItem<TData>({
           onEscapeKeyDown={(e) => {
             if (preventClose) e.preventDefault();
           }}
+          // Radix returns focus to a DialogTrigger, and there is none.
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            openerRef.current?.focus();
+          }}
         >
           {(title || description) && (
             <DialogHeader>
@@ -179,6 +357,7 @@ function InlineDialogActionItem<TData>({
   row: TData;
   disabled?: boolean;
 }) {
+  const openerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [preventClose, setPreventClose] = useState(
     action.preventClose ?? false
@@ -204,6 +383,7 @@ function InlineDialogActionItem<TData>({
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
+            ref={openerRef}
             variant={action.variant ?? "ghost"}
             size="icon-xs"
             disabled={disabled}
@@ -235,6 +415,11 @@ function InlineDialogActionItem<TData>({
           }}
           onEscapeKeyDown={(e) => {
             if (preventClose) e.preventDefault();
+          }}
+          // Radix returns focus to a DialogTrigger, and there is none.
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            openerRef.current?.focus();
           }}
         >
           {(title || description) && (
@@ -654,15 +839,13 @@ export function useColumns<TData>({
                   }
                   if ("render" in action && action.render) {
                     return (
-                      <DropdownMenuItem
+                      <RenderedMenuItem
                         key={action.id}
                         disabled={disabled}
-                        className={cn("w-full", action.className)}
-                        onSelect={(e) => e.preventDefault()}
-                        asChild
+                        className={action.className}
                       >
                         {action.render(row.original)}
-                      </DropdownMenuItem>
+                      </RenderedMenuItem>
                     );
                   }
                   if ("label" in action && "onClick" in action) {

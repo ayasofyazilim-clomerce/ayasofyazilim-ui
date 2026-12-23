@@ -115,9 +115,8 @@ export function HeaderCell<TData>({
                 <FilterIcon className="h-4 w-4 text-muted-foreground" />
                 {getTranslations("column.filter", t)}
               </DropdownMenuLabel>
-              <DropdownMenuItem className="p-0" asChild>
-                <InlineColumnFilter column={column} t={t} />
-              </DropdownMenuItem>
+              {/* No menu item around it: the filter takes no props or ref. */}
+              <InlineColumnFilter column={column} t={t} />
             </DropdownMenuGroup>
           )}
 

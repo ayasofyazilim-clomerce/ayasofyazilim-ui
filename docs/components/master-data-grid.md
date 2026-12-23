@@ -681,6 +681,47 @@ function Permissions({ initialRows }: { initialRows: RoleRow[] }) {
 - **Leaving the page.** The grid doesn't block navigation. Use `onDirtyChange` to turn on your app's navigation guard while rows have changes.
 - **Known limits.** A row that leaves the data (a reload, a filter) keeps its changes, and `onDirtyChange` keeps reporting it, until it is saved or cancelled. A text cell loaded as `null`, typed in and cleared, stays changed (to `""`). The edit-actions column's header reads `column.edit` in both modes. New data for a date cell remounts its editor, which loses focus and any partly typed date. An editor whose value turns invalid (a number cell cleared, for example) is redrawn with its error and loses focus too.
 
+## Row actions (`rowActions`)
+
+An action is a `label` with `onClick`, a `type: "dialog"` with its content, or a `render` function. `render` may return
+any node. What the row menu does with it:
+
+| `render` returns | In the menu |
+| --- | --- |
+| One element that passes its props and `ref` on to its DOM node: a `<button>`, a link, `Button` | The element is the menu item, with the item's look |
+| Anything else: `ConfirmDialog`, a component that passes nothing on, a fragment, a string | A menu item goes around it. Enter or Space clicks the **first** button or link inside |
+| `DropdownMenuItem`, `DropdownMenuCheckboxItem` or `DropdownMenuRadioItem` itself | It is the menu item; the action's `disabled` and `className` are added to it |
+| A component with a menu item or submenu inside that passes none of its own props on to it | It is used without an item around it; the action's `disabled` and `className` do not reach it |
+| `null`, `undefined`, `false` | No item |
+
+```tsx
+rowActions: [
+  {
+    id: "delete",
+    render: (row) => (
+      <ConfirmDialog
+        type="with-trigger"
+        title={`Delete ${row.name}?`}
+        description="This cannot be undone."
+        triggerProps={{ children: "Delete", variant: "ghost" }}
+        confirmProps={{ onConfirm: () => remove(row.id), closeAfterConfirm: true }}
+      />
+    ),
+  },
+];
+```
+
+- The menu stays open after a `render` action. When a dialog in it closes, focus is on the menu item again.
+- With two buttons in one action, the keyboard reaches only the first: make them two actions. A component whose `<label>`
+  holds a hidden file input does nothing on Enter: use a button that opens the file dialog.
+- A component that passes nothing on mounts twice each time the menu opens, because the grid tries it as the menu item
+  first. Don't start requests or timers when it mounts.
+- A component that passes its props on must keep one root element. If it swaps its root for another while the menu is
+  open, the grid does not notice until the row renders again, and the arrow keys can fail until then.
+- A component that passes its props on to a menu item (`(props) => <DropdownMenuItem {...props} />`) holds the arrow keys
+  on that item. Return the `DropdownMenuItem` from `render` itself, or don't pass the props on.
+- A new `rowActions` array rebuilds the columns and closes an open menu, with any dialog in it. Keep it stable.
+
 ## Common mistakes
 
 - No `getRowId` when rows need stable identity (selection, expansion, editing across pages). Index-based ids shift when data changes.

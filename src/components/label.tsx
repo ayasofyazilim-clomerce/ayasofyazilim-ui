@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import * as LabelPrimitive from "@radix-ui/react-label";
+import * as LabelPrimitive from "radix-ui/label";
 
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
