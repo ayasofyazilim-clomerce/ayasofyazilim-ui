@@ -4,10 +4,18 @@ import * as React from "react";
 import * as SheetPrimitive from "radix-ui/dialog";
 import { XIcon } from "lucide-react";
 
+import {
+  DialogModalContext,
+  useFocusReturn,
+} from "@ayasofyazilim-clomerce/ui/lib/focus-return.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />;
+  return (
+    <DialogModalContext.Provider value={props.modal ?? true}>
+      <SheetPrimitive.Root data-slot="sheet" {...props} />
+    </DialogModalContext.Provider>
+  );
 }
 
 function SheetTrigger({
@@ -37,7 +45,7 @@ function SheetOverlay({
       data-slot="sheet-overlay"
       className={cn(
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50",
-        className
+        className,
       )}
       {...props}
     />
@@ -54,6 +62,10 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left";
   closeLabel?: string;
 }) {
+  const focusReturn = useFocusReturn(
+    props,
+    React.useContext(DialogModalContext),
+  );
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -69,10 +81,11 @@ function SheetContent({
             "data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top inset-x-0 top-0 h-auto border-b",
           side === "bottom" &&
             "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 h-auto border-t",
-          className
+          className,
         )}
         onWheel={(e) => e.stopPropagation()}
         {...props}
+        {...focusReturn}
       >
         {children}
         <SheetPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-secondary absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none">
