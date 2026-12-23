@@ -973,20 +973,19 @@ describe("focus when the rail closes", () => {
     expect(home()).toHaveFocus();
   });
 
-  it("leaves focus alone after a press outside, and with nothing in the rail focused", async () => {
-    const user = userEvent.setup();
+  it("leaves focus alone after a press outside, whatever the browser does to focus next", () => {
     render(shell());
     act(() => pageButton().focus());
     pressCtrlB(pageButton());
     expect(peeking()).toBe(true);
-    // A press on the page: the page keeps what it takes.
-    await user.click(screen.getByText("Page body"));
+    act(() => {
+      fireEvent.pointerDown(screen.getByText("Page body"));
+      // Pressing something that cannot take focus blurs what had it: after the
+      // peek was told to close, before it has rendered.
+      (document.activeElement as HTMLElement).blur();
+    });
     expect(peeking()).toBe(false);
-    expect(pageButton()).not.toHaveFocus();
-    expect(bottomToggle()).not.toHaveFocus();
-    expect(home()).not.toHaveFocus();
-    // The pin undone from the page does not pull focus into the rail.
-    document.body.innerHTML = "";
+    expect(document.body).toHaveFocus();
   });
 
   it("does not take focus when a pin is undone from the page", () => {
@@ -995,6 +994,120 @@ describe("focus when the rail closes", () => {
     pressCtrlB(pageButton());
     expect(state()).toBe("collapsed");
     expect(pageButton()).toHaveFocus();
+  });
+});
+
+describe("focus when the rail closes: the rest", () => {
+  beforeEach(hideActionsWhenCollapsed);
+
+  const navWithMenu = (onSelect: () => void): AppShellNavGroup[] => [
+    {
+      ...NAV[0]!,
+      items: [
+        NAV[0]!.items[0]!,
+        {
+          ...NAV[0]!.items[1]!,
+          actions: [
+            { id: "a", label: "New report", href: "/new" },
+            { id: "export", label: "Export", onSelect },
+          ],
+        },
+      ],
+    },
+  ];
+
+  it("goes back to the page when the edge strip closes a peek the shortcut opened", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    act(() => pageButton().focus());
+    pressCtrlB(pageButton());
+    expect(peeking()).toBe(true);
+    await user.click(edge());
+    expect(peeking()).toBe(false);
+    expect(pageButton()).toHaveFocus();
+  });
+
+  it("goes to the rail's button, not the page, after an action chosen with the keyboard in a peek the shortcut opened", async () => {
+    const user = userEvent.setup();
+    const onSelect = jest.fn();
+    render(shell({ nav: navWithMenu(onSelect) }));
+    act(() => pageButton().focus());
+    pressCtrlB(pageButton());
+    act(() => moreActions().focus());
+    await user.keyboard("{Enter}");
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(peeking()).toBe(false);
+    await waitFor(() => expect(bottomToggle()).toHaveFocus());
+  });
+
+  it("does not pull focus into the rail when a pin is undone with nothing focused", () => {
+    render(shell({ defaultRailPinned: true }));
+    expect(document.body).toHaveFocus();
+    pressCtrlB();
+    expect(state()).toBe("collapsed");
+    expect(document.body).toHaveFocus();
+  });
+
+  it("does not move focus when the window leaves the narrow range", async () => {
+    const user = userEvent.setup();
+    render(shell({ defaultOpen: false }));
+    await user.click(edge());
+    act(() => moreActions().focus());
+    expect(moreActions()).toHaveFocus();
+    setMatcher(wide);
+    expect(peeking()).toBe(false);
+    expect(bottomToggle()).not.toHaveFocus();
+  });
+
+  it("forgets where a peek found focus once it is pinned", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    act(() => pageButton().focus());
+    pressCtrlB(pageButton());
+    await user.click(bottomToggle());
+    expect(state()).toBe("expanded");
+    expect(peeking()).toBe(false);
+    act(() => moreActions().focus());
+    pressCtrlB(moreActions());
+    expect(state()).toBe("collapsed");
+    expect(bottomToggle()).toHaveFocus();
+  });
+
+  it("goes to the rail's button when the element to go back to cannot take focus any more", () => {
+    render(shell());
+    const button = pageButton() as HTMLButtonElement;
+    act(() => button.focus());
+    pressCtrlB(button);
+    button.disabled = true;
+    act(() => moreActions().focus());
+    pressCtrlB(moreActions());
+    expect(peeking()).toBe(false);
+    expect(bottomToggle()).toHaveFocus();
+  });
+
+  it("goes to the rail's button when the window loses focus with focus on an entry's actions", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    await user.click(edge());
+    act(() => moreActions().focus());
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+    });
+    expect(peeking()).toBe(false);
+    expect(bottomToggle()).toHaveFocus();
+  });
+
+  it("leaves focus alone when it had already left the rail as the window lost it (a press in a frame)", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    await user.click(edge());
+    act(() => (document.activeElement as HTMLElement).blur());
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+    });
+    expect(peeking()).toBe(false);
+    expect(document.body).toHaveFocus();
   });
 });
 

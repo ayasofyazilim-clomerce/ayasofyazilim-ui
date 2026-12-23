@@ -1990,11 +1990,12 @@ function belongsToRail(rail: Element | null, target: EventTarget | null) {
  *
  * Focus: a peek that the shortcut opened takes focus to the current entry, since
  * Tab could not reach the rail from the page and would close it. When the rail
- * closes (a peek, or a pin that is undone) with focus in it, by the keyboard,
- * focus goes back to where the shortcut found it; and when what had focus is
- * hidden by the fold (an entry's actions) or gone, to the rail's button. Focus
- * is left alone when it moved out on purpose: a press or focus outside, a link
- * (the page changes), a dialog an action opened.
+ * closes (a peek, or a pin that is undone) with focus in it, focus goes back to
+ * where the shortcut found it; and when that is gone or cannot take focus, or
+ * what had focus is hidden by the fold (an entry's actions), to the rail's
+ * button. Focus is left alone when it moved out on purpose: a press or focus
+ * outside, a link (the page changes), a dialog an action opened. An action
+ * chosen in an entry's menu is handled by the menu (`NavItemActions`).
  */
 function RailPeek({ railId }: { railId: string }) {
   const { peek, open, isNarrow, setOpen } = useSidebar(APP_SHELL_SIDEBAR_NAME);
@@ -2006,8 +2007,7 @@ function RailPeek({ railId }: { railId: string }) {
   const returnFocus = React.useRef<HTMLElement | null>(null);
   /** Whether focus was last in the rail, while it was open. */
   const focusInRail = React.useRef(false);
-  const lastInput = React.useRef<"key" | "pointer">("pointer");
-  /** How the rail closes, when something other than the keyboard says so. */
+  /** How the rail closes, when focus left it on purpose. */
   const closedFrom = React.useRef<"outside" | "link" | null>(null);
   const wasOpen = React.useRef(false);
   const lastPathname = React.useRef(pathname);
@@ -2048,22 +2048,14 @@ function RailPeek({ railId }: { railId: string }) {
     )?.focus();
   }, [peek, railOpen, railId]);
 
-  // What the close needs to know, while the rail is open: where focus is, what
-  // the last input was and whether a link was followed.
+  // What the close needs to know, while the rail is open: where focus is and
+  // whether a link was followed.
   React.useEffect(() => {
     if (!railOpen) return;
     const rail = () => railElement(railId);
     focusInRail.current = inRail(rail(), document.activeElement);
     const onFocusIn = (event: FocusEvent) => {
       focusInRail.current = inRail(rail(), event.target);
-    };
-    const onKey = () => {
-      lastInput.current = "key";
-      if (closedFrom.current === "link") closedFrom.current = null;
-    };
-    const onPointer = () => {
-      lastInput.current = "pointer";
-      if (closedFrom.current === "link") closedFrom.current = null;
     };
     const onClick = (event: MouseEvent) => {
       if (
@@ -2073,13 +2065,9 @@ function RailPeek({ railId }: { railId: string }) {
         closedFrom.current = "link";
     };
     document.addEventListener("focusin", onFocusIn, true);
-    document.addEventListener("keydown", onKey, true);
-    document.addEventListener("pointerdown", onPointer, true);
     document.addEventListener("click", onClick, true);
     return () => {
       document.removeEventListener("focusin", onFocusIn, true);
-      document.removeEventListener("keydown", onKey, true);
-      document.removeEventListener("pointerdown", onPointer, true);
       document.removeEventListener("click", onClick, true);
     };
   }, [railOpen, railId]);
@@ -2097,7 +2085,10 @@ function RailPeek({ railId }: { railId: string }) {
       close.current(false);
     };
     const onBlur = () => {
-      closedFrom.current = "outside";
+      // A press inside an iframe moves focus to the frame: that is on purpose.
+      // Alt+Tab leaves it where it was, so it still counts as in the rail.
+      if (!inRail(railElement(railId), document.activeElement))
+        closedFrom.current = "outside";
       close.current(false);
     };
     document.addEventListener("pointerdown", onOutside, true);
@@ -2135,13 +2126,13 @@ function RailPeek({ railId }: { railId: string }) {
         rail?.contains(active) === true &&
         active.checkVisibility?.() === false);
     if (
-      lastInput.current === "key" &&
       from !== "link" &&
       back?.isConnected &&
       (hidden || rail?.contains(active))
     ) {
       back.focus();
-      return;
+      // It may have been disabled or hidden meanwhile: then focus did not move.
+      if (document.activeElement === back) return;
     }
     if (hidden)
       rail
