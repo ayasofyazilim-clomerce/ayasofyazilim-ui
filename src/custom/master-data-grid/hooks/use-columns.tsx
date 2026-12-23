@@ -26,8 +26,10 @@ import {
 } from "../../../components/dialog";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "../../../components/dropdown-menu";
 import {
@@ -118,6 +120,13 @@ function elementOf(item: unknown) {
   return item instanceof HTMLElement ? item : null;
 }
 
+/** Menu items already. Two on one element would hold the arrow keys there. */
+const MENU_ITEMS: unknown[] = [
+  DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  DropdownMenuRadioItem,
+];
+
 type RenderedItemMode = "child" | "wrapped" | "bare";
 
 /**
@@ -140,6 +149,7 @@ function RenderedMenuItem({
   const element =
     isValidElement(children) && children.type !== Fragment ? children : null;
   const type = element?.type ?? null;
+  const isMenuItem = MENU_ITEMS.includes(type);
   // What the page showed about this element type; another type starts over.
   const [found, setFound] = useState<{
     type: typeof type;
@@ -152,7 +162,7 @@ function RenderedMenuItem({
   // `setFound` runs at most twice per element type, so this ends.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    if (type === DropdownMenuItem) return;
+    if (isMenuItem) return;
     const node = elementOf(itemRef.current);
     if (node) menuRef.current = node.closest("[role=menu]");
     if (mode === "child" && !node?.matches("[data-row-action-item]")) {
@@ -165,8 +175,10 @@ function RenderedMenuItem({
   // The item that had focus may be the one just replaced. Not every Radix
   // version brings the focus back then. The items have registered by now.
   useEffect(() => {
-    const before = shownRef.current;
     const now = elementOf(itemRef.current);
+    // `setFound` is about to replace this commit's item; wait for the next one.
+    if (mode === "child" && !isMenuItem && !now) return;
+    const before = shownRef.current;
     shownRef.current = now;
     if (
       before?.isConnected === false &&
@@ -177,8 +189,7 @@ function RenderedMenuItem({
   });
 
   if (children == null || typeof children === "boolean") return null;
-  if (element?.type === DropdownMenuItem) {
-    // Two items on one element would hold the arrow keys there.
+  if (element && isMenuItem) {
     const own = element as React.ReactElement<
       React.ComponentProps<typeof DropdownMenuItem>
     >;

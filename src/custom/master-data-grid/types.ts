@@ -149,8 +149,11 @@ export interface CustomRowAction<TData = unknown> extends BaseRowAction<TData> {
    * else gets a menu item around it, and Enter or Space clicks the first
    * button or link inside: a second button is not reached, and a label with a
    * hidden file input does nothing. A component that passes nothing on mounts
-   * twice each time the menu opens. Content with a menu item of its own is
-   * left as it is. `null` shows no item.
+   * twice each time the menu opens. `null` shows no item.
+   *
+   * A `DropdownMenuItem`, checkbox item or radio item returned here is the menu
+   * item. A component may also bring a menu item or submenu of its own, but
+   * must not pass the props it gets on to it: that holds the arrow keys there.
    */
   render: (row: TData) => React.ReactNode;
   onClick?: (row: TData, event: React.MouseEvent) => void | Promise<void>;

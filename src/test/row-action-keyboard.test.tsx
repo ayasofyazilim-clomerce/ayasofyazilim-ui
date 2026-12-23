@@ -12,7 +12,9 @@ import userEvent from "@testing-library/user-event";
 import * as React from "react";
 import { Button } from "../components/button";
 import {
+  DropdownMenuCheckboxItem,
   DropdownMenuItem,
+  DropdownMenuRadioItem,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -172,6 +174,75 @@ describe("a render action in the row menu", () => {
     expect(screen.getByRole("menuitem", { name: "Go" })).toHaveAttribute(
       "data-row-action-item"
     );
+  });
+
+  it.each<[string, React.ReactNode, React.ReactNode]>([
+    ["a button to a component", <Button onClick={go}>Go</Button>, <Nothing />],
+    ["a component to a button", <Nothing />, <Button onClick={go}>Go</Button>],
+    ["a button to a text", <Button onClick={go}>Go</Button>, "Go"],
+  ])("keeps the focus when render goes from %s", async (_name, from, to) => {
+    const user = userEvent.setup();
+    let content = from;
+    const config = {
+      columns,
+      rowActions: [{ id: "r", render: () => content }, lastAction],
+      localization,
+    } as unknown as MasterDataGridConfig<Row>;
+    const grid = () => <MasterDataGrid data={data} config={{ ...config }} />;
+    const { rerender } = render(grid());
+    screen.getByRole("button", { name: "Open menu" }).focus();
+    await user.keyboard("{Enter}");
+    const before = screen.getByRole("menuitem", { name: "Go" });
+    expect(before).toHaveFocus();
+
+    content = to;
+    rerender(grid());
+
+    const item = screen.getByRole("menuitem", { name: "Go" });
+    expect(before).not.toBeInTheDocument();
+    expect(item).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(go).toHaveBeenCalledTimes(to === "Go" ? 0 : 1);
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Last" })).toHaveFocus();
+  });
+
+  it("keeps a checkbox or radio item as the menu item", async () => {
+    const check = jest.fn();
+    const user = await openMenu([
+      {
+        id: "check",
+        render: () => (
+          <DropdownMenuCheckboxItem
+            checked={false}
+            onCheckedChange={check}
+            onSelect={(e) => e.preventDefault()}
+          >
+            Check
+          </DropdownMenuCheckboxItem>
+        ),
+      },
+      {
+        id: "radio",
+        disabled: true,
+        render: () => (
+          <DropdownMenuRadioItem value="r">Radio</DropdownMenuRadioItem>
+        ),
+      },
+      lastAction,
+    ]);
+    const item = screen.getByRole("menuitemcheckbox", { name: "Check" });
+    expect(item).toHaveFocus();
+    expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+    expect(screen.getByRole("menuitemradio")).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+
+    await user.keyboard("{Enter}");
+    expect(check).toHaveBeenCalledTimes(1);
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Last" })).toHaveFocus();
   });
 
   it("adds no second stop around a menu item or submenu of its own", async () => {
