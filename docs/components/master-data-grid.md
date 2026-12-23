@@ -691,8 +691,8 @@ any node. What the row menu does with it:
 | One element that passes its props and `ref` on to its DOM node: a `<button>`, a link, `Button` | The element is the menu item, with the item's look |
 | Anything else: `ConfirmDialog`, a component that passes nothing on, a fragment, a string | A menu item goes around it. Enter or Space clicks the **first** button or link inside |
 | `DropdownMenuItem`, `DropdownMenuCheckboxItem` or `DropdownMenuRadioItem` itself | It is the menu item; the action's `disabled` and `className` are added to it, and its own `ref` still works |
-| A group around menu items: `DropdownMenuRadioGroup`, a `<div>` with items in it | It is used without an item around it, and the arrow keys stop on its items only. The action's `disabled` and `className` do not reach it: set them on the items |
-| A component with a menu item or submenu inside that passes none of its own props on to it | It is used without an item around it; the action's `disabled` and `className` do not reach it |
+| A group around menu items: `DropdownMenuRadioGroup`, a `<div>` with items in it | It is used without an item around it, and the arrow keys stop on its items only. The action's `disabled` covers all of them; its `className` does not reach them: set it on the items |
+| A component with a menu item or submenu inside that passes none of its own props on to it | It is used without an item around it. The action's `disabled` covers it; its `className` does not reach it: set it on the item |
 | `null`, `undefined`, `false` | No item |
 
 ```tsx
@@ -714,7 +714,9 @@ rowActions: [
 
 - The menu stays open after a `render` action. When a dialog in it closes, focus is on the menu item again.
 - What `render` returns may change while the menu is open, for example from a `Button` to a `DropdownMenuItem`. If it had
-  focus, the new item gets it; when a group or nothing takes its place, focus stays in the menu.
+  focus, the new item gets it; for a group that is its first item. When nothing takes its place, focus stays in the menu.
+- `disabled` on a group, or on a component that brings its own menu item, greys it out and makes it `inert`: the mouse
+  and the keyboard skip it, and so do screen readers. To keep the items readable as disabled ones, set `disabled` on them.
 - With two buttons in one action, the keyboard reaches only the first: make them two actions. A component whose `<label>`
   holds a hidden file input does nothing on Enter: use a button that opens the file dialog.
 - A component that passes nothing on, or a group, mounts twice each time the menu opens, because the grid tries it as the

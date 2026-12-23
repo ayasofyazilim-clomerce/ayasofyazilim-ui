@@ -104,6 +104,7 @@ function getDropdownItemProps(variant: ButtonVariant | undefined): {
 
 /** On the element `render` returns, to see whether it reached the page. */
 const ITEM_MARKER = { "data-row-action-item": "" };
+const MENU_ITEM = "[role^=menuitem]";
 const ITEM_CONTROL = "button, a[href], [role=button]";
 
 /**
@@ -134,7 +135,8 @@ type RenderedItemMode = "child" | "wrapped" | "bare";
  * The menu item of a `render` action. An element that takes the item's props
  * and ref is the item itself ("child"). Radix cannot focus anything else, so
  * that gets an item around it ("wrapped"). What brings its own menu items, a
- * group of them included, gets nothing around it ("bare").
+ * group of them included, gets a plain element around it that is no stop
+ * ("bare"): it carries `disabled`, which cannot be set on items found inside.
  */
 function RenderedMenuItem({
   children,
@@ -147,8 +149,8 @@ function RenderedMenuItem({
 }) {
   const itemRef = useRef<HTMLDivElement>(null);
   const shownRef = useRef<HTMLElement | null>(null);
-  // "bare" content has no element here to look at, so its type is kept.
-  const bareTypeRef = useRef<unknown>(undefined);
+  const bareRef = useRef<HTMLDivElement>(null);
+  const bareHadItemsRef = useRef(false);
   const menuRef = useRef<HTMLElement | null>(null);
   const element =
     isValidElement(children) && children.type !== Fragment ? children : null;
@@ -169,15 +171,37 @@ function RenderedMenuItem({
     found && found.type === type ? found.mode : element ? "child" : "wrapped";
 
   // After every commit: what `render` returns can change in an open menu.
-  // `setFound` runs at most twice per element type, so this ends.
+  // "bare" is left only after its items were seen, so this ends.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const node = elementOf(itemRef.current);
     if (node) menuRef.current = node.closest("[role=menu]");
     if (own) return;
+    const bare = bareRef.current;
+    if (!bare) {
+      bareHadItemsRef.current = false;
+    } else if (bare.querySelector(MENU_ITEM)) {
+      bareHadItemsRef.current = true;
+      // The focus moves on to an item that still works. An open submenu is
+      // outside `bare` in the page; it closes when the menu takes the focus.
+      if (
+        disabled &&
+        (bare.contains(document.activeElement) ||
+          bare.querySelector(`${MENU_ITEM}[aria-expanded=true]`))
+      ) {
+        menuRef.current?.focus();
+      }
+    } else if (
+      bareHadItemsRef.current &&
+      (type === null || typeof type === "string")
+    ) {
+      // Not for a component: it would mount again and lose its state.
+      setFound({ type, mode: element ? "child" : "wrapped" });
+    }
+    if (bare) return;
     if (mode === "child" && !node?.matches("[data-row-action-item]")) {
       setFound({ type, mode: "wrapped" });
-    } else if (node?.querySelector("[role^=menuitem]")) {
+    } else if (node?.querySelector(MENU_ITEM)) {
       setFound({ type, mode: "bare" });
     }
   });
@@ -188,13 +212,18 @@ function RenderedMenuItem({
     const now = elementOf(itemRef.current);
     // `setFound` is about to replace this commit's item; wait for the next one.
     if (mode === "child" && !own && !now) return;
-    const replaced = shownRef.current
-      ? !shownRef.current.isConnected
-      : bareTypeRef.current !== undefined && bareTypeRef.current !== type;
-    shownRef.current = now;
-    bareTypeRef.current = mode === "bare" ? type : undefined;
-    if (replaced && document.activeElement === document.body) {
-      (now ?? menuRef.current)?.focus();
+    const before = shownRef.current;
+    shownRef.current = now ?? bareRef.current;
+    if (
+      before?.isConnected === false &&
+      document.activeElement === document.body
+    ) {
+      const inside = disabled
+        ? null
+        : bareRef.current?.querySelector<HTMLElement>(
+            `${MENU_ITEM}:not([data-disabled])`
+          );
+      (now ?? inside ?? menuRef.current)?.focus();
     }
   });
 
@@ -206,7 +235,18 @@ function RenderedMenuItem({
       className: cn("w-full", className, own.props.className),
     });
   }
-  if (mode === "bare") return children;
+  if (mode === "bare") {
+    return (
+      <div
+        key="bare"
+        ref={bareRef}
+        inert={disabled}
+        className={disabled ? "opacity-50" : "contents"}
+      >
+        {children}
+      </div>
+    );
+  }
   if (mode === "child") {
     return (
       <DropdownMenuItem

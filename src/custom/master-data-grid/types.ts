@@ -153,10 +153,10 @@ export interface CustomRowAction<TData = unknown> extends BaseRowAction<TData> {
    *
    * A `DropdownMenuItem`, checkbox item or radio item returned here is the menu
    * item, and keeps its own `ref`. A group (`DropdownMenuRadioGroup`, a `<div>`)
-   * around menu items gets no item of its own: `disabled` and `className` of the
-   * action do not reach it, so set them on the items. A component may also bring
-   * a menu item or submenu of its own, but must not pass the props it gets on to
-   * that item: that holds the arrow keys there.
+   * around menu items gets no item of its own. A component may also bring a menu
+   * item or submenu of its own, but must not pass the props it gets on to that
+   * item: that holds the arrow keys there. The action's `disabled` covers both;
+   * its `className` does not reach them, so set it on the items.
    */
   render: (row: TData) => React.ReactNode;
   onClick?: (row: TData, event: React.MouseEvent) => void | Promise<void>;
