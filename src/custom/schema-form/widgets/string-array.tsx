@@ -12,7 +12,11 @@ import {
   TooltipTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/tooltip";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
-import { TranslatableString, WidgetProps } from "@rjsf/utils";
+import {
+  ariaDescribedByIds,
+  TranslatableString,
+  WidgetProps,
+} from "@rjsf/utils";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
@@ -119,6 +123,10 @@ export function CustomStringArrayWidget(config: StringArrayWidgetConfig = {}) {
     // The duplicate / invalid / max-items message is shown in a tooltip; this
     // id ties it to the input so screen readers announce it too.
     const errorId = `${props.id}__value-error`;
+    // Without a form the widget may have no id.
+    const fieldDescribedBy = props.id
+      ? ariaDescribedByIds(props.id)
+      : undefined;
 
     const handleValue = useCallback(
       (value: string) => {
@@ -261,7 +269,11 @@ export function CustomStringArrayWidget(config: StringArrayWidgetConfig = {}) {
                   aria-invalid={
                     !!error || (props.rawErrors ?? []).length > 0 || undefined
                   }
-                  aria-describedby={error ? errorId : undefined}
+                  aria-describedby={
+                    [error && errorId, fieldDescribedBy]
+                      .filter(Boolean)
+                      .join(" ") || undefined
+                  }
                   aria-errormessage={error ? errorId : undefined}
                   placeholder={placeholder || props.options.placeholder}
                   value={inputValue}

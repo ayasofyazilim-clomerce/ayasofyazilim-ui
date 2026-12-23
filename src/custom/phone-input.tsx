@@ -11,6 +11,10 @@ import PhoneInputWithCountrySelect, {
 import flags from "react-phone-number-input/flags";
 
 import { Input } from "@ayasofyazilim-clomerce/ui/components/input";
+import {
+  KEEP_FOCUS_COLORS,
+  useFieldAria,
+} from "../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import {
   Select,
@@ -59,6 +63,7 @@ export function PhoneInput({
 }: PhoneInputProps) {
   const selectCountryLabel =
     labels?.selectCountry ?? defaultPhoneInputLabels.selectCountry;
+  const fieldAria = useFieldAria();
   const [value, setValue] = useState(initialValue || defaultValue || "");
   // Follow `value` when it changes from outside (a new record, a reset). The
   // value the user just typed comes back equal to the state, so nothing moves.
@@ -78,6 +83,7 @@ export function PhoneInput({
           CountrySelect({ ...props, id, ariaLabel: selectCountryLabel })
         }
         inputComponent={_PhoneInput}
+        {...fieldAria}
         id={id}
         required={required}
         data-testid={id}
@@ -109,6 +115,8 @@ const _PhoneInput = React.forwardRef<
     data-slot="input-group-control"
     className={cn(
       "-ms-px rounded-s-none rounded-l-none! shadow-none focus-visible:z-10",
+      "aria-invalid:border-input",
+      KEEP_FOCUS_COLORS,
       className
     )}
     ref={ref}

@@ -1,5 +1,6 @@
 import {
   ariaDescribedByIds,
+  deepEquals,
   enumOptionSelectedValue,
   enumOptionValueDecoder,
   enumOptionValueEncoder,
@@ -21,18 +22,31 @@ import {
   SelectValue,
 } from "@ayasofyazilim-clomerce/ui/components/select";
 import { Selectable } from "@ayasofyazilim-clomerce/ui/custom/selectable";
+import {
+  KEEP_FOCUS_COLORS,
+  KEEP_OUTLINE_COLORS,
+} from "../../../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Input } from "@ayasofyazilim-clomerce/ui/components/input";
+import _ from "lodash";
 import { XIcon } from "lucide-react";
 import { useRef } from "react";
 import { useExternalValueKey } from "./use-external-value-key";
+import { WidgetAria } from "./widget-aria.internal";
 
 interface MappedItem {
   /** The value Radix / Selectable work with (always a string). */
   value: string;
   label: string;
   disabled: boolean;
+  /** The value the form stores. */
+  enumValue: unknown;
 }
+
+const isObject = (value: unknown) => typeof value === "object";
+/** The text of a value that has no option. */
+const textOf = (value: unknown) =>
+  isObject(value) ? JSON.stringify(value) : String(value);
 
 /** The `SelectWidget` renders enum options as a single select or, for arrays,
  * a multi-select, following RJSF's widget contract: `ui:placeholder`,
@@ -43,6 +57,9 @@ interface MappedItem {
  * the field's emptyValue. Its aria-label is `ui:options.labels.clear`, or else
  * the form's `translateString` for `TranslatableString.ClearLabel` ("Clear" in
  * RJSF's English strings), so an app's translator names it in every language.
+ *
+ * A multi-select shows the keys in the form value, in their order. A key
+ * without an option is a chip with the key itself, and is still sent.
  *
  * `optionValueFormat` defaults to "realValue" (RJSF's own default is
  * "indexed"): the option values in the DOM stay the enum values themselves, as
@@ -84,9 +101,10 @@ export function SelectWidget<
       value: enumOptionValueEncoder(enumValue, index, format),
       label,
       disabled: Array.isArray(enumDisabled) && enumDisabled.includes(enumValue),
+      enumValue,
     })
   );
-  const decode = (selected: string | string[]) =>
+  const decode = (selected: string) =>
     enumOptionValueDecoder(selected, enumOptions, format, optEmptyValue);
   // Older callers used `ui:emptyValue` as the placeholder text; keep that as
   // the fallback when it is a string.
@@ -97,13 +115,9 @@ export function SelectWidget<
   const { key: selectableKey, markEmitted } = useExternalValueKey(value);
   const cnClassName = cn("w-full", { "border-destructive": hasErrors });
 
-  const selected = enumOptionSelectedValue<S>(
-    value,
-    enumOptions,
-    Boolean(multiple),
-    format,
-    multiple ? [] : ""
-  );
+  const selected = multiple
+    ? undefined
+    : enumOptionSelectedValue<S>(value, enumOptions, false, format, "");
 
   if (readonly && !multiple) {
     const label = items.find((item) => item.value === selected)?.label ?? "";
@@ -112,8 +126,9 @@ export function SelectWidget<
         id={id}
         name={htmlName || id}
         readOnly
-        className={cnClassName}
+        className={cn(cnClassName, hasErrors && KEEP_FOCUS_COLORS)}
         value={label}
+        aria-invalid={hasErrors || undefined}
         aria-describedby={ariaDescribedByIds(id)}
       />
     );
@@ -174,26 +189,43 @@ export function SelectWidget<
     );
   }
 
-  const selectedKeys = (selected as string[]) ?? [];
+  // Looked up on every render: an option may arrive after its key.
+  const itemsByText = new Map(
+    items
+      .filter(({ enumValue }) => !isObject(enumValue))
+      .map((item) => [String(item.enumValue), item])
+  );
+  const itemOf = (key: unknown) =>
+    isObject(key)
+      ? items.find(({ enumValue }) => deepEquals(enumValue, key))
+      : itemsByText.get(String(key));
+  const getKey = (key: unknown) =>
+    itemOf(key)?.value ?? `unlisted:${textOf(key)}`;
   return (
-    <Selectable<MappedItem>
-      // Selectable keeps its selection in state seeded from defaultValue, so a
-      // value changed from outside (another record, a reset) needs a fresh
-      // instance - but not the user's own pick, which would close it.
-      key={selectableKey}
-      id={id}
-      getKey={(opt) => opt.value}
-      getLabel={(opt) => opt.label}
-      getDisabled={(opt) => opt.disabled}
-      options={items}
-      defaultValue={items.filter((item) => selectedKeys.includes(item.value))}
-      onChange={(val) => {
-        const next = decode(val.map((item) => item.value));
-        markEmitted(next);
-        onChange(next);
-      }}
-      disabled={disabled || readonly}
-      makeAChoiceText={placeholderText}
-    />
+    <WidgetAria id={id} rawErrors={rawErrors}>
+      <Selectable<unknown>
+        // Selectable keeps its selection in state seeded from defaultValue,
+        // so a value changed from outside (another record, a reset) needs a
+        // fresh instance - but not the user's own pick, which would close it.
+        key={selectableKey}
+        id={id}
+        className={KEEP_OUTLINE_COLORS}
+        getKey={getKey}
+        getLabel={(key) => itemOf(key)?.label ?? textOf(key)}
+        getDisabled={(key) => itemOf(key)?.disabled ?? false}
+        options={items.map((item) => item.enumValue)}
+        defaultValue={_.uniqBy(Array.isArray(value) ? value : [], getKey)}
+        onChange={(keys) => {
+          const next = keys.map((key) => {
+            const item = itemOf(key);
+            return item ? item.enumValue : key;
+          });
+          markEmitted(next);
+          onChange(next);
+        }}
+        disabled={disabled || readonly}
+        makeAChoiceText={placeholderText}
+      />
+    </WidgetAria>
   );
 }

@@ -2,9 +2,12 @@ import {
   Selectable,
   SelectableProps,
 } from "@ayasofyazilim-clomerce/ui/custom/selectable";
+import { KEEP_OUTLINE_COLORS } from "../../../lib/field-aria.internal";
+import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { WidgetProps } from "@rjsf/utils";
 import _ from "lodash";
 import { useExternalValueKey } from "./use-external-value-key";
+import { WidgetAria } from "./widget-aria.internal";
 
 /**
  * `Selectable` on the keys in the form value: the value is the selection, and
@@ -56,19 +59,22 @@ export function CustomSelectableWidget<T>(
     return (
       // Only the field id and the lock come from RJSF: spreading all widget
       // props handed Selectable RJSF's ui-options object as `options`.
-      <Selectable<unknown>
-        {...keyProps}
-        key={key}
-        id={widgetProps.id}
-        disabled={
-          widgetProps.disabled || widgetProps.readonly || keyProps.disabled
-        }
-        defaultValue={selection}
-        onChange={(next) => {
-          markEmitted(next);
-          widgetProps.onChange(next);
-        }}
-      />
+      <WidgetAria id={widgetProps.id} rawErrors={widgetProps.rawErrors}>
+        <Selectable<unknown>
+          {...keyProps}
+          className={cn(KEEP_OUTLINE_COLORS, keyProps.className)}
+          key={key}
+          id={widgetProps.id}
+          disabled={
+            widgetProps.disabled || widgetProps.readonly || keyProps.disabled
+          }
+          defaultValue={selection}
+          onChange={(next) => {
+            markEmitted(next);
+            widgetProps.onChange(next);
+          }}
+        />
+      </WidgetAria>
     );
   }
   return Widget;
