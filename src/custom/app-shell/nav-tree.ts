@@ -1,4 +1,5 @@
 import { matchActiveHref } from "./match-active-href";
+import { inSectionOrder } from "./nav-sections.internal";
 import type { AppShellNavGroup, AppShellNavItem } from "./types";
 
 /**
@@ -96,10 +97,13 @@ export function navHrefs(nav: AppShellNavGroup[]): string[] {
   return hrefs;
 }
 
-/** The item's own `href`, or the first `href` under it in tree order. */
+/**
+ * The item's own `href`, or the first `href` under it in the order the nav
+ * shows its items: those without a `section` first, then section by section.
+ */
 export function firstHref(item: AppShellNavItem): string | undefined {
   if (item.href !== undefined) return item.href;
-  for (const child of item.items ?? []) {
+  for (const child of inSectionOrder(item.items ?? [])) {
     const href = firstHref(child);
     if (href !== undefined) return href;
   }
@@ -172,9 +176,8 @@ export function foldNavText(text: string): string {
 export const NAV_FILTER_MIN_LENGTH = 2;
 
 function itemMatches(item: AppShellNavItem, query: string): boolean {
-  if (foldNavText(item.label).includes(query)) return true;
-  return (item.keywords ?? []).some((keyword) =>
-    foldNavText(keyword).includes(query)
+  return [item.label, item.section ?? "", ...(item.keywords ?? [])].some(
+    (text) => foldNavText(text).includes(query)
   );
 }
 
@@ -196,8 +199,8 @@ function filterItems(
 }
 
 /**
- * The nav as the sidebar filter shows it: the items whose label or keywords
- * contain `query` (folded, see `foldNavText`), every item inside a matching
+ * The nav as the sidebar filter shows it: the items whose label, `section` or
+ * keywords contain `query` (folded, see `foldNavText`), every item inside a matching
  * folder, and the folders above each match. Groups with nothing left are
  * left out. A query shorter than `NAV_FILTER_MIN_LENGTH` characters (after
  * trimming) returns `null`: no filter.
