@@ -228,7 +228,7 @@ SchemaForm registers these under `ui:widget` names. RJSF picks some of them on i
 | `ui:widget` | Notes |
 | --- | --- |
 | `checkbox`, `switch` | Description shown next to the label. `ui:required` adds the HTML attribute and the asterisk only |
-| `select` | Single (Radix select) or multiple (Selectable). `ui:placeholder`, `enumDisabled`, `ui:enumNames`, `optionValueFormat` (default `"realValue"`: number and boolean enums come back typed). An optional single select with a value has a clear button, named by `ui:options.labels.clear`, else the form's `translateString` for `TranslatableString.ClearLabel` (RJSF's English: "Clear") |
+| `select` | Single (Radix select) or multiple (Selectable). `ui:placeholder`, `enumDisabled`, `ui:enumNames`, `optionValueFormat` (default `"realValue"`: number and boolean enums come back typed). An optional single select with a value has a clear button, named by `ui:options.labels.clear`, else the form's `translateString` for `TranslatableString.ClearLabel` (RJSF's English: "Clear"). A multiple select shows the keys in the form value, in their order; one without an option is a chip with the key itself and is still sent |
 | `date`, `date-time` | `format: "date"` stores the picked calendar day as `YYYY-MM-DD` (no time-zone shift), otherwise an ISO string. `formatMinimum` / `formatMaximum` set the range. `formContext.locale` sets the display locale. `ui:options.labels`: `date` (the picker's name, the field label by default), `time`, `from`, `to` |
 | `email` | Domain suggestions from `ui:baseList` |
 | `password` | `ui:showGenerator`, `ui:passwordLength` (default 10), `ui:autocomplete`. `ui:options.labels`: `show`, `hide`, `generate` |
@@ -303,7 +303,8 @@ nothing. **Fill the field from the record.** If it is missing from `formData`, t
 the saved ones can be lost.
 
 `AsyncComboboxWidget` finds the items behind saved ids with `resolveAction(ids)` when you pass it; without it, only
-the first page of `fetchAction("")` is searched, so a saved id outside it shows empty.
+the first page of `fetchAction("")` is searched. A saved id outside it shows empty in a single select. With `multiple` it
+is a chip with the id itself, is still sent, and is left out of the items the widget's own `onChange` gets.
 
 `CustomStringArrayWidget` names its buttons with `addButtonLabel` and `removeButtonLabel`, else the form's
 `translateString` for `AddItemButton` and `RemoveButton` ("Add Item", "Remove"). Its `errorMessages` (duplicate,
@@ -313,8 +314,11 @@ All of these follow RJSF's widget contract: `readonly` locks them, they follow t
 `setFieldValue`), a cleared field reports the field's `emptyValue`, and the field id is on the element the label points
 at. The exception is `date` / `date-time`: the id is on the picker's group, which a `<label for>` cannot name, so the
 picker is named by its own aria-label (`ui:options.labels.date`, the field label by default). RJSF's own widgets
-(`textarea`, `radio`, `checkboxes`, `range`, `updown`, `hidden`, `file`, `color`, …) come from the shadcn theme or RJSF
-core.
+(`radio`, `checkboxes`, `range`, `updown`, `hidden`, `file`, `color`, …) come from the shadcn theme or RJSF core.
+
+A field with an error has `aria-invalid`, and its error, description and help in `aria-describedby`, on the control that
+takes the focus: the segments of a date, the group around `checkboxes`. RJSF's `radio` and `range` have only
+`aria-describedby`. A `renderTrigger` of `CustomSelectableWidget` draws its own control and gets neither.
 
 ## Templates
 
