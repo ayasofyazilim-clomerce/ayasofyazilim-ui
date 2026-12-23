@@ -302,6 +302,7 @@ export function TabLayout({
     /**
      * Written as `data-testid` on the `role="tab"` element, the anchor that
      * page notes and tests find the tab by when its label or badge changes.
+     * A page note on the tab's text, icon or badge is then about the tab.
      * Keep it the same across releases, without counts or names that change,
      * and unique on the page. Without it the tab has no `data-testid`.
      */

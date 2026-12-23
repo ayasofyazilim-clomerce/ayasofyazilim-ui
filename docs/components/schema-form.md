@@ -101,6 +101,8 @@ const { path } = sectioned;
 | `fieldDependencies` | none | `{ [field]: { HIDES?: Rule[], REQUIRES?: Rule[] } }` with `Rule = { when(value), targets, fieldCondition? }`: hide or require other fields from one field's value. Hidden fields are removed from the submitted data. A field in a nested object (a form section) is a dotted path, `"validity.kind"`, and so are its targets, `["validity.months"]`: they must be in the same object, because JSON Schema `dependencies` act on one object; a target elsewhere is ignored with a console warning |
 | `runtimeDependencyConfig` | none | `{ [objectPath]: { triggerFields, requiredFields, minFilledCount = 2, errorMessage = "Required", emptyChecks?, removeFromSubmit? } }`: a nested object stays optional until `minFilledCount` trigger fields are filled, then all `requiredFields` are required. Follows the live value. With `removeFromSubmit`, an untriggered object is dropped from the submitted data |
 | `errorMessages` | none (the validator's English) | Texts for the validation messages by keyword, for example `{ required: "Bu alan zorunlu", minimum: "En az {limit}" }`. `{param}` takes the error's params as the validator returns them (`{limit}`, `{missingProperty}`, `{format}`, `{pattern}`), `{title}` the field's title; a function gets the error. Keywords not listed keep the validator's text. See [Validation messages](#validation-messages) |
+| `serverErrors` | none | `{ message, members }[]`: what the backend rejected, shown on the fields. See [Server errors](#server-errors) |
+| `serverErrorLabels` | English | Texts of the line above the form: `notSaved`, `checkField`, `checkFields` |
 
 ## Validation messages
 
@@ -127,6 +129,96 @@ errors, all of them stay: the form never submits data the validator rejected.
 [ajv-i18n](https://ajv.js.org/packages/ajv-i18n) can translate the validator's messages through
 `customizeValidator(options, localizer)` from `@rjsf/validator-ajv8`, passed as `validator`, for the languages it
 ships. `errorMessages` works for any language and needs no extra package.
+
+## Server errors
+
+Pass what the backend rejected as `serverErrors`, and each message shows under its field:
+
+```tsx
+const [serverErrors, setServerErrors] = useState<SchemaFormServerError[]>();
+
+<SchemaForm
+  schema={schema}
+  serverErrors={serverErrors}
+  serverErrorLabels={{
+    notSaved: t.NotSaved, // "Couldn't save."
+    checkField: t.CheckField, // "Couldn't save. Check the marked field."
+    checkFields: t.CheckFields, // "Couldn't save. Check the {count} marked fields."
+  }}
+  onSubmit={async ({ formData }) => {
+    const response = await save(formData);
+    // [{ message: "The Name field is required.", members: ["items[0].Name"] }]
+    setServerErrors(response.ok ? undefined : response.validationErrors);
+  }}
+/>;
+```
+
+- **Keep the array in state**, as above, or memoise it. Its reference identifies the failure: a new array is a new failure,
+  also with equal content, and the same array is the same failure. With `serverErrors={result?.errors.map(toServerError)}`
+  every render is a new failure: errors the user has edited away come back, row errors go to whichever row is at
+  that index by then, and the line is read out again. Do the mapping where you store the result, or in a `useMemo`:
+
+  ```tsx
+  const serverErrors = useMemo(() => result?.errors.map(toServerError), [result]);
+  ```
+
+- **Members** are paths from the root of the form's data. Case is ignored; when two fields differ only by case, the exact
+  one wins. An error with several members marks each of them. A path in another shape is not guessed at:
+
+  | Marked | Listed above the form |
+  | --- | --- |
+  | `TaxNo`, `company.registerNumber` | `input.taxNo` (a prefix the form does not have) |
+  | `Items[0].Name`, `$.items[0].name` | `items.0.name`, `/items/0/name` |
+  | `tags[0]` | `['taxNo']` |
+
+  A map of messages by path, as ASP.NET Core's validation problem has it, becomes `serverErrors` like this:
+
+  ```tsx
+  // errors: { "Items[0].Name": ["The Name field is required."] }
+  Object.entries(errors).flatMap(([member, messages]) => messages.map((message) => ({ message, members: [member] })));
+  ```
+
+- **The line above the form** is an alert, so screen readers read it out. It counts the marked fields, not the messages.
+  An error with no member, or whose field is unknown, filtered out, hidden or hides its errors, is listed below the line.
+  An error with a blank or missing message marks nothing.
+- **Scroll to the line** on a long form, where it can be off screen when the answer arrives:
+
+  ```tsx
+  useEffect(() => {
+    // On the next frame: the line is drawn just after this effect.
+    requestAnimationFrame(() =>
+      document.querySelector("[data-testid=schema-form-server-errors]")?.scrollIntoView({ block: "center" })
+    );
+  }, [serverErrors]);
+  ```
+
+- **Editing a field clears its error**, and only the user's edit does: not a value the app sets, recalculates or loads
+  again. The line counts down with it, without being read out again, and goes away with the last marked field. Listed errors
+  stay until the next `serverErrors`. Pass `undefined` when you load another record, and when you `reset()` the form:
+  a reset does not clear them, and while there are any, your own `extraErrors` come back after a reset too.
+- **Rows**: when the user adds, removes, copies or moves rows of an array, the errors in its rows go to the list, because a
+  mark could end up on the wrong row. When the app changes the rows, an error stays on its field only if the array is as
+  long as before and either nothing in the row changed or the row has an `id` that no other row has. An `id` that is empty,
+  0 or an all-zero GUID does not count. So give rows an `id` if your `onChange` recalculates values in them: without one,
+  the row's errors go to the list at the first key. A custom field that reports two values in one event does the same to
+  the other errors of its row.
+- **Rows that change during the save**: an index such as `items[0]` is about the rows that were submitted. SchemaForm
+  remembers them at `onSubmit`, and lists the errors of rows that are not the same any more when the first `serverErrors`
+  after it arrive, by the rule above: a row without an `id` that was edited meanwhile is listed too. It knows the last
+  submit only, so don't let the user submit again while saving. If you save without a submit of the form (your own button
+  and state), the rows on screen when the errors arrive count: disable the form while saving, or the wrong row may be marked.
+- **Your own row errors**: in a form without `formData`, a client-side error in a row can show on the row's old position
+  after rows were removed or moved and a server error was then cleared, until the next validation. RJSF merges its own
+  errors again when `extraErrors` changes, and those still have the old positions.
+- **They never block a submit**, whatever `extraErrorsBlockSubmit` says; that flag stays about your own `extraErrors`, which
+  can be used along with them. The same message from both shows once.
+- **Labels** take `{count}` anywhere in the text, or a function `(count) => string` for a language with more plural forms (a
+  server component can pass texts only).
+
+A custom `FieldTemplate` has to render its `errors` prop at all times, not only while there are errors (it draws nothing
+without any): that is how SchemaForm knows a field can show one. Errors of a field that doesn't are listed above the form.
+So are those of a field with its own `ui:FieldErrorTemplate` in the `uiSchema`, which SchemaForm can't follow; one passed
+in `templates` is fine.
 
 ## Widgets
 
