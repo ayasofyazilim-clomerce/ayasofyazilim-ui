@@ -440,7 +440,7 @@ describe("PageNotesReplay: what the page hides is not marked", () => {
     return { folded, advanced, remove };
   }
 
-  it("draws no mark on a target a collapsed section hides, and says it is not on the page", async () => {
+  it("draws no mark on a target a collapsed section hides, and says it can't be shown right now", async () => {
     const { advanced } = foldedPage();
     replay([noteOf(1, "Why is this here?", describeElement(advanced))], { searchFor: 300 });
     await waitFor(() =>
@@ -674,6 +674,20 @@ describe("PageNotesReplay: what the page does not draw is not marked", () => {
       redrawNow();
       expect(marks()).toHaveLength(1);
     });
+  });
+
+  it("says it can't be shown when a second element has the same test id and it is not certain which it was", async () => {
+    const page = buildPage();
+    const anchor = describeElement(page.save);
+    page.save.id = "";
+    page.save.insertAdjacentHTML("afterend", `<button data-testid="save-order">Save order</button>`);
+    replay([noteOf(1, "Make this bigger", anchor)], { searchFor: 300 });
+    await waitFor(() =>
+      expect(document.querySelector('[data-slot="page-notes-replay-status"]')?.textContent).toBe(
+        "This can't be shown on the page right now. The page map in the item may show where it was."
+      )
+    );
+    expect(marks()).toEqual([]);
   });
 
   it("keeps the mark of a target that is hidden from assistive technology only", async () => {
