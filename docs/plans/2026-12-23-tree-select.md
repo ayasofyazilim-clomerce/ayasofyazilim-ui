@@ -471,7 +471,7 @@ Settled: no check boxes on groups (§3.4, follows from the request), and the nam
 name). In some other libraries that name is a field that opens a tree, so the docs' first line says this one is always
 visible.
 
-Open, for a person:
+Also settled: D1, option A, approved by the maintainer.
 
 **D1. The base, and the custom code in §5.**
 

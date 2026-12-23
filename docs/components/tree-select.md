@@ -92,6 +92,8 @@ const results = found === 1 ? "1 result" : `${found} results`;
 </div>;
 ```
 
+`countTreeSelectMatches` is exported from a client module, so call it in a client component: a server component can't call it.
+
 Pass the text **without a delay**. With one, a person can already have tabbed into a tree when its rows go away, and the browser then drops the focus to the page. The same happens when the focused row disappears because `nodes` changed.
 
 ## Props
@@ -163,7 +165,7 @@ These are check boxes under headings that open and close, not a tree widget, so 
 ## Tall trees
 
 - By default the page scrolls. That is the best choice on a phone.
-- For a scroll area of its own, give a height: `className="max-h-96"`. The search box stays and the list scrolls.
+- For a scroll area of its own, give a height: `className="max-h-96"`. The search box stays and the list scrolls. In Firefox the list is then a Tab stop itself, and a focused row can be cut off by a few pixels.
 - Under a sticky page header, set `scroll-padding-top` on the page's scroll container (usually `html`) to the header's height, or the header can cover the focused row.
 
 ## Common mistakes
