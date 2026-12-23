@@ -1,6 +1,6 @@
 # RichTextEditor without TipTap
 
-Status: proposed, waits for approval. Replaces the engine decision in
+Status: approved on 2026-12-23. Replaces the engine decision in
 [2026-12-14-rich-text-editor.md](2026-12-14-rich-text-editor.md); the rest of that plan stands.
 
 ## Goal
