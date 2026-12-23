@@ -578,17 +578,18 @@ export function toolbarState(state: EditorState) {
 function addressesIn(text: string) {
   return [...text.matchAll(/\b(?:https?:\/\/|mailto:)[^\s<>"“”]+/gi)].flatMap(
     ({ 0: found, index }) => {
-      let address = found;
-      const isLoose = (open: string, close: string) =>
-        address.endsWith(close) &&
-        address.split(close).length > address.split(open).length;
-      while (
-        /[.,!?:;'’…]$/.test(address) ||
-        isLoose("(", ")") ||
-        isLoose("[", "]")
-      ) {
-        address = address.slice(0, -1);
+      const count = (sign: string) => found.split(sign).length;
+      // Closing brackets that no bracket in the address opens.
+      let round = count(")") - count("(");
+      let square = count("]") - count("[");
+      let end = found.length;
+      for (; ; end--) {
+        const last = found.charAt(end - 1);
+        if (last === ")" && round > 0) round--;
+        else if (last === "]" && square > 0) square--;
+        else if (!/[.,!?:;'’…]/.test(last)) break;
       }
+      const address = found.slice(0, end);
       return /^(https?:\/\/[^/?#]|mailto:[^@]+@.)/i.test(address)
         ? [{ address, index }]
         : [];
@@ -599,14 +600,14 @@ function addressesIn(text: string) {
 /** Links the word that ends at `end` when all of it is an address. */
 function linkWord(tr: Transaction, end: number) {
   const $end = tr.doc.resolve(end);
+  if (!$end.parent.isTextblock || $end.parent.type.spec.code) return false;
   const before = $end.parent.textBetween(0, $end.parentOffset, "", " ");
-  const word = /\S+$/.exec(before)?.[0] ?? "";
+  const word = before.split(/\s/).pop() ?? "";
   const inside = /^(?:\(.+\)|\[.+\]|“.+”)$/.test(word) ? word.slice(1, -1) : word;
   if (addressesIn(inside)[0]?.address !== inside) return false;
   const from = end - word.length + (inside === word ? 0 : 1);
   const to = from + inside.length;
   if (
-    $end.parent.type.spec.code ||
     tr.doc.rangeHasMark(from, to, marks.link) ||
     tr.doc.rangeHasMark(from, to, marks.code)
   ) {
@@ -676,32 +677,40 @@ const languageOf = (match: RegExpMatchArray) => ({
   language: match[1] ?? null,
 });
 
+/** Rules for the start of a block. In inline code they are only text. */
+const blockRules = [
+  textblockTypeInputRule(/^(#{2,3})\s$/, nodes.heading, (match) => ({
+    level: match[1]?.length,
+  })),
+  textblockTypeInputRule(
+    /^(?:```|~~~)([a-z]+)?\s$/,
+    nodes.codeBlock,
+    languageOf,
+  ),
+  wrappingInputRule(/^\s*>\s$/, nodes.blockquote),
+  wrappingInputRule(/^\s*[-+*]\s$/, nodes.bulletList),
+  wrappingInputRule(
+    /^(\d+)\.\s$/,
+    nodes.orderedList,
+    (match) => ({ start: Number(match[1]) }),
+    (match, { attrs, childCount }) =>
+      !attrs.type && attrs.start + childCount === Number(match[1]),
+  ),
+  new InputRule(
+    /^(?:---|—-|___\s|\*\*\*\s)$/,
+    (state, _match, start, end) => {
+      const tr = state.tr.insert(start - 1, nodes.horizontalRule.create());
+      return tr.delete(tr.mapping.map(start), tr.mapping.map(end));
+    },
+  ),
+];
+blockRules.forEach((rule) => {
+  rule.inCodeMark = false;
+});
+
 const typingRules = inputRules({
   rules: [
-    textblockTypeInputRule(/^(#{2,3})\s$/, nodes.heading, (match) => ({
-      level: match[1]?.length,
-    })),
-    textblockTypeInputRule(
-      /^(?:```|~~~)([a-z]+)?\s$/,
-      nodes.codeBlock,
-      languageOf,
-    ),
-    wrappingInputRule(/^\s*>\s$/, nodes.blockquote),
-    wrappingInputRule(/^\s*[-+*]\s$/, nodes.bulletList),
-    wrappingInputRule(
-      /^(\d+)\.\s$/,
-      nodes.orderedList,
-      (match) => ({ start: Number(match[1]) }),
-      (match, { attrs, childCount }) =>
-        !attrs.type && attrs.start + childCount === Number(match[1]),
-    ),
-    new InputRule(
-      /^(?:---|—-|___\s|\*\*\*\s)$/,
-      (state, _match, start, end) => {
-        const tr = state.tr.insert(start - 1, nodes.horizontalRule.create());
-        return tr.delete(tr.mapping.map(start), tr.mapping.map(end));
-      },
-    ),
+    ...blockRules,
     markRule(/(?:^|\s)(\*\*(?!\s+\*\*)([^*]+)\*\*)$/, marks.bold),
     markRule(/(?:^|\s)(__(?!\s+__)([^_]+)__)$/, marks.bold),
     markRule(/(?:^|\s)(\*(?!\s+\*)([^*]+)\*)$/, marks.italic),
@@ -951,8 +960,13 @@ function plainText(content: Fragment, inItem = false): string {
 }
 
 const editing = new Plugin({
+  // What a typing rule does is a step of its own to undo, after what was typed.
+  filterTransaction(tr) {
+    if (tr.getMeta(typingRules)) closeHistory(tr);
+    return true;
+  },
   props: {
-    /** Before a typing rule changes the text, what was typed is a step to undo. */
+    /** Puts what was typed in the text before a typing rule changes it. */
     handleTextInput(view, from, to, text, deflt) {
       const { handleTextInput } = typingRules.props;
       const run = (
@@ -977,7 +991,7 @@ const editing = new Plugin({
       if (!isRule) return false;
       view.dispatch(view.state.tr.insertText(text, from, to));
       const end = from + text.length;
-      run((tr) => view.dispatch(closeHistory(tr)), end, end, "");
+      run(view.dispatch.bind(view), end, end, "");
       return true;
     },
     clipboardTextSerializer: (slice) => plainText(slice.content),
@@ -992,7 +1006,7 @@ const editing = new Plugin({
       const { tr } = view.state;
       tr.addMark(from, to, marks.link.create({ href }));
       // Code and rules can't have a link: there the address replaces them.
-      if (tr.doc.eq(view.state.doc)) return false;
+      if (!tr.doc.rangeHasMark(from, to, marks.link)) return false;
       view.dispatch(tr.scrollIntoView());
       return true;
     },
@@ -1026,7 +1040,7 @@ const editing = new Plugin({
     const hadAll =
       from <= Selection.atStart(before.doc).from &&
       to >= Selection.atEnd(before.doc).to;
-    if (!empty && hadAll && isBlank(doc)) {
+    if (!empty && hadAll && isBlank(doc) && !isBlank(before.doc)) {
       const plain = nodes.paragraph.create();
       const left = Fragment.from(needsLast ? [plain, plain] : plain);
       if (!doc.content.eq(left)) {

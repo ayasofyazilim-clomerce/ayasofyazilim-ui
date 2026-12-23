@@ -210,6 +210,20 @@ describe("an address pasted over", () => {
     );
   });
 
+  it("its own link keeps the text", async () => {
+    expect(
+      await over('<p><a href="https://a.com">word</a> x</p>', "word"),
+    ).toBe("<p><a https://a.com>word</a> x</p>");
+  });
+
+  it("a rule replaces it", async () => {
+    const page = await openEditor({ defaultValue: "<p>a</p><hr><p>b</p>" });
+    await page.select(["hr"]);
+    await page.paste({ text: "https://a.com" });
+    expect(page.html()).not.toContain("<hr>");
+    expect(page.html()).toContain(">https://a.com</a>");
+  });
+
   it.each(["node.js", "first.last", "notes.docx"])(
     "text is only text when it is %s",
     async (name) => {
@@ -282,4 +296,65 @@ describe("in React", () => {
     expect(screen.getByRole("textbox")).toHaveTextContent("abc");
     expect(document.querySelectorAll("[contenteditable]")).toHaveLength(1);
   });
+});
+
+describe("long text does not slow the editor down", () => {
+  it("when a space follows a long word", async () => {
+    const page = await openEditor({
+      defaultValue: `<p>${"a".repeat(100_000)} b</p>`,
+    });
+    await page.select(["aaa", 100_002]);
+    await page.type(" ");
+    expect(page.html()).toContain("a b </p>");
+  }, 8_000);
+
+  it("when an address with many brackets is pasted", async () => {
+    const page = await openEditor();
+    await page.select(["p"]);
+    await page.paste({ text: `https://a.com${")".repeat(20_000)}` });
+    expect(page.html()).toContain(">https://a.com</a>)");
+  }, 8_000);
+});
+
+it.each([
+  ["Heading", "<h2></h2>"],
+  ["Bulleted list", "<ul><li><p></p></li></ul>"],
+  ["Quote", "<blockquote><p></p></blockquote>"],
+])("makes a %s of an empty text that is all selected", async (name, block) => {
+  const page = await openEditor();
+  await page.select(["p"]);
+  await page.press("{Control>}a{/Control}");
+  await page.click(name);
+  const tag = block.slice(1, block.indexOf(">"));
+  expect(page.area.querySelector(tag)).toBeInTheDocument();
+});
+
+it.each(["## ", "> ", "- ", "1. ", "---"])(
+  "keeps %s in inline code as text",
+  async (typed) => {
+    const page = await openEditor({ defaultValue: "<p>a</p>" });
+    await page.select(["a", 0]);
+    await page.press("{Control>}e{/Control}");
+    await page.type(typed);
+    expect(page.area.querySelector("code")).toHaveTextContent(typed.trim());
+    expect(page.area.querySelector("h2, blockquote, li, hr")).toBeNull();
+  },
+);
+
+it("does not link the text before a selected rule", async () => {
+  const page = await openEditor({
+    defaultValue: "<p>https://a.com</p><hr><p>x</p>",
+  });
+  await page.select(["hr"]);
+  await page.type(" ");
+  expect(page.html()).not.toContain("<a ");
+});
+
+it("undoes a typing rule alone after an input method", async () => {
+  const page = await openEditor();
+  await page.select(["p"]);
+  await compose(page.area, "a **b**");
+  expect(page.html()).toBe("<p>a <strong>b</strong></p>");
+  await page.press("{Control>}z{/Control}");
+  expect(page.html()).toBe("<p>a **b**</p>");
 });
