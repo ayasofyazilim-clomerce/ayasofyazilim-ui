@@ -62,11 +62,10 @@ Read on `main` at `0dbc606e`.
 
 Consequences:
 
-- **ui PR (this plan):** the colours, the legend, the hint, the docs, the tests. The UI Manager reviews and merges it and
-  releases it. No release or changelog entry is written here: the changelog is written in the release PR. The PR body
+- **ui PR (this plan):** the colours, the legend, the hint, the docs, the tests. The maintainers review, merge and release it. No release or changelog entry is written here: the changelog is written in the release PR. The PR body
   says what the release PR must list under Changed (section 6).
 - **core-web PR (not this plan):** the bump to the release, `hint` in the notes labels (en and tr), and the count in the
-  heading row with its two texts, through the Core Web Manager. The bump and the texts are one PR: the app's test over
+  heading row with its two texts, by the maintainers of the consuming app. The bump and the texts are one PR: the app's test over
   `DEFAULT_FEEDBACK_NOTES_VIEW_LABELS` fails until every label has its texts. For that PR: put the count beside the
   heading, not inside it (the heading names the `aside`), leave "on another page" out when it is 0, and let the row wrap at
   375 px.
@@ -76,7 +75,7 @@ Consequences:
 ### Colours
 
 Raw tokens as fills, tokens mixed toward the page's own foreground for what must be seen: outlines, numbers, the lit ring.
-`color-mix(in srgb, var(--<kind>) N%, var(--foreground))` is written out as a complete class string (Tailwind finds
+`color-mix(in oklab, var(--<kind>) N%, var(--foreground))` is written out as a complete class string (Tailwind finds
 classes only when they are written out, and it scans comments, so no example class names go in comments). A mix of
 tokens is no new colour: it follows the theme, light and dark. N is chosen by the contrast test, not by eye: 80 % for
 info and success and 65 % for warning, each with a margin over 3:1 for an outline and 4.5:1 for a number (the mixes
@@ -140,13 +139,13 @@ caption, map, legend, "made on other pages", "not on the map", hint. (Cards foll
     scoped to their card, because the legend repeats the words;
   - the selection, hover and picture tests as they were.
 - **A contrast test** (`src/test/feedback-notes-view-contrast.test.tsx`, like `link-contrast.test.ts`, with
-  `contrastRatio` and `cssColorToHex` of `lib/theme-custom-color`): it reads the mix recipes out of the classes the view
+  `culori`, as `chrome-canvas-tokens.test.tsx` does): it reads the mix recipes out of the classes the view
   really draws and the tokens out of `globals.css`, and requires, in light and dark, 3:1 for each kind's outline against
   the frame and 4.5:1 for its number against its disc. A later token change then fails a test.
 - `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`, `gitleaks`.
 - **The real thing** in a throwaway app (not committed): the view rendered with the library's own CSS, light and dark, at
-  375 and 1280 px, with three kinds, one kind, a note on another page, an item with no kinds, and translated labels. A
-  screenshot of each goes in the PR.
+  375 and 1400 px, with three kinds, one kind, a note on another page, an item with no kinds, and translated labels. The CLI
+  cannot upload pictures to the PR, so the PR says what was looked at.
 - **PR body, for the release PR:** `FeedbackNotesViewLabels` gains the required key `hint` (code that builds the full type
   stops compiling, as with `picture` and `openPicture`); the legend repeats the kind words, so tests of an app that read
   them with an unscoped text query find them twice with a map on screen.

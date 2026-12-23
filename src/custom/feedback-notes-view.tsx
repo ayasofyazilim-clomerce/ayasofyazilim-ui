@@ -74,8 +74,8 @@ const KIND_ORDER: readonly ParsedNoteKind[] = ["element", "text", "area"];
 /**
  * What a kind looks like on the map and on a card's number, the same three colours as the badge. A status token on its
  * own is too pale for a thin outline or a small number on a light page, so what has to be seen is the token mixed with the
- * theme's foreground: the share of the token is the smallest that keeps an outline at 3:1 against the frame and a number
- * at 4.5:1 against its disc, in light and in dark (a test checks it). The fill stays the plain token, as a tint. Every
+ * theme's foreground: the share of the token is low enough to keep an outline at 3:1 against the frame and a number
+ * at 4.5:1 against its disc, in light and in dark, with a margin (a test checks it). The fill stays the plain token, as a tint. Every
  * class is written out in full, because Tailwind finds classes only when they are.
  */
 interface KindStyle {
@@ -115,8 +115,9 @@ const NO_KIND_STYLE: KindStyle = {
   number: "bg-primary text-primary-foreground",
 };
 
+/** A kind this version does not know (plain JavaScript, or data from a server) is drawn like no kind, not left out. */
 const kindStyle = (kind: ParsedNoteKind | null): KindStyle =>
-  kind ? KIND_STYLE[kind] : NO_KIND_STYLE;
+  (kind && KIND_STYLE[kind]) || NO_KIND_STYLE;
 
 export type FeedbackNotesViewLabelsInput = Partial<
   Omit<FeedbackNotesViewLabels, "kinds">

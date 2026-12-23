@@ -1108,6 +1108,34 @@ describe("FeedbackNotesView: a colour for each kind", () => {
     expect(boxOf(container, 3)).toHaveClass("border-dashed");
   });
 
+  it("draws a kind it does not know like a note with no kind, instead of failing", () => {
+    // Plain JavaScript or data from a server can give anything; the types allow three kinds and null.
+    const note = (n: number, kind: string | null) => ({
+      n,
+      words: `note ${n}`,
+      kind: kind as "element" | null,
+      path: null,
+      box: { x: 10 * n, y: 10 * n, w: 100, h: 50 },
+      lines: [],
+    });
+    const { container } = render(
+      <FeedbackNotesView
+        notes={{
+          title: "T",
+          path: "/p",
+          window: { w: 800, h: 600 },
+          scheme: null,
+          notes: [note(1, "element"), note(2, "future-kind")],
+          before: "",
+          block: "built by hand",
+        }}
+      />,
+    );
+    expect(boxOf(container, 2).className).toContain("border-primary/70");
+    expect(numberOf(cardOf(container, 2)).className).toContain("bg-primary");
+    expect(legendKinds(container)).toEqual(["element"]);
+  });
+
   it("lights a box with no kind in the primary colour", () => {
     const note = (n: number, kind: "area" | null) => ({
       n,

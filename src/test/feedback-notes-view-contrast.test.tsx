@@ -41,10 +41,17 @@ const TEXT = [
 ].join("\n");
 
 const KINDS = [
-  { n: 1, kind: "element", status: "info", fill: 0.1 },
-  { n: 2, kind: "text", status: "success", fill: 0.1 },
-  { n: 3, kind: "area", status: "warning", fill: 0.15 },
+  { n: 1, kind: "element", status: "info" },
+  { n: 2, kind: "text", status: "success" },
+  { n: 3, kind: "area", status: "warning" },
 ] as const;
+
+/** The opacity of a class such as the tint of a box: `<utility>-<token>/<percent>`. */
+function alphaOf(classes: string, token: string) {
+  const found = new RegExp(`(?:^| )bg-${token}/(\\d+)(?: |$)`).exec(classes);
+  if (!found) throw new Error(`No tint of ${token} in: ${classes}`);
+  return Number(found[1]) / 100;
+}
 
 /** The classes the view draws for each kind's box, number and card number, and for its box when it is lit. */
 function classesOf(n: number) {
@@ -58,7 +65,11 @@ function classesOf(n: number) {
     const card = container.querySelector(
       `[data-slot="feedback-notes-view-card"][data-note="${n}"]`,
     ) as HTMLElement;
+    const frame = container.querySelector(
+      '[data-slot="feedback-notes-view-frame"]',
+    ) as HTMLElement;
     const classes = {
+      frame: frame.className,
       box: box.className,
       number: (box.querySelector("span") as HTMLElement).className,
       cardNumber: (card.querySelector("span") as HTMLElement).className,
@@ -86,15 +97,20 @@ describe.each([":root", ".dark"] as const)(
   "the colours of the page map in %s",
   (mode) => {
     const background = token(mode, "background");
-    // The frame is a muted fill at 40 % over the page.
-    const frame = over(token(mode, "muted"), background, 0.4);
+    // The frame is a muted fill over the page, at the opacity of its own class.
+    const frameClasses = classesOf(1).rest.frame;
+    const frame = over(
+      token(mode, "muted"),
+      background,
+      alphaOf(frameClasses, "muted"),
+    );
     const colourOf = (classes: string, utility: "border" | "bg" | "ring") => {
       const { first, share, second } = recipe(classes, utility);
       expect(second).toBe("foreground");
       return mix(token(mode, first), token(mode, second), share);
     };
 
-    describe.each(KINDS)("$kind", ({ n, status, fill }) => {
+    describe.each(KINDS)("$kind", ({ n, status }) => {
       const { rest, lit } = classesOf(n);
 
       it("mixes the kind's own status token, the same on the box, the map's number and the card's", () => {
@@ -106,7 +122,11 @@ describe.each([":root", ".dark"] as const)(
 
       it("keeps the outline at 3:1 against the frame and against its own fill", () => {
         const outline = colourOf(rest.box, "border");
-        const tint = over(token(mode, status), frame, fill);
+        const tint = over(
+          token(mode, status),
+          frame,
+          alphaOf(rest.box, status),
+        );
         expect(wcagContrast(outline, frame)).toBeGreaterThanOrEqual(3);
         expect(wcagContrast(outline, tint)).toBeGreaterThanOrEqual(3);
       });
@@ -119,11 +139,16 @@ describe.each([":root", ".dark"] as const)(
         expect(colourOf(rest.cardNumber, "bg")).toBe(disc);
       });
 
-      it("keeps a lit box's ring at 3:1 against the frame, in the kind's colour", () => {
+      it("keeps a lit box's ring at 3:1 against the frame and against the lit fill, in the kind's colour", () => {
         expect(recipe(lit.box, "ring").first).toBe(status);
-        expect(
-          wcagContrast(colourOf(lit.box, "ring"), frame),
-        ).toBeGreaterThanOrEqual(3);
+        const ring = colourOf(lit.box, "ring");
+        const tint = over(
+          token(mode, status),
+          frame,
+          alphaOf(lit.box, status),
+        );
+        expect(wcagContrast(ring, frame)).toBeGreaterThanOrEqual(3);
+        expect(wcagContrast(ring, tint)).toBeGreaterThanOrEqual(3);
       });
     });
   },
