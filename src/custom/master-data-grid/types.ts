@@ -143,6 +143,15 @@ export interface StandardRowAction<TData = unknown>
 }
 
 export interface CustomRowAction<TData = unknown> extends BaseRowAction<TData> {
+  /**
+   * In the menu, one element that passes its props and `ref` on to its DOM
+   * node (a button, a link, `Button`) becomes the menu item itself. Anything
+   * else gets a menu item around it, and Enter or Space clicks the first
+   * button or link inside: a second button is not reached, and a label with a
+   * hidden file input does nothing. A component that passes nothing on mounts
+   * twice each time the menu opens. Content with a menu item of its own is
+   * left as it is. `null` shows no item.
+   */
   render: (row: TData) => React.ReactNode;
   onClick?: (row: TData, event: React.MouseEvent) => void | Promise<void>;
   label?: never;
