@@ -4,6 +4,7 @@ import type { ButtonVariant } from "@ayasofyazilim-clomerce/ui/components/button
 import { GenericObjectType } from "@rjsf/utils";
 import type { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal, Pencil, Save, X } from "lucide-react";
+import { useComposedRefs } from "radix-ui/internal";
 import {
   cloneElement,
   Fragment,
@@ -103,6 +104,7 @@ function getDropdownItemProps(variant: ButtonVariant | undefined): {
 
 /** On the element `render` returns, to see whether it reached the page. */
 const ITEM_MARKER = { "data-row-action-item": "" };
+const MENU_ITEM = "[role^=menuitem]";
 const ITEM_CONTROL = "button, a[href], [role=button]";
 
 /**
@@ -132,7 +134,9 @@ type RenderedItemMode = "child" | "wrapped" | "bare";
 /**
  * The menu item of a `render` action. An element that takes the item's props
  * and ref is the item itself ("child"). Radix cannot focus anything else, so
- * that gets an item around it ("wrapped"), unless it brings its own ("bare").
+ * that gets an item around it ("wrapped"). What brings its own menu items, a
+ * group of them included, gets a plain element around it that is no stop
+ * ("bare"): it carries `disabled`, which cannot be set on items found inside.
  */
 function RenderedMenuItem({
   children,
@@ -145,11 +149,19 @@ function RenderedMenuItem({
 }) {
   const itemRef = useRef<HTMLDivElement>(null);
   const shownRef = useRef<HTMLElement | null>(null);
+  const bareRef = useRef<HTMLDivElement>(null);
+  const bareHadItemsRef = useRef(false);
   const menuRef = useRef<HTMLElement | null>(null);
   const element =
     isValidElement(children) && children.type !== Fragment ? children : null;
   const type = element?.type ?? null;
-  const isMenuItem = MENU_ITEMS.includes(type);
+  const own =
+    element && MENU_ITEMS.includes(type)
+      ? (element as React.ReactElement<
+          React.ComponentProps<typeof DropdownMenuItem>
+        >)
+      : null;
+  const ownRef = useComposedRefs(itemRef, own?.props.ref);
   // What the page showed about this element type; another type starts over.
   const [found, setFound] = useState<{
     type: typeof type;
@@ -159,15 +171,37 @@ function RenderedMenuItem({
     found && found.type === type ? found.mode : element ? "child" : "wrapped";
 
   // After every commit: what `render` returns can change in an open menu.
-  // `setFound` runs at most twice per element type, so this ends.
+  // "bare" is left only after its items were seen, so this ends.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    if (isMenuItem) return;
     const node = elementOf(itemRef.current);
     if (node) menuRef.current = node.closest("[role=menu]");
+    if (own) return;
+    const bare = bareRef.current;
+    if (!bare) {
+      bareHadItemsRef.current = false;
+    } else if (bare.querySelector(MENU_ITEM)) {
+      bareHadItemsRef.current = true;
+      // The focus moves on to an item that still works. A submenu in a portal
+      // is outside `bare`; it closes when the menu takes the focus.
+      if (
+        disabled &&
+        (bare.contains(document.activeElement) ||
+          bare.querySelector(`${MENU_ITEM}[aria-expanded=true]`))
+      ) {
+        menuRef.current?.focus();
+      }
+    } else if (
+      bareHadItemsRef.current &&
+      (type === null || typeof type === "string")
+    ) {
+      // Not for a component: it would mount again and lose its state.
+      setFound({ type, mode: element ? "child" : "wrapped" });
+    }
+    if (bare) return;
     if (mode === "child" && !node?.matches("[data-row-action-item]")) {
       setFound({ type, mode: "wrapped" });
-    } else if (mode === "wrapped" && node?.querySelector("[role^=menuitem]")) {
+    } else if (node?.querySelector(MENU_ITEM)) {
       setFound({ type, mode: "bare" });
     }
   });
@@ -177,28 +211,42 @@ function RenderedMenuItem({
   useEffect(() => {
     const now = elementOf(itemRef.current);
     // `setFound` is about to replace this commit's item; wait for the next one.
-    if (mode === "child" && !isMenuItem && !now) return;
+    if (mode === "child" && !own && !now) return;
     const before = shownRef.current;
-    shownRef.current = now;
+    shownRef.current = now ?? bareRef.current;
     if (
       before?.isConnected === false &&
       document.activeElement === document.body
     ) {
-      (now ?? menuRef.current)?.focus();
+      const inside = disabled
+        ? null
+        : bareRef.current?.querySelector<HTMLElement>(
+            `${MENU_ITEM}:not([data-disabled])`
+          );
+      (now ?? inside ?? menuRef.current)?.focus();
     }
   });
 
   if (children == null || typeof children === "boolean") return null;
-  if (element && isMenuItem) {
-    const own = element as React.ReactElement<
-      React.ComponentProps<typeof DropdownMenuItem>
-    >;
+  if (own) {
     return cloneElement(own, {
+      ref: ownRef,
       disabled: disabled || own.props.disabled,
       className: cn("w-full", className, own.props.className),
     });
   }
-  if (mode === "bare") return children;
+  if (mode === "bare") {
+    return (
+      <div
+        key="bare"
+        ref={bareRef}
+        inert={disabled}
+        className={disabled ? "opacity-50" : "contents"}
+      >
+        {children}
+      </div>
+    );
+  }
   if (mode === "child") {
     return (
       <DropdownMenuItem
