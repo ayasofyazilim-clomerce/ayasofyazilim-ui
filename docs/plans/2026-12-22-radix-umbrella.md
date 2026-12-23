@@ -308,10 +308,10 @@ After steps 1 and 3, read the lockfile diff: no resolved version may change. If 
 >   2. Move `radix-ui` to the newest release everywhere, then dedupe. In a workspace, run this in its root:
 >      - pnpm: `pnpm -r update --depth Infinity radix-ui`, then `pnpm dedupe` (the first also raises the range in your `package.json`)
 >      - Yarn 4: `yarn up -R radix-ui`, then `yarn dedupe`
->      - Yarn 1: `yarn upgrade radix-ui` if your app lists it, then `npx yarn-deduplicate` and `yarn install`
+>      - Yarn 1: if your app lists `radix-ui`, delete the `radix-ui@…` entry from `yarn.lock` and run `yarn install`; then `npx yarn-deduplicate` and `yarn install`
 >      - npm: `npm update radix-ui`
 >   3. Check with `pnpm -r why @radix-ui/react-dismissable-layer` (or `yarn why …`, `npm ls …`): `radix-ui`, `vaul` and the Radix packages your own dialogs use must share one version. Another version that only an unrelated package uses does no harm.
->   - **Who needs it:** almost every Yarn app, also one whose only Radix comes from this library; pnpm apps with a Radix of their own; and any app, npm included, that pins a Radix package to an exact version. The steps are safe for every app.
+>   - **Who needs it:** almost every Yarn app, also one whose only Radix comes from this library; pnpm apps with a Radix of their own; and any app, npm included, that pins a Radix package to an exact version. The steps work in any app, but they move it to the newest Radix, today 1.9.1: see the known issue below.
 >   - **What you see otherwise:** a menu, select or popover inside a `Drawer`, or inside a dialog your app builds on its own Radix, opens, but the arrow keys do nothing, one Escape closes both layers, and the page may stop reacting to the mouse. It can start with this update in an app where it worked before.
 >   - An app that imports `@radix-ui/*` without listing it in its own `package.json` should list it, or import from `radix-ui`.
 >   - Known issue on Radix 1.9.1, also with 0.18.0: of two nested dialogs or sheets that are both open at the first render, the inner one is behind the outer one, hidden but holding focus.
@@ -456,8 +456,8 @@ that were tried on pnpm, Yarn 4 and npm.
 |---|---|
 | Yarn 4 and Yarn 1 | Two copies, except in an app that already lists `radix-ui` as `^1.6.7`; there deduping without first updating `radix-ui` makes two. Yarn locks each range on its own: `^1.6.7` goes to 1.9.1, and vaul's `^1.1.1` stays on dialog 1.3.1 |
 | pnpm | Two copies in an app with a Radix of its own on another release |
-| npm 11 | One copy, except in an app that pins a Radix package to an exact version |
-| Any, with `radix-ui` or an `@radix-ui/*` package pinned to an exact version | Two copies, and deduping does not change that. The app has to use a caret range, for `radix-ui` at least `^1.6.7` |
+| npm 11 | One copy, except in an app that pins a Radix package to an exact version, or has an `@radix-ui/*` package newer than its `radix-ui` |
+| Any, with `radix-ui` or an `@radix-ui/*` package pinned to an exact version | Usually two copies, and then deduping does not change that. The app has to use a caret range, for `radix-ui` at least `^1.6.7` |
 
 **Workspaces** (lockfiles, one app with its own `radix-ui` locked at 1.8.1 and one without; commands run in the root):
 
