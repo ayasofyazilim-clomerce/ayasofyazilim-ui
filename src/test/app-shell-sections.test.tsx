@@ -39,23 +39,23 @@ jest.mock("next/link", () => ({
   default: ({
     children,
     onClick,
-    onNavigate: _onNavigate,
-    prefetch: _prefetch,
-    ...props
-  }: React.ComponentProps<"a"> & {
-    onNavigate?: unknown;
-    prefetch?: unknown;
-  }) => (
-    <a
-      {...props}
-      onClick={(event) => {
-        onClick?.(event);
-        event.preventDefault();
-      }}
-    >
-      {children}
-    </a>
-  ),
+    ...rest
+  }: React.ComponentProps<"a"> & { onNavigate?: unknown }) => {
+    const props = { ...rest };
+    // Next's own prop: on an `<a>` React would log it as unknown.
+    delete props.onNavigate;
+    return (
+      <a
+        {...props}
+        onClick={(event) => {
+          onClick?.(event);
+          event.preventDefault();
+        }}
+      >
+        {children}
+      </a>
+    );
+  },
 }));
 
 jest.mock("../hooks/use-mobile", () => ({
@@ -136,9 +136,10 @@ const navOf = (
 ];
 
 const withoutSections = (items: AppShellNavItem[]): AppShellNavItem[] =>
-  items.map(({ section: _section, items: children, ...item }) => ({
+  items.map((item) => ({
     ...item,
-    ...(children ? { items: withoutSections(children) } : {}),
+    section: undefined,
+    items: item.items && withoutSections(item.items),
   }));
 
 function shell(props: Partial<AppShellProps> = {}) {
