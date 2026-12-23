@@ -208,8 +208,8 @@ repository, never to an app.
 
 **Considered and not chosen: shipping vaul's file in `dist`** with its Radix import changed to `radix-ui/dialog`. It fixes
 `Drawer` (0 of 3 widgets to 3 of 3, in an app with its own `radix-ui` locked at 1.4.3), but not the app's own dialogs. It is
-vendored code that has to be updated by hand, and it gives an app that uses vaul itself a second vaul context. Deduping
-the lockfile fixes both cases.
+vendored code that has to be updated by hand, and it gives an app that uses vaul itself a second vaul context. Updating
+`radix-ui` and deduping the lockfile fixes both cases.
 
 **`src/test/radix-single-copy.test.ts` afterwards** (as it stands on the small-fixes branch; check it again after merge):
 
@@ -244,7 +244,7 @@ the lockfile fixes both cases.
 |---|---|
 | Apps that import `@radix-ui/*` without declaring it | With pnpm's default layout this never resolved. With npm, Yarn classic or `shamefully-hoist` it most likely still does, because the umbrella depends on all 26, but it is luck. The changelog tells them to declare what they import |
 | Apps with their own `radix-ui` or `@radix-ui/*` | They dedupe with ours when on the same release. Otherwise there are two copies, and a library menu, select or popover inside the app's own dialog breaks. In 0.18.0 the ranges started low enough to share an old copy, so this can start with the update |
-| Existing lockfiles | `vaul`, `cmdk` and `@rjsf/shadcn` can stay on their locked Radix when the umbrella moves. Yarn locks each range on its own, so there it always happens. See "Who has to dedupe" in the results |
+| Existing lockfiles | `vaul`, `cmdk` and `@rjsf/shadcn` can stay on their locked Radix when the umbrella moves. Yarn locks each range on its own, so there it almost always happens. See "Who has to dedupe" in the results |
 | Install size | A few primitives more on disk than the library uses; not new, as `radix-ui` is already a dependency |
 | Bundle size | Each subpath re-exports one package, and `radix-ui` has `sideEffects: false`, so no growth is expected. It may shrink where the seven root imports were used. **Not measured**; section 8 measures it |
 | `"use client"` | The subpath files have no directive and re-export packages that have one. Our own files' directives do not change. `react-slot` has none, so `Button` still renders on the server. `navigation-menu.tsx` is the one server-safe module that reaches client modules through the new `export *`; the app build must prove it under webpack and Turbopack |
@@ -303,11 +303,15 @@ After steps 1 and 3, read the lockfile diff: no resolved version may change. If 
 
 > **Changed**
 >
-> - **Dedupe your lockfile after this update.** Radix now comes only from `radix-ui` (`^1.6.7`, was `^1.4.3`), through its subpaths; the 26 direct `@radix-ui/react-*` dependencies are gone. Props, exports and markup are unchanged. (#1339)
->   1. If your app lists `radix-ui` itself, raise it to `^1.6.7` or newer. With an exact older version (`1.4.3`), deduping does not help.
->   2. Run `pnpm dedupe`, `yarn dedupe` (Yarn 4), or `npx yarn-deduplicate` and then `yarn install` (Yarn 1).
->   3. Check that `pnpm why @radix-ui/react-dismissable-layer` (or `yarn why …`) shows one version.
->   - **Who needs it:** every Yarn app, also one whose only Radix comes from this library, and pnpm apps with an older Radix of their own. npm 11 was not affected in the cases we measured.
+> - **Update `radix-ui` and dedupe your lockfile after this update.** Radix now comes only from `radix-ui` (`^1.6.7`, was `^1.4.3`), through its subpaths; the 26 direct `@radix-ui/react-*` dependencies are gone. Props, exports and markup are unchanged. (#1339)
+>   1. If your app lists `radix-ui` or `@radix-ui/*` itself, use a caret range, not an exact version, and at least `^1.6.7` for `radix-ui`. With an exact version, deduping does not help.
+>   2. Move `radix-ui` to the newest release everywhere, then dedupe. In a workspace, run this in its root:
+>      - pnpm: `pnpm -r update --depth Infinity radix-ui`, then `pnpm dedupe` (the first also raises the range in your `package.json`)
+>      - Yarn 4: `yarn up -R radix-ui`, then `yarn dedupe`
+>      - Yarn 1: `yarn upgrade radix-ui` if your app lists it, then `npx yarn-deduplicate` and `yarn install`
+>      - npm: `npm update radix-ui`
+>   3. Check with `pnpm -r why @radix-ui/react-dismissable-layer` (or `yarn why …`, `npm ls …`): `radix-ui`, `vaul` and the Radix packages your own dialogs use must share one version. Another version that only an unrelated package uses does no harm.
+>   - **Who needs it:** almost every Yarn app, also one whose only Radix comes from this library; pnpm apps with a Radix of their own; and any app, npm included, that pins a Radix package to an exact version. The steps are safe for every app.
 >   - **What you see otherwise:** a menu, select or popover inside a `Drawer`, or inside a dialog your app builds on its own Radix, opens, but the arrow keys do nothing, one Escape closes both layers, and the page may stop reacting to the mouse. It can start with this update in an app where it worked before.
 >   - An app that imports `@radix-ui/*` without listing it in its own `package.json` should list it, or import from `radix-ui`.
 >   - Known issue on Radix 1.9.1, also with 0.18.0: of two nested dialogs or sheets that are both open at the first render, the inner one is behind the outer one, hidden but holding focus.
@@ -321,7 +325,7 @@ After steps 1 and 3, read the lockfile diff: no resolved version may change. If 
 | Risk | Likelihood | Answer |
 |---|---|---|
 | A server module breaks through a subpath's `export *` of a client package (`navigation-menu`) | Low, not verified | The app build under both bundlers. Fallback: import that one from the root |
-| An app gets two copies after updating, because `vaul`, `cmdk` or its own Radix stay on locked versions | Certain with Yarn, medium with pnpm | The changelog's steps come first; the #1328 defences stay |
+| An app gets two copies after updating, because `vaul`, `cmdk` or its own Radix stay on locked versions | Almost certain with Yarn, medium with pnpm | The changelog's steps come first; the #1328 defences stay |
 | An app on an older umbrella sees Radix behaviour changes | Medium | Named in the changelog; minor bump |
 | The lockfile picks up 1.9.x by accident | Low | Read the diff; the single-copy test |
 | TS2742 in declarations | Low | `pnpm build` shows it; explicit type |
@@ -408,7 +412,7 @@ The results below cover most of this.
 
 An independent review applied the migration in a clone: types, tests, build and a Next.js app (webpack and Turbopack)
 work, and the bundle size does not change. Its changes are worked into the text above: the floor is `^1.6.7` (3.4, D2),
-the guard is one condition in the dist check (section 5, D3), and the changelog tells apps to dedupe.
+the guard is one condition in the dist check (section 5, D3), and the changelog tells apps to update `radix-ui` and dedupe.
 
 ## Results (2026-12-23)
 
@@ -444,14 +448,25 @@ its own Radix. Widgets that work, of three:
 | This branch with vaul's file in `dist` (not chosen, 3.5) | 3 each | 3 | **0** |
 
 **Who has to dedupe.** From lockfiles resolved step by step against the registry as it was on each date; only the pnpm case
-above also ran in a browser.
+above also ran in a browser. Deduping alone is not always enough: an app can hold `radix-ui` on an older release that its
+own range still allows, so the steps first update `radix-ui` everywhere. That left one version in all nine kinds of app
+that were tried on pnpm, Yarn 4 and npm.
 
 | Package manager | After the update |
 |---|---|
-| Yarn 4 and Yarn 1 | Always two copies, also in an app whose only Radix comes from this library. Yarn locks each range on its own: `^1.6.7` goes to 1.9.1, and vaul's `^1.1.1` stays on dialog 1.3.1. One copy after `yarn dedupe` (Yarn 4), or `npx yarn-deduplicate` and `yarn install` (Yarn 1) |
-| pnpm | Two copies in an app with an older Radix of its own. One copy after `pnpm dedupe` |
-| npm 11 | One copy in the cases measured |
-| Any, with `radix-ui` pinned exactly at 1.4.3 | Two copies, and `pnpm dedupe` does not change that. The app has to raise its own version to `^1.6.7` or newer |
+| Yarn 4 and Yarn 1 | Two copies, except in an app that already lists `radix-ui` as `^1.6.7`; there deduping without first updating `radix-ui` makes two. Yarn locks each range on its own: `^1.6.7` goes to 1.9.1, and vaul's `^1.1.1` stays on dialog 1.3.1 |
+| pnpm | Two copies in an app with a Radix of its own on another release |
+| npm 11 | One copy, except in an app that pins a Radix package to an exact version |
+| Any, with `radix-ui` or an `@radix-ui/*` package pinned to an exact version | Two copies, and deduping does not change that. The app has to use a caret range, for `radix-ui` at least `^1.6.7` |
+
+**Workspaces** (lockfiles, one app with its own `radix-ui` locked at 1.8.1 and one without; commands run in the root):
+
+| Command | Result |
+|---|---|
+| `pnpm update --depth Infinity radix-ui`, then `pnpm dedupe` | `radix-ui` stays on 1.8.1, vaul's dialog is on 1.3.6: two copies |
+| `pnpm -r update --depth Infinity radix-ui`, then `pnpm dedupe` | One copy. Also with `radix-ui` listed in the root, with no app listing it, and in a single-package app with or without a `pnpm-workspace.yaml` |
+| `pnpm why @radix-ui/react-dismissable-layer` | Prints nothing. `pnpm -r why` lists every package |
+| Yarn 4: `yarn up -R radix-ui`, then `yarn dedupe` | One copy. `yarn dedupe` alone leaves two |
 
 **Radix 1.6.7 and 1.9.1** (every Radix package on that release's pins; the lockfile here has 1.8.1). Type-check passes on
 both. Jest, 4,573 tests:

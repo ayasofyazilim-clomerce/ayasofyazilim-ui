@@ -134,8 +134,9 @@ while a layer is open, as before.
   can have dialogs built on a Radix of its own. A lockfile can resolve those to another version of Radix's
   `dismissable-layer` (Yarn does so whenever only one of them is updated), and each version knows only its own layers.
   This covers the launcher only: any other menu, select or popover inside such a layer opens, but the arrow keys do
-  nothing, one Escape closes both, and the page may stop reacting to the mouse. Raise your own `radix-ui` to `^1.6.7` or
-  newer and dedupe the lockfile (`pnpm dedupe`; `yarn dedupe`, or `npx yarn-deduplicate` on Yarn 1).
+  nothing, one Escape closes both, and the page may stop reacting to the mouse. Use a caret range for your
+  own Radix packages (`radix-ui` `^1.6.7` or newer), update `radix-ui` everywhere and dedupe the lockfile; the changelog
+  has the commands for each package manager.
   The panel takes `pointer-events` for itself (the layer turned them off on `body`, where the panel is put, and the
   layer's copy does not tell the panel's), the layer does not take a
   press or focus on the panel as one outside it (for a menu of the panel the press is not stopped, which would leave the
