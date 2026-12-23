@@ -1,14 +1,12 @@
 # Take Radix only from the umbrella package `radix-ui`
 
-Status: approved 2026-12-22 with the changes in "Review outcome", implemented 2026-12-23. Written against main at
-44065962 (0.18.0); line numbers are from there. Research: `docs/research/2026-12-22-radix-copies.md`.
+Written against main at 44065962 (0.18.0); line numbers are from there. Research:
+`docs/research/2026-12-22-radix-copies.md`.
 
 **Recommendation: do it, through the umbrella's subpaths (`radix-ui/dialog`), and raise the umbrella's floor to
-`^1.6.7`** (the draft said `^1.8.1`; see "Review outcome"). Importing from the root
-(`from "radix-ui"`) instead is expected to break the library's server-safe modules in Jest (section 3.1).
+`^1.6.7`.** Importing from the root (`from "radix-ui"`) instead is expected to break the library's server-safe modules in Jest (section 3.1).
 
-**There is a bug to fix today**, in 0.18.0 and earlier (the draft of this plan said there was none; it had looked only at
-this repository's lockfile). In an app whose lockfile resolves the library's direct `@radix-ui/react-dialog` and the rest
+**There is a bug to fix today**, in 0.18.0 and earlier. In an app whose lockfile resolves the library's direct `@radix-ui/react-dialog` and the rest
 of Radix to different releases, a `DropdownMenu`, `Select` or `Popover` inside a `Sheet`, `Dialog` or `Drawer` opens but
 gets no focus, the arrow keys do nothing, and Escape closes the layer around it. Inside an `AlertDialog` or on a plain page
 it works. See "Results".
@@ -182,10 +180,12 @@ from the route itself. The floor does have to rise, because `^1.4.3` allows rele
 | Below 1.6.6 / 1.6.7 | Those releases reverted changes that broke React Server Components |
 | 1.4.3 | Pins dialog 1.1.15, but `@rjsf/shadcn` 6.11.1 needs `^1.1.23`: always two copies |
 
-`^1.8.1` is the version the tests run against. Moving to 1.9.1 is a separate PR, because it changes behaviour
+So the floor is `^1.6.7`, the lowest release without these problems. A higher one costs apps: with `^1.8.1`, a pnpm app
+locked on 1.6.7 gets two copies of 15 Radix packages on update, until it runs `pnpm dedupe`. The tests run against 1.8.1,
+the locked version, and once against 1.6.7 and 1.9.1. Moving the lockfile to 1.9.1 is a separate PR, because it changes behaviour
 (Popper, Slider, DismissableLayer and others, per the changelog).
 
-An app whose lockfile holds an older `radix-ui` moves to 1.8.1 or later. If it held older direct packages, it also gets
+An app whose lockfile holds a `radix-ui` older than 1.6.7 moves to the newest release, 1.9.1 today. If it held older direct packages, it also gets
 the Radix changes between those and the umbrella's pins. The changelog entry says so.
 
 ### 3.5 What this guarantees, and what it does not
@@ -197,14 +197,19 @@ A `Popover` in the library's `Dialog`, `Sheet` or `AlertDialog` shares its layer
 
 | Package | Radix ranges | What a split would touch |
 |---|---|---|
-| `vaul` 1.1.2 | dialog `^1.1.1` | `Drawer` |
+| `vaul` 1.1.2 | dialog `^1.1.1` | `Drawer`, with a library menu, select or popover inside it |
 | `cmdk` 1.1.1 | dialog `^1.1.6`, id, primitive, compose-refs | `Command` |
 | `@rjsf/shadcn` 6.11.1 | checkbox, dialog `^1.1.23`, label, radio-group, separator, slider, slot, icons | Its own widgets that SchemaForm uses |
-| An app's own Radix | Anything | Its dialogs around the library's popovers |
+| An app's own Radix | Anything | Its own dialogs, with a library menu, select or popover inside them |
 
 So a bump of `radix-ui` alone can still leave `Drawer` on another copy. The lockfile test stays, and so do the defences
 in `FeedbackLauncher` and `lib/modal-layer` (#1328). `pnpm.overrides` is not an answer: it applies only to this
 repository, never to an app.
+
+**Considered and not chosen: shipping vaul's file in `dist`** with its Radix import changed to `radix-ui/dialog`. It fixes
+`Drawer` (0 of 3 widgets to 3 of 3, in an app with its own `radix-ui` locked at 1.4.3), but not the app's own dialogs. It is
+vendored code that has to be updated by hand, and it gives an app that uses vaul itself a second vaul context. Deduping
+the lockfile fixes both cases.
 
 **`src/test/radix-single-copy.test.ts` afterwards** (as it stands on the small-fixes branch; check it again after merge):
 
@@ -231,15 +236,15 @@ repository, never to an app.
 2. **Lint message in the editor**, with ESLint's built-in `no-restricted-imports`: ban `^@radix-ui/` and the bare
    `radix-ui`, and name the subpath to use.
 3. **The test's new assertion** (3.5) stops the packages returning to `package.json`.
-4. **A source check for the bare root**, which 1 to 3 do not fail on: custom code, section 5.
+4. **A condition in the dist check for the bare root**, which 1 to 3 do not fail on: section 5.
 
 ### 3.7 Effect on consumers
 
 | Area | Effect |
 |---|---|
 | Apps that import `@radix-ui/*` without declaring it | With pnpm's default layout this never resolved. With npm, Yarn classic or `shamefully-hoist` it most likely still does, because the umbrella depends on all 26, but it is luck. The changelog tells them to declare what they import |
-| Apps with their own `radix-ui` or `@radix-ui/*` | They dedupe with ours when on the same release, otherwise two copies, as today |
-| Existing lockfiles | `vaul`, `cmdk` and `@rjsf/shadcn` can stay on their locked Radix when the umbrella moves. Run `pnpm dedupe` (or `npm dedupe`), then `pnpm why @radix-ui/react-dismissable-layer` |
+| Apps with their own `radix-ui` or `@radix-ui/*` | They dedupe with ours when on the same release. Otherwise there are two copies, and a library menu, select or popover inside the app's own dialog breaks. In 0.18.0 the ranges started low enough to share an old copy, so this can start with the update |
+| Existing lockfiles | `vaul`, `cmdk` and `@rjsf/shadcn` can stay on their locked Radix when the umbrella moves. Yarn locks each range on its own, so there it always happens. See "Who has to dedupe" in the results |
 | Install size | A few primitives more on disk than the library uses; not new, as `radix-ui` is already a dependency |
 | Bundle size | Each subpath re-exports one package, and `radix-ui` has `sideEffects: false`, so no growth is expected. It may shrink where the seven root imports were used. **Not measured**; section 8 measures it |
 | `"use client"` | The subpath files have no directive and re-export packages that have one. Our own files' directives do not change. `react-slot` has none, so `Button` still renders on the server. `navigation-menu.tsx` is the one server-safe module that reaches client modules through the new `export *`; the app build must prove it under webpack and Turbopack |
@@ -263,17 +268,17 @@ The documentation was read from the official sources above.
 
 | Piece | Size | Options checked |
 |---|---|---|
-| A case in `radix-single-copy.test.ts` that scans `src/**/*.{ts,tsx}` and fails on an import of `@radix-ui/*` or the bare `radix-ui`, listing the files | About 15 lines | ESLint's built-in rule: only warns here. The dist check and `tsc`: catch `@radix-ui/*` but not the bare root. Removing `only-warn`: changes the whole repository's lint policy. A new lint plugin: a new dependency |
+| One condition in `checkDist()` of `scripts/exports.mjs` that refuses an import of the bare `radix-ui` | 2 lines | ESLint's built-in rule: only warns here. The dist check and `tsc`: catch `@radix-ui/*` but not the bare root. Removing `only-warn`: changes the whole repository's lint policy. A new lint plugin: a new dependency |
 
 The rest is edits to existing code, plus configuration of a rule ESLint ships.
 
 ## 6. Files
 
-- `package.json`: remove 26 `@radix-ui/*` lines; `radix-ui` to `^1.8.1`. The exports maps do not change.
+- `package.json`: remove 26 `@radix-ui/*` lines; `radix-ui` to `^1.6.7`. The exports maps do not change.
 - `pnpm-lock.yaml`: root importer only.
-- 35 files with direct imports and 7 with umbrella imports (3.3).
-- `eslint.config.js`: the rule.
-- `src/test/radix-single-copy.test.ts`: 3.5 and section 5.
+- 36 files with direct imports (3.3, and `custom/day-strip.tsx`, added since) and 7 with umbrella imports.
+- `eslint.config.js`: the rule. `scripts/exports.mjs`: section 5.
+- `src/test/radix-single-copy.test.ts`: 3.5.
 - `src/test/feedback-launcher-modal-layer-panel.test.tsx`: comments only (lines 24-35 and 78-79). They say the library
   mixes the two routes. The test keeps its value: two copies now come from an app's own Radix or from `vaul`.
 - `docs/components/feedback-launcher.md:132-135`: the same correction.
@@ -284,11 +289,11 @@ The rest is edits to existing code, plus configuration of a rule ESLint ships.
 
 Each commit passes the checks on its own.
 
-1. `chore(deps): raise the radix-ui floor to 1.8.1`: `package.json` and the lockfile specifier.
-2. `refactor(components): import radix from the umbrella's subpaths`: the 42 source files, nothing else.
+1. `chore(deps): raise the radix-ui floor to 1.6.7`: `package.json` and the lockfile specifier.
+2. `refactor(components): import radix from the umbrella's subpaths`: the 43 source files, nothing else.
 3. `chore(deps): drop the direct @radix-ui packages`: `package.json`, the lockfile and the single-copy test together,
    because the test asserts the direct packages exist.
-4. `chore(lint): keep radix imports on the umbrella's subpaths`: the rule and the source check.
+4. `chore(lint): keep radix imports on the umbrella's subpaths`: the rule and the dist condition.
 5. `docs(feedback-launcher): describe where two copies of radix come from now`: docs, test comments, `AGENTS.md`.
 
 After steps 1 and 3, read the lockfile diff: no resolved version may change. If one does, restore the lockfile and run
@@ -298,26 +303,30 @@ After steps 1 and 3, read the lockfile diff: no resolved version may change. If 
 
 > **Changed**
 >
-> - **Run `pnpm dedupe` (or `npm dedupe`) after this update, above all if you use `Drawer`.** Radix now comes only from the package `radix-ui`, through its subpaths (`radix-ui/dialog`). The 26 direct `@radix-ui/react-*` dependencies are gone, and `radix-ui` is now `^1.6.7` (was `^1.4.3`). Component props, exports and markup are unchanged.
->   - `Drawer` is built on `vaul`, which asks for a Radix dialog of its own (`@radix-ui/react-dialog` `^1.1.1`), and a lockfile can keep that on another release than `radix-ui`. Then a `DropdownMenu`, `Select` or `Popover` inside a `Drawer` opens but gets no focus, the arrow keys do nothing, and Escape closes the drawer. This can also start with this update, in an app where it worked before: if the lockfile holds a `radix-ui` older than 1.6.7, that one moves and vaul's dialog does not move with it. After `pnpm dedupe` it works. To check: `pnpm why @radix-ui/react-dismissable-layer` shows one version.
->   - An app whose lockfile holds a `radix-ui` older than 1.6.7 also gets Radix's own changes up to the version it moves to.
->   - An app that imports `@radix-ui/*` packages without listing them in its own `package.json` should add them, or import from `radix-ui`. (#NNNN)
+> - **Dedupe your lockfile after this update.** Radix now comes only from `radix-ui` (`^1.6.7`, was `^1.4.3`), through its subpaths; the 26 direct `@radix-ui/react-*` dependencies are gone. Props, exports and markup are unchanged. (#1339)
+>   1. If your app lists `radix-ui` itself, raise it to `^1.6.7` or newer. With an exact older version (`1.4.3`), deduping does not help.
+>   2. Run `pnpm dedupe`, `yarn dedupe` (Yarn 4), or `npx yarn-deduplicate` and then `yarn install` (Yarn 1).
+>   3. Check that `pnpm why @radix-ui/react-dismissable-layer` (or `yarn why …`) shows one version.
+>   - **Who needs it:** every Yarn app, also one whose only Radix comes from this library, and pnpm apps with an older Radix of their own. npm 11 was not affected in the cases we measured.
+>   - **What you see otherwise:** a menu, select or popover inside a `Drawer`, or inside a dialog your app builds on its own Radix, opens, but the arrow keys do nothing, one Escape closes both layers, and the page may stop reacting to the mouse. It can start with this update in an app where it worked before.
+>   - An app that imports `@radix-ui/*` without listing it in its own `package.json` should list it, or import from `radix-ui`.
+>   - Known issue on Radix 1.9.1, also with 0.18.0: of two nested dialogs or sheets that are both open at the first render, the inner one is behind the outer one, hidden but holding focus.
 >
 > **Fixed**
 >
-> - A `DropdownMenu`, `Select` or `Popover` (so also a date picker or combobox) inside a `Sheet` or `Dialog` gets keyboard focus again in an app whose lockfile resolved the library's Radix packages to different releases. In 0.18.0 and earlier it opened without focus, the arrow keys did nothing, Escape closed the sheet or dialog instead, and after a menu or select the page could stay deaf to the mouse (`pointer-events: none` on `body`). The library's own primitives now always come from one Radix release. For `Drawer`, run `pnpm dedupe` (see Changed). (#NNNN)
+> - A menu, select or popover inside a `Sheet` or `Dialog` gets keyboard focus again in an app whose lockfile resolved the library's Radix packages to different releases. (#1339)
 
 ## 7. Risks
 
 | Risk | Likelihood | Answer |
 |---|---|---|
 | A server module breaks through a subpath's `export *` of a client package (`navigation-menu`) | Low, not verified | The app build under both bundlers. Fallback: import that one from the root |
-| An app gets two copies after updating, because `vaul` or `cmdk` stay on locked versions | Medium | The changelog's dedupe step; the #1328 defences stay |
+| An app gets two copies after updating, because `vaul`, `cmdk` or its own Radix stay on locked versions | Certain with Yarn, medium with pnpm | The changelog's steps come first; the #1328 defences stay |
 | An app on an older umbrella sees Radix behaviour changes | Medium | Named in the changelog; minor bump |
 | The lockfile picks up 1.9.x by accident | Low | Read the diff; the single-copy test |
 | TS2742 in declarations | Low | `pnpm build` shows it; explicit type |
 | Conflicts with the small-fixes branch | Low | Start after it merges; `page-notes-overlay.tsx` and the single-copy test overlap |
-| New shadcn components arrive with the root import | High | The lint message and the source check |
+| New shadcn components arrive with the root import | High | The lint message and the dist check |
 
 **Rollback.** Before release: revert the PR; nothing else depends on it. After release: revert in a patch release with
 its own changelog entry, and apps can stay on 0.18.x meanwhile. No data or API migration is involved.
@@ -331,7 +340,8 @@ Baseline first, on main: keep the `dist` folder and the app's build output for c
 1. `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`,
    `gitleaks git --redact --no-banner .`
 2. `react-server-components.test.tsx` and the `*-unchanged-markup` tests pass with no edit.
-3. The guard works: add a direct import and then a root import on purpose; each must fail the new test. Remove them.
+3. The guard works: add a direct import and then a root import on purpose; `pnpm type-check` must fail on the first and
+   `pnpm build` on the second. Remove them.
 4. Optional, to confirm 3.1: point `button.tsx` at the root and see whether the server test fails.
 
 **Built dist**
@@ -367,14 +377,15 @@ An independent verifier reviews the final head, because the change touches every
 
 **D2. The umbrella's floor**
 
-- **A. `^1.8.1` (recommended).** The version tested here.
-- B. `^1.6.7`. The lowest that fits the known problems, so more apps keep their lockfile, but nothing here runs it.
+- A. `^1.8.1`. The version tested here, but it gives more apps two copies on update (3.4).
+- **B. `^1.6.7` (chosen).** The lowest that fits the known problems, so more apps keep their lockfile.
 - C. Keep `^1.4.3`. Not possible with D1 A or B; with C it allows releases that break server components.
 
 **D3. How to stop direct imports returning**
 
-- **A. Lint rule plus the 15-line source check (recommended).** The editor explains, CI fails.
+- **A. Lint rule plus one condition in the dist check (chosen).** The editor explains, CI fails.
 - B. Lint rule only. No custom code; `@radix-ui/*` still fails the build, but a bare root import only warns.
+- C. A test that scans `src`, about 15 lines. The dist check already reads every import.
 
 **D4. Timing**
 
@@ -382,9 +393,10 @@ An independent verifier reviews the final head, because the change touches every
 - B. Together with an umbrella bump to 1.9.x. One update for apps, but a regression could come from either change.
 - C. Do not migrate; keep only the lockfile test. It protects this repository but not an app's lockfile, where the bug is.
 
-## Not verified
+## Not verified when the plan was written
 
-- Nothing was installed, built or run for this plan.
+The results below cover most of this.
+
 - That the root import fails `react-server-components.test.tsx` (read from the source).
 - Next.js behaviour of the subpaths' `export *` in a server module, and all bundle sizes.
 - The shadcn migration was read from its main branch through a summarising fetch, not run. The version `dlx` would
@@ -395,15 +407,8 @@ An independent verifier reviews the final head, because the change touches every
 ## Review outcome (2026-12-22): approved with changes
 
 An independent review applied the migration in a clone: types, tests, build and a Next.js app (webpack and Turbopack)
-work, and the bundle size does not change. These changes override the text above:
-
-1. **D2, floor: `^1.6.7`, not `^1.8.1`.** With `^1.8.1`, a pnpm app whose lockfile holds an older Radix (tested with
-   1.6.7) gets two copies of 15 Radix packages on update, until it runs `pnpm dedupe`. With `^1.6.7` it does not.
-   Type-check and Jest run once against 1.6.7 and once against 1.9.1 (what a new install gets).
-2. **Guard: one condition in `checkDist()` of `scripts/exports.mjs`** that refuses the bare `radix-ui` root, plus the lint
-   message. No separate 15-line test. `@radix-ui/*` already fails the type-check once the packages are gone.
-3. The changelog mentions `pnpm dedupe` for apps that end up with two copies.
-4. This plan goes to `docs/plans/` and the research to `docs/research/`.
+work, and the bundle size does not change. Its changes are worked into the text above: the floor is `^1.6.7` (3.4, D2),
+the guard is one condition in the dist check (section 5, D3), and the changelog tells apps to dedupe.
 
 ## Results (2026-12-23)
 
@@ -423,9 +428,30 @@ layer and focus returns to the layer's trigger, and `body` does not keep `pointe
 
 - "Fails" is the same each time: the widget opens, focus stays on its trigger, the arrow keys do nothing, and one Escape
   closes the widget and the layer. After a `DropdownMenu` or `Select`, `body` keeps `pointer-events: none`.
-- **`Drawer` depends on `pnpm dedupe`, and row B is a cost of this change:** there `Drawer` worked before the update and
-  does not after it, until `pnpm dedupe`. The library cannot prevent this, because the range is vaul's. B then resolves to
-  the same lockfile as A after dedupe. The changelog says so first.
+- **Row B is a cost of this change:** `Drawer` worked there before the update and does not after it, until
+  `pnpm dedupe`. B then resolves to the same lockfile as A after dedupe.
+- Lockfiles A and B were made with `pnpm.overrides`, removed again before the test.
+
+**The app's own dialogs break the same way.** A second run, by an independent reviewer, on an app with its own
+`radix-ui` `^1.4.3` locked at 1.4.3, also with a library menu, select and popover inside a dialog that the app builds on
+its own Radix. Widgets that work, of three:
+
+| Library | `Sheet`, `Dialog`, `AlertDialog`, page | `Drawer` | The app's own dialog |
+|---|---|---|---|
+| 0.18.0 | 3 each | 3 | 3 |
+| This branch | 3 each | **0** | **0** |
+| This branch, after `pnpm dedupe` | 3 each | 3 | 3 |
+| This branch with vaul's file in `dist` (not chosen, 3.5) | 3 each | 3 | **0** |
+
+**Who has to dedupe.** From lockfiles resolved step by step against the registry as it was on each date; only the pnpm case
+above also ran in a browser.
+
+| Package manager | After the update |
+|---|---|
+| Yarn 4 and Yarn 1 | Always two copies, also in an app whose only Radix comes from this library. Yarn locks each range on its own: `^1.6.7` goes to 1.9.1, and vaul's `^1.1.1` stays on dialog 1.3.1. One copy after `yarn dedupe` (Yarn 4), or `npx yarn-deduplicate` and `yarn install` (Yarn 1) |
+| pnpm | Two copies in an app with an older Radix of its own. One copy after `pnpm dedupe` |
+| npm 11 | One copy in the cases measured |
+| Any, with `radix-ui` pinned exactly at 1.4.3 | Two copies, and `pnpm dedupe` does not change that. The app has to raise its own version to `^1.6.7` or newer |
 
 **Radix 1.6.7 and 1.9.1** (every Radix package on that release's pins; the lockfile here has 1.8.1). Type-check passes on
 both. Jest, 4,573 tests:
@@ -435,8 +461,11 @@ both. Jest, 4,573 tests:
 | 1.6.7 | Two inline snapshots in `app-shell-unchanged-markup`: the order of `aria-labelledby` and `aria-describedby`. Three more tests failed in the full run on a loaded machine and passed when run again |
 | 1.9.1 | Four inline snapshots (`app-shell-unchanged-markup`, `app-shell-tree-markup`): attribute order, and `--radix-collapsible-content-*` set at the first render. `modal-layer`: two nested layers that are **both open at the first render** are in the page in the other order, so `findTopModalLayer` returns the outer one. Four cases of `radix-single-copy`, because `@radix-ui/react-id`, which the umbrella does not pin, stayed at 1.1.4 next to 1.1.7 |
 
-The `modal-layer` difference comes from Radix, not from this change: a new install of 0.18.0 already resolves 1.9.1. It is
-work for the PR that moves the lockfile to 1.9.
+The `modal-layer` difference is visible in a browser too: of two dialogs, or a dialog and a sheet, that are both open at the
+first render, the inner one is painted behind the outer one, hidden but holding focus. It comes from Radix 1.9.1, not from
+this change: 0.18.0 does the same on 1.9.1, and 1.6.7 and 1.8.1 are fine.
+
+**Follow-up:** fix or work around that order before the lockfile moves to 1.9. New installs already have it.
 
 **Built package.** 783 files before and after; 70 differ, and only in import specifiers. The same 181 files start with
 `"use client"`. No file names `@radix-ui/*` or the root `radix-ui`. `exports.mjs --dist` refused a root import put in on
