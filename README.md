@@ -176,6 +176,7 @@ The stylesheet adds three keys to Tailwind's spacing scale, so every spacing and
 - [MasterDataGrid](docs/components/master-data-grid.md)
 - [DocumentViewer](docs/components/document-viewer.md)
 - [Primitive labels](docs/components/primitive-labels.md)
+- [Dialog focus](docs/components/dialog-focus.md) (where focus goes when a dialog, sheet or drawer closes)
 - [ThemeConfigurator](docs/components/theme-configurator.md)
 - [Breadcrumbs](docs/components/breadcrumbs.md)
 - [PageSidebar](docs/components/page-sidebar.md)
