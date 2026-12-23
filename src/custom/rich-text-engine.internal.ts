@@ -399,10 +399,12 @@ const clearBlocks: Command = ({ selection, tr }, dispatch) => {
       },
     );
   } while (!tr.doc.eq(before));
-  const [from, to] = [selection.from, selection.to].map((pos) =>
-    tr.mapping.map(pos),
+  const { mapping } = tr;
+  tr.setBlockType(
+    mapping.map(selection.from),
+    mapping.map(selection.to),
+    nodes.paragraph,
   );
-  tr.setBlockType(from, to, nodes.paragraph);
   dispatch?.(tr);
   return tr.docChanged;
 };
