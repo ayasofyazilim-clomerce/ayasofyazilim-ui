@@ -435,6 +435,35 @@ describe("a render action in the row menu", () => {
       expect(mounted).toHaveBeenCalledTimes(calls);
     });
 
+    it("stays with a div whose item loads late", async () => {
+      const mounted = jest.fn();
+      let load: () => void = () => undefined;
+      function LoadedItem() {
+        const [ready, set] = React.useState(false);
+        React.useEffect(() => {
+          mounted();
+          load = () => set(true);
+        }, []);
+        return ready ? <DropdownMenuItem>Own</DropdownMenuItem> : <p>Wait</p>;
+      }
+      const late = () => (
+        <div>
+          <LoadedItem />
+        </div>
+      );
+      const { show } = await openChanging(late);
+      act(() => load());
+      // It mounts once more here, and loads again.
+      show(late);
+      const calls = mounted.mock.calls.length;
+      show(late);
+      act(() => load());
+      show(late);
+
+      expect(screen.getByRole("menuitem", { name: "Own" })).toBeInTheDocument();
+      expect(mounted).toHaveBeenCalledTimes(calls);
+    });
+
     describe("disabled", () => {
       // jsdom has the attribute but not what a browser does with it.
       const inert = (node: EventTarget | null) =>
