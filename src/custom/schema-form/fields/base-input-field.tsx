@@ -1,4 +1,5 @@
 import { Input } from "@ayasofyazilim-clomerce/ui/components/input";
+import { KEEP_FOCUS_COLORS } from "@ayasofyazilim-clomerce/ui/lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import {
   ariaDescribedByIds,
@@ -63,6 +64,7 @@ export function BaseInputTemplate({
         readOnly={readonly}
         className={cn(
           { "border-destructive focus-visible:ring-0": rawErrors.length > 0 },
+          KEEP_FOCUS_COLORS,
           className
         )}
         list={schema.examples ? examplesId(id) : undefined}
@@ -71,6 +73,7 @@ export function BaseInputTemplate({
         onChange={onChangeOverride || _onChange}
         onBlur={_onBlur}
         onFocus={_onFocus}
+        aria-invalid={rawErrors.length > 0 || undefined}
         aria-describedby={ariaDescribedByIds(id, !!schema.examples)}
       />
       {options.allowClearTextInputs && !readonly && !disabled && value ? (

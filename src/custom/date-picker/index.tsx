@@ -19,6 +19,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/tooltip";
+import { useFieldAria } from "@ayasofyazilim-clomerce/ui/lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Separator } from "@ayasofyazilim-clomerce/ui/components/separator";
 import { Calendar, RangeCalendar } from "./calendar-rac";
@@ -120,6 +121,8 @@ export function DatePicker({
   onCalendarDateChange?: (date: string) => void;
 }) {
   const translations = withDefaultTranslations(translationsProp);
+  // The segments read `aria-invalid` themselves (datefield-rac.tsx).
+  const { "aria-describedby": describedBy } = useFieldAria();
   const inheritedLocale = useLocale().locale;
   const effectiveLocale = locale ?? inheritedLocale;
   const [dateValue, setDateValue] = useState(
@@ -180,6 +183,7 @@ export function DatePicker({
   return (
     <I18nProvider locale={effectiveLocale}>
       <DefaultDatePicker
+        aria-describedby={describedBy}
         aria-label={
           // A visible label names the picker; the default would be read before it.
           translationsProp?.["DatePicker.label"] ??
@@ -233,6 +237,7 @@ export function DatePicker({
               <>
                 <Separator orientation="vertical" />
                 <TimeField
+                  aria-describedby={describedBy}
                   aria-label={translations["DatePicker.time"]}
                   value={timeValue}
                   shouldForceLeadingZeros

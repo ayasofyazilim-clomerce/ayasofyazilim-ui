@@ -1,18 +1,54 @@
+import { Textarea } from "@ayasofyazilim-clomerce/ui/components/textarea";
+import { KEEP_FOCUS_COLORS } from "@ayasofyazilim-clomerce/ui/lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
-import { Widgets } from "@rjsf/shadcn";
-import type { WidgetProps } from "@rjsf/utils";
-import type { ComponentType } from "react";
-
-const StockTextareaWidget = Widgets.TextareaWidget as ComponentType<WidgetProps>;
+import { ariaDescribedByIds, type WidgetProps } from "@rjsf/utils";
 
 /**
  * Multi-line text (`ui:widget: "textarea"`).
  *
- * The `@rjsf/shadcn` widget, unchanged, with the theme's field fill
- * (`--field`) so a gray page does not show through it. The stock widget passes
- * `className` to its textarea, so this adds the fill there and an app's own
- * `bg-*` class still wins. The stock row count and sizing are kept.
+ * The `@rjsf/shadcn` widget on this library's `Textarea`: the stock one has no
+ * way to say that the field is invalid. The markup, row count and sizing are
+ * the stock widget's.
  */
-export const TextareaWidget = ({ className, ...props }: WidgetProps) => (
-  <StockTextareaWidget {...props} className={cn("bg-field", className)} />
+export const TextareaWidget = ({
+  id,
+  htmlName,
+  placeholder,
+  value,
+  required,
+  disabled,
+  readonly,
+  autofocus,
+  onChange,
+  onBlur,
+  onFocus,
+  options,
+  className,
+  rawErrors = [],
+}: WidgetProps) => (
+  <div className="flex p-0.5">
+    <Textarea
+      id={id}
+      name={htmlName || id}
+      placeholder={placeholder}
+      disabled={disabled}
+      readOnly={readonly}
+      value={value ?? ""}
+      required={required}
+      autoFocus={autofocus}
+      rows={options.rows || 5}
+      onChange={({ target }) =>
+        onChange(target.value === "" ? options.emptyValue : target.value)
+      }
+      onBlur={({ target }) => onBlur(id, target.value)}
+      onFocus={({ target }) => onFocus(id, target.value)}
+      aria-invalid={rawErrors.length > 0 || undefined}
+      aria-describedby={ariaDescribedByIds(id)}
+      className={cn(
+        "field-sizing-fixed aria-invalid:border-input",
+        KEEP_FOCUS_COLORS,
+        className
+      )}
+    />
+  </div>
 );

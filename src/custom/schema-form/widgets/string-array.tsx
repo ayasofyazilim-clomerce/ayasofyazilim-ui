@@ -12,7 +12,11 @@ import {
   TooltipTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/tooltip";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
-import { TranslatableString, WidgetProps } from "@rjsf/utils";
+import {
+  ariaDescribedByIds,
+  TranslatableString,
+  WidgetProps,
+} from "@rjsf/utils";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
@@ -261,7 +265,11 @@ export function CustomStringArrayWidget(config: StringArrayWidgetConfig = {}) {
                   aria-invalid={
                     !!error || (props.rawErrors ?? []).length > 0 || undefined
                   }
-                  aria-describedby={error ? errorId : undefined}
+                  aria-describedby={
+                    error
+                      ? `${errorId} ${ariaDescribedByIds(props.id)}`
+                      : ariaDescribedByIds(props.id)
+                  }
                   aria-errormessage={error ? errorId : undefined}
                   placeholder={placeholder || props.options.placeholder}
                   value={inputValue}
