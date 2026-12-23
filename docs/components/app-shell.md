@@ -205,7 +205,7 @@ const nav: AppShellNavGroup[] = [
 - **Open folders, controlled.** Pass `openFolders` and update it from `onOpenFoldersChange`. `foldersAbove(nav, pathname, isActive?)` gives the folders above a page, to seed the state or to open them on navigation.
 - **Icon rail.** A folder's items have no room in the rail, so choosing a folder there expands the sidebar with the folder open. A folder with an `href` shows its link in the rail; its toggle is hidden there. On a narrow screen (`railBelow`), choosing a link then collapses the sidebar back to the rail.
 - **Mobile sheet.** Folders work the same in the sheet and keep their state after it closes. Choosing a link closes the sheet; opening a folder does not.
-- **⌘K.** Every link is listed under its group with the folders above it (`Operations / Refunds / Open`), folders with an `href` included. Searching a folder's name finds its links, and `keywords` are matched too.
+- **⌘K.** Every link is listed under its group with the folders above it (`Operations / Refunds / Open`), folders with an `href` included. An entry is one line: without room its path is cut first, and its name only when it doesn't fit by itself. Searching a folder's name finds its links, and `keywords` are matched too.
 
 ## Sections
 
@@ -236,12 +236,12 @@ Payroll
 
 Three things have similar names: the groups of `nav` head the modules, `section` heads the pages inside one module or folder, and [`PageSidebar`](page-sidebar.md)'s sections are the parts of a single page.
 
-- **Where they show.** In the rail layout's page list and its sheet, in the tree layout and in the phone sheet, at any depth. The rail and the breadcrumb don't show them. Each section is a list named by its heading, and a long heading wraps.
+- **Where they show.** In the rail layout's page list and its sheet, in the tree layout and in the phone sheet, at any depth. The rail and the breadcrumb don't show them. Each section is a list named by its heading. The heading is lighter than the module's label, with a thin line after it, and wraps when it is long.
 - **Order.** The items without a section come first, then the sections in the order they first appear in `items`. Items of one section are listed together even when they are apart in `items`. So an item without a section that you put last moves to the top; give it a section if it belongs at the end.
 - **The page a module opens.** A module without an `href` opens the first page its list shows. An item without a section that moves to the top becomes that page. Give the module an `href` to choose the page yourself.
 - **Empty sections.** A heading shows only while one of its items does, so a permission or the filter that takes the items away takes the heading too.
 - **Folders.** A folder with a `section` sits under the heading with everything in it. Its items don't inherit the section; they can have sections of their own.
-- **Filter and ⌘K.** Both find the items by the heading. ⌘K shows it in the path (`Human resources / People / Employees`, and `Human resources / People / Employees / New` for an action), and lists the items in the same order while its search is empty. An entry is one line there, cut at its end, so a long module name and a long heading can hide the page's name on a phone: keep both short.
+- **Filter and ⌘K.** Both find the items by the heading. ⌘K shows it in the path (`Human resources / People / Employees`, and `Human resources / People / Employees / New` for an action), and lists the items in the same order while its search is empty.
 - **On a top-level item** `section` draws nothing, and ⌘K ignores it: the group's `label` is the heading there. The sidebar filter still matches its text, like a keyword.
 - **The text is the identity.** Two sections of one module whose translations are the same become one. Don't save state under the text: it changes with the language.
 

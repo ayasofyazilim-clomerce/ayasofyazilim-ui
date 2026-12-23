@@ -87,7 +87,7 @@ What needs no new field was checked too. A folder per section adds a toggle and 
 - **Order.** Items without a section come first, then the sections in the order they are first seen, each item in its given order. Items of one section that are not consecutive are merged under one heading. An item without a section that comes after a section moves to the top, because left in place it would look like part of the section above it.
 - **One order everywhere.** `firstHref` and ⌘K follow the same order, so a module without an `href` opens the first page the list shows. In ⌘K this holds while the search is empty; with a search, cmdk sorts by score. `navHrefs` and `walkNav` keep the order the app gave.
 - **Filter.** A heading shows while at least one of its items does, with only those items. Typing the heading's text matches all its items, as typing a folder's name does. The module's label stays on top, also when only sectioned items match.
-- **⌘K.** The section joins the path: `Human resources / People / Employees`. So the heading is searchable, and "Settings" under two sections stays two entries. An item's action follows its item: `Human resources / People / Employees / New`. The shortcut bar shows the same path. Saved shortcuts keep working.
+- **⌘K.** The section joins the path: `Human resources / People / Employees`. So the heading is searchable, and "Settings" under two sections stays two entries. An item's action follows its item: `Human resources / People / Employees / New`. The shortcut bar shows the same path. An entry stays one line; without room the path is cut first, then the separator goes, and the page's name is cut only when it alone is wider than the line. Folder entries get this too. Saved shortcuts keep working.
 - **Breadcrumb.** Not included. A section has no page, and folders and pages already give the trail.
 - **Server components.** The field is a string, so it passes from a server component to a client one. The new helper is pure and goes in `nav-sections.internal.ts`, which has no `"use client"`, like `nav-tree.ts` that imports it.
 
@@ -114,7 +114,7 @@ Details to get right:
 - **No heading element.** The other groups here use a `div` and a list with `aria-labelledby`; a heading level in the nav would come before the page's `h1`. Headings are not focusable, so the Tab order gains no stops.
 - **Long headings wrap.** The primitive's label is a fixed 2rem row, so the section's label takes `h-auto min-h-8 py-1.5 wrap-anywhere`. An ellipsis would hide text that touch users cannot reach. The module's own label stays as it is.
 - **Right-to-left.** The new classes have no left or right side, so the heading follows `dir`. The physical borders and margins the sidebar already has are not part of this change.
-- **Look.** The same small muted label as the module's, with `not-first:mt-2` between sections. When every item has a section, the module's label and the first heading are stacked: check this in a browser (decision 4).
+- **Look.** The module's small muted label in `font-normal`, with a thin line after it in `sidebar-border`, and `not-first:mt-2` between sections. When every item has a section, the module's label and the first heading are stacked, and in one style they could not be told apart (decision 4).
 
 ## 4. OSS used
 
@@ -158,7 +158,7 @@ About 100 lines of library code with comments. The new module is internal, so `p
 - **Heading text is the identity.** Two sections of a module whose translations are the same become one, and anything saved under the text is lost when the language changes. The docs say both.
 - **Equal names in ⌘K.** A section and an unsectioned folder with the same name, each with a page of the same name, have the same path and highlight together. The docs say so.
 - **A `section` on a module draws nothing, but the sidebar filter still matches its text,** since the filter works on items without knowing their level. It acts like a keyword. Accepted and said in the docs.
-- **Longer ⌘K entries.** The line is cut at its end, so a long path can hide the page's name, as a deep folder's path does today. Path and label share one line, so the page's name is cut first. Check at phone width with long Turkish labels; if it is bad, report it with a proposal and do not redesign it here. **Checked:** it is bad. At 375px, long Turkish module names and headings use up the 309px line, so the pages of one section look the same. The proposal is a separate change, for folders too: let the path shrink first and keep the page's name.
+- **Longer ⌘K entries.** The line is cut at its end, so a long path can hide the page's name, as a deep folder's path does today. **Checked:** at 375px, long Turkish module names and headings used up the 309px line, so the pages of one section looked the same. Fixed here, for folder entries too: the path is cut first (decision 3).
 - **Extra nesting for screen readers:** a list in a list item in a list. This is the structure folders already have.
 
 ## 8. Verification
@@ -190,6 +190,8 @@ Each test asserts the new part, so it fails without the change. The guards are m
 16. ⌘K ignores the `section` of a top-level module, for its path and its order (a guard).
 17. ⌘K lists an item's action as `Human resources / People / Employees / New`.
 18. An unsectioned row keeps its DOM node and its focus when the sections beside it appear and disappear.
+19. ⌘K and the shortcut bar have the path and the name in separate boxes, folder entries included, with the same text as before.
+20. A heading's style differs from the module's label.
 
 ### Commands
 
@@ -203,13 +205,15 @@ Light and dark; the column, the sheet between 768px and the fold, and a phone; a
 
 A plan review before code and an independent review of the final head, as for other shell changes.
 
-### Proposed changelog line
+### Proposed changelog lines
 
 Under **Added**:
 
 - `AppShell`: `section` on a nav item puts it under that heading among the items of its module or folder, in the page list, the tree and the phone sheet. Items without one come first, and the items of one section are listed together even when they are apart in `nav`, so an entry without an `href` can open another page than before once its items use sections. The sidebar filter and ⌘K find items by the heading, and ⌘K shows it in the item's path. Nothing changes without it. See `docs/components/app-shell.md`. (#PR)
 
-Additive, so there is no **Changed** entry.
+Under **Changed**:
+
+- `AppShell`: a ⌘K entry that doesn't fit its line cuts its path first and keeps its name, also for pages in folders and in the shortcut bar. Before, the end of the line was cut, so a long path hid the name. (#PR)
 
 ## 9. Decisions
 
@@ -223,6 +227,8 @@ Additive, so there is no **Changed** entry.
 3. **⌘K.**
    - **Section in the path (recommended).** Searchable, and equal names stay apart.
    - Section as a search term only: shorter lines, but two equal names in one module highlight together.
+   - **After the browser check:** the path and the name are separate boxes on the line, and the path is cut first.
 4. **Look when every item has a section.**
    - **Keep the module's label above the first heading (recommended).** It is the only visible name in the page list. Confirm with a screenshot in the PR.
    - Give section headings their own style, if the two labels look alike in the browser.
+   - **After the browser check:** they looked alike, so the heading has its own style and the module's label stays as it is. `font-normal` alone was too slight, and no difference at all in a font without a medium weight, so a line in `sidebar-border` follows the heading. The text keeps its colour: 7.5:1 in light and 8.7:1 in dark.
