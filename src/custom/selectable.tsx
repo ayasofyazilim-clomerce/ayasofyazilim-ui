@@ -55,9 +55,9 @@ export type SelectableProps<T> = {
   renderOption?: (option: T) => React.ReactNode;
   /**
    * Draws the control that opens the list. Hooks in it belong to this
-   * `Selectable`, so to switch between two functions while it is mounted, give
-   * `Selectable` a `key` per function, or pass one function that returns
-   * `<A {...props} />` or `<B {...props} />`.
+   * `Selectable`, so to switch between two functions while it is mounted, pass
+   * one function that returns `<A {...props} />` or `<B {...props} />`. A `key`
+   * per function also works, but it resets the selection to `defaultValue`.
    */
   renderTrigger?: ({
     children,
