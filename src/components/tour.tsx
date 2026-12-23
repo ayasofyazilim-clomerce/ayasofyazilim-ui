@@ -1,6 +1,6 @@
 "use client";
 
-import type { Content } from "@radix-ui/react-popover";
+import type { Content } from "radix-ui/popover";
 import { XIcon } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";

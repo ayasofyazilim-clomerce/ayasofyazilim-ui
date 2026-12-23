@@ -1,6 +1,6 @@
 "use client";
 
-import { type CheckboxItem } from "@radix-ui/react-dropdown-menu";
+import { type CheckboxItem } from "radix-ui/dropdown-menu";
 import type {
   Circle,
   CircleMarker,

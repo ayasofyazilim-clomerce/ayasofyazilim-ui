@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import * as SwitchPrimitive from "@radix-ui/react-switch";
+import * as SwitchPrimitive from "radix-ui/switch";
 
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 
