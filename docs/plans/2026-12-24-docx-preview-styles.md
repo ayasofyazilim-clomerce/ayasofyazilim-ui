@@ -19,7 +19,7 @@ Not covered: what a page shows inside its own box (a fake form looks like one), 
 
 ## 2. Threats: every route, and how it is closed
 
-"Frame" is the locked frame of section 3; "policy" is the CSP inside it.
+"Frame" is the frame of section 3; "policy" is the CSP inside it.
 
 | # | Route | Where | Closed by |
 |---|---|---|---|
@@ -35,13 +35,13 @@ Not covered: what a page shows inside its own box (a fake form looks like one), 
 | 10 | **Ids.** A bookmark name becomes an `id` in the app's page and can shadow the app's (`label for`, `aria-labelledby`, `window.<name>`) | 3673, 3684 | frame: ids are per document |
 | 11 | Requests from CSS: `@import`, `url()`, `image-set()`, cursors, masks, filters, font sources | through 1-8 | policy: `default-src 'none'`, only `data:` pictures and fonts |
 | 12 | Pictures with a web address | `getPathById` 1235 looks the path up in the zip | already closed: not found, never fetched. `src` becomes the text `null`, so the browser asks **the app's own server** for `null`; nobody outside learns of it |
-| 13 | Embedded web pages (`altChunk`) | 3594 | already closed (#1359); now a locked frame inside the frame |
+| 13 | Embedded web pages (`altChunk`) | 3594 | scripts and requests closed (#1359); still in their own `sandbox=""` frame, now inside this one. Open: `<link rel="preconnect">` and `dns-prefetch`, which a CSP does not govern, could tell the sender by a name lookup **(not proven either way)**. Closed here: `<link>` elements are removed from the page's HTML after an inert parse (`DOMParser`) |
 | 14 | Links | 3541 | already closed (#1359); see `target` in section 3 |
 
 Elements are made by the app's document but are not attached to it. A detached `<style>` applies nothing and inline styles
 load nothing until layout. They first get attached inside the frame (`renderAsync` 3994-4004).
 
-## 3. The choice: A, a same-origin frame without scripts
+## 3. The choice: A, a same-origin frame with a policy of its own
 
 | | A. Frame (**recommended**) | B. Clean the CSS in `h` | C. Shadow DOM | D. OSS sanitizer |
 |---|---|---|---|---|
@@ -50,8 +50,8 @@ load nothing until layout. They first get attached inside the frame (`renderAsyn
 | Classes and ids (9, 10) | closed | separate code for each | classes closed, ids closed | no |
 | Requests (11) | closed by CSP | our code; `var()` can carry an escaped `url` | open | no |
 | `position: fixed` | closed | `contain: layout paint` on the container | needs `contain` too | no |
-| Keyboard, dialogs | needs forwarding; an older Safari may not allow it | as today | mostly as today | as today |
-| Own code (estimate) | about 75 lines | about 250, to check at each `docx-preview` update | about 100, plus B's address filter | B's code in hooks |
+| Keyboard, dialogs | some events must be passed on; focus order needs care | as today | mostly as today | as today |
+| Own code (estimate) | about 85 lines | about 250, to check at each `docx-preview` update | about 100, plus B's address filter | B's code in hooks |
 | Testable in jsdom | mostly | poorly: jsdom 26.1 has no `replaceSync` | partly | poorly |
 
 **Why A:** the browser enforces the border and we don't have to know every CSS feature. B must be right about each one, now
@@ -64,13 +64,18 @@ it drops every at-rule and all SVG, and lets `background: url(https://…)` thro
 
 **How it works**
 
-- `createDocxFrame()` makes `<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox">`. Never
-  `allow-scripts`: together with `allow-same-origin` it would undo the sandbox.
-- `srcdoc` is the existing `LOCKED_PAGE_POLICY`, then `<base href="about:srcdoc">` and a small `<style>` in the head: no
+- `createDocxFrame()` makes a plain `<iframe>` whose document has the policy. **No `sandbox` attribute.** The policy blocks
+  every script by itself (`default-src 'none'` covers script elements, `on…` attributes and `javascript:` links; proven in
+  section 3a), and a script-free sandbox is what WebKit bug [218086](https://bugs.webkit.org/show_bug.cgi?id=218086)
+  is about: there the app's own listeners do not run in the frame. `sandbox` with both `allow-scripts` and
+  `allow-same-origin` would add no border and a console warning. Compared with today, when the document is in the app's own
+  page with the app's own policy or none, this is stricter in every case. Embedded pages keep `sandbox=""`.
+- `srcdoc` is the existing `LOCKED_PAGE_POLICY` with `form-action 'none'` added (`default-src` does not cover it), then `<base href="about:srcdoc">` and a small `<style>` in the head: no
   body margin, `overflow: hidden`. Without that `base`, `#part2` resolves against the app's address and would load the app
   inside the frame ([MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe)).
 - After the frame's `load`, `renderAsync` gets the frame's `body` as its container. The policy is then already in force.
   No `contentDocument` is an error, never a fallback to the app's page.
+- If the frame is removed before its `load`, the event never comes: the cleanup abandons that render.
 - One new frame per render, hidden (`visibility`, not `display`) until ready. It is never moved: moving a frame reloads it.
   This replaces the staging node; a stale render still touches only its own frame.
 - **Size.** The body box keeps the footprint while the frame is measured at a fixed size, then both get the scaled size.
@@ -79,45 +84,49 @@ it drops every at-rule and all SVG, and lets `background: url(https://…)` thro
   cuts off what the old `div` let overflow. This applies to `fit="none"` too.
 - **Look.** `color-scheme: light` on the frame element, else a dark app gets an opaque white area between the pages
   ([CSS Color Adjust 2.4](https://drafts.csswg.org/css-color-adjust-1/)). The app's `lang` is copied, for hyphenation.
-- **Links** that leave the document get `target="_blank"` in `makeDocxSafe`; without it the site would open in the frame.
-  That alone is not enough (section 3a): one `click` listener on the frame's document handles a plain left click or Enter.
-  An in-document link calls `scrollIntoView()` on its target; a web link is opened by the app's window with
-  `noopener,noreferrer`; `mailto:` and `tel:` go to the app's `location` **(unverified)**. A click with a modifier key or the
-  middle button stays the browser's.
+- **Links.** A web link gets `target="_blank"` in `makeDocxSafe`, else the site would open in the frame; the browser opens it,
+  without code of ours. `mailto:` and `tel:` get no target. An in-document link needs a `click` listener, because Firefox does
+  not scroll the box around the frame: on a plain click or Enter it finds the target by the raw name first, then by the
+  decoded one (a stray `%` must not throw), calls `scrollIntoView()`, and focuses the target (`tabindex="-1"`,
+  `preventScroll`), so the next Tab goes on from there. No `instanceof`: a node can belong to either window.
 - **Name.** The frame's `title` comes from a new optional label, `labels.document` (default "Document"). `DocxRenderer`
   passes `fileName`, else the viewer's `document` label.
-- **Events.** `keydown` and `pointerdown` in the frame are sent again on the frame element, so Escape closes a dialog, app
-  shortcuts work and a click closes an open menu, as today. A cancelled `keydown` is cancelled in the frame too.
+- **Events.** The app hears nothing from inside a frame, so three events are sent again on the frame element, as copies:
+  - `keydown`, **except Tab**: Escape closes a dialog and app shortcuts work. A cancelled copy cancels the original. Tab stays
+    the browser's: a Radix dialog sees the frame as its last stop and would jump to the start, so links in the document could
+    not be reached (measured in review).
+  - `pointerdown` and `click`: a menu closes on the first, a Radix `Popover` waits for the second. The copy has no default
+    action, so a link is followed once.
 
 **What A leaves open**
 
-- **Safari, maybe.** [WebKit 218086](https://bugs.webkit.org/show_bug.cgi?id=218086) says that a parent's listeners do not run
-  in a sandboxed frame without `allow-scripts`. WebKit 27.2 runs them (section 3a). In a Safari that does not: after a click
-  into the document, Escape does not close a dialog around it, a click does not close an open menu, and web links do not
-  open, until focus is back in the app. Tab still leaves the frame, so nobody is trapped. See D2.
+- **The policy is the only thing that stops scripts** in this frame. Behind it are the filters of #1359, and `docx-preview`
+  offers no way to make a script or an `on…` attribute (checked in its source, twice).
+- **Real Safari** was not tested, only Playwright's WebKit.
+- Animated styles in a file can keep changing the height of the preview's own box.
 - Text cannot be selected across the edge of the preview. Printing the app's page may cut a long preview **(unverified)**.
 - Page notes can no longer attach to an element inside the document **(unverified)**.
 
-### 3a. Measured in a prototype
+### 3a. Measured
 
-A throwaway page with a hand-made document (not `docx-preview`), 2026-12-24, on Windows: Chromium 159, Firefox 162 and
-Playwright's WebKit 27.2. The frame had the policy, the `base` and the three sandbox tokens above.
+Throwaway pages, 2026-12-24, on Windows: Chromium 159, Firefox 162, Playwright's WebKit 27.2. "Control" is the same page
+without the policy.
 
-| Question | Chromium | Firefox | WebKit |
-|---|---|---|---|
-| `body{…}`, `#id{…}`, `position: fixed` and `@font-face` in the frame leave the app's page alone | yes | yes | yes |
-| No request for `@import`, `url()` in a rule or inline, or a font | yes | yes | yes |
-| A `<script>` element added to the frame does not run | yes | yes | yes |
-| `load` fires once; the parent's `ResizeObserver` sees a change inside | yes | yes | yes |
-| An embedded page (`sandbox=""`, `srcdoc`) shows under `default-src 'none'` | yes | yes | yes |
-| All of this also with `frame-src 'none'` in the app's CSP | yes | yes | yes |
-| The parent's `keydown` and `pointerdown` listeners run without `allow-scripts` | yes | yes | **yes** |
-| Tab goes in and out of the frame | yes | yes | yes (it skips links, Safari's default) |
-| In-document link, without our listener, scrolls the box around the frame | yes | **no** | yes |
-| Web link with `target="_blank"`, without our listener, opens | yes | yes | **no** (a normal link on the same page does) |
-| Both links with the listener | not run | yes | yes |
+| Question | Result, all three unless noted |
+|---|---|
+| Script element (inline and by address), `onerror`, `javascript:` link, with the policy and **no** `sandbox` | none ran. Control: all but the file on another address ran; that one was requested |
+| Requests with full addresses: `@import`, `url()` in rules and inline, `var()`, `image-set`, cursor, mask, a font in use, a picture in an embedded page | none. Control: requested |
+| Rules, ids, `position: fixed` and an `@font-face` with the app's font name | stay in the frame. Control: the font rule in the app changes the app |
+| The real `docx-preview` renders into the frame's `body`; VML pictures and embedded pages show | yes |
+| `load` once; the parent's `ResizeObserver` sees a change inside | yes |
+| Also with `frame-src 'none'` in the app's CSP | yes, measured with a `sandbox` attribute on the frame |
+| The app's listeners in the frame run | yes |
+| Web link with `target="_blank"`, plain and middle click | opens. WebKit's test build failed to open it in some runs, once also in the control |
+| In-document link without our listener scrolls the box around | Chromium and WebKit yes, **Firefox no**; with `scrollIntoView()` yes |
+| Tab through three links in a Radix dialog | all reached when Tab is not passed on (WebKit skips links, Safari's default) |
+| Radix `Popover` closes on a click in the frame | only when `click` is passed on too |
 
-So WebKit bug 218086 did not show in this WebKit build. Safari itself was not tested.
+Not measured: `fit` and scaling, a `200vh` file, late fonts, a dark app, `mailto:` and `tel:`, printing, touch, real Safari.
 
 ## 4. Behaviour that changes for apps
 
@@ -127,9 +136,9 @@ So WebKit bug 218086 did not show in this WebKit build. Safari itself was not te
   reach the app's page, and showing a file asks nothing from an address in it.
 - **Changed:** the page is inside an `<iframe>`. App CSS for `.docx…` no longer reaches it, and a test finds its text through
   `iframe.contentDocument`, not with `screen`.
-- **Changed:** links that leave the document open in a new tab. An in-document link no longer changes the app's address.
+- **Changed:** web links open in a new tab. An in-document link no longer changes the app's address. A link in an embedded web
+  page does nothing, where it opened inside that page's frame before.
 - **Changed:** the app's fonts and Tailwind's reset no longer apply to the document (section 5).
-- **Changed:** in a Safari with WebKit bug 218086, Escape does not close a dialog while the focus is inside the document.
 - **Added:** `labels.document`, the accessible name of the preview.
 - **Fixed:** the two viewer fixes of section 7.
 
@@ -150,7 +159,7 @@ screenshots before and after:
 | Tables | same borders and widths; cells without margins in the file get the browser's 1px padding |
 | Theme colours, right to left | unchanged: variables and `direction` are inside the frame |
 | Pictures, floating too | Preflight's `max-width: 100%` is gone. It may hide "in front of text" pictures today, whose box is 0 wide (2126) **(unverified)** |
-| Text boxes (VML) | unchanged; they are measured with `getBBox` in the frame |
+| Text boxes (VML) | unchanged: the `style` in the file sets their size. `getBBox` runs in the next frame and may give 0, as it can today |
 
 ## 6. Browsers and jsdom
 
@@ -166,7 +175,8 @@ screenshots before and after:
    expect the status with the default and with a passed label. No code change.
 2. **Download name.** `source.internal.ts:240` falls back to the first candidate that looks like an extension, and the
    address is one of them: `fileData` with `/download.php` gives `Document.php`. Fix: in that fallback, use the address's
-   extension only when it is a type in `TYPES`. `/a.xlsx` still gives `Document.xlsx`; `.php` gives `Document`.
+   extension unless it is one of a server page (`php`, `asp`, `aspx`, `ashx`, `jsp`, `do`, `cgi`). `/a.xlsx` and `/a.zip` keep
+   theirs; `/download.php` gives `Document`.
 3. **Toolbar cut off.** The toolbar is `absolute` in a root with `overflow-hidden` (`controllers.tsx:169`, `index.tsx:337`),
    so without a height the root is only as tall as a tiny file. Fix: a zero-width strut, `before:block before:content-['']`
    with `before:h-31` in the picture's flex row (3 buttons, 124px) and `before:h-53` in the PDF's (5 buttons, 212px); the
@@ -176,7 +186,7 @@ screenshots before and after:
 
 | File | Change |
 |---|---|
-| `src/custom/docx-safety.internal.ts` | `createDocxFrame`, event forwarding, the link listener, `target` on links |
+| `src/custom/docx-safety.internal.ts` | `createDocxFrame`, passing events on, the in-document link listener, `target` on links, no `<link>` in embedded pages |
 | `src/custom/docx-preview.tsx` | the frame in place of the staging node; sizes; `labels.document` |
 | `src/custom/document-viewer/renderers/docx.tsx` | passes the name |
 | `src/custom/document-viewer/source.internal.ts`, `renderers/{image,pdf}.tsx` | items 2 and 3 |
@@ -185,20 +195,26 @@ screenshots before and after:
 
 No new export (`*.internal.ts` is skipped by `scripts/exports.mjs`) and no new dependency.
 
-**Custom code for approval (estimates):** frame and its head, 25 lines; event forwarding, 15; the link listener, 15; sizes and late refit, 20 net.
+**Custom code for approval (estimates):** frame and its head, 25 lines; passing events on, 20; the in-document link listener, 15;
+sizes and late refit, 20 net; `<link>` removal, 5. About 85 in all.
 Checked first: `docx-preview` has no isolation option (`defaultOptions` 3963); B, C and D above.
 
 **Jest, each failing on today's code** (real `docx-preview`, tiny files from the existing `docx()` helper, moved to a shared
 test file):
 
+- Payloads must be balanced (`red} body{display:none} z{x:y`): jsdom drops a whole sheet with a stray `}`, so an unbalanced
+  one would pass on today's code. `scrollIntoView` needs a stub. The old test that expects the container to be an
+  `HTMLElement` of the app's window changes.
 - 1-3: a style colour, a numbering text and a theme font that each close their rule and add `body{display:none}`: the app's
   computed style stays, and no `<style>` of the file is ever in the app's document (`MutationObserver`, as in the #1359 test).
 - 4: an embedded font named like the app's: no `@font-face` in `document.styleSheets`.
 - 5-8: `position:fixed` and `url(https://example.com/x)` in VML, colours, a symbol font and `fill`: no such element in the
   app's document.
 - 9 and 10: a style name with tabs and a bookmark called `app-root`: no such class or id in the app's document.
-- 11: the frame's `srcdoc` starts with the policy, and `sandbox` has exactly the three tokens.
-- Behaviour: the frame's name, by default and passed in; `target`; the link listener (in-document, web, modifier key); a forwarded and a cancelled Escape; a stale render;
+- 11: the frame's `srcdoc` starts with the policy, which has `default-src 'none'` and no `script-src`; embedded pages keep
+  `sandbox=""`. 13: an embedded `<link rel="preconnect">` is gone.
+- Behaviour: the frame's name, by default and passed in; `target`; an in-document link scrolls and focuses its target, also with `%` in the name; Escape
+  passed on, and cancelled; **Tab not passed on**; `pointerdown` and `click` passed on, with a real `Popover`; a stale render;
   `fit`; no frame document gives the error label.
 - Items 1-3. Item 1 passes today: it guards what is there. Item 3 checks classes only.
 
@@ -206,13 +222,14 @@ test file):
 
 1. The checks of `AGENTS.md`, then an independent review of the plan and of the final head.
 2. **Real browser** (Chromium, Firefox and WebKit, throwaway script, no new dependency), with one prepared file per route:
-   - no request except the known `null` one (network log and a local server that counts); the app looks the same;
+   - no request except the known `null` one (full addresses, a local server that counts, and a control without the policy);
+     no script runs; the app looks the same;
    - the policy is in force before the first node, `load` comes once, and an embedded page still shows;
    - in-document links scroll the box around the frame; web, mail and phone links open;
    - Escape in a dialog, Tab in and out, a menu closing, copying text, the wheel and arrow keys over the page;
    - late fonts are not cut off, a `200vh` file settles, a resize keeps the scroll position;
    - dark app, right-to-left app, 375 and 1280 px, a strict CSP, printing; the toolbar over a 1px picture.
-3. Safari itself for D2: Playwright's WebKit may differ.
+3. Safari itself needs a person with a Mac or an iPhone: Escape, a web link, an in-document link. Not needed to merge.
 4. Screenshots before and after of normal documents that cover every row of section 5.
 
 ## 10. Risks
@@ -228,11 +245,7 @@ test file):
 
 - **D1. Approach.** (a) The frame, A (recommended). (b) B plus `contain`: no change for keyboard or tests, but about three
   times the code, and a missed CSS feature is a new hole.
-- **D2. A Safari with bug 218086.** Not seen in WebKit 27.2. (a) Accept and document it (recommended): it needs a click into
-  the document inside a dialog, and the close button and Tab work. (b) `allow-scripts` in Safari only: fixes it, but leaves CSP as the only thing against
-  scripts. (c) Choose B because of it.
-- **D3. Links.** (a) A new tab (recommended). (b) Replace the app's page as today: needs
-  `allow-top-navigation-by-user-activation` and `target="_top"`.
-- **D4. The custom code of section 8:** approve, or name the part to drop.
-- **D5. The `null` request (route 12).** (a) Leave it: old, harmless, only to the app itself (recommended). (b) About 5 more
-  lines in `h` that ignore a picture without data.
+- **D2. The custom code of section 8:** approve, or name the part to drop.
+
+Decided here, open to change: web links open in a new tab, because replacing the app's page can lose a person's work; the
+harmless `null` request (route 12) stays as it is.
