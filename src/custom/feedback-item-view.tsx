@@ -363,7 +363,7 @@ function ItemView({
         onRemoveImage={
           // Without the pictures there is none to choose.
           actions.deleteImage && actions.viewImages && onRemoveImage
-            ? ({ id }) => void removeImage(id, onRemoveImage)
+            ? ({ id }) => void removeImage(id, deletion.guard(onRemoveImage))
             : undefined
         }
         composer={

@@ -395,6 +395,29 @@ describe("deleting an item", () => {
       expect(onRemoveFile).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ["picture", "Remove this picture: Picture 1 of 2"],
+      ["file", /^Remove file/],
+    ])(
+      "removes no %s when its dialog was open while the delete was answered",
+      async (_kind, name) => {
+        const remove = pendingCallback<[]>();
+        const { onRemoveImage, onRemoveFile, user } = await ask({
+          onDelete: remove.callback,
+        });
+        await user.click(button("Delete"));
+        await settled();
+        await user.click(button(name));
+        await remove.answer({ ok: true });
+        await user.click(button("Remove"));
+        await settled();
+        expect(onRemoveImage).not.toHaveBeenCalled();
+        expect(onRemoveFile).not.toHaveBeenCalled();
+        expect(toast.success).toHaveBeenCalledTimes(1);
+        expect(toast.error).not.toHaveBeenCalled();
+      }
+    );
+
     it("changes no status and no issue link", async () => {
       const { onSetStatus, onSetIssueLink, user } = await deleted();
       act(() => screen.getByRole("combobox").focus());
