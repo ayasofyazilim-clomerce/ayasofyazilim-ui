@@ -6,7 +6,7 @@
 
 - Previewing a `.docx` the user just picked, before it is sent anywhere.
 - A reflow-only preview. There is no box overlay and no pagination control; for evidence boxes use `AnnotatedDocumentViewer` with page images.
-- Inside `DocumentViewer`, through the opt-in `DocxRenderer` (below). The default `DocumentViewer` renderers stay as they are: its built-in Office renderer sends the document URL to a third party, which `DocxRenderer` does not.
+- Inside `DocumentViewer`, which uses it for Word files by default.
 
 ## Minimal example
 
@@ -38,15 +38,9 @@ The component sets the docx wrapper to hug the page's natural width (no CSS need
 
 The component moves through `loading`, `ready` or `error` (exposed as `data-status` on the container). A render that finishes after `file` changed is discarded, so only the newest file's output is shown.
 
-## Opt-in DocumentViewer renderer
+## In DocumentViewer
 
-```tsx
-import DocumentViewer, { DocxRenderer } from "@ayasofyazilim-clomerce/ui/custom/document-viewer";
-
-<DocumentViewer document={{ uri: url, fileType: "docx" }} renderers={[DocxRenderer]} />;
-```
-
-`DocxRenderer` has weight 1 and handles `docx` and `application/vnd.openxmlformats-officedocument.wordprocessingml.document`. It loads the file as an `ArrayBuffer` and renders `DocxPreview` with its default labels. It is exported but never added to the default list.
+`DocumentViewer` shows `.docx` files with `DocxPreview`, with its own `loading` and `loadError` labels. The renderer is exported as `DocxRenderer`; pass it only to put it before another renderer that also takes `.docx`.
 
 ## CSP
 

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { ReactElement, useEffect, useRef, useState } from "react";
+import { cloneElement, ReactElement, useEffect, useRef, useState } from "react";
 
 /** What the mocked pdf.js does for the next document: its page count, and whether it loads. */
 const mockPdf = {
@@ -62,27 +62,6 @@ jest.mock("react-pdf", () => ({
     );
   },
   Thumbnail: () => null,
-}));
-
-// react-doc-viewer mounts the renderer again whenever it re-renders; the mock lets
-// a test cause that. (`document-viewer-stable-documents.test.tsx` runs the real one.)
-jest.mock("react-doc-viewer", () => ({
-  __esModule: true,
-  DocViewerRenderers: [],
-  default: function MockDocViewer({ documents, pluginRenderers }: any) {
-    const [mount, setMount] = useState(0);
-    const Renderer = pluginRenderers.find((renderer: any) =>
-      renderer.fileTypes?.includes("pdf")
-    );
-    return (
-      <div>
-        <button onClick={() => setMount((n) => n + 1)} type="button">
-          mount again
-        </button>
-        <Renderer key={mount} mainState={{ currentDocument: documents[0] }} />
-      </div>
-    );
-  },
 }));
 
 import DocumentViewer, {
@@ -211,6 +190,15 @@ const inBox = (height: number, ui: ReactElement) => {
     get: () => height,
   });
   return result;
+};
+
+/** Another file and back: the renderer is mounted again, at page 1. */
+const mountAgain = (
+  rerender: (ui: React.ReactElement) => void,
+  ui: React.ReactElement<{ document: unknown }>
+) => {
+  rerender(cloneElement(ui, { document: { uri: "/x.zip", fileType: "zip" } }));
+  rerender(ui);
 };
 
 describe("DocumentViewer onReadProgress", () => {
@@ -415,13 +403,12 @@ describe("DocumentViewer onReadProgress", () => {
 
   it("does not take the progress back when the renderer is mounted again", () => {
     const onReadProgress = jest.fn();
-    render(view({ onReadProgress }));
+    const { rerender } = render(view({ onReadProgress }));
     drawAll();
     act(() => pageObserver().show(2, { ratio: 1, height: 800 }));
     expect(onReadProgress).toHaveBeenCalledTimes(1);
 
-    // A window resize makes react-doc-viewer mount the renderer again, at page 1.
-    fireEvent.click(screen.getByRole("button", { name: "mount again" }));
+    mountAgain(rerender, view({ onReadProgress }));
     drawAll();
     act(() => pageObserver().show(1, { ratio: 1, height: 800 }));
     act(() => pageObserver().show(2, { ratio: 1, height: 800 }));
@@ -480,7 +467,7 @@ describe("ReadProgressProvider", () => {
     const onProgress = jest.fn();
     render(
       <ReadProgressProvider value={onProgress}>
-        <CustomPDFRenderer mainState={{ currentDocument: terms } as never} />
+        <CustomPDFRenderer document={terms} />
       </ReadProgressProvider>
     );
     drawAll();
@@ -493,7 +480,7 @@ describe("ReadProgressProvider", () => {
     render(
       <ReachEndProvider value={jest.fn()}>
         <ReadProgressProvider value={onProgress}>
-          <CustomPDFRenderer mainState={{ currentDocument: terms } as never} />
+          <CustomPDFRenderer document={terms} />
         </ReadProgressProvider>
       </ReachEndProvider>
     );
@@ -510,7 +497,7 @@ describe("ReadProgressProvider", () => {
     const onProgress = jest.fn();
     const renderer = (document: typeof terms) => (
       <ReadProgressProvider value={onProgress}>
-        <CustomPDFRenderer mainState={{ currentDocument: document } as never} />
+        <CustomPDFRenderer document={document} />
       </ReadProgressProvider>
     );
     const { rerender } = render(renderer(terms));
@@ -531,7 +518,7 @@ describe("ReadProgressProvider", () => {
     render(
       <ReachEndProvider value={onEnd}>
         <ReadProgressProvider value={onProgress}>
-          <CustomPDFRenderer mainState={{ currentDocument: terms } as never} />
+          <CustomPDFRenderer document={terms} />
         </ReadProgressProvider>
       </ReachEndProvider>
     );

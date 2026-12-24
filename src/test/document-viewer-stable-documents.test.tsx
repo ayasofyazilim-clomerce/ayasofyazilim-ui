@@ -29,13 +29,6 @@ jest.mock("react-pdf", () => ({
   Thumbnail: () => null,
 }));
 
-// react-doc-viewer's own PDF plugin loads a second pdf.js that Jest cannot read, and the
-// viewer's `CustomPDFRenderer` replaces it anyway. Everything else in the package is real.
-jest.mock("react-doc-viewer/build/plugins/pdf", () => ({
-  __esModule: true,
-  default: { fileTypes: [], weight: 0 },
-}));
-
 import DocumentViewer from "../custom/document-viewer";
 
 const settle = () =>
@@ -112,9 +105,7 @@ function watchPages({ showFirstPage = false } = {}) {
   };
 }
 
-// This runs the real `react-doc-viewer`: it resets its state, and mounts the
-// renderer again, whenever it is given a new `documents` array.
-describe("DocumentViewer with the real react-doc-viewer", () => {
+describe("DocumentViewer keeps the document it shows", () => {
   const originalFetch = globalThis.fetch;
   beforeEach(() => {
     mounts = 0;
@@ -205,41 +196,15 @@ describe("DocumentViewer with the real react-doc-viewer", () => {
     }
   });
 
-  // react-doc-viewer re-renders on every window resize (`useWindowSize`), and what it renders
-  // is a component defined in its own render function, so it mounts the PDF again, at page 1.
-  // The viewer keeps what was reported, so a resize does not take the progress back.
-  it("keeps the progress and the end when a window resize loads the PDF again", async () => {
-    numPages = 2;
-    const sees = watchPages();
-    const onReadProgress = jest.fn();
-    const onReachEnd = jest.fn();
-    render(
-      <DocumentViewer
-        document={{ uri: "/a.pdf", fileType: "pdf" }}
-        onReachEnd={onReachEnd}
-        onReadProgress={onReadProgress}
-      />
-    );
+  it("does not load the PDF again when the window is resized", async () => {
+    render(<DocumentViewer document={{ uri: "/a.pdf", fileType: "pdf" }} />);
     await waitFor(() => expect(mounts).toBeGreaterThan(0));
     await settle();
-    sees.page(1);
-    sees.page(2);
-    sees.end();
-    expect(onReadProgress.mock.calls.map(([p]) => p.furthestPage)).toEqual([1, 2]);
-    expect(onReachEnd).toHaveBeenCalledTimes(1);
     const loaded = mounts;
 
     window.dispatchEvent(new Event("resize"));
     await settle();
-    // It did load again (that is react-doc-viewer's own behaviour) ...
-    expect(mounts).toBeGreaterThan(loaded);
-    // ... at page 1, and being read all over again reports nothing new.
-    sees.page(1);
-    sees.page(2);
-    sees.end();
-    expect(onReadProgress).toHaveBeenCalledTimes(2);
-    expect(onReachEnd).toHaveBeenCalledTimes(1);
-    sees.restore();
+    expect(mounts).toBe(loaded);
   });
 
   it("does not load the PDF again when the app sets state in onReadProgress", async () => {

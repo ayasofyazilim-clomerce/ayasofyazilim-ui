@@ -1,15 +1,39 @@
-import { useState } from "react";
-import { DocRendererProps } from "react-doc-viewer";
-import { Controllers } from "../controllers";
-import ImageCanvas from "../../image-canvas";
+"use client";
 
-const CustomImageRenderer = (props: DocRendererProps) => {
-  const { mainState } = props;
-  const { currentDocument } = mainState;
+import { useEffect, useRef, useState } from "react";
+import { Controllers, useDocumentViewerLabels } from "../controllers";
+import { useLoadError } from "../load-error";
+import type { DocumentRendererProps } from "../types";
+import { useObjectUrl, useViewer } from "../viewer-context.internal";
+
+const CustomImageRenderer = ({
+  document: currentDocument,
+  file,
+}: DocumentRendererProps) => {
+  const labels = useDocumentViewerLabels();
+  const reportLoadError = useLoadError();
+  const fail = useViewer()?.fail ?? reportLoadError;
+  const fileUrl = useObjectUrl(file);
+  const src = file ? fileUrl : currentDocument.uri;
+  const image = useRef<HTMLImageElement>(null);
+  const [naturalWidth, setNaturalWidth] = useState(0);
   const [zoom, setZoom] = useState(1);
-  if (!currentDocument) return null;
+
+  // A server-rendered image can be ready, or broken, before React listens.
+  useEffect(() => {
+    const node = image.current;
+    if (!node?.complete) return;
+    setNaturalWidth(node.naturalWidth);
+    // An SVG without a size has no width either; only `decode` tells them apart.
+    if (node.naturalWidth === 0) node.decode?.().catch(() => fail?.());
+    // Once for each address; later events reach the handlers below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src]);
+
+  // Fitted to the width, and never enlarged at zoom 1.
+  const fitted = naturalWidth > 0 ? `min(100%, ${naturalWidth}px)` : "100%";
   return (
-    <div className="flex w-full items-center justify-center p-4">
+    <div className="flex min-h-full w-full p-4">
       <Controllers
         documentUri={currentDocument.uri}
         zoom={zoom}
@@ -17,23 +41,20 @@ const CustomImageRenderer = (props: DocRendererProps) => {
         minZoom={0.5}
         maxZoom={2}
       />
-      <div className="relative size-full flex items-center justify-center">
-        <ImageCanvas
-          classNames={{
-            canvas: "border rounded-md",
-          }}
-          imageUrl={currentDocument.uri}
-          zoom={zoom}
-          minZoom={0.5}
-          maxZoom={2}
-          onZoomChange={setZoom}
+      {src !== undefined && (
+        // eslint-disable-next-line @next/next/no-img-element -- any address, any size
+        <img
+          alt={currentDocument.fileName ?? labels.document}
+          className="m-auto max-w-none shrink-0 rounded-md border bg-white"
+          onError={() => fail?.()}
+          onLoad={(e) => setNaturalWidth(e.currentTarget.naturalWidth)}
+          ref={image}
+          src={src}
+          style={{ width: `calc(${fitted} * ${zoom})` }}
         />
-      </div>
+      )}
     </div>
   );
 };
-
-CustomImageRenderer.fileTypes = ["image/jpeg", "image/png", "image/gif"];
-CustomImageRenderer.weight = 1;
 
 export default CustomImageRenderer;

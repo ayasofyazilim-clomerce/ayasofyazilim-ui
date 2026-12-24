@@ -1,6 +1,6 @@
 # DocumentViewer
 
-`DocumentViewer` from `@ayasofyazilim-clomerce/ui/custom/document-viewer` renders one document (PDF, image, Office, text) in a bordered viewer, with a custom PDF renderer (zoom, thumbnails, text search).
+`DocumentViewer` from `@ayasofyazilim-clomerce/ui/custom/document-viewer` shows one document, read only, in a bordered viewer. PDFs get zoom, thumbnails and text search. Everything it shows by default stays in the browser: no document or address goes to a third party.
 
 ## When to use
 
@@ -22,18 +22,35 @@ export function Preview({ url }: { url: string }) {
 }
 ```
 
+## What it shows
+
+| Type | How |
+| ---- | --- |
+| `pdf` | pdf.js: zoom, thumbnails, search, reading events |
+| `jpg`, `png`, `gif`, `webp`, `bmp`, `svg` | a picture, fitted to the width, with zoom |
+| `docx` | in the browser, with `DocxPreview` (see `docx-preview.md`) |
+| `txt`, `csv` | plain text (UTF-8, UTF-16 with a mark, or the charset the server names) |
+| `html` | in a locked frame: no scripts, no access to the app, and it loads nothing from the web by itself |
+| `doc`, `xls`, `xlsx`, `ppt`, `pptx` | only with `OfficeOnlineRenderer`, see "Office files at Microsoft" |
+| anything else | a message with a download link, or your own `renderFallback` |
+
+**The type** comes from the first of these that something can show: `fileType` (an extension or a MIME type), the type of a `Blob` or `data:` address, the extension of `fileName`, the extension of `uri`. If none is known, the viewer asks the server once and uses its `Content-Type`. Pass `fileType` when the address does not tell the truth, such as `/view.html?id=5` for a PDF.
+
+**The file** is downloaded once. PDFs and pictures are loaded by address, so pdf.js can read a large file in parts. Text, HTML and Word files are fetched, so a file on another origin needs that server's CORS permission. With `fileData` nothing is downloaded.
+
 ## Props
 
 | Prop           | Type            | Default                       | Notes                                                                         |
 | -------------- | --------------- | ----------------------------- | ----------------------------------------------------------------------------- |
-| `document`     | `DocumentType`  | required                      | `{ uri, fileType?, fileName?, fileData? }`.                                   |
+| `document`     | `DocumentType`  | required                      | `{ uri, fileType?, fileName?, fileData? }`. `fileData` is a `Blob`, an `ArrayBuffer`, a `data:` address or text, and is then the source. |
 | `className`    | `string`        | none                          | Merged onto the viewer root.                                                  |
-| `renderers`    | `DocRenderer[]` | `[]`                          | Extra `react-doc-viewer` renderers, appended after the built-in ones.         |
+| `renderers`    | `DocumentRenderer[]` | `[]`                     | Your own renderers. They come before the built-in ones; see "Your own renderer". |
+| `renderFallback` | `({ document, reason }) => ReactNode` | a message with a download link | What to show for a type nobody can preview (`reason: "unsupported"`) or a file that could not be loaded (`"error"`). |
 | `pdfWorkerSrc` | `string`        | `DEFAULT_PDF_WORKER_SRC` (CDN) | URL of the pdf.js worker file. Applied when the PDF renderer renders, not at import. |
-| `labels`       | `DocumentViewerLabels` | English                | Names of the toolbar buttons and the search field. Each key is optional; see below. |
+| `labels`       | `DocumentViewerLabels` | English                | Every text of the viewer. Each key is optional; see below. |
 | `onReachEnd`   | `(document: DocumentType) => void` | none        | Called once when the person has scrolled to the end of a PDF. **PDFs only.** See "Reading to the end". |
 | `onReadProgress` | `(progress: ReadProgress) => void` | none | Called as a PDF is read, with the furthest page that has been on screen and the page count. **PDFs only.** See "Reading progress". |
-| `onLoadError`  | `(document: DocumentType) => void` | none        | Called once when a PDF could not be shown (it failed to load, or a page failed to draw). **PDFs only.** See "When a PDF cannot be shown". |
+| `onLoadError`  | `(document: DocumentType) => void` | none        | Called once when a document could not be shown. See "When a document cannot be shown". |
 
 Also exported from the same path:
 
@@ -42,7 +59,9 @@ Also exported from the same path:
 - `PdfWorkerSrcProvider` / `usePdfWorkerSrc()`: the context `DocumentViewer` uses to hand `pdfWorkerSrc` to the PDF renderer. Use the provider directly if you render the PDF renderer yourself.
 - `ReachEndProvider` / `useReachEnd()`: the context `DocumentViewer` uses to hand `onReachEnd` to the PDF renderer. Use the provider directly if you render the PDF renderer yourself; its `value` is the function the renderer calls, and without one the renderer watches nothing.
 - `ReachEndMarker` (from `@ayasofyazilim-clomerce/ui/custom/document-viewer/reach-end`): the 1px marker the PDF renderer puts after its last page. A renderer of your own can use it: render it at the end of the scrolling content with `armed` set once the content has its real size, and it calls `onReach` once when it has been in view.
-- `LoadErrorProvider` / `useLoadError()`: the same for `onLoadError`; its `value` is a function with no arguments that the renderer calls when its document could not be shown.
+- `LoadErrorProvider` / `useLoadError()`: the same for `onLoadError`; its `value` is a function with no arguments that the renderer calls when its document could not be shown. Your own renderer that calls it reports the failure and shows its own error; the viewer's message does not appear.
+- `DocxRenderer` (the built-in Word renderer) and `OfficeOnlineRenderer`.
+- `DocumentRenderer`, `DocumentRendererProps`, `DocumentType`: the types for a renderer of your own.
 - `ReadProgressProvider` / `useReadProgress()`: the same for `onReadProgress`; its `value` is a function that takes the furthest page and the page count. `ReadProgressObserver` and `showsPage` (from `@ayasofyazilim-clomerce/ui/custom/document-viewer/read-progress`) are what the PDF renderer uses to watch its pages.
 - `ReportReachEnd`, `ReportLoadError` and `ReportReadProgress`: the types of the three providers' `value` functions.
 
@@ -64,19 +83,30 @@ What counts as the end:
 
 - The bottom of the last page has been visible inside the viewer's scroll area, **after every page has been drawn**. A page that is still loading is almost empty, so the end is not looked for until all pages are on screen.
 - A PDF that fits the viewer is reported as soon as it is drawn, without a scroll.
-- It is called once for each `document.uri` while the viewer stays mounted, with that `document`. Scrolling back and forth, zooming, searching and re-rendering the app (for example setting state inside `onReachEnd`) report nothing more. Show another `uri` and it starts again.
+- It is called once for each `document.uri` (and `fileData`) while the viewer stays mounted, with that `document`. Scrolling back and forth, zooming, searching and re-rendering the app (for example setting state inside `onReachEnd`) report nothing more. Show another `uri` and it starts again.
 - It is never called for a PDF that fails to load, or for one with a page that fails to draw.
 - Leave `onReachEnd` out and nothing is watched: no marker is added and no observer is made.
 
-**PDFs only.** Images, Word and other Office files never call `onReachEnd`. If a document can be one of those, do not wait for the event alone: decide in your app what counts for them (for example "opened").
+**PDFs only.** Images, Word files and text never call `onReachEnd`. If a document can be one of those, do not wait for the event alone: decide in your app what counts for them (for example "opened").
 
 Without `IntersectionObserver` the end cannot be seen, so a PDF is reported as soon as every page has been drawn: the check fails open, not closed.
 
 The callback may be an inline function; the latest one is always called.
 
-## When a PDF cannot be shown
+## When a document cannot be shown
 
-`onReachEnd` and `onReadProgress` never fire for a PDF that fails to load (a damaged, password-protected or unreachable file) or that has a page that fails to draw. An app that makes a person read a PDF before they can go on would wait for an end that never comes. `onLoadError` tells it:
+The viewer shows a message with a download link: "This document could not be loaded." for a damaged, password-protected or unreachable file, and "This file can't be previewed." for a type nobody shows. Replace it with `renderFallback`:
+
+```tsx
+<DocumentViewer
+  document={document}
+  renderFallback={({ document, reason }) => (
+    <NoPreview href={document.uri} failed={reason === "error"} />
+  )}
+/>
+```
+
+`onReachEnd` and `onReadProgress` never fire for a PDF that fails. An app that makes a person read a PDF before they can go on would wait for an end that never comes. `onLoadError` tells it:
 
 ```tsx
 <DocumentViewer
@@ -86,13 +116,10 @@ The callback may be an inline function; the latest one is always called.
 />
 ```
 
-- It gets the `document` that failed, and is called once for each `document.uri` while the viewer stays mounted. Zooming, searching, mounting the renderer again and re-rendering the app report nothing more. Show another `uri` and it starts again.
-- A load error, a source error and a page that fails to draw all count. After it, `onReachEnd` and `onReadProgress` stay silent for that file.
-- **PDFs only**, like the other two. Word and picture renderers never call it.
-- It does not change what the viewer shows: the viewer keeps its own error text where it has one.
-- Leave it out and a failure is not reported.
-
-What the app does then is its own: for example it can treat the file like one the viewer cannot show, and ask the person to open it instead.
+- It gets the `document` that failed, for any type, and is called once for each `document.uri` (and `fileData`) while the viewer stays mounted. Zooming, searching and re-rendering the app report nothing more. Show another file and it starts again.
+- A PDF with a page that fails to draw is reported too; its other pages stay on screen. After it, `onReachEnd` and `onReadProgress` stay silent for that file.
+- It is **not** called for a type that nobody can preview: the app knows the type it passed.
+- Leave it out and a failure is not reported; the message is still shown.
 
 ## Reading progress
 
@@ -123,9 +150,7 @@ const [progress, setProgress] = useState<ReadProgress>();
 
 The callback may be an inline function; the latest one is always called.
 
-**A window resize loads the PDF again.** `react-doc-viewer` re-renders on every resize and mounts its page again, so the PDF reloads and shows page 1. `DocumentViewer` keeps what it reported for each `uri`, so neither `onReadProgress` nor `onReachEnd` repeats or goes back when that happens.
-
-## Toolbar labels
+## Labels
 
 The toolbar buttons are icon-only; each one gets its `aria-label` and `title` from `labels`. Pass the app's own translations:
 
@@ -140,6 +165,10 @@ The toolbar buttons are icon-only; each one gets its `aria-label` and `title` fr
     download: "İndir",
     search: "Ara",
     searchPlaceholder: "Belgede ara",
+    loading: "Belge yükleniyor…",
+    unsupported: "Bu dosyanın önizlemesi yok.",
+    loadError: "Belge yüklenemedi.",
+    document: "Belge",
   }}
 />
 ```
@@ -153,22 +182,45 @@ The toolbar buttons are icon-only; each one gets its `aria-label` and `title` fr
 | `download`        | `Download`           | the download link                                      |
 | `search`          | `Search`             | the search button and the search field's `aria-label`  |
 | `searchPlaceholder` | `Search in document` | the search field's placeholder                       |
+| `loading`         | `Loading document…`  | while a document loads                                 |
+| `unsupported`     | `This file can't be previewed.` | a type nobody can preview                   |
+| `loadError`       | `This document could not be loaded.` | a failed file, announced to screen readers |
+| `document`        | `Document`           | the name of a document without a `fileName`            |
 
 `DEFAULT_DOCUMENT_VIEWER_LABELS` holds the defaults. `DocumentViewerLabelsProvider` / `useDocumentViewerLabels()` are the context `DocumentViewer` uses to hand `labels` to its renderers; use the provider directly if you render a renderer yourself.
 
 The PDF search matches the typed text literally and case-insensitively: `(`, `[`, `*` or `.` are not treated as regular-expression syntax. Zoom moves in steps of 0.1 between 0.5 and 3 for PDFs and between 0.5 and 2 for images; the zoom button at a limit is disabled.
 
-## Word documents (opt-in)
-
-The built-in Office renderer sends the document URL to a third-party service. To preview `.docx` locally instead, opt in to `DocxRenderer`, which renders in the browser with `docx-preview` (see `docx-preview.md`):
+## Your own renderer
 
 ```tsx
-import DocumentViewer, { DocxRenderer } from "@ayasofyazilim-clomerce/ui/custom/document-viewer";
+import DocumentViewer, {
+  type DocumentRenderer,
+} from "@ayasofyazilim-clomerce/ui/custom/document-viewer";
 
-<DocumentViewer document={{ uri: url, fileType: "docx" }} renderers={[DocxRenderer]} />;
+const renderers: DocumentRenderer[] = [
+  { fileTypes: ["dwg"], component: ({ file }) => (file ? <DrawingViewer file={file} /> : null) },
+];
+
+<DocumentViewer document={document} renderers={renderers} />;
 ```
 
-It is never part of the default renderer list, so a consumer that does not pass it sees no change.
+- `fileTypes` takes extensions and MIME types, in any case. The first renderer that knows the type wins, yours before the built-in ones, so you can replace those too.
+- `component` gets `{ document, file }`. `file` is a `Blob`: use `file.arrayBuffer()`, `file.text()` or `URL.createObjectURL(file)`. With `load: false` the viewer downloads nothing and the component uses `document.uri`.
+- It gets the viewer's full width, and `h-full` fills the height when the viewer has one. It keeps its state until another document is shown.
+- **Define `component` outside render.** The list itself may be inline.
+
+## Office files at Microsoft
+
+`.xlsx`, `.pptx` and the old Office formats have no preview here. If your documents are public, an app can opt in to Microsoft's online viewer:
+
+```tsx
+import DocumentViewer, { OfficeOnlineRenderer } from "@ayasofyazilim-clomerce/ui/custom/document-viewer";
+
+<DocumentViewer document={document} renderers={[OfficeOnlineRenderer]} />;
+```
+
+**The document's address goes to Microsoft**, and its servers download the file. So the address must be a full one that anybody can open; a signed address hands the file over. It takes `.docx` files too; pass `renderers={[DocxRenderer, OfficeOnlineRenderer]}` to keep those in the browser. The CSP needs `frame-src https://view.officeapps.live.com`.
 
 ## Serving the worker yourself (strict CSP)
 
@@ -183,3 +235,4 @@ By default the worker is loaded from the jsDelivr CDN. A consumer with a strict 
 - **Version mismatch.** The worker file must match `pdfjs.version` of the library's `react-pdf` (pdfjs-dist 5.4.296 today). pdf.js refuses to run when the API and worker versions differ. Update the copied file whenever the library's `react-pdf` is bumped.
 - **Relying on import side effects.** Importing the renderer no longer sets the worker; it is set when a PDF is rendered. Code that read `pdfjs.GlobalWorkerOptions.workerSrc` right after import now sees the pdf.js default until a PDF renders.
 - **Different `pdfWorkerSrc` on several viewers.** pdf.js has one global worker setting; the last PDF renderer to render wins. Use one URL per page.
+- **A new `fileData` object on every render.** It is a new document each time, so the viewer starts again. With a callback that sets state (`onLoadError`, `onReadProgress`) that never ends. Keep it stable: `const document = useMemo(() => ({ uri: id, fileData: new Blob([bytes]) }), [id, bytes])`.
