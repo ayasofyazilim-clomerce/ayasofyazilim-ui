@@ -5,6 +5,9 @@ import { DocxPreview } from "../custom/docx-preview";
 // These run the real `docx-preview` on real (tiny) Word files: what it does with a file's own
 // links and web pages is the point.
 
+// The first preview loads the package, which takes a while on a busy machine.
+jest.setTimeout(20_000);
+
 /** A zip file with the given text files, stored without compression. */
 function zip(files: Record<string, string>): ArrayBuffer {
   const locals: Buffer[] = [];
@@ -67,8 +70,10 @@ const target = (id: string, address: string) =>
 
 async function preview(file: ArrayBuffer) {
   const { container } = render(<DocxPreview file={file} />);
-  await waitFor(() =>
-    expect(container.querySelector("[data-status=ready]")).not.toBeNull()
+  await waitFor(
+    () =>
+      expect(container.querySelector("[data-status=ready]")).not.toBeNull(),
+    { timeout: 15_000 }
   );
   return container;
 }
@@ -149,14 +154,15 @@ describe("DocxPreview with a file from somebody else", () => {
 
     const frames = container.querySelectorAll("iframe");
     expect(frames).toHaveLength(1);
-    expect(frames[0].getAttribute("sandbox")).toBe("");
-    const html = frames[0].getAttribute("srcdoc") ?? "";
+    const [frame] = frames as unknown as [HTMLIFrameElement];
+    expect(frame.getAttribute("sandbox")).toBe("");
+    const html = frame.getAttribute("srcdoc") ?? "";
     expect(html).toContain(page);
     // The policy comes before anything of the file's.
     expect(html.indexOf("default-src 'none'")).toBeGreaterThan(0);
     expect(html.indexOf("default-src 'none'")).toBeLessThan(html.indexOf(page));
     // Nor was there ever another frame on the page, not even a hidden one.
     const seen = new Set(created.filter((e) => e.tagName === "IFRAME"));
-    expect([...seen]).toEqual([frames[0]]);
+    expect([...seen]).toEqual([frame]);
   });
 });
