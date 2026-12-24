@@ -24,7 +24,11 @@ jest.mock("react-pdf", () => ({
       break the page
     </button>
   ),
-  Thumbnail: () => null,
+  Thumbnail: ({ loading, error }: any) => (
+    <i>
+      {loading} / {error}
+    </i>
+  ),
 }));
 jest.mock("docx-preview", () => ({
   renderAsync: async (_data: unknown, container: HTMLElement) => {
@@ -66,7 +70,9 @@ function mockServer() {
           blob,
           answer: ({ type = "", body = "", status = 200 }) =>
             act(async () => {
-              blob.mockResolvedValue(new Blob([body], { type }));
+              // Chromium drops the parameters of a response's type here.
+              const [bare] = type.split(";");
+              blob.mockResolvedValue(new Blob([body], { type: bare }));
               resolve({
                 ok: status < 400,
                 status,
@@ -246,6 +252,30 @@ describe("DocumentViewer loads the file", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("asks again, or not at all, when the type arrives after a failure", async () => {
+    const { rerender } = render(show({ uri: "/x" }));
+    await only(requests).answer({ status: 403 });
+    expect(screen.getByRole("alert")).toBeTruthy();
+    rerender(show({ uri: "/x", fileType: "png" }));
+    expect(screen.getByRole("img").getAttribute("src")).toBe("/x");
+    expect(requests).toHaveLength(1);
+    rerender(show({ uri: "/x", fileType: "txt" }));
+    await requests[1]!.answer({ body: "now it works" });
+    expect(await screen.findByText("now it works")).toBeTruthy();
+  });
+
+  it("downloads the file for a renderer that comes after the type was asked for", async () => {
+    const { rerender } = render(show({ uri: "/x" }));
+    await only(requests).answer({ type: "application/x-late" });
+    expect(screen.getByText(UNSUPPORTED)).toBeTruthy();
+    const component = ({ file }: DocumentRendererProps) => <p>late {file?.size}</p>;
+    rerender(
+      show({ uri: "/x" }, { renderers: [{ fileTypes: ["application/x-late"], component }] })
+    );
+    await requests[1]!.answer({ body: "123" });
+    expect(screen.getByText("late 3")).toBeTruthy();
+  });
+
   it("shows a message for a damaged data: address", () => {
     render(show({ uri: "data:text/plain;base64,%%%" }));
     expect(screen.getByRole("alert")).toBeTruthy();
@@ -369,6 +399,34 @@ describe("DocumentViewer shows", () => {
     expect(await screen.findByText("şığ İÜ")).toBeTruthy();
   });
 
+  it.each([
+    ["/a.csv", "text/csv; charset=windows-1254"],
+    ["/a.csv", 'text/plain; charset="windows-1254"'],
+    ["/unknown", "text/csv; charset=windows-1254"],
+  ])("text of %s in the charset of its Content-Type, %s", async (uri, type) => {
+    render(show({ uri }));
+    await only(requests).answer({ type, body: new Uint8Array([0xfe, 0xfd, 0xf0]) });
+    expect(await screen.findByText("şığ")).toBeTruthy();
+  });
+
+  it.each([
+    ["data:text/plain,100% a%20b %C5%9F", "100% a b ş"],
+    ["data:text/plain;charset=windows-1254,%FE%FD%F0", "şığ"],
+    ["data:text/plain;base64,bWVyaGFiYQ%3D%3D", "merhaba"],
+  ])("the text of %s", async (uri, text) => {
+    render(show({ uri }));
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
+  it("a data: picture by its own address, which needs no blob: in the CSP", () => {
+    const uri =
+      "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100%'/>";
+    const { rerender } = render(show({ uri }));
+    expect(screen.getByRole("img").getAttribute("src")).toBe(uri);
+    rerender(show({ uri: "x", fileData: uri }));
+    expect(screen.getByRole("img").getAttribute("src")).toBe(uri);
+  });
+
   it("a web page in a frame that can do nothing", async () => {
     render(
       show({
@@ -425,9 +483,42 @@ describe("DocumentViewer shows", () => {
     );
     expect(requests).toHaveLength(1);
   });
+
+  it.each<[string, DocumentType]>([
+    ["a data: address", { uri: "data:application/vnd.ms-excel;base64,U0VD" }],
+    ["fileData", { uri: "https://e.com/a.xlsx", fileData: new Blob(["PK"]) }],
+  ])("nothing of %s at Microsoft", (_name, document) => {
+    const { container } = render(
+      show(document, { renderers: [OfficeOnlineRenderer] })
+    );
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(screen.getByRole("alert")).toBeTruthy();
+  });
 });
 
 describe("DocumentViewer's messages, names and links", () => {
+  it("names a file that nobody shows by its type", async () => {
+    render(show({ uri: "x", fileType: "xlsx", fileData: new Blob(["PK"]) }));
+    await waitFor(() =>
+      expect(download().getAttribute("href")).toMatch(/^blob:/)
+    );
+    expect(download().getAttribute("download")).toBe("Document.xlsx");
+  });
+
+  it("gives the thumbnails its own words", () => {
+    render(show({ uri: "/a.pdf" }, { labels: { loading: "Bekleyin", loadError: "Olmadı" } }));
+    fireEvent.click(screen.getByRole("button", { name: "Show thumbnails" }));
+    expect(screen.getByText("Bekleyin / Olmadı")).toBeTruthy();
+  });
+
+  it("has a scroll box that shrinks with a viewer that has only a max-height", () => {
+    render(show({ uri: "/a.pdf" }, { className: "max-h-96" }));
+    // jsdom has no layout: a percentage height would grow with the document.
+    const box = screen.getByRole("region");
+    expect(box).toHaveClass("min-h-0", "flex-1", "overflow-auto");
+    expect(box.parentElement).toHaveClass("flex", "flex-col", "max-h-96");
+  });
+
   it("offers the file when it cannot be previewed, in the app's words", () => {
     render(
       show(

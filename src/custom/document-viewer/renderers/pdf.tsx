@@ -116,9 +116,9 @@ const CustomPDFRenderer = ({
       }}
       onLoadError={failDocument}
       onSourceError={failDocument}
-      loading={labels.loading}
-      error={labels.loadError}
-      noData={labels.loadError}
+      loading={<p role="status">{labels.loading}</p>}
+      error={<p role="alert">{labels.loadError}</p>}
+      noData={<p role="alert">{labels.loadError}</p>}
     >
       <Controllers
         documentUri={currentDocument.uri}
@@ -146,6 +146,8 @@ const CustomPDFRenderer = ({
                 pageNumber={index + 1}
                 width={100}
                 height={100}
+                loading={labels.loading}
+                error={labels.loadError}
               />
             ))}
           </div>

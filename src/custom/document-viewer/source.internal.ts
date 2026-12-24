@@ -45,18 +45,33 @@ function pathOf(uri: string): string {
   return /^(data|blob):/i.test(uri) ? "" : uri.replace(/[?#].*$/s, "");
 }
 
-/** Without `fetch`: a strict `connect-src` blocks that for `data:` addresses. */
+const PERCENT_CODES = /((?:%[0-9a-f]{2})+)/i;
+const charsOf = (codes: string) =>
+  codes.replace(/%([0-9a-f]{2})/gi, (_, hex: string) =>
+    String.fromCharCode(parseInt(hex, 16))
+  );
+const bytesOf = (binary: string) =>
+  Uint8Array.from(binary, (char) => char.charCodeAt(0));
+
+/**
+ * Without `fetch`: a strict `connect-src` blocks that for `data:` addresses. As
+ * browsers do, a `%` that starts no code stays, and codes may be any bytes.
+ */
 function decodeDataUri(uri: string): Blob {
   const comma = uri.indexOf(",");
   if (comma < 0) throw new Error("Not a data: address");
   const head = uri.slice("data:".length, comma);
-  const body = decodeURIComponent(uri.slice(comma + 1));
+  const body = uri.slice(comma + 1);
   const base64 = /;\s*base64\s*$/i;
   const type = head.replace(base64, "") || "text/plain";
-  if (!base64.test(head)) return new Blob([body], { type });
-  const binary = atob(body);
-  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  return new Blob([bytes], { type });
+  if (base64.test(head)) {
+    return new Blob([bytesOf(atob(charsOf(body)))], { type });
+  }
+  // With a capturing group, `split` keeps the codes at the odd indexes.
+  const parts = body
+    .split(PERCENT_CODES)
+    .map((part, index) => (index % 2 === 1 ? bytesOf(charsOf(part)) : part));
+  return new Blob(parts, { type });
 }
 
 const isDataUri = (value: unknown): value is string =>
@@ -77,21 +92,39 @@ function inlineFile({ uri, fileData }: DocumentType): {
   }
 }
 
-/** An SVG without its MIME type does not load, and storage often names the wrong one. */
-function withType(file: Blob, type: string): Blob {
+/**
+ * An SVG without its MIME type does not load, and storage often names the wrong
+ * one. `named` is what the server said: a browser may drop the charset from the
+ * type of the `Blob`.
+ */
+function withType(file: Blob, type: string, named = file.type): Blob {
   const mime = MIME_OF.get(type);
-  return mime && typeName(file.type) !== type
-    ? new Blob([file], { type: mime })
-    : file;
+  if (!mime) return file;
+  const charset = mime.startsWith("text/")
+    ? /charset="?([^";\s]+)/i.exec(named)?.[1]
+    : undefined;
+  const full = charset ? `${mime};charset=${charset}` : mime;
+  return typeName(file.type) === type &&
+    (!charset || /charset=/i.test(file.type))
+    ? file
+    : new Blob([file], { type: full });
 }
 
-type Fetched = { id: number; type?: string; file?: Blob; failed?: boolean };
+type Fetched = {
+  id: number;
+  /** What the server said it is, when nothing else did. */
+  type?: string;
+  file?: Blob;
+  contentType?: string;
+  /** The request that failed: for the type, or for the file. */
+  failed?: "type" | "file";
+};
 
 export type DocumentSource = {
   /** Another one for another document, or for the same one as another type. */
   key: string;
-  /** The type's one name, once it is known. */
-  type?: string;
+  /** For the name of a download, also of a file that nobody shows. */
+  extension?: string;
   /** The file, when the app passed it. */
   inline?: Blob;
 } & (
@@ -138,10 +171,15 @@ export function useDocumentSource(
   const renderer = type === undefined ? undefined : rendererFor(type);
   const load = renderer?.load !== false;
 
+  // An app can name the type after a request failed, and a picture or a PDF
+  // needs none.
+  const failed =
+    (mine?.failed === "type" && !renderer) || (mine?.failed === "file" && load);
+
   const wanted =
-    hasInline || mine?.failed
+    hasInline || failed
       ? "nothing"
-      : known !== undefined
+      : renderer
         ? load && !mine?.file
           ? "file"
           : "nothing"
@@ -162,13 +200,19 @@ export function useDocumentSource(
     const controller = new AbortController();
     const { signal } = controller;
     const settle = (next: Omit<Fetched, "id">) => {
-      if (!signal.aborted) setFetched({ id, ...next });
+      if (signal.aborted) return;
+      setFetched((before) => ({
+        id,
+        type: before?.id === id ? before.type : undefined,
+        ...next,
+      }));
     };
     (async () => {
       const response = await fetch(uri, { signal });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const contentType = response.headers.get("content-type") ?? "";
       if (wanted === "type") {
-        const named = typeName(response.headers.get("content-type") ?? "");
+        const named = typeName(contentType);
         const shownBy = latest.current(named);
         if (!shownBy || shownBy.load === false) {
           // Nobody here reads it: don't download the rest.
@@ -176,22 +220,27 @@ export function useDocumentSource(
           settle({ type: named });
           return;
         }
-        settle({ type: named, file: await response.blob() });
+        settle({ type: named, file: await response.blob(), contentType });
         return;
       }
-      settle({ file: await response.blob() });
-    })().catch(() => settle({ failed: true }));
+      settle({ file: await response.blob(), contentType });
+    })().catch(() => settle({ failed: wanted }));
     return () => controller.abort();
   }, [id, uri, wanted]);
 
   const raw = inline.file ?? mine?.file;
+  const named = inline.file ? undefined : mine?.contentType;
   const file = useMemo(
-    () => (raw && type !== undefined ? withType(raw, type) : raw),
-    [raw, type]
+    () => (raw && type !== undefined ? withType(raw, type, named) : raw),
+    [raw, type, named]
   );
 
-  const common = { key: `${id}:${type ?? ""}`, type, inline: inline.file };
-  if (inline.broken || mine?.failed) return { ...common, status: "error" };
+  const common = {
+    key: `${id}:${type ?? ""}`,
+    extension: known ?? candidates.find((name) => /^[a-z0-9]{1,8}$/.test(name)),
+    inline: inline.file,
+  };
+  if (inline.broken || failed) return { ...common, status: "error" };
   if (renderer && (file || !load)) {
     return { ...common, status: "ready", renderer, file };
   }

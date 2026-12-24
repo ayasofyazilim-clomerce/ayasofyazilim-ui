@@ -14,7 +14,15 @@ const CustomImageRenderer = ({
   const reportLoadError = useLoadError();
   const fail = useViewer()?.fail ?? reportLoadError;
   const fileUrl = useObjectUrl(file);
-  const src = file ? fileUrl : currentDocument.uri;
+  const { uri, fileData } = currentDocument;
+  // An image can take a `data:` address as it is, and a CSP often allows
+  // `data:` pictures but not `blob:` ones.
+  const address = typeof fileData === "string" ? fileData : uri;
+  const asItIs =
+    !file ||
+    (!(fileData && typeof fileData === "object") &&
+      /^data:image\//i.test(address));
+  const src = asItIs ? address : fileUrl;
   const image = useRef<HTMLImageElement>(null);
   const [naturalWidth, setNaturalWidth] = useState(0);
   const [zoom, setZoom] = useState(1);

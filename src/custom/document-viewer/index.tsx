@@ -119,13 +119,17 @@ const ShownDocument = memo(function ShownDocument({
   return <Component {...props} />;
 });
 
-/** The scroll box. The keyboard can reach it, so the arrow keys scroll it. */
+/**
+ * The scroll box. The keyboard can reach it, so the arrow keys scroll it. It
+ * shrinks as a flex item: `h-full` would not follow a viewer that has only a
+ * `max-height`.
+ */
 function ScrollBox({ name, children }: { name?: string; children: ReactNode }) {
   const labels = useDocumentViewerLabels();
   return (
     <div
       aria-label={name ?? labels.document}
-      className="focus-visible:ring-ring/50 size-full overflow-auto rounded-[inherit] outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+      className="focus-visible:ring-ring/50 min-h-0 w-full flex-1 overflow-auto rounded-[inherit] outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
       data-slot="document-viewer-content"
       role="region"
       tabIndex={0}
@@ -277,7 +281,7 @@ export default function DocumentViewer({
   }, [failed, reportLoadError]);
 
   const { document: documentLabel } = useDocumentViewerLabels(labels);
-  const { inline, type } = source;
+  const { inline, extension } = source;
   // With `fileData`, `uri` need not lead anywhere. As a plain file: an HTML or
   // SVG file opened from a `blob:` address would run as a page of the app.
   const plainFile = useMemo(
@@ -292,10 +296,10 @@ export default function DocumentViewer({
         href,
         name:
           fileName ??
-          (inline && `${documentLabel}${type ? `.${type}` : ""}`),
+          (inline && `${documentLabel}${extension ? `.${extension}` : ""}`),
       },
     }),
-    [key, href, fileName, inline, documentLabel, type]
+    [key, href, fileName, inline, documentLabel, extension]
   );
 
   let content: ReactNode;
@@ -330,7 +334,7 @@ export default function DocumentViewer({
               <ViewerContext.Provider value={viewer}>
                 <div
                   className={cn(
-                    "relative h-full overflow-hidden rounded-md border",
+                    "relative flex h-full flex-col overflow-hidden rounded-md border",
                     className
                   )}
                   data-slot="document-viewer"

@@ -29,14 +29,14 @@ export function Preview({ url }: { url: string }) {
 | `pdf` | pdf.js: zoom, thumbnails, search, reading events |
 | `jpg`, `png`, `gif`, `webp`, `bmp`, `svg` | a picture, fitted to the width, with zoom |
 | `docx` | in the browser, with `DocxPreview` (see `docx-preview.md`) |
-| `txt`, `csv` | plain text (UTF-8, UTF-16 with a mark, or the charset the server names) |
-| `html` | in a locked frame: no scripts, no access to the app, and it loads nothing from the web by itself |
+| `txt`, `csv` | plain text (UTF-8, UTF-16 with a mark, or the charset in the `Content-Type`) |
+| `html` | in a locked frame: no scripts, no access to the app, and it loads nothing from the web by itself. Read as UTF-8 or by the `Content-Type`; a `<meta charset>` in the file is not read |
 | `doc`, `xls`, `xlsx`, `ppt`, `pptx` | only with `OfficeOnlineRenderer`, see "Office files at Microsoft" |
 | anything else | a message with a download link, or your own `renderFallback` |
 
 **The type** comes from the first of these that something can show: `fileType` (an extension or a MIME type), the type of a `Blob` or `data:` address, the extension of `fileName`, the extension of `uri`. If none is known, the viewer asks the server once and uses its `Content-Type`. Pass `fileType` when the address does not tell the truth, such as `/view.html?id=5` for a PDF.
 
-**The file** is downloaded once. PDFs and pictures are loaded by address, so pdf.js can read a large file in parts. Text, HTML and Word files are fetched, so a file on another origin needs that server's CORS permission. With `fileData` nothing is downloaded.
+**The file** is downloaded once (a PDF of unknown type is asked for twice: the first answer only names the type, and its content is dropped). PDFs and pictures are loaded by address, so pdf.js can read a large file in parts. Text, HTML and Word files are fetched, so a file on another origin needs that server's CORS permission. With `fileData` nothing is downloaded. A picture passed as a `Blob` or `ArrayBuffer` is shown from a `blob:` address, so a strict CSP needs `img-src blob:`; a `data:image/…` address stays as it is and needs `img-src data:`.
 
 ## Props
 
@@ -220,7 +220,7 @@ import DocumentViewer, { OfficeOnlineRenderer } from "@ayasofyazilim-clomerce/ui
 <DocumentViewer document={document} renderers={[OfficeOnlineRenderer]} />;
 ```
 
-**The document's address goes to Microsoft**, and its servers download the file. So the address must be a full one that anybody can open; a signed address hands the file over. It takes `.docx` files too; pass `renderers={[DocxRenderer, OfficeOnlineRenderer]}` to keep those in the browser. The CSP needs `frame-src https://view.officeapps.live.com`.
+**The document's address goes to Microsoft**, and its servers download the file. So the address must be a full one that anybody can open; a signed address hands the file over. The file itself is never sent: with `fileData`, or a `data:` or `blob:` address, the viewer shows its message. It takes `.docx` files too; pass `renderers={[DocxRenderer, OfficeOnlineRenderer]}` to keep those in the browser. The CSP needs `frame-src https://view.officeapps.live.com`.
 
 ## Serving the worker yourself (strict CSP)
 
