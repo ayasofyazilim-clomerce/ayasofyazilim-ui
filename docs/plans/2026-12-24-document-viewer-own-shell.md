@@ -39,7 +39,7 @@ compiling and working.
 | `jpg`, `jpeg`, `png`, `gif`, `webp`, `bmp`, `svg` | the image renderer |
 | `docx` | `DocxPreview`, now by default |
 | `txt`, `csv` | plain text, line breaks kept |
-| `htm`, `html` | an `<iframe sandbox="" srcdoc>` with a policy of its own in front of the file's HTML: no scripts, no access to the app, no requests (the same helper as embedded pages in Word files) |
+| `htm`, `html` | an `<iframe sandbox="" srcdoc>` with a policy of its own in front of the file's HTML: no scripts, no access to the app, no requests by itself (the same helper as embedded pages in Word files) |
 | `doc`, `xls`, `xlsx`, `ppt`, `pptx`, also `docx` | Microsoft's online viewer, **only** when the app passes `OfficeOnlineRenderer` |
 | anything else, now also `msg` and TIFF | the "cannot be previewed" message |
 
@@ -80,13 +80,16 @@ export type DocumentRenderer = {
 
 ## 5. How it works
 
-1. **Type:** candidates in this order: `fileType` (parameters after `;` and a leading dot cut), the extension of
-   `fileName`, the extension of the path of `uri` (query and hash cut; not for `data:` and `blob:`). The first candidate
-   that a renderer handles wins, so a type nobody knows, such as `application/octet-stream`, falls through.
-2. **No candidate at all, or only `application/octet-stream`:** one `GET`; its `Content-Type` is read first. If nobody
-   shows that type, or its renderer has `load: false`, the body is cancelled, and the renderer gets the `uri` as usual.
-   Otherwise the same response becomes the `Blob`. Today it is a `HEAD`, which signed storage addresses often refuse. A
-   type that is given but not shown (`xlsx`) is "unsupported" at once, without a request.
+1. **Type:** candidates in this order: `fileType` (parameters after `;` and a leading dot cut), the MIME type of the
+   `Blob` or `data:` address, the extension of `fileName`, the extension of the path of `uri` (query and hash cut; not for
+   `data:` and `blob:`). The first candidate that a renderer handles wins.
+2. **No candidate matches:**
+   - an explicit, specific `fileType` (`xlsx`): "unsupported" at once, without a request;
+   - `fileData` or a `data:` address: "unsupported", never a request;
+   - otherwise (`fileType` missing, `application/octet-stream` or `binary/octet-stream`; also `/download.php?id=5` or
+     `/report.v2`, whose "extension" nobody handles): one `GET`, whose `Content-Type` is read first. If nobody shows that
+     type, or its renderer has `load: false`, the body is cancelled, and the renderer gets the `uri` as usual. Otherwise the
+     same response becomes the `Blob`. Today it is a `HEAD`, which signed storage addresses often refuse.
 3. **Source:** `fileData` as a `Blob`, memoised on the `fileData` value; a `data:` address, in `uri` too, is decoded here;
    else, unless `load: false`, one `fetch(uri, { signal })`. The `Blob` gets the detected MIME type when it has none (an
    SVG without one does not load). A status that is not ok is an error. A changed source or an unmount aborts the request;
@@ -94,15 +97,16 @@ export type DocumentRenderer = {
 4. **What starts a load:** only the source (`uri` and the `fileData` identity), the resolved type and the matched `load`
    value. Never the renderer object or the array: `renderers={[{ fileTypes, component }]}` written inline must neither
    fetch nor mount again. `component` itself must be defined outside render (documented).
-5. **Source id:** a counter that goes up when `uri` or the `fileData` identity changes. The renderer's key is the source id
-   plus the resolved type, so another file under the same `uri` starts clean, and a `fileName` that arrives late does not
-   reload. The three "already reported" memories and the error state use the same rule: once per `uri` **and** `fileData`.
-   For apps without `fileData` that is today's "once per `uri`", also when they go back to an earlier `uri`.
-6. **Failures:** the shell always gives its renderers a failure callback, whether or not the app passes `onLoadError`. It
-   shows the fallback with reason `error` and calls `onLoadError` if there is one. Wired to: a failed download, a PDF load
-   or source error, `<img>` `error`, `DocxPreview` `onError`. A PDF **page** that fails to draw is reported as today and the
-   pages stay on screen. `useLoadError()` keeps its contract for an app's own renderer: `undefined` without `onLoadError`.
-   So the internal callback has its own, unexported context.
+5. **Source id:** a counter that goes up when `uri` or the `fileData` identity changes. It is only for the renderer's key
+   (with the resolved type) and the error state, so another file under the same `uri` starts clean, and a `fileName` that
+   arrives late does not reload. The three "already reported" memories are keyed by the pair (`uri`, `fileData` identity),
+   not by the counter: going from A to B and back to A reports A once, as today.
+6. **Failures:** the shell always gives its renderers an internal, unexported failure callback, whether or not the app
+   passes `onLoadError`. It shows the fallback with reason `error` and calls `onLoadError` if there is one. Wired to: a
+   failed download, a PDF load or source error, `<img>` `error`, `DocxPreview` `onError`. A built-in renderer used on its
+   own has no internal callback and calls `useLoadError()`. A PDF **page** that fails to draw always uses `useLoadError()`
+   only: it is reported as today and the pages stay on screen. An app's own renderer that calls `useLoadError()` reports the
+   failure and shows its own error; the fallback does not appear (documented).
 7. **PDF and images use `load: false`,** so pdf.js keeps its range requests for large files, an image needs no CORS
    permission, and each is downloaded once by whoever shows it. They use `file` when there is one.
 8. **Layout:** the root keeps `relative h-full overflow-hidden rounded-md border`; inside is one scroll box that fills it.
@@ -116,7 +120,9 @@ export type DocumentRenderer = {
 11. **Text** is decoded as UTF-8, or by the charset of the `Content-Type`, or by a UTF-16 byte order mark.
 12. **PDF messages:** react-pdf's fixed English "Loading PDF…" and "Failed to load PDF file." are replaced by ours;
     `DocxPreview` gets `labels.loading` and `labels.loadError`.
-13. **Download links** become plain `<a download>`: `next/link` prefetches in production and could request the file again.
+13. **Download links** become a plain `<a target="_blank" rel="noopener noreferrer">`: `next/link` prefetches in production
+    and could request the file again; browsers ignore `download` for another origin, so the new tab stays. The `download`
+    name is `fileName`, else `labels.document` with the resolved type's extension.
     With `fileData` they use an object URL of type `application/octet-stream` (an HTML or SVG `blob:` address opened in a
     tab would run in the app's origin), revoked when the file changes or the viewer goes.
 14. **Accessibility:** loading is `role="status"`, an error `role="alert"`, "unsupported" is plain text; the scroll box is a
@@ -150,6 +156,8 @@ About 300 lines of new code (estimate). No new dependency.
 - Another `Blob` under the same `uri`: a clean renderer, and the end, the progress and an error are reported again. The
   same `Blob` and a new `document` object: nothing starts again. The error goes away with the next file.
 - An inline renderer list with a stable component: one request, no remount. A late `fileName`: no reload.
+- `/download.php?id=5`, `/report.v2` and octet-stream ask the network; `xlsx`, `fileData` and `data:` never do. A `Blob`'s
+  own type is used. From A to B and back to A: one report for A. A PDF renderer on its own reports through the provider.
 - Unknown type: the body of a type nobody shows is cancelled; a PDF found that way is not read by the shell.
 - Type detection: extension, MIME with parameters, upper case, dot, query in the address, octet-stream, unknown with
   `Content-Type`.
@@ -177,7 +185,7 @@ an offline file, a strict CSP with a self-hosted worker. Bundle size before and 
 | An app relied on Microsoft's viewer for `.xlsx` | one line: `renderers={[OfficeOnlineRenderer]}`; first in the changelog |
 | `.msg` and TIFF are gone | neither app has them; download link, or the app's own renderer |
 | **Behaviour change:** a cross-origin `.docx` whose storage sends no CORS headers is shown by Microsoft today and cannot be fetched by us | message with a download link; in the changelog; the first app is asked to check its storage before it updates; it can pass `OfficeOnlineRenderer` |
-| An app passes a new `fileData` object on every render | the same rule as `DocxPreview`: documented, keep it stable |
+| An app builds a new `fileData` object on every render. If it also sets state in a callback, that never ends: report, render, new file, report | documented with this consequence and a `useMemo` example |
 | react-pdf asks for a PDF's password with an English browser prompt | as today; out of scope, noted for later |
 | Removed exports without a notice period | breaking minor; the security alert speaks for now, and no app uses them |
 
