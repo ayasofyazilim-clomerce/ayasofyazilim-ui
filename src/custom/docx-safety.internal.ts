@@ -9,7 +9,7 @@ type DocxElement = { tagName: string; [prop: string]: unknown };
 type CreateNode = (element: DocxElement | Node | string) => Node;
 
 /** Marks where an embedded page goes until its frame is made. */
-const PLACEHOLDER = "data-docx-embedded";
+export const PLACEHOLDER = "data-docx-embedded";
 
 /**
  * What goes before the HTML of somebody else's page in an `<iframe sandbox="">`:
@@ -17,6 +17,32 @@ const PLACEHOLDER = "data-docx-embedded";
  */
 export const LOCKED_PAGE_POLICY =
   "<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'\">";
+
+/**
+ * Cleans the HTML of such a page. The policy alone does not stop
+ * `<link rel="preconnect">`, which connects to an address. Nothing is returned when
+ * DOMPurify does not work here: it would give its input back as it is.
+ */
+export async function loadPageCleaner(): Promise<
+  ((html: string) => string) | undefined
+> {
+  const { default: DOMPurify } = await import("dompurify");
+  // One of our own: on the shared one, an app's `setConfig()` undoes our options.
+  const purify = DOMPurify(window);
+  if (!purify.isSupported) return undefined;
+  purify.addHook("beforeSanitizeElements", (node) => {
+    // Word writes its sheets in `<!-- -->`, and DOMPurify drops such a sheet whole.
+    if (node.nodeName.toLowerCase() === "style" && node.textContent) {
+      node.textContent = node.textContent.replace(/<!--|-->/g, "");
+    }
+  });
+  return (html) =>
+    purify.sanitize(html, {
+      WHOLE_DOCUMENT: true,
+      FORBID_TAGS: ["template", "form"],
+      FORBID_ATTR: ["href", "xlink:href", "action", "ping"],
+    });
+}
 
 const LINK_PROTOCOLS = ["http:", "https:", "mailto:", "tel:"];
 
@@ -42,8 +68,10 @@ export function withoutFrames(create: () => CreateNode): CreateNode {
  * The full address of a link, or nothing when it is not a plain one. Read by the
  * browser's own parser, so `java\nscript:` is seen as what it is.
  */
-function safeAddress(href: string): string | undefined {
-  if (href.startsWith("#")) return href;
+function safeAddress(href: string, prefix: string): string | undefined {
+  if (href.startsWith("#")) {
+    return `#${encodeURIComponent(prefix + href.slice(1))}`;
+  }
   try {
     const url = new URL(href);
     return LINK_PROTOCOLS.includes(url.protocol) ? url.href : undefined;
@@ -53,18 +81,27 @@ function safeAddress(href: string): string | undefined {
   }
 }
 
-/** Locks the embedded pages and drops the links that are not plain addresses. */
-export function makeDocxSafe(rendered: HTMLElement) {
+/**
+ * Locks the embedded pages and drops the links that are not plain addresses. The ids in
+ * the document start with `prefix`. Without `cleanPage`, embedded pages stay empty.
+ */
+export function makeDocxSafe(
+  rendered: ParentNode,
+  prefix: string,
+  cleanPage: ((html: string) => string) | undefined
+) {
   for (const box of rendered.querySelectorAll(`[${PLACEHOLDER}]`)) {
     const html = (box as Element & { srcdoc?: unknown }).srcdoc;
     const frame = document.createElement("iframe");
     frame.setAttribute("sandbox", "");
-    frame.srcdoc = LOCKED_PAGE_POLICY + (typeof html === "string" ? html : "");
+    frame.srcdoc =
+      LOCKED_PAGE_POLICY +
+      (typeof html === "string" && cleanPage ? cleanPage(html) : "");
     box.replaceWith(frame);
   }
   // Links only: an older kind of picture is an SVG `<image href="data:…">`.
   for (const link of rendered.querySelectorAll("a[href]")) {
-    const address = safeAddress(link.getAttribute("href") ?? "");
+    const address = safeAddress(link.getAttribute("href") ?? "", prefix);
     if (address === undefined) {
       link.removeAttribute("href");
       continue;

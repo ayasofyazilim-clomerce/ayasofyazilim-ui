@@ -1,8 +1,10 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 
-const mockRenderAsync = jest.fn();
+const mockParseAsync = jest.fn();
+const mockRenderDocument = jest.fn();
 jest.mock("docx-preview", () => ({
-  renderAsync: (...args: unknown[]) => mockRenderAsync(...args),
+  parseAsync: (...args: unknown[]) => mockParseAsync(...args),
+  renderDocument: (...args: unknown[]) => mockRenderDocument(...args),
 }));
 
 jest.mock("react-pdf", () => ({
@@ -14,6 +16,14 @@ jest.mock("react-pdf", () => ({
 
 import { DocxPreview } from "../custom/docx-preview";
 import DocumentViewer, { DocxRenderer } from "../custom/document-viewer";
+
+/** What `renderDocument` gives: nodes that are not on the page. */
+function nodes(text: string, className = "") {
+  const node = document.createElement("div");
+  node.className = className;
+  node.textContent = text;
+  return [node];
+}
 
 const OPTIONS = {
   className: "docx",
@@ -38,40 +48,35 @@ function deferred() {
 }
 
 beforeEach(() => {
-  mockRenderAsync.mockReset();
+  mockParseAsync.mockReset();
+  mockRenderDocument.mockReset();
 });
 
 describe("DocxPreview", () => {
-  it("passes the ArrayBuffer and the studio's options to renderAsync", async () => {
-    mockRenderAsync.mockImplementation(async (_b, container: HTMLElement) => {
-      container.textContent = "rendered";
-    });
+  it("passes the ArrayBuffer and the studio's options to the library", async () => {
+    mockParseAsync.mockResolvedValue("the parsed file");
+    mockRenderDocument.mockImplementation(async () => nodes("rendered"));
     const buffer = bytes(1, 2, 3);
     render(<DocxPreview file={buffer} />);
     await screen.findByText("rendered");
-    expect(mockRenderAsync).toHaveBeenCalledTimes(1);
-    const [data, container, styles, options] = mockRenderAsync.mock.calls[0];
-    expect(data).toBe(buffer);
-    expect(container).toBeInstanceOf(HTMLElement);
-    expect(styles).toBeUndefined();
-    expect(options).toEqual(OPTIONS);
+    expect(mockParseAsync.mock.calls).toEqual([[buffer, OPTIONS]]);
+    expect(mockParseAsync.mock.calls[0][0]).toBe(buffer);
+    expect(mockRenderDocument.mock.calls).toEqual([["the parsed file", OPTIONS]]);
   });
 
   it("reads a Blob into an ArrayBuffer", async () => {
-    mockRenderAsync.mockImplementation(async (_b, container: HTMLElement) => {
-      container.textContent = "from blob";
-    });
+    mockRenderDocument.mockImplementation(async () => nodes("from blob"));
     render(<DocxPreview file={new Blob([new Uint8Array([9, 8, 7])])} />);
     await screen.findByText("from blob");
-    const data = mockRenderAsync.mock.calls[0][0] as ArrayBuffer;
+    const data = mockParseAsync.mock.calls[0][0] as ArrayBuffer;
     expect(Array.from(new Uint8Array(data))).toEqual([9, 8, 7]);
   });
 
   it("shows the loading label, then the rendered content", async () => {
     const d = deferred();
-    mockRenderAsync.mockImplementation(async (_b, container: HTMLElement) => {
+    mockRenderDocument.mockImplementation(async () => {
       await d.promise;
-      container.textContent = "page one";
+      return nodes("page one");
     });
     render(<DocxPreview file={bytes(1)} />);
     expect(await screen.findByText("Rendering preview…")).toBeTruthy();
@@ -83,36 +88,31 @@ describe("DocxPreview", () => {
   });
 
   it("lays the page out left to right in a right-to-left app", async () => {
-    let stagingDir: string | undefined;
-    mockRenderAsync.mockImplementation(async (_b, container: HTMLElement) => {
-      stagingDir = container.dir;
-      container.innerHTML = "<p>page one</p>";
-    });
+    mockRenderDocument.mockImplementation(async () => nodes("page one"));
     render(
       <div dir="rtl">
         <DocxPreview file={bytes(1)} />
       </div>
     );
     const page = await screen.findByText("page one");
-    expect(stagingDir).toBe("ltr");
     expect(page.closest("[dir]")).toHaveAttribute("dir", "ltr");
   });
 
   it("uses custom labels", async () => {
-    mockRenderAsync.mockReturnValue(new Promise(() => {}));
+    mockRenderDocument.mockReturnValue(new Promise(() => {}));
     render(<DocxPreview file={bytes(1)} labels={{ loading: "Yükleniyor" }} />);
     expect(await screen.findByText("Yükleniyor")).toBeTruthy();
   });
 
   it("keeps the English default for a label passed as undefined", async () => {
-    mockRenderAsync.mockReturnValue(new Promise(() => {}));
+    mockRenderDocument.mockReturnValue(new Promise(() => {}));
     render(<DocxPreview file={bytes(1)} labels={{ loading: undefined }} />);
     expect(await screen.findByText("Rendering preview…")).toBeTruthy();
   });
 
   it("shows the error label and calls onError on a rejection", async () => {
     const boom = new Error("corrupt");
-    mockRenderAsync.mockRejectedValue(boom);
+    mockParseAsync.mockRejectedValue(boom);
     const onError = jest.fn();
     render(<DocxPreview file={bytes(1)} onError={onError} />);
     expect(
@@ -124,19 +124,19 @@ describe("DocxPreview", () => {
   it("keeps only the newest render when file changes mid-render", async () => {
     const first = deferred();
     const second = deferred();
-    mockRenderAsync
-      .mockImplementationOnce(async (_b, container: HTMLElement) => {
+    mockRenderDocument
+      .mockImplementationOnce(async () => {
         await first.promise;
-        container.textContent = "first output";
+        return nodes("first output");
       })
-      .mockImplementationOnce(async (_b, container: HTMLElement) => {
+      .mockImplementationOnce(async () => {
         await second.promise;
-        container.textContent = "second output";
+        return nodes("second output");
       });
     const { rerender } = render(<DocxPreview file={bytes(1)} />);
-    await waitFor(() => expect(mockRenderAsync).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockRenderDocument).toHaveBeenCalledTimes(1));
     rerender(<DocxPreview file={bytes(2)} />);
-    await waitFor(() => expect(mockRenderAsync).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mockRenderDocument).toHaveBeenCalledTimes(2));
     await act(async () => {
       second.resolve();
     });
@@ -174,14 +174,8 @@ describe("DocxPreview fit", () => {
   }
   afterEach(() => restore.splice(0).forEach((r) => r()));
 
-  it("scales the page-width wrapper to the container and renders in an attached node", async () => {
-    let attachedDuringRender = false;
-    mockRenderAsync.mockImplementation(async (_b, container: HTMLElement) => {
-      attachedDuringRender = container.isConnected;
-      const wrap = document.createElement("div");
-      wrap.className = "docx-wrapper";
-      container.appendChild(wrap);
-    });
+  it("scales the page-width wrapper to the container", async () => {
+    mockRenderDocument.mockImplementation(async () => nodes("", "docx-wrapper"));
     stub("offsetWidth", (el) =>
       el.classList.contains("docx-wrapper") ? 1000 : 0,
     );
@@ -193,7 +187,6 @@ describe("DocxPreview fit", () => {
     await waitFor(() =>
       expect(container.querySelector("[data-status=ready]")).not.toBeNull(),
     );
-    expect(attachedDuringRender).toBe(true);
     const wrap = container.querySelector<HTMLElement>(".docx-wrapper")!;
     expect(wrap.style.transform).toBe("scale(0.5)");
     expect(wrap.style.width).toBe("max-content");
@@ -202,11 +195,7 @@ describe("DocxPreview fit", () => {
   });
 
   it("does not scale with fit=none", async () => {
-    mockRenderAsync.mockImplementation(async (_b, c: HTMLElement) => {
-      const wrap = document.createElement("div");
-      wrap.className = "docx-wrapper";
-      c.appendChild(wrap);
-    });
+    mockRenderDocument.mockImplementation(async () => nodes("", "docx-wrapper"));
     stub("offsetWidth", () => 1000);
     stub("clientWidth", () => 524);
     const { container } = render(<DocxPreview file={bytes(1)} fit="none" />);
@@ -235,15 +224,13 @@ describe("DocxRenderer", () => {
     ["by default", undefined],
     ["when the app passes it, as before", [DocxRenderer]],
   ])("shows Word files in the browser %s", async (_name, renderers) => {
-    mockRenderAsync.mockImplementation(async (_b, container: HTMLElement) => {
-      container.textContent = "a Word page";
-    });
+    mockRenderDocument.mockImplementation(async () => nodes("a Word page"));
     render(<DocumentViewer document={document} renderers={renderers} />);
     expect(await screen.findByText("a Word page")).toBeTruthy();
   });
 
   it("uses the viewer's labels, and its message for a damaged file", async () => {
-    mockRenderAsync.mockRejectedValue(new Error("corrupt"));
+    mockParseAsync.mockRejectedValue(new Error("corrupt"));
     const onLoadError = jest.fn();
     render(
       <DocumentViewer

@@ -30,7 +30,7 @@ export function Preview({ url }: { url: string }) {
 | `jpg`, `png`, `gif`, `webp`, `bmp`, `svg` | a picture, fitted to the width, with zoom |
 | `docx` | in the browser, with `DocxPreview` (see `docx-preview.md`) |
 | `txt`, `csv` | plain text (UTF-8, UTF-16 with a mark, or the charset in the `Content-Type`) |
-| `html` | in a locked frame: no scripts, no access to the app, and it loads nothing from the web by itself. Read as UTF-8 or by the `Content-Type`; a `<meta charset>` in the file is not read |
+| `html` | in a locked frame: no scripts, no access to the app, and it loads nothing from the web. The page is cleaned with DOMPurify first, so its links are plain text. Read as UTF-8 or by the `Content-Type`; a `<meta charset>` in the file is not read |
 | `doc`, `xls`, `xlsx`, `ppt`, `pptx` | only with `OfficeOnlineRenderer`, see "Office files at Microsoft" |
 | anything else | a message with a download link, or your own `renderFallback` |
 

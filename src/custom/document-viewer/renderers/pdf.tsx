@@ -103,7 +103,8 @@ const CustomPDFRenderer = ({
   applyPdfWorkerSrc(pdfWorkerSrc);
   return (
     <Document
-      className={cn("p-4 w-full flex")}
+      // The strut keeps room for the buttons over a tiny page.
+      className="p-4 w-full flex before:block before:h-53 before:content-['']"
       file={file ?? currentDocument.uri}
       renderMode="canvas"
       onLoadSuccess={({ numPages }) => {

@@ -30,6 +30,9 @@ const MIME_OF = new Map(TYPES.map(([name, mime]) => [name, mime] as const));
 /** They say only that it is a file. */
 const GENERIC = ["", "application/octet-stream", "binary/octet-stream"];
 
+/** An address that ends in one of these names the page that sends the file, not the file. */
+const SERVER_PAGES = ["php", "asp", "aspx", "ashx", "jsp", "do", "cgi"];
+
 /** `application/pdf; x=y`, `.PDF` and `pdf` are all `pdf`. */
 export function typeName(type: string): string {
   const [bare = ""] = type.split(";");
@@ -159,13 +162,17 @@ export function useDocumentSource(
       : renderers.find(({ fileTypes }) =>
           fileTypes.some((name) => typeName(name) === type)
         );
-  const candidates = [
+  const said = [
     fileType,
     inline.file?.type ?? "",
     extensionOf(fileName),
-    extensionOf(pathOf(uri)),
-    typeof fileData === "string" && !isDataUri(fileData) ? "txt" : "",
   ].map(typeName);
+  const fromAddress = typeName(extensionOf(pathOf(uri)));
+  const candidates = [
+    ...said,
+    fromAddress,
+    typeof fileData === "string" && !isDataUri(fileData) ? "txt" : "",
+  ];
   const known = candidates.find(rendererFor);
   const type = known ?? mine?.type;
   const renderer = type === undefined ? undefined : rendererFor(type);
@@ -237,7 +244,11 @@ export function useDocumentSource(
 
   const common = {
     key: `${id}:${type ?? ""}`,
-    extension: known ?? candidates.find((name) => /^[a-z0-9]{1,8}$/.test(name)),
+    extension:
+      known ??
+      (SERVER_PAGES.includes(fromAddress) ? said : candidates).find((name) =>
+        /^[a-z0-9]{1,8}$/.test(name)
+      ),
     inline: inline.file,
   };
   if (inline.broken || failed) return { ...common, status: "error" };
