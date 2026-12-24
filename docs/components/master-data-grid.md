@@ -75,7 +75,7 @@ Existing options, one line each (see `types.ts` for details):
 | `manualSorting`, `manualFiltering`, `enableMultiSort`, `enableMultiFilter` | Server-side sorting/filtering that the app wires up itself; for a sort in the URL use `serverSorting` below |
 | `onSortingChange`, `onFilteringChange`, `onPaginationChange`, `onRefresh` | Callbacks |
 | `loading`, `loadingComponent`, `emptyComponent` | States |
-| `getRowId` | Stable row identity |
+| `getRowId(row, index)` | Stable row identity: return the record's own id, never its index. With it, a refresh or a config written inline keeps the row's cells mounted: the focus, an open row menu or row dialog and what was typed in it stay, and follow their record. Without it a row is only a position, and its cells mount again whenever the columns are rebuilt. Headers and footers stay mounted in both cases. Leave it out if the records have no id: an id made from the index is taken for the record, so an open menu, dialog or focused button can act on another record after a refresh. In development the grid warns about the plain index, but does not find one with a prefix, such as `row-0`. |
 
 New:
 
@@ -90,7 +90,7 @@ New:
 | `subRows` | Opt-in tree rows: child rows drawn under their parent, indented, with a toggle. See "Tree rows (`subRows`)" below. |
 | `memoizeRows` | Opt-in: a body row re-renders only when something it draws changes. See "Memoized rows (`memoizeRows`)" below. |
 | `windowedRows` | Opt-in: only the body rows on screen are in the DOM, in the normal markup, for a table scrolled by an ancestor. `{ estimateSize?, overscan?, scrollElement?, keepMountedIds? }`; the presence of the object turns it on. See "Windowed rows (`windowedRows`)" below. |
-| `selection.rowLabel(row)` | Opt-in: each row checkbox's accessible name, such as `` (row) => `Select ${row.name}` ``, so a screen reader can tell the rows apart. Without it, every row's checkbox reads the `column.selectRow` resource (English default: "Select row"). Keep it stable (memoize it on its inputs): a new function rebuilds the columns, which remounts every cell and drops keyboard focus. |
+| `selection.rowLabel(row)` | Opt-in: each row checkbox's accessible name, such as `` (row) => `Select ${row.name}` ``, so a screen reader can tell the rows apart. Without it, every row's checkbox reads the `column.selectRow` resource (English default: "Select row"). Keep it stable (memoize it on its inputs): a new function rebuilds the columns, which draws every row again, also memoized ones. Without `getRowId` it also remounts every cell and drops keyboard focus. |
 | `selection.onSelectionChange(rows, ids)` | Called with the whole selection on every change. See "Row selection (`selection`)" below. |
 | `selection.selectAll` | `false` hides the header's select-all checkbox. |
 | `selection.groupCheckbox` | Opt-in: a checkbox in every group header. See "Grouping (`grouping`)" below. |
@@ -557,7 +557,7 @@ A TanStack row object is reused while its selection or expansion changes inside 
 
 For the memo to help, keep these stable across the renders where they do not change, or every row re-renders (correct, but no faster):
 
-- `columns`, `schema`, `t`, `localization`, `dateOptions`, `customRenderers`, `cellClassName`, `rowActions`, `rowActionsDisplay`, `expansion`, `columnOrder`, `columnVisibility`, `schemaColumns` and `grouping.groupBy`: the grid rebuilds its column definitions when any of them changes identity, and every column object with them. Of `editing` only `enabled`, `mode` and `booleanEditor` rebuild the columns. Its callbacks, `getRowId` and the `onDataChange` prop are read when they run, so they may be written inline; an `editing` object written inline then re-renders every row on each render (correct, cells stay mounted, but no faster).
+- `columns`, `schema`, `t`, `localization`, `dateOptions`, `customRenderers`, `cellClassName`, `rowActions`, `rowActionsDisplay`, `expansion`, `columnOrder`, `columnVisibility`, `schemaColumns` and `grouping.groupBy`: the grid rebuilds its column definitions when any of them changes identity, and every column object with them. That draws every row again; with `getRowId` its cells stay mounted, without it they mount again. Of `editing` only `enabled`, `mode` and `booleanEditor` rebuild the columns. Its callbacks, `getRowId` and the `onDataChange` prop are read when they run, so they may be written inline; an `editing` object written inline then re-renders every row on each render (correct, cells stay mounted, but no faster).
 - `rowEvents.onRowHover` and `rowEvents.onRowClick`: memoize the handlers (`useCallback`, or a `useMemo` for the whole `rowEvents` object) outside anything that changes with the selection. A `rowEvents` object rebuilt with the rest of the config on every tick re-renders every row.
 - `expansion.renderContent`.
 
@@ -731,11 +731,23 @@ rowActions: [
   open, the grid does not notice until the row renders again, and the arrow keys can fail until then.
 - A component that passes its props on to a menu item (`(props) => <DropdownMenuItem {...props} />`) holds the arrow keys
   on that item. Return the `DropdownMenuItem` from `render` itself, or don't pass the props on.
-- A new `rowActions` array rebuilds the columns and closes an open menu, with any dialog in it. Keep it stable.
+- With `getRowId`, an open row menu or row dialog stays open when the list refreshes or `rowActions` is a new array, and
+  follows its record. It closes when the record leaves the page. Call `close()` in a dialog action's `children` when its
+  work is done. Without `getRowId`, a new `rowActions` array rebuilds the columns and closes an open menu or dialog: keep
+  it stable.
+- To change `preventClose` while the dialog is open, use `setPreventClose` from the content: a new `preventClose` on the
+  action mounts the dialog again, which closes it.
+- Return a component instead of calling hooks in `render`, or in another renderer (`cell`, `header`, `footer`,
+  `customRenderers`). One that calls hooks itself is mounted again only when its source text differs, so swapping it for
+  one with the same text but other hooks throws. State from hooks called directly in a menu `render` lasts as long as the
+  menu is open: keep state that must last somewhere else.
 
 ## Common mistakes
 
 - No `getRowId` when rows need stable identity (selection, expansion, editing across pages). Index-based ids shift when data changes.
+- A `getRowId` that returns the index, also with a prefix. The grid takes the position for the record, so after a refresh an open menu, dialog or focused button can act on another record. Return the record's own id, or leave `getRowId` out.
+- No `getRowId`, and a config that stays the same while the data refreshes: nothing mounts again, so an open menu, dialog or focused button acts on the record that took the position. Pass `getRowId`.
+- With `getRowId`, a renderer that copies `value` into `useState`: its cell stays mounted, so it keeps the old value. Update the state when `value` changes, or draw `value` itself.
 - Two unprefixed paginated grids on one page: they share `skipCount` and `maxResultCount`, so paging or resetting one moves the other, and a right-side panel Clear in either removes both grids' filters and page (only `maxResultCount` stays).
 - Spreading `filters` from `getGridUrlParams` into an API call: a date range arrives as one `{ from, to }` object. Spread `query`.
 - Prefix grid whose server page omits `pageSize` from `getGridUrlParams`: the server falls back to 10 and disagrees with the grid.
