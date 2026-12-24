@@ -485,3 +485,11 @@ it("the PDF renderer on its own shows its error itself", () => {
   ).not.toThrow();
   expect(screen.getByTestId("pdf")).toBeTruthy();
 });
+
+it("centres PDF pages without hiding the start of a page wider than the viewer", () => {
+  render(show({ uri: "/a.pdf" }));
+  const column = screen.getByText("break the page").parentElement!;
+  // jsdom has no layout. Margins stop at the edge; `justify-center` does not.
+  expect(column).toHaveClass("mx-auto");
+  expect(column.parentElement).not.toHaveClass("justify-center");
+});

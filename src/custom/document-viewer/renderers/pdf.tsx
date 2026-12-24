@@ -130,7 +130,7 @@ const CustomPDFRenderer = ({
         setSearchValue={setSearchValue}
       />
 
-      <div className="flex gap-2 w-full justify-center">
+      <div className="flex gap-2 w-full">
         {showThumbnail && (
           <div className="flex flex-col gap-2 left-4 absolute top-4 z-10 w-full max-w-[110px]">
             {Array.from(new Array(pageCount), (el, index) => (
@@ -150,8 +150,9 @@ const CustomPDFRenderer = ({
             ))}
           </div>
         )}
+        {/* Centred by its margins: `justify-center` would put the start of a page wider than the viewer out of reach. */}
         <div
-          className={cn("flex flex-col", showThumbnail && "")}
+          className="mx-auto flex flex-col"
           ref={pagesColumn}
         >
           {Array.from(new Array(pageCount), (el, index) => (

@@ -82,6 +82,7 @@ export function DocxPreview({
     // touches its own staging node, never the visible body.
     const target = document.createElement("div");
     target.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;top:0;left:0;width:${stage.clientWidth}px`;
+    target.dir = "ltr";
     stage.appendChild(target);
     (async () => {
       try {
@@ -135,7 +136,9 @@ export function DocxPreview({
           <span>{status === "error" ? text.error : text.loading}</span>
         </div>
       )}
+      {/* A Word page runs left to right, and marks its right-to-left paragraphs itself. */}
       <div
+        dir="ltr"
         ref={bodyRef}
         style={{ display: status === "ready" ? "block" : "none" }}
       />

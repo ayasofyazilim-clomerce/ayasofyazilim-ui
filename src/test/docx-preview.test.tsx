@@ -82,6 +82,22 @@ describe("DocxPreview", () => {
     expect(screen.queryByText("Rendering preview…")).toBeNull();
   });
 
+  it("lays the page out left to right in a right-to-left app", async () => {
+    let stagingDir: string | undefined;
+    mockRenderAsync.mockImplementation(async (_b, container: HTMLElement) => {
+      stagingDir = container.dir;
+      container.innerHTML = "<p>page one</p>";
+    });
+    render(
+      <div dir="rtl">
+        <DocxPreview file={bytes(1)} />
+      </div>
+    );
+    const page = await screen.findByText("page one");
+    expect(stagingDir).toBe("ltr");
+    expect(page.closest("[dir]")).toHaveAttribute("dir", "ltr");
+  });
+
   it("uses custom labels", async () => {
     mockRenderAsync.mockReturnValue(new Promise(() => {}));
     render(<DocxPreview file={bytes(1)} labels={{ loading: "Yükleniyor" }} />);
