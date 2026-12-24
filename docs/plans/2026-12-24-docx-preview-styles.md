@@ -65,9 +65,14 @@ nothing. If `cleanDocx` throws, nothing was attached and the error label shows.
 first child. It writes numbers only, so it is harmless, but when the nodes have no layout in that frame it writes 0 × 0 for
 good. That is a race today (7 to 11 of 12 runs show a `v:line`), and slow cleaning always loses it (0 of 12, measured). So:
 
-- `sizeDrawings(body)`, ours, does the same measurement for every such `<svg>` in a layout effect, once the box is visible and
-  before `refit`. It replaces zeros written earlier; if the library's callback comes later, it writes the same values.
-- The cleaner marks these `<svg>` elements. When it must drop the first child it leaves an empty `<g>`, or the callback throws.
+- `sizeDrawings(body)`, ours, does the same measurement for every such `<svg>`. It first removes `width` and `height`: a shape
+  drawn at 100% (`rect`, `oval`, a text box) would measure an earlier 0 × 0 as 0 × 0 again. If the library's callback comes
+  later, it writes the same values.
+- It runs in a layout effect tied to **each finished render**, once the box is visible and before `refit`, also with
+  `fit="none"`; and again when the resize observer sees a box that had no size (a hidden tab) get one. Without `getBBox`
+  (jsdom) it does nothing: a throw there would unmount the app's tree.
+- The cleaner marks these `<svg>` elements. Their first child always has a tag of the library's own list, so it stays; if it were
+  dropped, an empty `<g>` takes its place, or the callback throws.
 - **No `await` between `renderDocument` and the append.** `DOMPurify` is loaded together with `docx-preview`, before rendering.
 
 The library awaits pictures, `srcdoc` and picture bullets. Tab stops and comment ranges write late too, but are off.
@@ -96,7 +101,8 @@ inline styles it reads `element.style`, which the browser has already parsed (fr
 font), then empties the attribute and sets only what passed. `!important` is not copied; the library never writes it.
 
 **Cost.** Reading about 75 names for each of 50,000 formatted runs blocked the page for 1.5 to 2.9 s (measured in review). Runs
-repeat the same few styles, so the cleaned text is remembered per attribute text for one render, and an element without a
+repeat the same few styles, so the cleaned text is remembered per attribute text for one render (and written through `style.cssText`, because a CSP can
+block the attribute), and an element without a
 `style` is skipped. Section 9 measures it again.
 
 **Order.** Names are written in our order. 0.4.1 never writes `margin-left` and `margin-inline-start` on one element, where the
@@ -126,15 +132,19 @@ function from this list: `calc`, `var`, `counter`, `rgb`, `rgba`, `rotate`, `sca
 
 The pattern is a second wall on one parsed value, not a filter over CSS text. A repeated group overflows the regular expression
 engine on megabytes (it throws in Chromium and Firefox and gives `false` in WebKit), so a value over 2,000 characters is
-dropped before the pattern sees it. Base64 addresses are not under that limit; they have their own form (4.4).
+dropped before the pattern sees it. Two kinds are not under that limit:
+
+- **Counters.** The library writes one `counter-reset` on `.docx-wrapper` with every level of every list (3313 ff.): 2,798
+  characters for 20 lists. Without it, lists continue with wrong numbers and no error. So `counter-reset`, `counter-set` and
+  `counter-increment` are split at white space and each part is checked alone: a `docx-num-…` name or a whole number.
+- **Base64 addresses**, which have their own form (4.4).
 
 ### 4.4 Custom properties
 
 Browsers keep these as raw text, so each has a full pattern of its own; any other `--name` is dropped.
 
 - `--docx-<letters and digits>-color`: `#` and 3, 6 or 8 hex digits.
-- `--docx-majorHAnsi-font`, `--docx-minorHAnsi-font`: one name of up to 200 characters without quotes, `\`,
-  `;`, braces or control characters; written back quoted, with the alias of 4.5 in front.
+- `--docx-majorHAnsi-font`, `--docx-minorHAnsi-font`: one name of up to 200 characters without quotes, `\`, `;`, `(`, `)`, braces or control characters; written back quoted, with the alias of 4.5 in front.
 - `--docx-<relationship id>` (picture bullet): exactly one `url(…)` with a base64 `data:` address, checked to the end.
 
 A base64 address is `data:`, a type of letters, digits and `/.+-` (the file names the type), `;base64,`, then **one** character
@@ -249,16 +259,17 @@ them. Payloads must be balanced, or jsdom drops the sheet and the test passes fo
 - 6: VML `position:fixed`, `!important`, `background:url(…)`: gone; `position:absolute` and sizes stay. 8: `fill="url(…)"`.
 - 9: the tab trick leaves only `docx_x`. 10: a bookmark named like an app's id: `getElementById` finds the app's; the link
   points to the new id, also with a space, `%` and `ş`; two previews with the same file have different ids and scopes.
-- 11: no `url(` in any `<style>`, `style`, `fill` or `stroke` except base64 `data:`. 13: `preconnect` plain, in `srcdoc`, in a
+- 11: no `url(` outside a quoted string in any `<style>`, `style`, `fill` or `stroke`, except base64 `data:`. 13: `preconnect` plain, in `srcdoc`, in a
   `<template>`; a sheet in `<!-- -->` stays; an app's `setConfig()` changes nothing.
 - HTML files in the viewer: `preconnect` and `href` are gone; a cleaner that is not supported shows the viewer's error.
-- A drawing gets its size after cleaning; one whose first child was dropped keeps an empty `<g>`. A value over 2,000 characters
-  is dropped, a long base64 address passes.
+- A drawing gets its size after cleaning, also after an earlier 0 × 0; without `getBBox` nothing throws. A value over 2,000
+  characters is dropped; a long base64 address and a long `counter-reset` pass, but not one with a foreign name in it.
 - The box has `contain`, also with a `className`. Items 1-3 (item 1 guards what is there).
 
 **Guards, which pass on the first day:**
 
-- **No loss (own CSS):** one normal file with styles, table styles, numbering, a picture bullet, theme, fonts, notes and VML.
+- **No loss (own CSS):** one normal file with styles, table styles, numbering, a picture bullet, theme, fonts, notes and VML,
+  and one with 20 nine-level lists, one of which starts at 5.
   Rule by rule, what went in equals what came out, except the scope, the aliases and the list of section 6.
 - **An update of `docx-preview`:** (a) the installed version is `0.4.1`; the message says to check 4.3 and 4.6 again; (b, partial: it cannot see every way in which the source writes a style) the
   property names in the installed source (`style["…"]`, `cssStyle["…"]`, `output["…"]`, `style.x =`) are all on our list;
@@ -276,7 +287,7 @@ them. Payloads must be balanced, or jsdom drops the sheet and the test passes fo
    for the file with all of them.
 4. The app before, during and after: the same screenshot outside the box, computed styles of `body`, text in the app's font.
 5. A `v:line` shows in 12 of 12 runs, also in a large file. 50,000 formatted runs: cleaning adds less than 0.5 s. An embedded
-   font of about 20 MB works.
+   font of about 20 MB works. The file with 20 lists shows the same numbers before and after.
 6. Normal documents before and after, pixel by pixel; light and dark, a right-to-left app, 375 and 1280 px, a strict CSP;
    Escape in a dialog, in-document links, two previews. A person checks real Safari; not needed to merge.
 
@@ -295,4 +306,6 @@ them. Payloads must be balanced, or jsdom drops the sheet and the test passes fo
 - **D3. HTML files in the viewer** (`renderers/text.internal.tsx:68`) use the same locked frame without the cleaning of 4.8, so by
   the same reasoning `preconnect` works there too (not measured on that path). Decided here: the same function there, in this
   PR. `useText` already reads the file asynchronously, ignores a stale result and calls `fail` on a rejection. It gets an
-  optional last step, `cleanPage`, which loads `DOMPurify` and rejects when that is not supported.
+  optional step, `cleanPage`, which loads `DOMPurify` and rejects when that is not supported. The step runs **before** the
+  `.then` that has the two handlers, or its rejection would reach nobody; and it is a module-level function, because it is an
+  effect dependency.
