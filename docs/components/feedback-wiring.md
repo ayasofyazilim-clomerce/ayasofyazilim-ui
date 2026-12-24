@@ -220,7 +220,8 @@ short-lived link. They check the capability too: `canViewImages` for a picture, 
 - Serve **raster pictures only** (PNG, JPEG, WebP, GIF). An SVG that opens in a tab can run scripts as your app.
 - Send files with `Content-Disposition: attachment`, so that the browser saves them.
 - **Uploads through a server action** fail above 1 MB by default in Next.js. Set
-  `experimental.serverActions.bodySizeLimit` to the service's largest file and a little more. If the app has a
+  `experimental.serverActions.bodySizeLimit` to the service's largest file and a little more, and send **one file per
+  call**: the limit counts the whole request. If the app has a
   `proxy.ts`, set `experimental.proxyClientMaxBodySize` too: its default is 10 MB. A small test file does not show this.
 
 ### The drawer
@@ -355,7 +356,9 @@ Notes on the steps:
   yourself. Pass `visibilityOptions` with the values `Public` and `Private`, and `defaultVisibility`.
 - **7: the service's limits.** Pass `maxImages`, `maxImageBytes`, `acceptedImageTypes`, `maxFiles` and `maxFileBytes`: the
   defaults (5 images, 10 files, 10 MB each) may be more than the service takes. Pass `acceptedFileTypes` only if it takes
-  files and this user may add them; without it there is no "Attach a file". See also
+  files and this user may add them; without it there is no "Attach a file". For a user who may not add pictures pass
+  `maxImages={0}`: "Add image" then stays, but is disabled. `textMaxLength` (4000) and `titleMaxLength` (80) must fit the
+  service too. See also
   [the size of uploads](#pictures-and-files).
 - **7: the corner.** The button lies over the page. Give the pages enough space at the bottom, so that it does not cover
   the last control, such as the paging of a list. Everything else is in
@@ -387,7 +390,8 @@ Run the app and go through this list. Report each line as passed, failed or not 
       typed stays, and it can be sent again.
 - [ ] **Feedback switched off:** the button is gone, also when the service does not answer. The pages do what the person
       chose.
-- [ ] Every language, light and dark, a phone's width, and the keyboard alone.
+- [ ] Every language, light and dark, a phone's width, and the keyboard alone. One known limit: after a reply or a new
+      status in the drawer, closing it does not bring the focus back to the row, because the grid has drawn its rows anew.
 - [ ] No secret and no made-up data in the changes.
 
 Then tell the person what you made, which permission opens which capability, and what is left.

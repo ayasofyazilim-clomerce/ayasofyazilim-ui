@@ -186,7 +186,7 @@ export async function isFeedbackAvailable({
   enabled: boolean;
   canSend: boolean;
   getAvailability: () => Promise<boolean>;
-  /** How long to wait for the answer, in milliseconds. Default `3000`. */
+  /** How long to wait for the answer, in milliseconds, as `setTimeout` takes it. Default `3000`. */
   timeoutMs?: number;
 }): Promise<boolean> {
   if (!enabled || !canSend) return false;
