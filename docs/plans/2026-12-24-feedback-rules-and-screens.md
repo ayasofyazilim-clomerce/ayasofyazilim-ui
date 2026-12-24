@@ -1,6 +1,6 @@
 # Feedback rules and screens
 
-**Status:** proposed, 2026-12-24. Waits for an independent review. The library's maintainer took the recommended option of every decision in section 12.
+**Status:** proposed, 2026-12-24. Waits for an independent review. The decisions in section 12 are taken.
 
 ## 1. Goal and acceptance criteria
 
@@ -215,7 +215,10 @@ export function feedbackListGridConfig(options: Omit<FeedbackListProps, "items" 
 Final names are confirmed when B starts; the shape is fixed here so that A does not block it.
 
 ```ts
-/** A callback may also reject: the screen then resets and says so. */
+/**
+ * Every failure resets the control and keeps the input and the focus. A toast shows only with a `message`:
+ * without one the app has shown the error itself. A callback may also reject: the toast is then `labels.noAnswer`.
+ */
 export type FeedbackActionResult = { ok: true } | { ok: false; message?: string };
 export type FeedbackReadResult = { ok: true; text: string; truncated?: boolean } | { ok: false; message?: string; noText?: boolean };
 export interface FeedbackItemViewProps {
@@ -316,7 +319,7 @@ New tests:
 - **A, `feedback-rules-server.test.ts`** (Node, React's `react-server` build, as in `react-server-components.test.tsx`): the four modules load and run, and neither they nor the modules they import at run time have `"use client"`.
 - **A, `feedback-list.test.tsx`:** columns per view; "You"; sender link with kept filters; no link without `canOpenItem`; `aria-current` on the view; filters present when nothing matches; empty texts; provider resources kept; labels passed in, in part and as `undefined`; a hostile title stays text; unknown status.
 - **A, `feedback-screens-example.test.tsx`:** the example renders and its links work. Extended in B.
-- **B, one file per component:** each callback resolves, fails and **rejects**; double clicks; Ctrl+Enter, and Enter while composing text; an action without a callback is hidden; issue link checks; a file read again after a failure; Cancel returns focus; focus after a removal and a delete.
+- **B, one file per component:** each callback resolves, fails with and without a `message` (toast, no toast), and **rejects**; double clicks; Ctrl+Enter, and Enter while composing text; an action without a callback is hidden; issue link checks; a file read again after a failure; Cancel returns focus; focus after a removal and a delete.
 
 **Commands:** the checks in `AGENTS.md`, for each release. **In a browser,** in a throwaway Next.js app outside the repository that installs the packed tarball, uses made-up data and is **not** built from the source app:
 
@@ -362,10 +365,11 @@ New tests:
    - **`useConfirm`, with a provider inside the item view (recommended).** No dialog of our own, and the app mounts nothing. The dialog closes before the request ends; a failure shows a message.
    - Move the source's dialog: it stays open and busy while the request runs, but it is a third confirm dialog in the library (about 80 lines).
 4. **Who shows a failed request (B).**
-   - **The library, as a toast with the callback's `message` (recommended).** One behaviour in every app, and a rejected request cannot stay silent. The source's own error toast is no longer used on this screen.
+   - **Either, by what the callback returns (taken, after the source app's team objected to the first version).** `{ ok: false, message }`: the library shows a toast. `{ ok: false }`: the app has shown its own error, which can carry more, such as a reference to copy. A rejected request shows `labels.noAnswer`, so it cannot stay silent. The wiring doc says that `{ ok: false }` alone shows nothing.
+   - Always the library, with the `message`: one behaviour in every app, but a poorer error than the source shows on its other screens.
    - The app, as `MasterDataGrid`'s `onRowSave` does: the source keeps its toast, but an app that forgets shows nothing.
 5. **The page side of "Show on page" and the launcher's wiring (about 530 and 850 lines in the source).** The agreed terms name neither.
    - **Leave them in the app (recommended).** The screens work without them, and the wiring doc says what is needed. Look again when a second app wants them.
    - A release C with the replay run, the link rules and the upload order: less code for a second app, but one more pull request in the source app.
 
-**Taken on 2026-12-24:** the recommended option of all five. 1 is a small change to the agreed terms (the look stays, the control is a list of links), so the source app's team is told before A starts.
+**Taken on 2026-12-24:** the recommended option of 1, 2, 3 and 5, and the changed option of 4. 1 is a small change to the agreed terms (the look stays, the control is a list of links), so the source app's team is told before A starts.
