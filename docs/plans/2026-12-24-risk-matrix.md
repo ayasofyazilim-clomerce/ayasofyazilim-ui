@@ -22,6 +22,7 @@ Acceptance criteria:
 - Which axis is severity is the caller's choice. The component only knows a vertical and a horizontal axis.
 - A cell's level shows as a colour and as visible text, and a screen reader gets the whole word.
 - Up to 3 item numbers show wherever the cell is wide enough. A count shows only when they don't fit or there are more.
+  The exception: 2 or 3 items of which one has a long label (over 3 characters) always show the count (§3.6).
 - Every item can be opened by mouse, keyboard and touch, also with 200 items in one cell. No item disappears silently.
 - An item is a link (`href`), a button (`onSelect`) or plain text. Cells can't be selected.
 - Works in a column of 270 px, also with ten values per axis, and with two matrices on one page.
@@ -122,7 +123,8 @@ therefore gets `headers="<row label id> <column label id>"`. The DOM order stays
 | Empty cell | the level's word only |
 | Item in a cell | name "12 Slippery floor" (label, then description, with a real space). Description: "Severity Major Likelihood Likely High" |
 | Count | name "4 items Severity Major Likelihood Likely". Description: the level, "High" |
-| Item in the count's list or under the matrix | its name only. The list's own name already says which cell it is |
+| Item in the count's list | its name only. The list's own name already says which cell it is |
+| Item under the matrix | its name only. The list is named by its heading, "Not in the matrix"; there is no cell to tell |
 | Short level mark, legend mark | hidden from screen readers; the word is read instead |
 
 - **An item's description** is `aria-describedby` with the ids of the titles, the two value labels and the level's word.
@@ -283,6 +285,9 @@ stays in forced colours, where a ring made of a shadow disappears.
 | 1 with a label over 3 characters | 88 px (5.5 rem), cut off if it must be; its name and tooltip have the whole label | the count |
 | 2 or 3, one of them with a label over 3 characters | never | the count |
 
+An item in a cell clips its text, so three wide letters can't run over the next item. The docs say "numbers of up to 3
+digits".
+
 That gives one fixed class set for each of "1", "2", "3", "one long label" and "always the count". Nothing is calculated
 at run time.
 
@@ -290,18 +295,18 @@ What fits by the width of the whole matrix, when every column is equally wide:
 
 | Columns | 270 px | 358 px (390 px with 16 px page padding) | 2 numbers from | 3 numbers from |
 | --- | --- | --- | --- | --- |
-| 2 | 3 numbers | 3 | 180 px | 232 px |
-| 3 | 2 | 3 | 233 px | 311 px |
-| 4 | 1 | 2 | 286 px | 390 px |
-| 5 | 1 | 2 | 339 px | 469 px |
-| 10 | 1, and scrolls | 1 | 604 px | 864 px |
+| 2 | 3 numbers | 3 | 181 px | 233 px |
+| 3 | 2 | 3 | 234 px | 312 px |
+| 4 | 1 | 2 | 287 px | 391 px |
+| 5 | 1 | 2 | 340 px | 470 px |
+| 10 | 1, and scrolls | 1 | 605 px | 865 px |
 
 **In a 270 px column, two numbers show only with up to 3 columns.** With 4 or more, a cell with two items shows a count.
 A 40 px cell, as in the consuming app's sketch, has room for one link of 24 px, not for three.
 
 - **Why 24 px each:** it is the smallest target that meets
   [WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) for targets side by side.
-- **Why at most 3 numbers:** the consuming app's design stops at 3, and more would need a second line and rows of very
+- **Why at most 3 numbers:** the consuming app's design draws up to 3 (it names no limit), and more would need a second line and rows of very
   different heights. It is fixed, not a prop: another limit would only be useful above 3, and needs new classes anyway.
 - **The count replaces all items.** "2 shown and +5" would mix item numbers and a count in one small cell.
 
@@ -333,8 +338,8 @@ Where the focus goes:
   no visible focus sign. The handler focuses the first link or button, else the list, without scrolling the page, and
   calls `preventDefault()`.
 - **A list without any link or button gets `tabindex="0"`** and a focus outline. With at least one it needs none: the
-  arrow keys scroll the list from the focused item. The list under the matrix is the same component and follows the same
-  rule.
+  arrow keys scroll the list from the focused item. A focusable list needs a name, so its heading names it.
+- **The list under the matrix is never a tab stop.** It doesn't scroll by itself: it is as tall as its items.
 - **The list doesn't close itself when an item is clicked.** `docs/components/dialog-focus.md` lists "the opener is in a
   popover that closes in the same click" as a case where focus is lost.
 
@@ -356,13 +361,14 @@ no jump after the server render. The hidden one is `display: none`: not focusabl
 The label column is the only part that looks at the whole matrix. At both switch points the cells are still 88 px wide,
 so no number disappears when the labels get more room.
 
-**Ten values in 270 px.** The width needed is 74 + 27 × n px (labels 72, cells 26, gaps 1):
+**Ten values in 270 px.** The width needed is 75 + 27 × n px (labels 72, cells 26, gaps 1, and 1 px at the
+outer end so that the focus outline of an item in the last column isn't cut):
 
 | Columns | Width needed | In 270 px | In 358 px |
 | --- | --- | --- | --- |
-| 5 | 209 px | fits, cells of 38 px | fits |
-| 7 | 263 px | fits | fits |
-| 10 | 344 px | scrolls by 74 px | fits |
+| 5 | 210 px | fits, cells of 38 px | fits |
+| 7 | 264 px | fits | fits |
+| 10 | 345 px | scrolls by 75 px | fits |
 
 | For 10 columns in 270 px | **A. Scroll sideways (recommended)** | B. Smaller cells |
 | --- | --- | --- |
@@ -374,21 +380,29 @@ so no number disappears when the labels get more room.
 With A:
 
 - **The vertical labels stay in view.** They are `sticky` and opaque, and so are the empty corner cells at the bottom
-  left, or value labels would slide through them. The vertical axis title is sticky inside its own row.
+  left, or value labels would slide through them.
+- **Both axis titles stay in view.** Each is a sticky `span` inside its cell: the vertical one from the start edge, the
+  horizontal one from the end of the label column, or it could open hidden under the corner cell.
 - **It opens at the high end, with CSS alone.** Otherwise the most serious columns would be the hidden ones. The scroller
   has the opposite `direction`, so it starts at its other end. An inner `div` sets the page's direction again and has the
   `min-width`. This was measured in Edge in both writing directions; with the `min-width` on the table itself it opened at
   the wrong end. There is no effect and no jump after the server render.
 - The scroller's own logical properties are reversed too: the room for the sticky labels is its `scroll-padding-inline-end`.
-  It keeps a focused item from hiding under them.
-- **The fallback** is a layout effect of about 8 lines, if Firefox or Safari opens at the wrong end (step 2).
+  Alone it isn't enough: browsers leave a partly covered item where it is (17 of 24 px were hidden in Edge). So one
+  `onFocus` on the scroller also calls `scrollIntoView({ block: "nearest", inline: "nearest" })`. Only for a focus by
+  keyboard (`:focus-visible`), as an item that moves between press and release would lose the click, and not for the
+  count's list, whose focus events reach the scroller through React.
+- **Accepted:** in cells of the smallest size, 1 of the 2 px of an outline in the first column is under the label column.
+- **The fallback** is a layout effect of about 8 lines, if Firefox or Safari opens at the wrong end (step 2). It does not
+  work for a matrix that is hidden at first (a closed tab, say): it has no width yet when the effect runs, so it would
+  still open at the low end there.
 
 **The direction classes use `[&:dir(rtl)]:`, not Tailwind's `rtl:`.** `rtl:` also matches everything inside a
 `[dir="rtl"]` ancestor, so a left-to-right block in a right-to-left page would come out mirrored. `:dir()` follows the
 nearest `dir`. Otherwise only logical classes are used (`start`, `ps`, `text-start`), and the table mirrors itself.
 
 **The scroller is always focusable** (`tabindex="0"`), with its own focus outline. Whether it scrolls depends on its
-width, not only on the number of columns: 5 columns scroll below 209 px and 7 below 263 px, which 200 % zoom reaches
+width, not only on the number of columns: 5 columns scroll below 210 px and 7 below 264 px, which 200 % zoom reaches
 easily.
 
 | Rule | Why (not) |
@@ -466,7 +480,7 @@ Changelog line for the PR body (`CHANGELOG.md` is written in the release PR):
 | Risk | Handling |
 | --- | --- |
 | A reader misses that the matrix scrolls | It opens at the high end; the docs give the width that avoids scrolling |
-| Firefox or Safari opens at the low end | Checked in step 2; the layout effect is the fallback |
+| Firefox or Safari opens at the low end | Checked in step 2; the layout effect is the fallback, except for a matrix that is hidden at first |
 | Many tab stops in a full matrix | §3.2, D2 |
 | Sideways labels are harder to read | Only in narrow cells; the list's heading has them upright. Browser check, also in Safari |
 | A count is read as an item number | Shape, fill, legend and accessible name differ |
@@ -504,12 +518,14 @@ Rollback: remove the module and its export. Nothing else uses it.
 11. with links and with buttons: opening focuses the first item, Tab loops, Escape returns to the count
 12. with links and with buttons: an item in the list opens a `Sheet`; when that closes, the focus is on the count
 13. with links and with buttons: an item in a cell opens a `Sheet`; when that closes, the focus is on the item
-14. with plain items, the list takes the focus and is a tab stop; with a link or button in it, it is not
+14. with plain items, the count's list takes the focus, is a tab stop and has a name; with a link or button in it, it
+    is no tab stop. The list under the matrix never is
 15. items outside are listed and can be selected; the heading is absent without them
 16. an axis without values draws no table and lists every item
 17. two matrices with the same data: no id appears twice, and each has its own name
 18. the legend has every level; it explains the count with 2 items in a cell or a long label, and not otherwise
-19. the scroller is focusable and has the matrix's name, also with one column
+19. the scroller is focusable and has the matrix's name, also with one column; it brings an item that gets the focus by
+    keyboard into view, but not an item of the count's list
 20. text on the fill reaches 4.5:1 for 1 to 7 levels, in light and dark. The mix is read from what the component draws,
     and the tokens from `globals.css`, as in `feedback-notes-view-contrast.test.tsx`
 21. every default text is English, and every one can be replaced
