@@ -23,7 +23,7 @@ import { ReadProgressProvider } from "./read-progress";
 import { DocxRenderer } from "./renderers/docx";
 import CustomImageRenderer from "./renderers/image";
 import CustomPDFRenderer from "./renderers/pdf";
-import { HtmlDocument, TextDocument } from "./renderers/text";
+import { HtmlDocument, TextDocument } from "./renderers/text.internal";
 import { useDocumentSource } from "./source.internal";
 import type {
   DocumentRenderer,

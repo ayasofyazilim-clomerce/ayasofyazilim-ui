@@ -4,9 +4,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-overrides:
-  pdfjs-dist>canvas: 3.1.2
-
 importers:
 
   .:

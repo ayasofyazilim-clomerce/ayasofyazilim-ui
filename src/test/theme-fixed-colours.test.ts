@@ -46,7 +46,7 @@ const ALLOWED: { file: RegExp; classes: RegExp }[] = [
   { file: /^components\/card-brand-icon\.tsx$/, classes: ANY_CLASS },
   // Document paper: the white page behind a PDF, a picture or a web page.
   {
-    file: /^custom\/document-viewer\/renderers\/(pdf|image|text)\.tsx$/,
+    file: /^custom\/document-viewer\/renderers\/(pdf|image|text\.internal)\.tsx$/,
     classes: /^bg-white$/,
   },
   // Small shadows.

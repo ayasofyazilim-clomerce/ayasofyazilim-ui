@@ -27,11 +27,6 @@
     "LICENSE"
   ],
   "packageManager": "pnpm@10.30.2",
-  "pnpm": {
-    "overrides": {
-      "pdfjs-dist>canvas": "3.1.2"
-    }
-  },
   "engines": {
     "node": ">=20.9"
   },
@@ -758,9 +753,17 @@
         "types": "./dist/custom/document-viewer/renderers/image.d.ts",
         "default": "./dist/custom/document-viewer/renderers/image.js"
       },
+      "./custom/document-viewer/renderers/office-online": {
+        "types": "./dist/custom/document-viewer/renderers/office-online.d.ts",
+        "default": "./dist/custom/document-viewer/renderers/office-online.js"
+      },
       "./custom/document-viewer/renderers/pdf": {
         "types": "./dist/custom/document-viewer/renderers/pdf.d.ts",
         "default": "./dist/custom/document-viewer/renderers/pdf.js"
+      },
+      "./custom/document-viewer/types": {
+        "types": "./dist/custom/document-viewer/types.d.ts",
+        "default": "./dist/custom/document-viewer/types.js"
       },
       "./custom/docx-preview": {
         "types": "./dist/custom/docx-preview.d.ts",
@@ -1888,7 +1891,9 @@
     "./custom/document-viewer/renderers": "./src/custom/document-viewer/renderers/index.tsx",
     "./custom/document-viewer/renderers/docx": "./src/custom/document-viewer/renderers/docx.tsx",
     "./custom/document-viewer/renderers/image": "./src/custom/document-viewer/renderers/image.tsx",
+    "./custom/document-viewer/renderers/office-online": "./src/custom/document-viewer/renderers/office-online.tsx",
     "./custom/document-viewer/renderers/pdf": "./src/custom/document-viewer/renderers/pdf.tsx",
+    "./custom/document-viewer/types": "./src/custom/document-viewer/types.ts",
     "./custom/docx-preview": "./src/custom/docx-preview.tsx",
     "./custom/draw-pad": "./src/custom/draw-pad/index.tsx",
     "./custom/email-input": "./src/custom/email-input/index.tsx",
