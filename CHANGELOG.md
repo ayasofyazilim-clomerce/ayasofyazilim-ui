@@ -15,19 +15,19 @@ A minor release. **If you preview Word files from other people with `DocxPreview
 - `SchemaForm`: a multiple `select` shows and sends its keys in the order of the form value, not of the options. (#1357)
 - `AsyncComboboxWidget` with `multiple` sends saved ids in their own type (a saved `"1"` stays `"1"` for an item with id `1`). Its `onChange` option gets no entry for an id without an item, so that list can be shorter than the form value. (#1357)
 - `CheckboxesWidget` has one more `div`, a group named by the field's label, around the checkboxes. (#1357)
-- `SchemaForm`: while a field has an error, a border colour that an app sets with a plain class (`className: "border-primary"`) gives way to the library's. Add `aria-invalid:border-primary` to keep it. (#1357)
-- `AppShell`: a ⌘K entry that doesn't fit its line cuts its path first and keeps its name, also for pages in folders and in the shortcut bar. Before, the end of the line was cut, so a long path hid the name. On a right-to-left page the labels of an entry now run from the right, as in the breadcrumb, also when they are in a left-to-right script. (#1356)
-- `DocxPreview` and `DocxRenderer`: a link that is not a web, mail, phone or in-document link is shown as text. Pictures that an embedded web page loads from the web are not shown. (#1359)
+- `SchemaForm`: while a field has an error, a border colour that an app sets with a plain class (`className: "border-primary"`) gives way to the library's. Add `aria-invalid:border-primary` to keep it. For a `dark:` border class on `CustomSelectableWidget`, add `dark:aria-invalid:border-primary` too. (#1357)
+- `AppShell`: a ⌘K entry that doesn't fit its line cuts its path first and keeps its name, also for pages in folders and in the shortcut bar. Before, the end of the line was cut, so a long path hid the name. The labels of an entry now follow the page's direction, as in the breadcrumb, whatever script they are in: from the right on a right-to-left page, also for left-to-right labels, and from the left on a left-to-right page, also for right-to-left labels. (#1356)
+- `DocxPreview` and `DocxRenderer`: a link that is not a web, mail, phone or in-document link is shown as text, and the other links that leave the document get `rel="noopener noreferrer"`. An embedded web page is shown in a locked frame: its scripts and forms do not work, pictures, styles and fonts that it loads from the web are not shown, and its links open inside that frame. (#1359)
 
 ### Fixed
 
 - The phone sidebar, `CommandDialog`, `useConfirm`, `DrawPad`'s clear confirmation and the `TanstackTable` dialogs no longer lose the keyboard position when they close. (#1358)
-- `SchemaForm`: every field widget of this library marks a field with an error with `aria-invalid` and describes the error, on the control that takes the focus. In a date field every segment is marked, and the first one describes the error. RJSF's own `radio` and `range` widgets are still not marked. (#1357)
+- `SchemaForm`: every field widget of this library marks a field with an error with `aria-invalid` and describes the error, on the control that takes the focus. In a date field every segment is marked, and the first one describes the error. RJSF's own `radio` and `range` widgets are still not marked, nor is an app's own control in a `renderTrigger` of `CustomSelectableWidget`. (#1357)
 - `SchemaForm`: a multiple `select` and a multiple `AsyncComboboxWidget` keep keys that have no option, and show them as a chip with the key itself. A multiple `select` no longer throws on `null`. (#1357)
 
 ### Security
 
-- `DocxPreview` and `DocxRenderer`: a Word file can no longer run its own scripts in the app, through a link or an embedded web page. The file's own styles are still not isolated from the page: they run nothing, but can change how the page looks and load pictures. See "Files from other people" in `docs/components/docx-preview.md`. (#1359)
+- `DocxPreview` and `DocxRenderer`: a Word file can no longer run its own scripts in the app, through a link or an embedded web page. The file's own styles are still not isolated from the page: they run nothing, but can change how the page looks, or load a picture from the web and so tell the sender that the file was opened. Limit `img-src` and `font-src` in your app's CSP if that matters. See "Files from other people" in `docs/components/docx-preview.md`. (#1359)
 
 If you come from 0.19.0 or older, read the entries of the versions between too, first of all the Radix steps at the end of 0.20.0.
 
