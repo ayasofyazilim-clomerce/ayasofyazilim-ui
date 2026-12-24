@@ -157,7 +157,8 @@ const TABLE_ARRAY_TEMPLATES = { ArrayFieldItemTemplate, ArrayFieldTemplate };
 /**
  * The web SchemaForm: SchemaForm's platform-free core (`useSchemaForm`) with
  * the shadcn theme, this library's widgets and templates, and the web-only
- * options (`useTableForArrayFields`, `noHtml5Validate` on by default).
+ * options (`useTableForArrayFields`, `noHtml5Validate` on and `method` "post"
+ * by default).
  */
 export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
   const {
@@ -256,6 +257,9 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
         fields={memoizedFields}
         templates={memoizedTemplates}
         noHtml5Validate={formProps.noHtml5Validate ?? true}
+        // Before hydration the browser submits the form itself, and its default,
+        // GET, would put every field, passwords too, in the address.
+        method={formProps.method ?? "post"}
       />
     </ServerErrorsProvider>
   );
