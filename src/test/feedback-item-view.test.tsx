@@ -289,6 +289,17 @@ describe("the actions of an item", () => {
     expect(onSetStatus).toHaveBeenCalledWith("Done");
   });
 
+  it("show a saved status until the item is loaded again", async () => {
+    const { user, update } = show();
+    act(() => screen.getByRole("combobox").focus());
+    await user.keyboard("d");
+    update({ moduleLabel: "Reports" });
+    expect(screen.getByRole("combobox")).toHaveTextContent("Done");
+    // Someone has set it back.
+    update({ item: { ...ITEM } });
+    expect(screen.getByRole("combobox")).toHaveTextContent("New");
+  });
+
   it.each([
     ["with a message", "Down", "Down"],
     ["that the app has shown itself", undefined, null],

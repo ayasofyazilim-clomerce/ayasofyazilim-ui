@@ -67,6 +67,7 @@ export type { FeedbackActionResult, FeedbackReadResult, FeedbackShowOnPage };
  * data again, inside the callback or, for a delete, in `onDeleted`.
  */
 export interface FeedbackItemViewProps {
+  /** Another object each time it was loaded, and only then: a saved status shows until the next one. */
   item: FeedbackItemDetail;
   /** From `feedbackItemActions`. */
   actions: FeedbackItemActions;
@@ -288,6 +289,7 @@ function ItemView({
             <FeedbackStatusSelect
               status={status}
               onSetStatus={deletion.guard(onSetStatus)}
+              loadKey={item}
               labels={labels}
             />
           ) : (

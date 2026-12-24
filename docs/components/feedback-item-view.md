@@ -43,7 +43,7 @@ import { FeedbackItemView } from "@ayasofyazilim-clomerce/ui/custom/feedback-ite
 
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `item` | `FeedbackItemDetail` | required | The item with its replies, status changes, images and files. Its type is in `lib/feedback-item`. |
+| `item` | `FeedbackItemDetail` | required | The item with its replies, status changes, images and files. Another object only when it was loaded again. Its type is in `lib/feedback-item`. |
 | `actions` | `FeedbackItemActions` | required | From `feedbackItemActions` (`lib/feedback-access`). |
 | `currentUserRef` | `string \| null` | none | The user's id. Their own entries say "You". |
 | `notes` | `ParsedPageNotes \| null` | none | From `readFeedbackNotes(item.text)`. Without it the notes stay plain text in the message. |
@@ -83,6 +83,8 @@ A callback answers with a `FeedbackActionResult`, after it has loaded the item a
   that would take the focus away.
 - Deleting and removing ask first. The dialog closes, then the request runs.
 - After a delete that worked, every action of the item does nothing until the item leaves the screen.
+- **A saved status** shows until the next load, then what was loaded shows, also when someone has set it back. So pass the
+  same `item` object until the item is loaded again, not a copy made on each render.
 - **A lost answer to a status change.** If the service saved the new status but its answer got lost, the select shows
   the old status until the page loads the item again. The library cannot know that it was saved.
 
@@ -151,6 +153,6 @@ Each takes the matching part of the props above, and `labels`.
 | --- | --- |
 | `FeedbackItemFiles` (`custom/feedback-item-files`) | `files`, `actions`, `locale`, `formatTime`, `fileHref`, `onReadFile`, `onRemoveFile`, and `fallbackFocus`: a ref to what gets focus after the last file |
 | `FeedbackItemNotes` (`custom/feedback-item-notes`) | `notes`, `text` (as it was sent), `pictures` (from `feedbackNotesPictures`), `showOnPage` |
-| `FeedbackStatusSelect` (`custom/feedback-status-select`) | `status`, `onSetStatus` |
+| `FeedbackStatusSelect` (`custom/feedback-status-select`) | `status`, `onSetStatus`, and `loadKey`: anything that is another value each time the status was loaded, such as the item object. Without it a saved choice shows until `status` changes |
 | `FeedbackIssueLinkDialog` (`custom/feedback-issue-link-dialog`) | `issueLink`, `onSetIssueLink` |
 | `FeedbackReplyBox` (`custom/feedback-reply-box`) | `onReply`, `isAuthor` |

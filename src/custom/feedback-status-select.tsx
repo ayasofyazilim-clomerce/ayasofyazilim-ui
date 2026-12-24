@@ -28,6 +28,12 @@ export interface FeedbackStatusSelectProps {
   /** A `FeedbackStatus`; one that is not known shows its raw name. */
   status: string;
   onSetStatus: (status: FeedbackStatus) => Promise<FeedbackActionResult>;
+  /**
+   * Anything that is another value each time `status` was loaded again, such as
+   * the item object. A saved choice then gives way to `status`, also when that
+   * is still the old one. Without it the choice shows until `status` changes.
+   */
+  loadKey?: unknown;
   labels?: FeedbackLabelsInput<FeedbackItemLabels>;
 }
 
@@ -38,17 +44,24 @@ export interface FeedbackStatusSelectProps {
 export function FeedbackStatusSelect({
   status,
   onSetStatus,
+  loadKey,
   labels,
 }: FeedbackStatusSelectProps) {
   const text = mergeFeedbackLabels(DEFAULT_FEEDBACK_ITEM_LABELS, labels);
   const { busy, run } = useFeedbackAction(text.noAnswer);
   const [open, setOpen] = React.useState(false);
-  // What was chosen and has not come back in `status` yet.
+  // What was chosen, until the status is loaded again.
   const [chosen, setChosen] = React.useState<FeedbackStatus | null>(null);
   const [seen, setSeen] = React.useState(status);
   if (seen !== status) {
     setSeen(status);
     setChosen(null);
+  }
+  const [seenLoad, setSeenLoad] = React.useState(() => loadKey);
+  if (!Object.is(seenLoad, loadKey)) {
+    setSeenLoad(() => loadKey);
+    // What arrives while it saves may be from before.
+    if (!busy) setChosen(null);
   }
   const value = chosen ?? status;
   const nameOf = (name: string) =>

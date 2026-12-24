@@ -18,8 +18,12 @@ const trigger = () => screen.getByRole("combobox", { hidden: true });
 function setup() {
   const save = pendingCallback<[string]>();
   const user = userEvent.setup();
-  const view = (status: string) => (
-    <FeedbackStatusSelect status={status} onSetStatus={save.callback} />
+  const view = (status: string, loadKey?: unknown) => (
+    <FeedbackStatusSelect
+      status={status}
+      onSetStatus={save.callback}
+      loadKey={loadKey}
+    />
   );
   const { rerender } = render(view("New"));
   const choose = async (name: string) => {
@@ -33,7 +37,8 @@ function setup() {
     ...save,
     user,
     choose,
-    show: (status: string) => rerender(view(status)),
+    show: (status: string, loadKey?: unknown) =>
+      rerender(view(status, loadKey)),
   };
 }
 
@@ -110,6 +115,21 @@ describe("FeedbackStatusSelect", () => {
     await answer({ ok: true });
     show("Done");
     expect(trigger()).toHaveTextContent("Done");
+  });
+
+  it("keeps a saved status until the next load, then shows what was loaded", async () => {
+    const { answer, choose, show } = setup();
+    show("New", 1);
+    await choose("Planned");
+    // Loaded before the service had the new one.
+    show("New", 2);
+    expect(trigger()).toHaveTextContent("Planned");
+    await answer({ ok: true });
+    show("New", 2);
+    expect(trigger()).toHaveTextContent("Planned");
+    // Someone has set it back.
+    show("New", 3);
+    expect(trigger()).toHaveTextContent("New");
   });
 
   it("shows the raw name of a status it does not know", () => {
