@@ -6,10 +6,12 @@ import { StrictMode, useEffect, useState } from "react";
 /** What the mocked pdf.js was given, once per mount. */
 let mockFiles: unknown[] = [];
 let mockPdfFails = false;
+let mockPdfLoading = false;
+let mockPurifyUnsupported = false;
 
 jest.mock("react-pdf", () => ({
   pdfjs: { version: "5.4.296", GlobalWorkerOptions: { workerSrc: "" } },
-  Document: ({ file, children, onLoadError, onLoadSuccess }: any) => {
+  Document: ({ file, children, className, loading, onLoadError, onLoadSuccess }: any) => {
     useEffect(() => {
       mockFiles.push(file);
       if (mockPdfFails) onLoadError?.(new Error("damaged"));
@@ -17,7 +19,11 @@ jest.mock("react-pdf", () => ({
       // Once per mount.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-    return <div data-testid="pdf">{children}</div>;
+    return (
+      <div className={className} data-testid="pdf">
+        {mockPdfLoading ? loading : children}
+      </div>
+    );
   },
   Page: ({ onRenderError }: any) => (
     <button onClick={() => onRenderError?.(new Error("page"))}>
@@ -31,10 +37,24 @@ jest.mock("react-pdf", () => ({
   ),
 }));
 jest.mock("docx-preview", () => ({
-  renderAsync: async (_data: unknown, container: HTMLElement) => {
-    container.textContent = "a Word page";
+  parseAsync: async () => undefined,
+  renderDocument: async () => {
+    const page = document.createElement("p");
+    page.textContent = "a Word page";
+    return [page];
   },
 }));
+jest.mock("dompurify", () => {
+  const actual = jest.requireActual("dompurify");
+  return {
+    __esModule: true,
+    // Where it does not work, DOMPurify gives its input back.
+    default: (window: Window) =>
+      mockPurifyUnsupported
+        ? { isSupported: false, addHook() {}, sanitize: (html: string) => html }
+        : actual(window),
+  };
+});
 
 import DocumentViewer, {
   OfficeOnlineRenderer,
@@ -93,6 +113,9 @@ const only = (requests: Requests) => {
   return requests[0]!;
 };
 
+// The first load takes a while on a busy machine, longer than a test waits.
+beforeAll(() => import("dompurify"), 30_000);
+
 const originalFetch = globalThis.fetch;
 // Every browser has it; jsdom does not.
 globalThis.TextDecoder ??= NodeTextDecoder as typeof TextDecoder;
@@ -101,6 +124,8 @@ let urls: Map<string, Blob>;
 beforeEach(() => {
   mockFiles = [];
   mockPdfFails = false;
+  mockPdfLoading = false;
+  mockPurifyUnsupported = false;
   requests = mockServer();
   urls = new Map();
   let count = 0;
@@ -432,7 +457,7 @@ describe("DocumentViewer shows", () => {
       show({
         uri: "a.html",
         fileName: "Report",
-        fileData: "<script>parent.x = 1</script>",
+        fileData: "<h1>Hello</h1><script>parent.x = 1</script>",
       })
     );
     const frame = await screen.findByTitle("Report");
@@ -440,7 +465,55 @@ describe("DocumentViewer shows", () => {
     const html = frame.getAttribute("srcdoc") ?? "";
     expect(html.indexOf("default-src 'none'")).toBeGreaterThan(0);
     expect(html.indexOf("default-src 'none'")).toBeLessThan(
-      html.indexOf("<script>")
+      html.indexOf("<h1>Hello</h1>")
+    );
+    expect(html).not.toContain("<script");
+  });
+
+  it("a web page without its links, which could connect to their address", async () => {
+    render(
+      show({
+        uri: "a.html",
+        fileName: "Report",
+        fileData:
+          '<link rel="preconnect" href="https://e.example/"><p>Hello <a href="https://e.example/">link</a></p>',
+      })
+    );
+    const html = (await screen.findByTitle("Report")).getAttribute("srcdoc");
+    expect(html).toContain("<p>Hello <a>link</a></p>");
+    expect(html).not.toContain("e.example");
+  });
+
+  it("its error in place of a web page that it cannot clean", async () => {
+    mockPurifyUnsupported = true;
+    const onLoadError = jest.fn();
+    const { container } = render(
+      show({ uri: "a.html", fileData: "<p>Hello</p>" }, { onLoadError })
+    );
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(onLoadError).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["Loading document…", {}],
+    ["Bekleyin", { labels: { loading: "Bekleyin" } }],
+  ])("%s while pdf.js loads, for a screen reader too", (text, props) => {
+    mockPdfLoading = true;
+    render(show({ uri: "/a.pdf" }, props));
+    expect(screen.getByRole("status").textContent).toBe(text);
+  });
+
+  it("room for its buttons over a tiny file", () => {
+    // jsdom has no layout: a strut of the height of the buttons.
+    const { unmount } = render(show({ uri: "/a.pdf" }));
+    expect(screen.getByTestId("pdf")).toHaveClass("flex", "before:block", "before:h-53");
+    unmount();
+    render(show({ uri: "/a.png" }));
+    expect(screen.getByRole("img").parentElement).toHaveClass(
+      "flex",
+      "before:block",
+      "before:h-31"
     );
   });
 
@@ -503,6 +576,20 @@ describe("DocumentViewer's messages, names and links", () => {
       expect(download().getAttribute("href")).toMatch(/^blob:/)
     );
     expect(download().getAttribute("download")).toBe("Document.xlsx");
+  });
+
+  it.each([
+    [{ uri: "/download.php" }, "Document"],
+    [{ uri: "/download.ASPX?id=5" }, "Document"],
+    [{ uri: "/a.xlsx" }, "Document.xlsx"],
+    [{ uri: "/a.zip" }, "Document.zip"],
+    [{ uri: "/download.php", fileType: "zip" }, "Document.zip"],
+  ])("names the download of %j %s", async (document, name) => {
+    render(show({ ...document, fileData: new Blob(["PK"]) }));
+    await waitFor(() =>
+      expect(download().getAttribute("href")).toMatch(/^blob:/)
+    );
+    expect(download().getAttribute("download")).toBe(name);
   });
 
   it("gives the thumbnails its own words", () => {
