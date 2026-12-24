@@ -42,7 +42,7 @@ exports[`markup without the new props ErrorComponent 1`] = `
 `;
 
 exports[`markup without the new props SchemaForm with the caller's own extraErrors 1`] = `
-"<form class="rjsf" novalidate="">
+"<form class="rjsf" method="post" novalidate="">
 <div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
 <div class="col-span-full flex items-start gap-1">
 <div class="flex-1">
@@ -167,7 +167,7 @@ exports[`markup without the new props SchemaForm with the caller's own extraErro
 `;
 
 exports[`markup without the new props SchemaForm, before and after a rejected submit (table arrays: false): fresh 1`] = `
-"<form class="rjsf" novalidate="">
+"<form class="rjsf" method="post" novalidate="">
 <div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
 <div class="col-span-full flex items-start gap-1">
 <div class="flex-1">
@@ -393,7 +393,7 @@ exports[`markup without the new props SchemaForm, before and after a rejected su
 `;
 
 exports[`markup without the new props SchemaForm, before and after a rejected submit (table arrays: false): rejected 1`] = `
-"<form class="rjsf" novalidate="">
+"<form class="rjsf" method="post" novalidate="">
 <div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
 <div class="col-span-full flex items-start gap-1">
 <div class="flex-1">
@@ -628,7 +628,7 @@ exports[`markup without the new props SchemaForm, before and after a rejected su
 `;
 
 exports[`markup without the new props SchemaForm, before and after a rejected submit (table arrays: true): fresh 1`] = `
-"<form class="rjsf" novalidate="">
+"<form class="rjsf" method="post" novalidate="">
 <div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
 <div class="col-span-full flex items-start gap-1">
 <div class="flex-1">
@@ -778,7 +778,7 @@ exports[`markup without the new props SchemaForm, before and after a rejected su
 `;
 
 exports[`markup without the new props SchemaForm, before and after a rejected submit (table arrays: true): rejected 1`] = `
-"<form class="rjsf" novalidate="">
+"<form class="rjsf" method="post" novalidate="">
 <div class="flex flex-col h-max gap-3 rjsf-field rjsf-field-object">
 <div class="col-span-full flex items-start gap-1">
 <div class="flex-1">
