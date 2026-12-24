@@ -161,6 +161,36 @@ describe("buildFeedbackThread", () => {
     });
   });
 
+  it("puts entries without a readable time last, and the others in order", () => {
+    const day = (n: number) => `2026-01-0${n}T00:00:00Z`;
+    const { message, entries } = build({
+      // An app's formatter that throws on what is not a time.
+      formatTime: (iso) => new Date(iso).toISOString(),
+      item: {
+        creationTime: "soon",
+        replies: [
+          { id: "3", time: day(3) },
+          {},
+          { id: "1", time: day(1) },
+          { time: "soon" },
+          { id: "4", time: day(4) },
+        ],
+        statusChanges: [{ id: "none" }, { id: "2", time: day(2) }],
+      },
+    });
+    expect(entries.map((entry) => entry.id)).toEqual([
+      "reply-1",
+      "status-2",
+      "reply-3",
+      "reply-4",
+      "reply-at-1",
+      "reply-at-3",
+      "status-none",
+    ]);
+    expect(entries.slice(4).map((entry) => entry.time)).toEqual(["", "", ""]);
+    expect(message.time).toBe("");
+  });
+
   it("handles an item with no replies and no changes", () => {
     const { message, entries } = build({ item: { text: "Hello" } });
     expect(entries).toEqual([]);

@@ -145,6 +145,7 @@ export function feedbackModuleLabel(
 /**
  * The item's conversation for `FeedbackThread`: the message, then the replies
  * and the status changes, oldest first. At the same moment a reply comes first.
+ * One whose time is missing or unreadable is last, with no time.
  */
 export function buildFeedbackThread({
   item,
@@ -173,35 +174,38 @@ export function buildFeedbackThread({
     isFeedbackAuthor(currentUserRef, ref)
       ? text.you
       : name?.trim() || text.unknownUser;
+  /** Empty for a time that cannot be read: an app's formatter may throw on it. */
+  const timeOf = (iso: string | undefined) =>
+    iso && !Number.isNaN(Date.parse(iso))
+      ? { time: formatTime(iso), dateTime: iso }
+      : { time: "" };
   const statusName = (status = "") =>
     text.statuses[status as FeedbackStatus] ?? status;
 
-  const replies = (item.replies ?? []).map((reply) => ({
-    at: reply.time ?? "",
+  const replies = (item.replies ?? []).map((reply, index) => ({
+    at: Date.parse(reply.time ?? ""),
     order: 0,
     entry: {
       kind: "reply" as const,
-      id: `reply-${reply.id ?? reply.time}`,
+      id: `reply-${reply.id ?? `at-${index}`}`,
       who: who(reply.authorUserRef, reply.authorDisplayName),
-      time: reply.time ? formatTime(reply.time) : "",
-      dateTime: reply.time,
+      ...timeOf(reply.time),
       text: reply.text ?? "",
     },
   }));
-  const changes = (item.statusChanges ?? []).map((change) => ({
-    at: change.time ?? "",
+  const changes = (item.statusChanges ?? []).map((change, index) => ({
+    at: Date.parse(change.time ?? ""),
     order: 1,
     entry: {
       kind: "event" as const,
-      id: `status-${change.id ?? change.time}`,
+      id: `status-${change.id ?? `at-${index}`}`,
       who: who(change.userRef, change.displayName),
       action: fillTemplate(
         text.statusChanged,
         statusName(change.fromStatus),
         statusName(change.toStatus)
       ),
-      time: change.time ? formatTime(change.time) : "",
-      dateTime: change.time,
+      ...timeOf(change.time),
       tone: feedbackStatusLook(change.toStatus).tone,
     },
   }));
@@ -209,13 +213,17 @@ export function buildFeedbackThread({
   return {
     message: {
       who: who(item.creatorUserRef, item.creatorDisplayName),
-      time: item.creationTime ? formatTime(item.creationTime) : "",
-      dateTime: item.creationTime,
+      ...timeOf(item.creationTime),
       text: item.text ?? "",
       images,
     },
     entries: [...replies, ...changes]
-      .sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.order - b.order)
+      .sort(
+        (a, b) =>
+          Number(Number.isNaN(a.at)) - Number(Number.isNaN(b.at)) ||
+          a.at - b.at ||
+          a.order - b.order
+      )
       .map(({ entry }) => entry),
   };
 }

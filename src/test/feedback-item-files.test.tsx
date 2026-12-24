@@ -85,6 +85,12 @@ describe("FeedbackItemFiles", () => {
     }
   );
 
+  it("leaves out a time that cannot be read", () => {
+    const formatTime = (iso: string) => new Date(iso).toISOString();
+    show({ files: [{ ...LOG, creationTime: "soon" }], formatTime });
+    expect(screen.getByText("Log file · 1.5 KB")).toBeInTheDocument();
+  });
+
   it("draws nothing without files", () => {
     show({ files: [{ fileName: "no-id.txt" }] });
     expect(screen.queryByRole("region")).not.toBeInTheDocument();

@@ -191,7 +191,7 @@ function FileRow({
   const details = [
     name ? kind : null,
     size,
-    file.creationTime ? (
+    file.creationTime && !Number.isNaN(Date.parse(file.creationTime)) ? (
       <time dateTime={file.creationTime}>{formatTime(file.creationTime)}</time>
     ) : null,
   ].filter(Boolean);
