@@ -423,7 +423,8 @@ the content of a single cell, nor anything around the table. So:
 - a cell's content never needs more width than the cell has;
 - at 195 px (390 px at 200 %), 123 px are left beside the labels, enough for any cell in the narrow layout;
 - the legend wraps, and the list under the matrix and the count's list wrap their texts and only scroll down;
-- no text has a fixed height; rows grow.
+- no text has a fixed height; rows grow. The exception is a sideways value label: over 8 rem it wraps, and what is wider
+  than its cell is cut off. Its tooltip and the list's heading have the whole text.
 
 ## 4. OSS used
 
@@ -442,7 +443,9 @@ the content of a single cell, nor anything around the table. So:
 ## 5. Custom code (needs approval)
 
 Estimates: **about 420 lines of source (380 to 450) and 450 lines of tests (400 to 500).** No keyboard code; the only
-focus code is the opening of the count's list.
+focus code is the opening of the count's list and bringing a focused item into view.
+
+**As built:** the same pieces, but 682 lines of source and 586 of tests (blank lines and comments included).
 
 | Piece | Lines | Options checked |
 | --- | --- | --- |
@@ -598,6 +601,6 @@ None that block. Severity up or likelihood up is still open in the consuming app
 ### Not verified yet
 
 - How each screen reader reads `headers` that point to a row below, and a long `aria-describedby`.
-- The opening position in Firefox and Safari.
-- Sideways, wrapping labels in table headers in Safari.
+- Safari itself: the checks ran in Playwright's WebKit on Windows, where Tab passes over links as in Safari's default
+  setting.
 - The role and server render of React Aria's `Table`: its documentation page was read in part, not its source.

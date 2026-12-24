@@ -94,7 +94,8 @@ export function Risks({ risks, cells }: { risks: Risk[]; cells: CellLevel[] }) {
 ```
 
 When the drawer closes, the focus goes back to the item, or to the count whose list held it. That works for `Sheet` and
-`Dialog` of this library while the matrix stays on the page; another drawer has to return the focus itself.
+`Dialog` of this library while the matrix stays on the page; another drawer has to return the focus itself. Safari doesn't
+focus a link or button on a mouse click, so there the focus goes to the matrix instead of the item.
 
 ## Two matrices on a page
 
@@ -200,5 +201,7 @@ In a narrower place the matrix scrolls sideways. It opens at the high end, and t
   top and at the right.
 - Using the same mark for two levels, such as "M" for "Medium" and "Major". In a narrow cell the mark is all there is.
 - Long labels, such as "RISK-0012". Use the number and put the rest in `description`.
+- Long names for the horizontal values. In narrow cells they stand sideways, 8 rem tall, with room for
+  two lines of about 20 characters. What is over is cut off; the tooltip has the whole name.
 - Leaving the number out of `labels.items`. A screen reader then can't tell how many items a cell has.
 - Opening an item on another page and expecting the focus to come back. It only does while the matrix stays mounted.
