@@ -1,6 +1,6 @@
 # Feedback rules and screens
 
-**Status:** proposed, 2026-12-24. Waits for an independent review. The decisions in section 12 are taken.
+**Status:** an independent review passed it on 2026-12-24; its last three points are in the text. The decisions in section 12 are taken.
 
 ## 1. Goal and acceptance criteria
 
@@ -57,7 +57,7 @@ A and B name the release. A helper that only the item screen uses moves in B, an
 | `feedback-access.ts` | **moves (A)**, on capabilities, with the item actions: the whole file changes its input at once. The permission names and the function from permissions to capabilities **stay** | `lib/feedback-access` |
 | `gate.ts` | **moves (A)**; the two permission names stay | `lib/feedback-access` |
 | `feedback-list-query.ts` | **moves (A)**; the route becomes `basePath` | `lib/feedback-list-query` |
-| `feedback-item.ts`: id check | **moves (A)** | `lib/feedback-item` |
+| `feedback-item.ts`: id check | **moves (A)** | `lib/feedback-list-query`, which never loads the notes reader: the source's layout uses the check on every page |
 | `feedback-item.ts`: thread builder with the status tones, issue link | **moves (B)** | `lib/feedback-item` |
 | `feedback-item.ts`: `fillText` | **replaced (B)** | `lib/fill-template` |
 | `feedback-item.ts`: image path, sent-from link, redirect target, cross-site check, interception marker | **stays**: routes and route handlers | |
@@ -145,6 +145,7 @@ export interface FeedbackListQuery {
 export function feedbackListQuery(input: {
   params: Readonly<Record<string, string | string[] | undefined>>; access: FeedbackAccess; userId: string | null | undefined;
 }): { view: FeedbackView | null; query: FeedbackListQuery; senderFilter: string | null };
+export function isFeedbackId(value: string): boolean;
 export function feedbackListHref(input: { basePath: string; view?: FeedbackView; keep?: Readonly<Record<string, string | undefined>> }): string;
 
 // lib/feedback-labels  (pure)
@@ -166,7 +167,6 @@ export interface FeedbackListItem {
   creatorUserRef?: string | null; creatorDisplayName?: string | null;
   tenantName?: string | null; imageCount?: number; creationTime?: string;
 }
-export function isFeedbackId(value: string): boolean;
 export function feedbackStatusLook(status: string | undefined): { badge: BadgeVariant };   // B adds `tone`, for the thread
 export function feedbackModuleLabel(options: readonly FeedbackOption[], value: string): string;
 export interface FeedbackOption { value: string; label: string }
@@ -197,8 +197,8 @@ export function FeedbackSenderChip(props: { text: string; clearLabel: string; cl
 
 - **New:** the function from permissions to capabilities, with the root-permission tests, and the list's label mapping.
 - **List page:** `<FeedbackList>` with `gridResources` (it has no grid provider) and its extra button in `actions`. Its table, view switch and sender chip go.
-- **Access and gate callers:** `load-item.ts`, `mount.tsx`, `server.tsx`, `feedback-show-on-page.ts` and the extra dialog's gate pass capabilities; `mount.tsx` turns the service's answer into a boolean.
-- **The item screen stays until B with its own helpers and texts,** so it needs no label mapping. It only follows the renamed fields: `isAuthor` in `item-view.tsx`, the three file actions in `item-files.tsx`, and `load-item.ts` (actions, scope, `basePath`). Its tests follow.
+- **Access and gate callers:** `load-item.ts`, `mount.tsx`, `server.tsx`, `feedback-show-on-page.ts` and the extra dialog's gate pass capabilities; `mount.tsx` turns the service's answer into a boolean and passes `basePath` to `feedbackListHref`.
+- **The item screen stays until B with its own helpers and texts,** so it needs no label mapping. It only follows the renamed fields: `isAuthor` in `item-view.tsx`, the three file actions in `item-files.tsx`, and `load-item.ts` (actions, scope, `basePath`); the first two also take the `FeedbackItemActions` type from us. Its tests follow, `feedback-list-texts.test.ts` too, and the allow-list in `feedback-layout-imports.test.ts` gets our modules.
 - **Imports only:** `feedback-item.ts` (user reference), `status-select.tsx` (status list), the two link routes and `feedback-show-on-page.ts` (id check), `load-item.ts` (module label).
 
 ## 5. Exported API, release B
@@ -298,7 +298,7 @@ Unchanged on purpose: views and defaults, the URL keys, the page limit of 100, "
 
 `dialog-focus.md` does **not** cover two cases, because the opener is gone:
 
-- **An image or file was removed.** An internal hook in the item view (the section itself goes with its last file) remembers its position. When the id leaves the props, a **layout effect** checks whether focus is lost: on the body, **or on the enclosing dialog's container**, where Radix puts it in a drawer. If so, it focuses the next remove button, else the one before, else the item's title. Focus anywhere else is left alone. **To be probed** in the drawer too.
+- **An image or file was removed.** An internal hook in the item view (the section itself goes with its last file) remembers its position. Once the id has left the props **and** the confirm dialog has closed (a fast reload can come before the end of its exit animation), a **layout effect** checks whether focus is lost: on the body, **or on the enclosing dialog's container**, where Radix puts it in a drawer. If so, it focuses the next remove button, else the one before, else the item's title. Focus anywhere else is left alone. **To be probed** in the drawer too, also with an instant answer.
 - **The item was deleted, maybe in a drawer.** After the item unmounts, `focusAfterDeleteId` gets focus. The drawer's own return would pick the row that is about to go. **To be probed** in a browser before B is built.
 
 **The list (A).** One small JSON schema (8 fields), renderers for status, message, sender, organisation, module, visibility and images, and the four select filters. Sorting, search and export are off, because the source's service has none of them. `rowCount` comes from `totalCount`. The empty text goes in `t["table.noResults"]`, so the filters stay. Resources are merged: the provider's, then `gridResources`, then our column names and empty text. English is **not** merged in: the grid falls back key by key, and a translated grid must not get an English "Total" (`feedbackListGridConfig` alone cannot read the provider, so its caller passes them). The grid is keyed by `view`, as in the source, so each view gets its columns. It stays in default URL mode, because a prefix would break the source's saved links.
@@ -344,9 +344,9 @@ Ported from the source (its runner is Vitest, ours is Jest). Counts are the test
 
 | Release | Test file | From |
 |---|---|---|
-| A | `feedback-access.test.ts` | access (26), gate (9). Fixtures become capabilities; the root-permission cases stay with the source's mapping function |
+| A | `feedback-access.test.ts` | access (26), gate (9). Fixtures become capabilities; the root-permission cases stay with the source's mapping function, and the gate cases about the shape of the service's answer with its function that makes a boolean of it |
 | A | `feedback-list-query.test.ts` | list query (22) |
-| A | `feedback-item.test.ts` | item: the id check (1 of 25); module names (2 of 7) |
+| A | `feedback-list-query.test.ts`, `feedback-item.test.ts` | item: the id check (1 of 25); module names (2 of 7) |
 | B | `feedback-item.test.ts`, extended | item: thread (7) and issue link (4); attachment: kind, is-text and name (8 of 13); notes: reading, message text and pictures (12 of 15) |
 | B | `format-bytes.test.ts` | attachment: size (4 of 13), for `locale`. The case for a size that is not a size becomes a test of the files section. The library's old cases stay as they are |
 | B | `feedback-item-focus.test.tsx`, `feedback-item-notes.test.tsx` | focus (15) and delete (3); note page (4) |
