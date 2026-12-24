@@ -52,13 +52,11 @@ import CustomPDFRenderer, {
   highlightSearchText,
 } from "../custom/document-viewer/renderers/pdf";
 
-const mainState = {
-  currentDocument: { uri: "/a.pdf", fileType: "pdf" },
-} as never;
+const pdf = { uri: "/a.pdf", fileType: "pdf" };
 
 describe("DocumentViewer toolbar names", () => {
   it("names every icon-only control with the English defaults", () => {
-    render(<CustomPDFRenderer mainState={mainState} />);
+    render(<CustomPDFRenderer document={pdf} />);
     expect(screen.getByRole("button", { name: "Zoom in" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Zoom out" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show thumbnails" })).toBeTruthy();
@@ -67,7 +65,7 @@ describe("DocumentViewer toolbar names", () => {
   });
 
   it("names the thumbnails button by what it will do", () => {
-    render(<CustomPDFRenderer mainState={mainState} />);
+    render(<CustomPDFRenderer document={pdf} />);
     fireEvent.click(screen.getByRole("button", { name: "Show thumbnails" }));
     expect(screen.getByRole("button", { name: "Hide thumbnails" })).toBeTruthy();
   });
@@ -84,7 +82,7 @@ describe("DocumentViewer toolbar names", () => {
           searchPlaceholder: "Belgede ara",
         }}
       >
-        <CustomPDFRenderer mainState={mainState} />
+        <CustomPDFRenderer document={pdf} />
       </DocumentViewerLabelsProvider>
     );
     expect(screen.getByRole("button", { name: "Yakınlaştır" })).toBeTruthy();
@@ -160,7 +158,7 @@ describe("DocumentViewer PDF search", () => {
   });
 
   it("typing ( into the search field highlights it instead of throwing", async () => {
-    render(<CustomPDFRenderer mainState={mainState} />);
+    render(<CustomPDFRenderer document={pdf} />);
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
     await userEvent.type(
       screen.getByRole("textbox", { name: "Search" }),

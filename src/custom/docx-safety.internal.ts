@@ -11,8 +11,11 @@ type CreateNode = (element: DocxElement | Node | string) => Node;
 /** Marks where an embedded page goes until its frame is made. */
 const PLACEHOLDER = "data-docx-embedded";
 
-/** No scripts, no forms and no requests: only what the file itself carries. */
-const EMBEDDED_POLICY =
+/**
+ * What goes before the HTML of somebody else's page in an `<iframe sandbox="">`:
+ * no scripts, no forms and no requests, only what the file itself carries.
+ */
+export const LOCKED_PAGE_POLICY =
   "<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'\">";
 
 const LINK_PROTOCOLS = ["http:", "https:", "mailto:", "tel:"];
@@ -56,7 +59,7 @@ export function makeDocxSafe(rendered: HTMLElement) {
     const html = (box as Element & { srcdoc?: unknown }).srcdoc;
     const frame = document.createElement("iframe");
     frame.setAttribute("sandbox", "");
-    frame.srcdoc = EMBEDDED_POLICY + (typeof html === "string" ? html : "");
+    frame.srcdoc = LOCKED_PAGE_POLICY + (typeof html === "string" ? html : "");
     box.replaceWith(frame);
   }
   // Links only: an older kind of picture is an SVG `<image href="data:…">`.

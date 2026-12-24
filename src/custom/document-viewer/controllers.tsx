@@ -6,8 +6,8 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import Link from "next/link";
 import {
+  ComponentProps,
   createContext,
   ReactNode,
   useContext,
@@ -22,8 +22,9 @@ import {
 } from "@ayasofyazilim-clomerce/ui/components/popover";
 import { Input } from "@ayasofyazilim-clomerce/ui/components/input";
 import { lodash } from "@ayasofyazilim-clomerce/ui/lib/utils";
+import { useViewer } from "./viewer-context.internal";
 
-/** Every user-visible string the viewer's toolbar renders. */
+/** Every user-visible string the viewer renders. */
 export type DocumentViewerLabels = {
   zoomIn?: string;
   zoomOut?: string;
@@ -36,6 +37,14 @@ export type DocumentViewerLabels = {
   search?: string;
   /** The search field's placeholder. */
   searchPlaceholder?: string;
+  /** Shown while the document loads. */
+  loading?: string;
+  /** Shown for a file type that nothing can preview. */
+  unsupported?: string;
+  /** Shown, and announced, when the document could not be loaded. */
+  loadError?: string;
+  /** The accessible name of a document without a `fileName`. */
+  document?: string;
 };
 
 /** The English defaults for {@link DocumentViewerLabels}. */
@@ -47,6 +56,10 @@ export const DEFAULT_DOCUMENT_VIEWER_LABELS: Required<DocumentViewerLabels> = {
   download: "Download",
   search: "Search",
   searchPlaceholder: "Search in document",
+  loading: "Loading document…",
+  unsupported: "This file can't be previewed.",
+  loadError: "This document could not be loaded.",
+  document: "Document",
 };
 
 /** The smallest and largest zoom the toolbar allows by default. */
@@ -89,6 +102,27 @@ export function stepZoom(
   max: number
 ) {
   return lodash.clamp(lodash.round(zoom + delta, 2), min, max);
+}
+
+/**
+ * A plain link, not `next/link`: that one prefetches in production, and would
+ * request the document again. A browser ignores `download` for another origin,
+ * so the link opens in a new tab.
+ */
+export function DownloadLink({
+  documentUri,
+  ...props
+}: { documentUri: string } & ComponentProps<"a">) {
+  const download = useViewer()?.download;
+  return (
+    <a
+      {...props}
+      href={download?.href ?? documentUri}
+      download={download?.name ?? true}
+      target="_blank"
+      rel="noopener noreferrer"
+    />
+  );
 }
 
 export function Controllers({
@@ -169,15 +203,13 @@ export function Controllers({
         <ZoomIn className="size-4" />
       </Button>
       <Button asChild variant="outline" size="icon">
-        <Link
-          href={documentUri}
-          download
-          target="_blank"
+        <DownloadLink
+          documentUri={documentUri}
           aria-label={labels.download}
           title={labels.download}
         >
           <DownloadIcon className="size-4" />
-        </Link>
+        </DownloadLink>
       </Button>
       {setSearchValue && (
         <Popover open={open} onOpenChange={setOpen}>

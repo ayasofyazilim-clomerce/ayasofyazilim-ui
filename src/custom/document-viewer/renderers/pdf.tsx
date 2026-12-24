@@ -1,10 +1,9 @@
 import { cn, lodash } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { useCallback, useRef, useState } from "react";
-import { DocRendererProps } from "react-doc-viewer";
 import { Document, Page, Thumbnail } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
-import { Controllers } from "../controllers";
+import { Controllers, useDocumentViewerLabels } from "../controllers";
 import { applyPdfWorkerSrc, usePdfWorkerSrc } from "../pdf-worker";
 import { useLoadError } from "../load-error";
 import { ReachEndMarker, useReachEnd } from "../reach-end";
@@ -13,8 +12,8 @@ import {
   ReportReadProgress,
   useReadProgress,
 } from "../read-progress";
-
-type CustomDocRendererProps = {} & DocRendererProps;
+import type { DocumentRendererProps } from "../types";
+import { useViewer } from "../viewer-context.internal";
 
 /**
  * Wraps every case-insensitive match of `searchValue` in `str` with `<mark>`. The search text is
@@ -36,9 +35,12 @@ export function highlightSearchText(str: string, searchValue?: string) {
     .join("");
 }
 
-const CustomPDFRenderer = (props: CustomDocRendererProps) => {
-  const { mainState } = props;
-  const { currentDocument } = mainState;
+const CustomPDFRenderer = ({
+  document: currentDocument,
+  file,
+}: DocumentRendererProps) => {
+  const labels = useDocumentViewerLabels();
+  const viewer = useViewer();
   const pdfWorkerSrc = usePdfWorkerSrc();
   const [zoom, setZoom] = useState(1);
   const [showThumbnail, setShowThumbnail] = useState(false);
@@ -61,11 +63,14 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
   );
   const [failed, setFailed] = useState(false);
   // A PDF that cannot be shown is never read to its end: tell the app, so it
-  // does not wait for an end that will not come.
-  const fail = useCallback(() => {
+  // does not wait for an end that will not come. The pages stay on screen when
+  // one of them fails to draw; a document that fails has nothing to show, so
+  // the viewer shows its message.
+  const failPage = useCallback(() => {
     setFailed(true);
     reportLoadError?.();
   }, [reportLoadError]);
+  const failDocument = viewer?.fail ?? failPage;
   // react-pdf shows the pages of a new file before it calls `onLoadSuccess`, so
   // until then the pages drawn so far, and the count, belong to the file before.
   const [loadedUri, setLoadedUri] = useState<string>();
@@ -90,7 +95,6 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
     reportReachEnd?.();
   }, [pageCount, progress, reportReachEnd]);
 
-  if (!currentDocument) return null;
   const ready =
     loadedUri === currentDocument.uri &&
     !failed &&
@@ -100,7 +104,7 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
   return (
     <Document
       className={cn("p-4 w-full flex")}
-      file={currentDocument.uri}
+      file={file ?? currentDocument.uri}
       renderMode="canvas"
       onLoadSuccess={({ numPages }) => {
         setPageCount(numPages);
@@ -110,8 +114,11 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
         setLoadedUri(currentDocument.uri);
         reportedPage.current = 0;
       }}
-      onLoadError={watching ? fail : undefined}
-      onSourceError={watching ? fail : undefined}
+      onLoadError={failDocument}
+      onSourceError={failDocument}
+      loading={<p role="status">{labels.loading}</p>}
+      error={<p role="alert">{labels.loadError}</p>}
+      noData={<p role="alert">{labels.loadError}</p>}
     >
       <Controllers
         documentUri={currentDocument.uri}
@@ -123,7 +130,7 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
         setSearchValue={setSearchValue}
       />
 
-      <div className="flex gap-2 w-full justify-center">
+      <div className="flex gap-2 w-full">
         {showThumbnail && (
           <div className="flex flex-col gap-2 left-4 absolute top-4 z-10 w-full max-w-[110px]">
             {Array.from(new Array(pageCount), (el, index) => (
@@ -139,12 +146,15 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
                 pageNumber={index + 1}
                 width={100}
                 height={100}
+                loading={labels.loading}
+                error={labels.loadError}
               />
             ))}
           </div>
         )}
+        {/* Centred by its margins: `justify-center` would put the start of a page wider than the viewer out of reach. */}
         <div
-          className={cn("flex flex-col", showThumbnail && "")}
+          className="mx-auto flex flex-col"
           ref={pagesColumn}
         >
           {Array.from(new Array(pageCount), (el, index) => (
@@ -161,7 +171,9 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
                   ? ({ pageNumber }) => markRendered(pageNumber)
                   : undefined
               }
-              onRenderError={watching ? fail : undefined}
+              onRenderError={watching ? failPage : undefined}
+              loading={labels.loading}
+              error={labels.loadError}
             />
           ))}
           {reportReachEnd && pageCount > 0 ? (
@@ -180,8 +192,5 @@ const CustomPDFRenderer = (props: CustomDocRendererProps) => {
     </Document>
   );
 };
-
-CustomPDFRenderer.fileTypes = ["pdf", "application/pdf"];
-CustomPDFRenderer.weight = 1;
 
 export default CustomPDFRenderer;

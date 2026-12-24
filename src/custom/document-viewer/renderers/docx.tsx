@@ -1,21 +1,27 @@
 "use client";
 
-import { DocRenderer, arrayBufferFileLoader } from "react-doc-viewer";
 import { DocxPreview } from "../../docx-preview";
+import { useDocumentViewerLabels } from "../controllers";
+import { useLoadError } from "../load-error";
+import type { DocumentRenderer, DocumentRendererProps } from "../types";
+import { useViewer } from "../viewer-context.internal";
 
-/**
- * Opt-in Word renderer. Pass it through `DocumentViewer`'s `renderers` prop;
- * it is never part of the default list.
- */
-export const DocxRenderer: DocRenderer = ({ mainState }) => {
-  const data = mainState.currentDocument?.fileData;
-  if (!(data instanceof ArrayBuffer)) return null;
-  return <DocxPreview file={data} />;
+function DocxDocument({ file }: DocumentRendererProps) {
+  const { loading, loadError } = useDocumentViewerLabels();
+  const reportLoadError = useLoadError();
+  const fail = useViewer()?.fail ?? reportLoadError;
+  if (!file) return null;
+  return (
+    <DocxPreview
+      file={file}
+      labels={{ loading, error: loadError }}
+      onError={() => fail?.()}
+    />
+  );
+}
+
+/** Shows Word files in the browser. `DocumentViewer` uses it by default. */
+export const DocxRenderer: DocumentRenderer = {
+  fileTypes: ["docx"],
+  component: DocxDocument,
 };
-
-DocxRenderer.fileTypes = [
-  "docx",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-];
-DocxRenderer.weight = 1;
-DocxRenderer.fileLoader = arrayBufferFileLoader;
