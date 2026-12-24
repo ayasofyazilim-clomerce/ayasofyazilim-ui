@@ -32,7 +32,7 @@ export function WordPreview({ file }: { file: File }) {
 
 ## Layout
 
-The component sets the docx wrapper to hug the page's natural width (no CSS needed from the consumer) and renders into a hidden, attached staging node so the page's natural size and its page breaks are measured correctly. Word tab stops are not laid out: `docx-preview`'s `experimental` option is off, so each tab renders as a fixed-width space and tab-aligned text (columns of figures, leader dots) can sit differently from Word.
+The component sets the docx wrapper to hug the page's natural width (no CSS needed from the consumer). The document is built off the page, cleaned (see "Files from other people") and put on the page in one step; its size and the size of its drawings are measured once it shows, and again when a hidden tab with the preview opens. The scrolling container has an inline `contain: layout paint style`, so nothing in the document shows outside it. Word tab stops are not laid out: `docx-preview`'s `experimental` option is off, so each tab renders as a fixed-width space and tab-aligned text (columns of figures, leader dots) can sit differently from Word.
 
 ## Status
 
@@ -50,10 +50,31 @@ The component moves through `loading`, `ready` or `error` (exposed as `data-stat
 
 A Word file can carry links and whole web pages (an "alternative content" part). The preview treats both as untrusted:
 
+- **Styles** are cleaned before anything is on the page. Only the rules, properties and values that `docx-preview` writes itself stay, every rule works only inside this preview, and no style can name an address, so showing a file asks nothing from the web. The app's own CSS still reaches the document (`.docx …`).
+- **Fonts** embedded in the file get a name of their own, so a file cannot replace a font of the app.
+- **Class names** of the app are removed from the document, and **bookmarks** get new ids (`docx-<n>-<name>`, new ones in each render), so they never clash with an id of the app.
 - **Links** keep only `http:`, `https:`, `mailto:`, `tel:` and links inside the document. Any other link stays as text. Links to another site carry `rel="noopener noreferrer"`.
-- **Embedded web pages** are shown in a frame with an empty `sandbox` and a policy of its own: no scripts, no forms, no access to the app, and no requests by itself. Pictures that such a page loads from the web are not shown. A link in it opens inside that same locked frame.
+- **Embedded web pages** are shown in a frame with an empty `sandbox` and a policy of its own: no scripts, no forms, and no access to the app. Their HTML is cleaned with DOMPurify first, so they ask nothing from the web either. Pictures that such a page loads from the web are not shown, and its links are plain text.
 
-The file's **styles** are not isolated: a prepared file can change how the page around it looks, or load a picture from the web and so tell its sender that it was opened. It cannot run anything. Limit `img-src` and `font-src` in the app's CSP if that matters.
+What cannot be cleaned is not shown: the preview then has the error label. The document can still look like anything inside its own box, such as a form that is none. These lists are ours and not a border of the browser: limit `img-src` and `font-src` in the app's CSP if you need a second one.
+
+## Testing in jsdom
+
+jsdom has no `CSSStyleSheet.replaceSync`, which the cleaning needs, so a test that shows a real `.docx` gets the error label. Add this to the test set-up:
+
+```ts
+CSSStyleSheet.prototype.replaceSync = function (text) {
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  const style = document.createElement("style");
+  style.textContent = text;
+  frame.contentDocument!.head.append(style);
+  Object.defineProperty(this, "cssRules", { value: style.sheet!.cssRules });
+  frame.remove();
+};
+```
+
+A test that mocks `docx-preview` must mock `parseAsync` and `renderDocument` (which returns an array of nodes), not `renderAsync`.
 
 ## Common mistakes
 
