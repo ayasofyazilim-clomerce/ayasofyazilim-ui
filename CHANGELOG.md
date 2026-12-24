@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.21.0 (2026-12-24)
+
+A minor release. **If you preview Word files from other people with `DocxPreview` or `DocxRenderer`, update: a Word file could run its own scripts in your app (see Security). If a control opens a dialog in `onFocus`, read the first entry under Changed before you update: the dialog could no longer be closed.** New: `section` groups the pages of a module under headings in `AppShell`. Focus returns to where it was when a dialog without a trigger closes, and `SchemaForm` tells screen readers which fields have an error and keeps saved keys that have no option. No exports, required props, dependencies or peer ranges change.
+
+### Added
+
+- `AppShell`: `section` on a nav item puts it under that heading among the items of its module or folder, in the page list, the tree and the phone sheet. Items without one come first, and the items of one section are listed together even when they are apart in `nav`, so an entry without an `href` can open another page than before once its items use sections. The sidebar filter and ⌘K find items by the heading, and ⌘K shows it in the item's path. Nothing changes without it. See `docs/components/app-shell.md`. (#1356)
+
+### Changed
+
+- `Dialog`, `AlertDialog`, `Sheet`, `Drawer` and what is built on them: when one that was opened without a trigger closes, focus returns to what had it before, not to the page's body. **An opener with `onFocus` now runs it when the dialog closes: if it opens the dialog there, the dialog opens again each time. Open it on click, or call `event.preventDefault()` in `onCloseAutoFocus`, which keeps the old behaviour.** From a dropdown item, focus goes to the menu's button. If the opener is gone or disabled, focus stays on the body, or on the panel of the sheet or dialog it was in. Dialogs with a trigger do not change, as long as the trigger can take focus. A test that expects focus on the body after closing needs an update. See `docs/components/dialog-focus.md`. (#1358)
+- `SchemaForm`: a key that is not in a multiple `select`'s `enum` stays in the value after an edit, and blocks the submit until the user removes its chip. It used to vanish with the first edit. (#1357)
+- `SchemaForm`: a multiple `select` shows and sends its keys in the order of the form value, not of the options. (#1357)
+- `AsyncComboboxWidget` with `multiple` sends saved ids in their own type (a saved `"1"` stays `"1"` for an item with id `1`). Its `onChange` option gets no entry for an id without an item, so that list can be shorter than the form value. (#1357)
+- `CheckboxesWidget` has one more `div`, a group named by the field's label, around the checkboxes. (#1357)
+- `SchemaForm`: while a field has an error, a border colour that an app sets with a plain class (`className: "border-primary"`) gives way to the library's. Add `aria-invalid:border-primary` to keep it. (#1357)
+- `AppShell`: a ⌘K entry that doesn't fit its line cuts its path first and keeps its name, also for pages in folders and in the shortcut bar. Before, the end of the line was cut, so a long path hid the name. On a right-to-left page the labels of an entry now run from the right, as in the breadcrumb, also when they are in a left-to-right script. (#1356)
+- `DocxPreview` and `DocxRenderer`: a link that is not a web, mail, phone or in-document link is shown as text. Pictures that an embedded web page loads from the web are not shown. (#1359)
+
+### Fixed
+
+- The phone sidebar, `CommandDialog`, `useConfirm`, `DrawPad`'s clear confirmation and the `TanstackTable` dialogs no longer lose the keyboard position when they close. (#1358)
+- `SchemaForm`: every field widget of this library marks a field with an error with `aria-invalid` and describes the error, on the control that takes the focus. In a date field every segment is marked, and the first one describes the error. RJSF's own `radio` and `range` widgets are still not marked. (#1357)
+- `SchemaForm`: a multiple `select` and a multiple `AsyncComboboxWidget` keep keys that have no option, and show them as a chip with the key itself. A multiple `select` no longer throws on `null`. (#1357)
+
+### Security
+
+- `DocxPreview` and `DocxRenderer`: a Word file can no longer run its own scripts in the app, through a link or an embedded web page. The file's own styles are still not isolated from the page: they run nothing, but can change how the page looks and load pictures. See "Files from other people" in `docs/components/docx-preview.md`. (#1359)
+
+If you come from 0.19.0 or older, read the entries of the versions between too, first of all the Radix steps at the end of 0.20.0.
+
 ## 0.20.0 (2026-12-23)
 
 A minor release. **If you use `CustomSelectableWidget`, read the first entry under Changed before you update: a field that is missing from `formData` can lose saved items. If you come from 0.18.0 or older, also do the Radix steps: see "Radix steps" at the end.** New: `TreeSelect`, and a legend and hint on the page map of `FeedbackNotesView`. `MasterDataGrid` keeps rows that you reload while a row is being saved. `RichTextEditor` no longer uses Tiptap. Some existing things change (see Changed): what a `MasterDataGrid` save writes and when it calls `onDataChange`, some details of `RichTextEditor`, the colours of the page map, and one new required key in `FeedbackNotesViewLabels`. Dependencies: the three `@tiptap/*` packages are gone and eight `prosemirror-*` packages, which Tiptap already brought in, are now direct. No peer dependency changes.
