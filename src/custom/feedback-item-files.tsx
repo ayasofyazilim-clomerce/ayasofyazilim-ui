@@ -229,7 +229,7 @@ function FileRow({
           <p
             dir="auto"
             title={name ?? undefined}
-            className="truncate text-sm font-medium"
+            className="w-fit max-w-full truncate text-sm font-medium"
           >
             {name ?? kind}
           </p>

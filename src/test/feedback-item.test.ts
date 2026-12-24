@@ -16,7 +16,7 @@ import {
 describe("feedbackModuleLabel", () => {
   const options = [
     { value: "home", label: "Ana sayfa" },
-    { value: "crew", label: "Crew" },
+    { value: "stock", label: "Stock" },
   ];
 
   it("names a module as the filter does", () => {

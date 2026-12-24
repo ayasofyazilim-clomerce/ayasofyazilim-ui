@@ -84,7 +84,8 @@ A callback answers with a `FeedbackActionResult`, after it has loaded the item a
 - Deleting and removing ask first. The dialog closes, then the request runs, with a spinner on the button that started it.
 - After a delete that worked, every action of the item does nothing until the item leaves the screen.
 - **A saved status** shows until the next load, then what was loaded shows, also when someone has set it back. So pass the
-  same `item` object until the item is loaded again, not a copy made on each render.
+  same `item` object until the item is loaded again, not a copy made on each render. A data cache that keeps the same
+  object when nothing changed does not count as a new load: the select then keeps the saved choice.
 - **A lost answer to a status change.** If the service saved the new status but its answer got lost, the select shows
   the old status until the page loads the item again. The library cannot know that it was saved.
 

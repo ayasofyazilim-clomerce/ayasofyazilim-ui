@@ -31,7 +31,8 @@ export interface FeedbackStatusSelectProps {
   /**
    * Anything that is another value each time `status` was loaded again, such as
    * the item object. A saved choice then gives way to `status`, also when that
-   * is still the old one. Without it the choice shows until `status` changes.
+   * is still the old one. Without it, or when a data cache keeps the same object
+   * because nothing changed, the choice shows until `status` changes.
    */
   loadKey?: unknown;
   labels?: FeedbackLabelsInput<FeedbackItemLabels>;
