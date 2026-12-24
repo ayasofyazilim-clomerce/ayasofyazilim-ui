@@ -141,7 +141,10 @@ export default async function Page({ params }) {
   const can = capabilitiesOf(user);
   if (!canOpenFeedbackItem(can) || !isFeedbackId(id)) notFound();
 
+  // `null`: there is no such item, or this user may not see it.
   const item = await loadFeedback(id);
+  if (!item) notFound();
+
   return (
     <FeedbackItemScreen
       item={item}
