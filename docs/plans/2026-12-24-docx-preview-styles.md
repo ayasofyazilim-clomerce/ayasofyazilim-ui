@@ -3,8 +3,8 @@
 **Decided by the user, 2026-12-24: B, clean the styles.** The document stays in the app's page, without a frame around it.
 
 Follows the fix for links and embedded pages (#1359). Must land before a release that contains the new document viewer.
-Line numbers are those of `docx-preview` 0.4.1 (`dist/docx-preview.mjs`), which is pinned exactly. **(prototype)** marks what
-is not proven yet; section 9 lists what the prototype must show **before** the rest is built.
+Line numbers are those of `docx-preview` 0.4.1 (`dist/docx-preview.mjs`), which is pinned exactly. "Measured in review" means in Chromium,
+Firefox and WebKit, with the prototype of the plan's review.
 
 ## 1. Goal
 
@@ -61,10 +61,21 @@ This is stricter than cleaning in `h`: the library sets `fill`, `stroke`, number
 served `experimental` tab stops, which are off. An unattached `<style>` applies nothing, and unattached inline styles load
 nothing. If `cleanDocx` throws, nothing was attached and the error label shows.
 
+**One late write.** `renderVmlElement` (3750) sizes each drawing's `<svg>` in the next animation frame, from `getBBox()` of its
+first child. It writes numbers only, so it is harmless, but when the nodes have no layout in that frame it writes 0 × 0 for
+good. That is a race today (7 to 11 of 12 runs show a `v:line`), and slow cleaning always loses it (0 of 12, measured). So:
+
+- `sizeDrawings(body)`, ours, does the same measurement for every such `<svg>` in a layout effect, once the box is visible and
+  before `refit`. It replaces zeros written earlier; if the library's callback comes later, it writes the same values.
+- The cleaner marks these `<svg>` elements. When it must drop the first child it leaves an empty `<g>`, or the callback throws.
+- **No `await` between `renderDocument` and the append.** `DOMPurify` is loaded together with `docx-preview`, before rendering.
+
+The library awaits pictures, `srcdoc` and picture bullets. Tab stops and comment ranges write late too, but are off.
+
 ### 4.2 Style sheets: parse, pick, write new text
 
 `new CSSStyleSheet().replaceSync(text)` parses. It is in all browsers since March 2023, takes no `@import` and belongs to no
-page, so it applies and loads nothing **(prototype)**. A `<style>` in `createHTMLDocument()` was compared: its `@import` might
+page, so it applies and loads nothing (0 requests, measured in review). A `<style>` in `createHTMLDocument()` was compared: its `@import` might
 be requested (not measured), and it is no easier to test, because in jsdom its `sheet` stays `null` without a window
 (`HTMLStyleElement-impl.js:54`). jsdom 26.1 has no `replaceSync` either; a test helper supplies it (section 8). Without
 `replaceSync` the error label shows. The text of each `<style>` is thrown away and written again from what passed:
@@ -83,6 +94,13 @@ be requested (not measured), and it is no easier to test, because in jsdom its `
 `cleanDeclarations(from: CSSStyleDeclaration)` reads **our** list of names from `from`, never the names in the file. For
 inline styles it reads `element.style`, which the browser has already parsed (from a `cssStyle` object, VML text or a symbol
 font), then empties the attribute and sets only what passed. `!important` is not copied; the library never writes it.
+
+**Cost.** Reading about 75 names for each of 50,000 formatted runs blocked the page for 1.5 to 2.9 s (measured in review). Runs
+repeat the same few styles, so the cleaned text is remembered per attribute text for one render, and an element without a
+`style` is skipped. Section 9 measures it again.
+
+**Order.** Names are written in our order. 0.4.1 never writes `margin-left` and `margin-inline-start` on one element, where the
+order would matter; a comment in the code says so.
 
 **Names** (all that 0.4.1 writes, from its source):
 
@@ -106,16 +124,21 @@ function from this list: `calc`, `var`, `counter`, `rgb`, `rgba`, `rotate`, `sca
 - `var()` takes one name `--docx-…` and no fallback; the three counter properties take only `docx-num-…` names and numbers;
 - `position` is only `static`, `relative` or `absolute` (floating VML boxes use the last).
 
-The pattern is a second wall on one parsed value, not a filter over CSS text. A test gives it 1 MB: it must run in linear time.
+The pattern is a second wall on one parsed value, not a filter over CSS text. A repeated group overflows the regular expression
+engine on megabytes (it throws in Chromium and Firefox and gives `false` in WebKit), so a value over 2,000 characters is
+dropped before the pattern sees it. Base64 addresses are not under that limit; they have their own form (4.4).
 
 ### 4.4 Custom properties
 
 Browsers keep these as raw text, so each has a full pattern of its own; any other `--name` is dropped.
 
 - `--docx-<letters and digits>-color`: `#` and 3, 6 or 8 hex digits.
-- `--docx-majorHAnsi-font`, `--docx-minorHAnsi-font`: one name of letters (any script), digits, spaces, `-` and `_`; written
-  back quoted, with the alias of 4.5 in front.
+- `--docx-majorHAnsi-font`, `--docx-minorHAnsi-font`: one name of up to 200 characters without quotes, `\`,
+  `;`, braces or control characters; written back quoted, with the alias of 4.5 in front.
 - `--docx-<relationship id>` (picture bullet): exactly one `url(…)` with a base64 `data:` address, checked to the end.
+
+A base64 address is `data:`, a type of letters, digits and `/.+-` (the file names the type), `;base64,`, then **one** character
+class, `[A-Za-z0-9+/]*={0,2}`, without a repeated group: a large embedded font has tens of megabytes.
 
 ### 4.5 Fonts
 
@@ -134,7 +157,7 @@ One walk over the tree. A tag that is not on the library's list is removed with 
 
 | Attribute | Kept when |
 |---|---|
-| `class` | each name, split at any white space, is `docx`, `docx-wrapper`, one of the 14 table marks (`first-row`, `no-hband` … from 2717 and 2774), or starts with `docx_` or `docx-num-`. A real style name has no tab, so its rules still match |
+| `class` | each name of `classList` (the browser's own split; `\s` would also split at a no-break space) is `docx`, `docx-wrapper`, one of the 14 table marks (`first-row`, `no-hband` … from 2717 and 2774), or starts with `docx_` or `docx-num-`. A real style name has no tab, so its rules still match |
 | `id` | becomes `docx-<n>-<id>` |
 | `href` on `a` | `makeDocxSafe` as today; `#name` becomes `#` + `encodeURIComponent("docx-<n>-" + name)` |
 | `src` on `img`, `href` on SVG `image` | starts with `data:` |
@@ -144,14 +167,15 @@ One walk over the tree. A tag that is not on the library's list is removed with 
 
 ### 4.7 The preview's own box
 
-The scroll container (`stageRef`) gets an inline `contain: layout paint style` and `isolation: isolate`; inline, so a
-`className` cannot undo it. It becomes the containing block for `absolute` and `fixed` boxes, clips at its edge, keeps
+The scroll container (`stageRef`) gets an inline `contain: layout paint style`; inline, so a `className`
+cannot undo it. It becomes the containing block for `absolute` and `fixed` boxes, clips at its edge, keeps
 `z-index` inside and keeps counters apart ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/contain), in all browsers
 since March 2022). It is the second wall for route 6 and the first for negative margins, transforms and huge sizes.
 
 - Not on the inner box: that one has a fixed scaled size, and text that grows when a font arrives would be cut off.
 - `fit` reads `clientWidth` and `offsetWidth`, which containment does not change; the box scrolls as before. Floating
-  pictures are placed and clipped by their page (`section.docx`, 3290), inside this box **(prototype)**.
+  pictures are placed and clipped by their page (`section.docx`, 3290), inside this box. Measured in review: sizes
+  and scrolling do not change, and fixed boxes and negative margins stay inside.
 
 ### 4.8 Embedded pages
 
@@ -171,8 +195,11 @@ Text for this PR's body; `CHANGELOG.md` is written in the release PR.
 - **Security:** `DocxPreview`, `DocxRenderer`: the styles, fonts, class names and bookmark names of a Word file no longer
   affect the app's page, and showing a file asks nothing from an address in it. An embedded web page can no longer make the
   browser connect to an address.
-- **Changed:** bookmarks have new ids, so an in-document link puts another `#…` in the address than before. Links in an embedded
-  web page are plain text. A test that mocks `docx-preview` must mock `parseAsync` and `renderDocument`, not `renderAsync`.
+- **Changed:** bookmarks have new ids, new ones in each render, so an in-document link puts another `#…` in the
+  address than before, and that address is no use later. Links in an embedded web page, **and in every HTML file that
+  `DocumentViewer` shows**, are plain text. A test that mocks `docx-preview` must mock `parseAsync` and `renderDocument`, not
+  `renderAsync`. A test that shows a real `.docx` in jsdom gets the error label, because jsdom has no
+  `CSSStyleSheet.replaceSync`; the docs give a small stand-in for the test set-up.
 - **Fixed:** two previews on one page no longer share styles; the two viewer fixes of section 7.
 
 **As today:** web links open in the same tab; the markup, `.docx…` classes, props and CSP needs stay; the app's own CSS still
@@ -193,8 +220,8 @@ purpose**, and without effect today either: `verticalAlign:` in a sheet (2384), 
    `Document.php`. Fix: in that fallback, not when it is a server page (`php`, `asp`, `aspx`, `ashx`, `jsp`, `do`, `cgi`).
    `/a.xlsx` and `/a.zip` keep theirs.
 3. **Toolbar cut off** (`controllers.tsx:169`, `index.tsx:337`) over a tiny file in a viewer without a height. Fix: a
-   zero-width strut, `before:block before:content-['']` with `before:h-31` in the picture's flex row and `before:h-53` in the
-   PDF's. Not a `min-h` on the root: that would override an app's own small height.
+   zero-width strut, `before:block before:content-['']` with `before:h-31` in the picture's flex row and `before:h-53` on the
+   PDF's `Document` element (its inner row has a `gap`, which a strut would widen by 8 px). Not a `min-h` on the root: that would override an app's own small height.
 
 ## 8. Files, own code, tests
 
@@ -204,13 +231,15 @@ purpose**, and without effect today either: `verticalAlign:` in a sheet (2384), 
 | `src/custom/docx-safety.internal.ts` | embedded pages through DOMPurify; the prefix in in-document links |
 | `src/custom/docx-preview.tsx` | 4.1 and 4.7; the staging node goes |
 | `document-viewer/source.internal.ts`, `renderers/{image,pdf}.tsx` | items 2 and 3 |
+| `document-viewer/renderers/text.internal.tsx` | D3 |
 | `src/test/docx-preview-styles.test.tsx` (new), a shared `docx()` helper, the three files that mock `docx-preview` | tests |
-| `docs/components/docx-preview.md` | "Files from other people": what is cleaned |
+| `docs/components/docx-preview.md` | "Files from other people": what is cleaned; it no longer says that styles are not isolated, nor "no requests by itself" without the cleaning; links in embedded pages; "Layout", which names the staging node; testing in jsdom |
+| `docs/components/document-viewer.md` | the `html` row: links are plain text |
 
-**Own code for approval (estimate): about 215 lines.** Name lists 45, declarations and values 35, sheets and selectors 40, custom
+**Own code (estimate): about 235 lines.** Sizing drawings and remembering cleaned styles 15, HTML files 5. Name lists 45, declarations and values 35, sheets and selectors 40, custom
 properties 15, fonts 25, the walk 40, embedded pages 15. The staging node saves about 10. No new export or dependency.
 
-**Jest** (real `docx-preview`, tiny files). The helper for `replaceSync` parses in a `<style>` of an empty iframe, which has a
+**Jest** (real `docx-preview`, tiny files; the new file needs the `getBBox` stub of `docx-preview-safety.test.tsx`). The helper for `replaceSync` parses in a `<style>` of an empty iframe, which has a
 window in jsdom. jsdom does not check values, so only our patterns stand between a payload and the page: a stricter test of
 them. Payloads must be balanced, or jsdom drops the sheet and the test passes for the wrong reason. **Each fails today:**
 
@@ -222,30 +251,33 @@ them. Payloads must be balanced, or jsdom drops the sheet and the test passes fo
   points to the new id, also with a space, `%` and `ş`; two previews with the same file have different ids and scopes.
 - 11: no `url(` in any `<style>`, `style`, `fill` or `stroke` except base64 `data:`. 13: `preconnect` plain, in `srcdoc`, in a
   `<template>`; a sheet in `<!-- -->` stays; an app's `setConfig()` changes nothing.
-- The box has `contain` and `isolation`, also with a `className`. Items 1-3 (item 1 guards what is there).
+- HTML files in the viewer: `preconnect` and `href` are gone; a cleaner that is not supported shows the viewer's error.
+- A drawing gets its size after cleaning; one whose first child was dropped keeps an empty `<g>`. A value over 2,000 characters
+  is dropped, a long base64 address passes.
+- The box has `contain`, also with a `className`. Items 1-3 (item 1 guards what is there).
 
 **Guards, which pass on the first day:**
 
 - **No loss (own CSS):** one normal file with styles, table styles, numbering, a picture bullet, theme, fonts, notes and VML.
   Rule by rule, what went in equals what came out, except the scope, the aliases and the list of section 6.
-- **An update of `docx-preview`:** (a) the installed version is `0.4.1`; the message says to check 4.3 and 4.6 again; (b) the
+- **An update of `docx-preview`:** (a) the installed version is `0.4.1`; the message says to check 4.3 and 4.6 again; (b, partial: it cannot see every way in which the source writes a style) the
   property names in the installed source (`style["…"]`, `cssStyle["…"]`, `output["…"]`, `style.x =`) are all on our list;
   (c) every tag, attribute, class form and selector of the normal file passes. In production, something new is only missing.
 - Fail closed: no `replaceSync`, or a cleaner that throws: the error label, and nothing of the file in the page.
 
 ## 9. Verification
 
-1. **Prototype first**, in Chromium, Firefox and WebKit. It must show that `replaceSync` with `@import` and `url()` requests
-   nothing; that `contain` keeps `fixed`, a large `z-index`, negative margins and transforms inside, also while the box scrolls
-   and with `fit` on and off; and that the normal file loses nothing: what `getPropertyValue` returns for each name of 4.3,
-   above all shorthands with `var()`, `content` with counters, and `src` with and without quotes. If a shorthand reads as empty
-   in one browser, add its parts to the list. If that is not enough, stop and report.
+1. **Prototype: done in review.** 76 elements of a normal file had the same computed styles before and after cleaning in the
+   three browsers. It did not cover fonts, classes, ids and attributes: steps 3 and 5 prove those on the real code.
 2. The checks of `AGENTS.md`, then an independent review of the plan and of the final head.
 3. **Hostile files** in the three browsers, one per route and one with all: full addresses, a server that counts requests and
    connections, `preconnect` in a normal Chromium profile. **Control:** the same files with the cleaner off must send requests
-   and change the page; without that, a clean result proves nothing.
+   and change the page; without that, a clean result proves nothing. The control is per route, not only
+   for the file with all of them.
 4. The app before, during and after: the same screenshot outside the box, computed styles of `body`, text in the app's font.
-5. Normal documents before and after, pixel by pixel; light and dark, a right-to-left app, 375 and 1280 px, a strict CSP;
+5. A `v:line` shows in 12 of 12 runs, also in a large file. 50,000 formatted runs: cleaning adds less than 0.5 s. An embedded
+   font of about 20 MB works.
+6. Normal documents before and after, pixel by pixel; light and dark, a right-to-left app, 375 and 1280 px, a strict CSP;
    Escape in a dialog, in-document links, two previews. A person checks real Safari; not needed to merge.
 
 ## 10. Risks that stay
@@ -262,4 +294,5 @@ them. Payloads must be balanced, or jsdom drops the sheet and the test passes fo
 - **D2. The own code of section 8:** approved with D1, which was put to the user as about 250 lines of our own code.
 - **D3. HTML files in the viewer** (`renderers/text.internal.tsx:68`) use the same locked frame without the cleaning of 4.8, so by
   the same reasoning `preconnect` works there too (not measured on that path). Decided here: the same function there, in this
-  PR, one line plus a test. Links in such files become plain text.
+  PR. `useText` already reads the file asynchronously, ignores a stale result and calls `fail` on a rejection. It gets an
+  optional last step, `cleanPage`, which loads `DOMPurify` and rejects when that is not supported.
