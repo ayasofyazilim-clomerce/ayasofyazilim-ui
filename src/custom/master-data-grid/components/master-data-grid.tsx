@@ -142,6 +142,22 @@ export function MasterDataGrid<TData = Record<string, unknown>>(
       );
     }
   }, [extraSearchBoxes]);
+  const { data } = props;
+  const { getRowId } = props.config;
+  const warnedIndexId = useRef(false);
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" || warnedIndexId.current) return;
+    // Below two rows, index 1 may not exist in a list the app looks the id up in.
+    if (!getRowId || !data || data.length < 2) return;
+    // Asked with two indexes for the same row: a record's own id stays the same.
+    const isIndex = (row: TData) =>
+      getRowId(row, 0) === "0" && getRowId(row, 1) === "1";
+    if (!data.every(isIndex)) return;
+    warnedIndexId.current = true;
+    logWarning(
+      "getRowId returns the index, so an open menu, dialog or focused button can act on another record after a refresh. Return the record's own id, or leave getRowId out."
+    );
+  }, [data, getRowId]);
   if (isPrefixUrlState(urlState)) {
     return <AddressedMasterDataGrid {...props} prefix={urlState.prefix} />;
   }
