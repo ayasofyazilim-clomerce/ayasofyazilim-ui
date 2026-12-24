@@ -35,7 +35,7 @@ Not covered: what a page shows inside its own box (a fake form looks like one), 
 | 10 | **Ids.** A bookmark name becomes an `id` in the app's page and can shadow the app's (`label for`, `aria-labelledby`, `window.<name>`) | 3673, 3684 | frame: ids are per document |
 | 11 | Requests from CSS: `@import`, `url()`, `image-set()`, cursors, masks, filters, font sources | through 1-8 | policy: `default-src 'none'`, only `data:` pictures and fonts |
 | 12 | Pictures with a web address | `getPathById` 1235 looks the path up in the zip | already closed: not found, never fetched. `src` becomes the text `null`, so the browser asks **the app's own server** for `null`; nobody outside learns of it |
-| 13 | Embedded web pages (`altChunk`) | 3594 | scripts and requests closed (#1359); still in their own `sandbox=""` frame, now inside this one. Open: `<link rel="preconnect">` and `dns-prefetch`, which a CSP does not govern, could tell the sender by a name lookup **(not proven either way)**. Closed here: `<link>` elements are removed from the page's HTML after an inert parse (`DOMParser`) |
+| 13 | Embedded web pages (`altChunk`) | 3594 | scripts and ordinary requests closed (#1359); still in their own `sandbox=""` frame, now inside this one. **Open today:** `<link rel="preconnect">` makes Chromium connect to the sender's address (measured); a CSP does not govern it. Closed here by cleaning the page's HTML, see section 3 |
 | 14 | Links | 3541 | already closed (#1359); see `target` in section 3 |
 
 Elements are made by the app's document but are not attached to it. A detached `<style>` applies nothing and inline styles
@@ -51,7 +51,7 @@ load nothing until layout. They first get attached inside the frame (`renderAsyn
 | Requests (11) | closed by CSP | our code; `var()` can carry an escaped `url` | open | no |
 | `position: fixed` | closed | `contain: layout paint` on the container | needs `contain` too | no |
 | Keyboard, dialogs | some events must be passed on; focus order needs care | as today | mostly as today | as today |
-| Own code (estimate) | about 85 lines | about 250, to check at each `docx-preview` update | about 100, plus B's address filter | B's code in hooks |
+| Own code (estimate) | about 80 lines | about 250, to check at each `docx-preview` update | about 100, plus B's address filter | B's code in hooks |
 | Testable in jsdom | mostly | poorly: jsdom 26.1 has no `replaceSync` | partly | poorly |
 
 **Why A:** the browser enforces the border and we don't have to know every CSS feature. B must be right about each one, now
@@ -87,8 +87,18 @@ it drops every at-rule and all SVG, and lets `background: url(https://…)` thro
 - **Links.** A web link gets `target="_blank"` in `makeDocxSafe`, else the site would open in the frame; the browser opens it,
   without code of ours. `mailto:` and `tel:` get no target. An in-document link needs a `click` listener, because Firefox does
   not scroll the box around the frame: on a plain click or Enter it finds the target by the raw name first, then by the
-  decoded one (a stray `%` must not throw), calls `scrollIntoView()`, and focuses the target (`tabindex="-1"`,
+  decoded one (a stray `%` must not throw), and it **always** cancels the browser's jump, also when there is no target: an app
+  whose CSP has `base-uri 'none'` switches off our `<base>`, and `#missing` would then load the app inside the preview
+  (measured). It calls `scrollIntoView()`, and focuses the target (`tabindex="-1"`,
   `preventScroll`), so the next Tab goes on from there. No `instanceof`: a node can belong to either window.
+- **Embedded pages** are cleaned with `DOMPurify` (already a dependency, used by `HtmlContent`) before they get their
+  `sandbox=""` frame and policy: `WHOLE_DOCUMENT`, and forbidden besides its defaults: `template` and `form`, and the
+  attributes `href`, `xlink:href`, `action` and `ping`. Our own removal of `<link>` would not do: review got past it with a
+  `<link>` inside an inner `srcdoc` and inside a `<template>`. Checked with 3.5.1 in jsdom: `link`, `meta`, inner frames,
+  `template`, `noscript` and a parser trick with `<math>` all lose the `<link>`; text, tables, `<style>`, inline styles and
+  `data:` pictures stay. Without links, a click cannot blank the page, as it does in Chromium under the outer policy. If
+  `DOMPurify.isSupported` is false, it would return its input unchanged: the page is then left out. It loads with
+  `docx-preview`, on demand.
 - **Name.** The frame's `title` comes from a new optional label, `labels.document` (default "Document"). `DocxRenderer`
   passes `fileName`, else the viewer's `document` label.
 - **Events.** The app hears nothing from inside a frame, so three events are sent again on the frame element, as copies:
@@ -114,7 +124,10 @@ without the policy.
 
 | Question | Result, all three unless noted |
 |---|---|
-| Script element (inline and by address), `onerror`, `javascript:` link, with the policy and **no** `sandbox` | none ran. Control: all but the file on another address ran; that one was requested |
+| Script element, `onerror`, `javascript:` link, with the policy and **no** `sandbox` | none ran. Control: all ran |
+| Script by address | not requested. Control: requested |
+| A hostile file through the real `docx-preview`: scripts, event attributes, `meta` refresh, `base`, inner frames, `object`, forms and links in an embedded page, also clicked | no script, no HTTP request, no new tab, the app's page and address unchanged |
+| `<link rel="preconnect">` in an embedded page (Chromium only; no working control elsewhere) | **connects** under the policy alone |
 | Requests with full addresses: `@import`, `url()` in rules and inline, `var()`, `image-set`, cursor, mask, a font in use, a picture in an embedded page | none. Control: requested |
 | Rules, ids, `position: fixed` and an `@font-face` with the app's font name | stay in the frame. Control: the font rule in the app changes the app |
 | The real `docx-preview` renders into the frame's `body`; VML pictures and embedded pages show | yes |
@@ -133,11 +146,12 @@ Not measured: `fit` and scaling, a `200vh` file, late fonts, a dark app, `mailto
 `CHANGELOG.md` is written in the release PR; these lines go in this PR's body:
 
 - **Security:** `DocxPreview`, `DocxRenderer`: the styles, fonts, class names and bookmark names of a Word file no longer
-  reach the app's page, and showing a file asks nothing from an address in it.
+  reach the app's page, and showing a file asks nothing from an address in it. Before, its styles could load a picture, and
+  an embedded web page could make the browser connect to an address.
 - **Changed:** the page is inside an `<iframe>`. App CSS for `.docx…` no longer reaches it, and a test finds its text through
   `iframe.contentDocument`, not with `screen`.
-- **Changed:** web links open in a new tab. An in-document link no longer changes the app's address. A link in an embedded web
-  page does nothing, where it opened inside that page's frame before.
+- **Changed:** web links open in a new tab. An in-document link no longer changes the app's address. Links in an embedded web
+  page are plain text; before, they opened inside that page's frame.
 - **Changed:** the app's fonts and Tailwind's reset no longer apply to the document (section 5).
 - **Added:** `labels.document`, the accessible name of the preview.
 - **Fixed:** the two viewer fixes of section 7.
@@ -186,17 +200,17 @@ screenshots before and after:
 
 | File | Change |
 |---|---|
-| `src/custom/docx-safety.internal.ts` | `createDocxFrame`, passing events on, the in-document link listener, `target` on links, no `<link>` in embedded pages |
+| `src/custom/docx-safety.internal.ts` | `createDocxFrame`, passing events on, the in-document link listener, `target` on links, embedded pages cleaned with `DOMPurify` |
 | `src/custom/docx-preview.tsx` | the frame in place of the staging node; sizes; `labels.document` |
 | `src/custom/document-viewer/renderers/docx.tsx` | passes the name |
 | `src/custom/document-viewer/source.internal.ts`, `renderers/{image,pdf}.tsx` | items 2 and 3 |
 | `src/test/docx-preview-styles.test.tsx` (new), `docx-preview*.test.tsx`, `document-viewer-shell.test.tsx` | tests; the old ones look inside the frame |
-| `docs/components/{docx-preview,document-viewer}.md` | "Files from other people", CSP, labels, testing, Safari |
+| `docs/components/{docx-preview,document-viewer}.md` | "Files from other people", CSP, labels, testing. The text there now, that an embedded page makes "no requests by itself" and that its links open in its frame, changes |
 
 No new export (`*.internal.ts` is skipped by `scripts/exports.mjs`) and no new dependency.
 
 **Custom code for approval (estimates):** frame and its head, 25 lines; passing events on, 20; the in-document link listener, 15;
-sizes and late refit, 20 net; `<link>` removal, 5. About 85 in all.
+sizes and late refit, 20 net. About 80 in all, plus a `DOMPurify` configuration of about 10 lines.
 Checked first: `docx-preview` has no isolation option (`defaultOptions` 3963); B, C and D above.
 
 **Jest, each failing on today's code** (real `docx-preview`, tiny files from the existing `docx()` helper, moved to a shared
@@ -212,8 +226,10 @@ test file):
   app's document.
 - 9 and 10: a style name with tabs and a bookmark called `app-root`: no such class or id in the app's document.
 - 11: the frame's `srcdoc` starts with the policy, which has `default-src 'none'` and no `script-src`; embedded pages keep
-  `sandbox=""`. 13: an embedded `<link rel="preconnect">` is gone.
-- Behaviour: the frame's name, by default and passed in; `target`; an in-document link scrolls and focuses its target, also with `%` in the name; Escape
+  `sandbox=""`. 13: `<link rel="preconnect">` is gone from an
+  embedded page: plain, inside an inner `srcdoc`, inside a `<template>`; its links have no `href`.
+- Behaviour: the frame's name, by default and passed in; `target`; an in-document link scrolls and focuses its target, also with `%` in the name, and is cancelled when the
+  target is missing; Escape
   passed on, and cancelled; **Tab not passed on**; `pointerdown` and `click` passed on, with a real `Popover`; a stale render;
   `fit`; no frame document gives the error label.
 - Items 1-3. Item 1 passes today: it guards what is there. Item 3 checks classes only.
@@ -223,12 +239,13 @@ test file):
 1. The checks of `AGENTS.md`, then an independent review of the plan and of the final head.
 2. **Real browser** (Chromium, Firefox and WebKit, throwaway script, no new dependency), with one prepared file per route:
    - no request except the known `null` one (full addresses, a local server that counts, and a control without the policy);
-     no script runs; the app looks the same;
+     no script runs; `preconnect` with a normal Chromium profile and a server that counts connections; the app looks the same;
    - the policy is in force before the first node, `load` comes once, and an embedded page still shows;
    - in-document links scroll the box around the frame; web, mail and phone links open;
    - Escape in a dialog, Tab in and out, a menu closing, copying text, the wheel and arrow keys over the page;
    - late fonts are not cut off, a `200vh` file settles, a resize keeps the scroll position;
-   - dark app, right-to-left app, 375 and 1280 px, a strict CSP, printing; the toolbar over a 1px picture.
+   - dark app, right-to-left app, 375 and 1280 px, a strict CSP (`base-uri 'none'`, `frame-src 'none'`), printing; a
+     `mailto:` link when the mail handler is a web page (a second `load` means the document is gone); how a focused bookmark looks; the toolbar over a 1px picture.
 3. Safari itself needs a person with a Mac or an iPhone: Escape, a web link, an in-document link. Not needed to merge.
 4. Screenshots before and after of normal documents that cover every row of section 5.
 
