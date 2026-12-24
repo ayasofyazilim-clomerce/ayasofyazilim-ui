@@ -1,7 +1,10 @@
 # DocumentViewer without `react-doc-viewer`
 
 Research: `docs/research/2026-12-23-document-viewer-without-react-doc-viewer.md`. The owner approved the custom code
-(option (a), our own small shell) on 2026-12-24.
+(option (a), our own small shell) on 2026-12-24. Second version, after an independent review.
+
+**Depends on** the fix that makes `DocxPreview` safe for files from other people (its own PR, first): this plan makes
+`DocxPreview` the default for Word files.
 
 ## 1. Goal
 
@@ -36,7 +39,7 @@ compiling and working.
 | `jpg`, `jpeg`, `png`, `gif`, `webp`, `bmp`, `svg` | the image renderer |
 | `docx` | `DocxPreview`, now by default |
 | `txt`, `csv` | plain text, line breaks kept |
-| `htm`, `html` | an `<iframe sandbox="" srcdoc>`: no scripts, no same origin, `referrerPolicy="no-referrer"` |
+| `htm`, `html` | an `<iframe sandbox="" srcdoc>` with a policy of its own in front of the file's HTML: no scripts, no access to the app, no requests (the same helper as embedded pages in Word files) |
 | `doc`, `xls`, `xlsx`, `ppt`, `pptx`, also `docx` | Microsoft's online viewer, **only** when the app passes `OfficeOnlineRenderer` |
 | anything else, now also `msg` and TIFF | the "cannot be previewed" message |
 
@@ -60,10 +63,11 @@ export type DocumentRenderer = {
 ```
 
 - `renderers?: DocumentRenderer[]`: the app's come first, then the built-in ones; the first match wins. No weights.
-- `renderFallback?: (document: DocumentType, reason: "unsupported" | "error") => ReactNode`: replaces the built-in
-  message. Used for a type nobody shows, a failed download, and a PDF that fails to load.
+- `renderFallback?: (state: { document: DocumentType; reason: "unsupported" | "error" }) => ReactNode`: replaces the
+  built-in message. One object, so it can gain members. Used for a type nobody shows and for every failure in §5.6.
 - New `labels`: `loading` ("Loading document…"), `unsupported` ("This file can't be previewed."), `loadError` ("This
-  document could not be loaded."), `document` ("Document", the name of an image or HTML frame without a `fileName`).
+  document could not be loaded."), `document` ("Document", the name of the scroll
+  box, an image or an HTML frame without a `fileName`).
 - `DocumentType.fileData` also takes a `Blob`. When it is set it **is** the source and nothing is downloaded. A `data:`
   string is decoded here (no `fetch`, which a strict `connect-src` blocks); another string is the file's text.
 - `onLoadError` now fires for any type whose file cannot be loaded, once per `uri`. It does not fire for "unsupported":
@@ -76,25 +80,48 @@ export type DocumentRenderer = {
 
 ## 5. How it works
 
-1. **Type:** `fileType` (parameters after `;` and a leading dot cut). Without one, or with `application/octet-stream`: the
-   extension of `fileName`, then of the path of `uri` (query and hash cut; not for `data:` and `blob:`).
-2. **Still unknown:** the file is downloaded once with `GET` and its `Content-Type` decides; the renderer gets that same
-   `Blob`. Today it is a `HEAD`, which signed storage addresses often refuse.
-3. **Loading:** `fileData` as a `Blob`; else, unless `load: false`, one `fetch(uri, { signal })`. A status that is not ok is
-   an error. A changed document or an unmount aborts it, and a late answer is dropped.
-4. **PDF and images use `load: false`,** so pdf.js keeps its range requests for large files, an image needs no CORS
-   permission, and each is downloaded once by whoever shows it. They use `file` when they get one.
-5. **Remount only for another document:** the renderer's box has a key from `uri`, `fileType` and `fileName`; it stays
-   mounted through resizes and re-renders. The callbacks keep today's "once per `uri`" memory in the shell. The memo
-   workarounds for RDV go away.
-6. **Layout:** the root keeps `relative h-full rounded-md border`; inside is one scroll box that fills it. The toolbar stays
-   positioned against the root, so it does not scroll away. A renderer can use `h-full`.
-7. **Images:** `<img>` in place of `ImageCanvas`. `ImageCanvas` draws at the natural size, so a phone photo would show only
+1. **Type:** candidates in this order: `fileType` (parameters after `;` and a leading dot cut), the extension of
+   `fileName`, the extension of the path of `uri` (query and hash cut; not for `data:` and `blob:`). The first candidate
+   that a renderer handles wins, so a type nobody knows, such as `application/octet-stream`, falls through.
+2. **No candidate at all, or only `application/octet-stream`:** one `GET`; its `Content-Type` is read first. If nobody
+   shows that type, or its renderer has `load: false`, the body is cancelled, and the renderer gets the `uri` as usual.
+   Otherwise the same response becomes the `Blob`. Today it is a `HEAD`, which signed storage addresses often refuse. A
+   type that is given but not shown (`xlsx`) is "unsupported" at once, without a request.
+3. **Source:** `fileData` as a `Blob`, memoised on the `fileData` value; a `data:` address, in `uri` too, is decoded here;
+   else, unless `load: false`, one `fetch(uri, { signal })`. The `Blob` gets the detected MIME type when it has none (an
+   SVG without one does not load). A status that is not ok is an error. A changed source or an unmount aborts the request;
+   an abort is never an error and never calls `onLoadError`.
+4. **What starts a load:** only the source (`uri` and the `fileData` identity), the resolved type and the matched `load`
+   value. Never the renderer object or the array: `renderers={[{ fileTypes, component }]}` written inline must neither
+   fetch nor mount again. `component` itself must be defined outside render (documented).
+5. **Source id:** a counter that goes up when `uri` or the `fileData` identity changes. The renderer's key is the source id
+   plus the resolved type, so another file under the same `uri` starts clean, and a `fileName` that arrives late does not
+   reload. The three "already reported" memories and the error state use the same rule: once per `uri` **and** `fileData`.
+   For apps without `fileData` that is today's "once per `uri`", also when they go back to an earlier `uri`.
+6. **Failures:** the shell always gives its renderers a failure callback, whether or not the app passes `onLoadError`. It
+   shows the fallback with reason `error` and calls `onLoadError` if there is one. Wired to: a failed download, a PDF load
+   or source error, `<img>` `error`, `DocxPreview` `onError`. A PDF **page** that fails to draw is reported as today and the
+   pages stay on screen. `useLoadError()` keeps its contract for an app's own renderer: `undefined` without `onLoadError`.
+   So the internal callback has its own, unexported context.
+7. **PDF and images use `load: false`,** so pdf.js keeps its range requests for large files, an image needs no CORS
+   permission, and each is downloaded once by whoever shows it. They use `file` when there is one.
+8. **Layout:** the root keeps `relative h-full overflow-hidden rounded-md border`; inside is one scroll box that fills it.
+   The toolbar stays positioned against the root. A renderer can use `h-full`. The memo workarounds for RDV go away.
+9. **Images:** `<img>` in place of `ImageCanvas`. `ImageCanvas` draws at the natural size, so a phone photo would show only
    its middle; RDV fitted `jpg`/`png` files. New: fitted to the width, never enlarged at zoom 1,
-   `width: calc(min(100%, <natural>px) * zoom)`, scrolled when larger. Zoom from 0.5 to 2 as today. Lost: zooming with the
-   wheel and dragging, for the MIME types that had them. The `ImageCanvas` module itself stays.
-8. **Text** is decoded as UTF-8, or by the charset of the `Content-Type`, or by a UTF-16 byte order mark.
-9. **PDF messages:** react-pdf's fixed English "Loading PDF…" and "Failed to load PDF file." are replaced by ours.
+   `width: calc(min(100%, <natural>px) * zoom)`, or `100%` when the natural width is 0, scrolled when larger. Zoom from 0.5
+   to 2 as today. `complete` and `naturalWidth` are read on mount, for an image that was ready or broken before hydration.
+   Lost: zooming with the wheel and dragging, for the MIME types that had them. The `ImageCanvas` module itself stays.
+10. **Paper:** images and HTML frames get the white background PDFs have, so dark text stays readable in dark mode.
+11. **Text** is decoded as UTF-8, or by the charset of the `Content-Type`, or by a UTF-16 byte order mark.
+12. **PDF messages:** react-pdf's fixed English "Loading PDF…" and "Failed to load PDF file." are replaced by ours;
+    `DocxPreview` gets `labels.loading` and `labels.loadError`.
+13. **Download links** become plain `<a download>`: `next/link` prefetches in production and could request the file again.
+    With `fileData` they use an object URL of type `application/octet-stream` (an HTML or SVG `blob:` address opened in a
+    tab would run in the app's origin), revoked when the file changes or the viewer goes.
+14. **Accessibility:** loading is `role="status"`, an error `role="alert"`, "unsupported" is plain text; the scroll box is a
+    focusable region named by `fileName` or `labels.document`, so the arrow keys scroll it; images get `alt` and frames
+    `title` from the same name.
 
 ## 6. Files
 
@@ -104,11 +131,12 @@ export type DocumentRenderer = {
 | `…/types.ts` (new) | `DocumentType`, `DocumentRenderer`, `DocumentRendererProps` |
 | `…/source.internal.ts` (new) | type detection, `fileData` to `Blob`, the loading hook |
 | `…/fallback.internal.tsx` (new) | loading and "cannot be previewed" states |
-| `…/controllers.tsx` | four labels |
+| `…/controllers.tsx` | four labels; the plain download link |
 | `…/renderers/{pdf,image,docx}.tsx` | new props |
 | `…/renderers/{text,html,office-online}.tsx` (new) | small renderers |
 | `package.json`, `pnpm-lock.yaml`, `jest.config.ts` | RDV out; the `pdfjs-dist>canvas` override out if nothing needs it; `pnpm exports` |
 | `docs/components/{document-viewer,docx-preview}.md`, `README.md` | rewritten parts |
+| `src/test/theme-fixed-colours.test.ts` | allows the paper's `bg-white` in the image and HTML renderers |
 | `src/test/document-viewer-*.test.tsx` | the RDV mocks go; new file `document-viewer-shell.test.tsx` |
 
 About 300 lines of new code (estimate). No new dependency.
@@ -116,8 +144,13 @@ About 300 lines of new code (estimate). No new dependency.
 ## 7. Tests (written first where they show a fault)
 
 - One download per file for PDF (none by the shell), text and docx; none with `fileData`, each of its forms.
-- A rejected `fetch`, a 404 and an aborted one: message, `onLoadError` once, no spinner; nothing after an unmount or for the
-  previous document. A PDF's load error shows our message.
+- A rejected `fetch` and a 404: message, `onLoadError` once, no spinner. An abort, an unmount and the previous document's
+  late answer: nothing. StrictMode: the first request is aborted, nothing is reported, the second one is shown.
+- Each failure of §5.6 shows the message **with and without** `onLoadError`; a page that fails to draw keeps the pages.
+- Another `Blob` under the same `uri`: a clean renderer, and the end, the progress and an error are reported again. The
+  same `Blob` and a new `document` object: nothing starts again. The error goes away with the next file.
+- An inline renderer list with a stable component: one request, no remount. A late `fileName`: no reload.
+- Unknown type: the body of a type nobody shows is cancelled; a PDF found that way is not read by the shell.
 - Type detection: extension, MIME with parameters, upper case, dot, query in the address, octet-stream, unknown with
   `Content-Type`.
 - The app's renderer wins over ours, gets the `Blob`, keeps its state through a resize and a re-render, and starts again for
@@ -125,7 +158,9 @@ About 300 lines of new code (estimate). No new dependency.
 - The PDF is **not** loaded again on a window resize (today's test, turned round).
 - `docx` renders locally by default; no address contains `officeapps` without `OfficeOnlineRenderer`; with it the address
   is encoded.
-- HTML frame: `sandbox=""`, no script access. Text: line breaks, Turkish letters, UTF-16.
+- Download: a plain link; with `fileData` an `application/octet-stream` object URL, revoked.
+- Roles, names and keyboard focus of §5.14; an image that finished before hydration.
+- HTML frame: `sandbox=""` and the policy first. Text: line breaks, Turkish letters, UTF-16.
 - `renderFallback` for both reasons; the default message has the download link; labels passed in are used.
 - All existing PDF tests for events, labels, search and the worker stay, with only their mounting changed.
 
@@ -141,8 +176,9 @@ an offline file, a strict CSP with a self-hosted worker. Bundle size before and 
 |---|---|
 | An app relied on Microsoft's viewer for `.xlsx` | one line: `renderers={[OfficeOnlineRenderer]}`; first in the changelog |
 | `.msg` and TIFF are gone | neither app has them; download link, or the app's own renderer |
-| A cross-origin text or docx file without CORS headers cannot be fetched | the same today; now it ends in a message |
+| **Behaviour change:** a cross-origin `.docx` whose storage sends no CORS headers is shown by Microsoft today and cannot be fetched by us | message with a download link; in the changelog; the first app is asked to check its storage before it updates; it can pass `OfficeOnlineRenderer` |
 | An app passes a new `fileData` object on every render | the same rule as `DocxPreview`: documented, keep it stable |
+| react-pdf asks for a PDF's password with an English browser prompt | as today; out of scope, noted for later |
 | Removed exports without a notice period | breaking minor; the security alert speaks for now, and no app uses them |
 
 Changelog: **Changed** and **Removed** for the above, **Security** for the packages that leave.
