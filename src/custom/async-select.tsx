@@ -25,6 +25,7 @@ import {
 } from "@ayasofyazilim-clomerce/ui/components/popover";
 import { Separator } from "@ayasofyazilim-clomerce/ui/components/separator";
 import { Skeleton } from "@ayasofyazilim-clomerce/ui/components/skeleton";
+import { useFieldAria } from "../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { useDebounce } from "../hooks/use-debounce";
 
@@ -315,6 +316,7 @@ export default function AsyncSelect<T extends SearchItem = SearchItem>(
 ) {
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const baseId = useId();
+  const fieldAria = useFieldAria();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const identifierKey = (props.identifierKey ?? "id") as keyof T & string;
   const labelKey = (props.labelKey ?? "name") as keyof T & string;
@@ -351,6 +353,7 @@ export default function AsyncSelect<T extends SearchItem = SearchItem>(
             disabled={props.disabled}
             type="button"
             onClick={() => setIsPopoverOpen(true)}
+            {...fieldAria}
             aria-labelledby={triggerLabelledBy}
             className={cn(
               "col-start-1 row-start-1 flex w-full p-1 rounded-md border items-center justify-between bg-field hover:bg-field",

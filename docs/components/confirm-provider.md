@@ -69,6 +69,19 @@ export function App() {
 
 Behaviour: confirm resolves `true`; Cancel and Escape resolve `false`; clicking outside does nothing (the dialog stays open, as with Radix AlertDialog). Focus starts on Cancel unless `initialFocus="confirm"` (provider prop, or per call via `ConfirmOptions.initialFocus`, which wins). Calling `confirm()` while a dialog is open resolves the open one with `false` and shows the new one. Unmounting the provider while open resolves with `false`.
 
+## Where focus goes
+
+When the dialog closes, focus returns to what had it before, usually the button that asked. See [Dialog focus](dialog-focus.md).
+
+If confirming removes that button (a deleted row), choose the next place yourself. Moving focus directly after `await confirm()` does not work, because the dialog still holds focus then. Do it in an effect, after the request, or in `setTimeout(0)`:
+
+```tsx
+if (await confirm({ title: "Delete document?" })) {
+  await deleteDocument(id);
+  headingRef.current?.focus();
+}
+```
+
 ## Common mistakes
 
 - Calling `useConfirm()` outside `<ConfirmProvider>`: it throws `useConfirm must be used inside <ConfirmProvider>`.

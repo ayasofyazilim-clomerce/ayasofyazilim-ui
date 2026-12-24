@@ -1,3 +1,4 @@
+import { navSections } from "../custom/app-shell/nav-sections.internal";
 import {
   currentEntry,
   filterNav,
@@ -5,9 +6,10 @@ import {
   foldNavText,
   foldersAbove,
   navFolderIds,
+  navHrefs,
   pruneNav,
 } from "../custom/app-shell/nav-tree";
-import type { AppShellNavGroup } from "../custom/app-shell/types";
+import type { AppShellNavGroup, AppShellNavItem } from "../custom/app-shell/types";
 
 const NAV: AppShellNavGroup[] = [
   {
@@ -94,6 +96,79 @@ describe("filterNav", () => {
   });
 });
 
+const page = (id: string, section?: string): AppShellNavItem => ({
+  id,
+  href: `/${id}`,
+  label: id,
+  section,
+});
+
+describe("navSections", () => {
+  it("puts unsectioned items first and merges sections in first-seen order", () => {
+    const items = [
+      page("payslips", "Payroll"),
+      page("employees", "People"),
+      page("overview"),
+      page("bonuses", "Payroll"),
+      page("help", ""),
+    ];
+    const { loose, sections } = navSections(items);
+    expect(loose.map((item) => item.id)).toEqual(["overview", "help"]);
+    expect(
+      sections.map(({ label, items: listed }) => [
+        label,
+        listed.map((item) => item.id),
+      ])
+    ).toEqual([
+      ["Payroll", ["payslips", "bonuses"]],
+      ["People", ["employees"]],
+    ]);
+  });
+});
+
+describe("navSections with spaces around the text", () => {
+  it("trims a section, and counts one of only spaces as none", () => {
+    const { loose, sections } = navSections([
+      page("employees", "People"),
+      page("teams", " People "),
+      page("blank", "   "),
+    ]);
+    expect(loose.map((item) => item.id)).toEqual(["blank"]);
+    expect(sections.map(({ label, items }) => [label, items.length])).toEqual([
+      ["People", 2],
+    ]);
+  });
+});
+
+describe("filterNav with sections", () => {
+  const nav: AppShellNavGroup[] = [
+    {
+      id: "main",
+      label: "Main",
+      items: [
+        {
+          id: "hr",
+          label: "HR",
+          items: [
+            page("overview"),
+            page("employees", "İnsan"),
+            page("teams", "İnsan"),
+            page("payslips", "Payroll"),
+          ],
+        },
+      ],
+    },
+  ];
+
+  it("finds the items of a section by its heading, folded, and keeps it on them", () => {
+    const kept = filterNav(nav, "insan")?.[0]?.items[0]?.items;
+    expect(kept?.map((item) => [item.id, item.section])).toEqual([
+      ["employees", "İnsan"],
+      ["teams", "İnsan"],
+    ]);
+  });
+});
+
 describe("foldNavText", () => {
   it("folds case, accents and the dotless i", () => {
     expect(foldNavText("İstanbul")).toBe("istanbul");
@@ -163,6 +238,53 @@ describe("firstHref", () => {
         ],
       })
     ).toBe("/c");
+  });
+
+  it("is the first page the list shows: unsectioned before sectioned", () => {
+    const hr: AppShellNavItem = {
+      id: "hr",
+      label: "HR",
+      items: [page("employees", "People"), page("overview")],
+    };
+    expect(firstHref(hr)).toBe("/overview");
+    // The other helpers keep the order the app gave.
+    expect(navHrefs([{ id: "g", label: "G", items: [hr] }])).toEqual([
+      "/employees",
+      "/overview",
+    ]);
+  });
+
+  it("skips items with nothing to show, as the shell does", () => {
+    const x: AppShellNavItem = {
+      id: "hr",
+      label: "HR",
+      items: [
+        // Dropped by `pruneNav`, so its section is not the first one shown.
+        { id: "x", label: "X", section: "B" },
+        page("a", "A"),
+        page("b", "B"),
+      ],
+    };
+    expect(firstHref(x)).toBe("/a");
+    const [pruned] = pruneNav([{ id: "g", label: "G", items: [x] }]);
+    expect(firstHref(pruned!.items[0]!)).toBe("/a");
+  });
+
+  it("follows the sections of a nested folder too", () => {
+    expect(
+      firstHref({
+        id: "hr",
+        label: "HR",
+        items: [
+          page("employees", "People"),
+          {
+            id: "reports",
+            label: "Reports",
+            items: [page("yearly", "Archive"), page("monthly")],
+          },
+        ],
+      })
+    ).toBe("/monthly");
   });
 
   it("is undefined for an item with no href anywhere", () => {

@@ -2,6 +2,7 @@ import { LazyDatePicker as DatePicker } from "@ayasofyazilim-clomerce/ui/custom/
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { WidgetProps } from "@rjsf/utils";
 import { useExternalValueKey } from "./use-external-value-key";
+import { WidgetAria } from "./widget-aria.internal";
 
 const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -55,8 +56,7 @@ function SchemaDatePicker({
   } = props;
   const locale = registry.formContext?.locale;
   const labels = options.labels as
-    | { date?: string; time?: string; from?: string; to?: string }
-    | undefined;
+    { date?: string; time?: string; from?: string; to?: string } | undefined;
 
   const { key, markEmitted } = useExternalValueKey(value);
   const emit = (next: unknown) => {
@@ -65,38 +65,40 @@ function SchemaDatePicker({
   };
 
   return (
-    <DatePicker
-      key={key}
-      id={id}
-      locale={locale}
-      defaultValue={toDate(value)}
-      useTime={useTime}
-      disabled={disabled || readonly}
-      minDate={toDate(schema.formatMinimum)}
-      maxDate={toDate(schema.formatMaximum)}
-      emitOnMount={false}
-      translations={{
-        "DatePicker.label": labels?.date || label || undefined,
-        "DatePicker.time": labels?.time,
-        "DatePicker.from": labels?.from,
-        "DatePicker.to": labels?.to,
-      }}
-      classNames={{
-        dateInput: cn(
-          "shadow-xs date-input",
-          rawErrors.length > 0 && "border-destructive"
-        ),
-      }}
-      onClear={() => emit(options.emptyValue)}
-      {...(schema.format === "date"
-        ? { onCalendarDateChange: emit }
-        : {
-            onChange: (selectedDate: Date) => {
-              if (!selectedDate) return;
-              emit(selectedDate.toISOString());
-            },
-          })}
-    />
+    <WidgetAria id={id} rawErrors={rawErrors}>
+      <DatePicker
+        key={key}
+        id={id}
+        locale={locale}
+        defaultValue={toDate(value)}
+        useTime={useTime}
+        disabled={disabled || readonly}
+        minDate={toDate(schema.formatMinimum)}
+        maxDate={toDate(schema.formatMaximum)}
+        emitOnMount={false}
+        translations={{
+          "DatePicker.label": labels?.date || label || undefined,
+          "DatePicker.time": labels?.time,
+          "DatePicker.from": labels?.from,
+          "DatePicker.to": labels?.to,
+        }}
+        classNames={{
+          dateInput: cn(
+            "shadow-xs date-input",
+            rawErrors.length > 0 && "border-destructive"
+          ),
+        }}
+        onClear={() => emit(options.emptyValue)}
+        {...(schema.format === "date"
+          ? { onCalendarDateChange: emit }
+          : {
+              onChange: (selectedDate: Date) => {
+                if (!selectedDate) return;
+                emit(selectedDate.toISOString());
+              },
+            })}
+      />
+    </WidgetAria>
   );
 }
 
