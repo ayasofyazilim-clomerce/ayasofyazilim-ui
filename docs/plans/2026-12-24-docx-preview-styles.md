@@ -65,11 +65,13 @@ nothing. If `cleanDocx` throws, nothing was attached and the error label shows.
 first child. It writes numbers only, so it is harmless, but when the nodes have no layout in that frame it writes 0 × 0 for
 good. That is a race today (7 to 11 of 12 runs show a `v:line`), and slow cleaning always loses it (0 of 12, measured). So:
 
-- `sizeDrawings(body)`, ours, does the same measurement for every such `<svg>`. It first removes `width` and `height`: a shape
-  drawn at 100% (`rect`, `oval`, a text box) would measure an earlier 0 × 0 as 0 × 0 again. If the library's callback comes
+- `sizeDrawings(body)`, ours, does the same measurement for every such `<svg>`. It first sets the `<svg>` to
+  300 × 150, the browser's default size: a shape drawn at 100% (`rect`, `oval`, a text box) would measure an earlier 0 × 0 as
+  0 × 0 again. Removing the attributes is not enough in WebKit (measured). In batches: set all, read all, then write all. If the library's callback comes
   later, it writes the same values.
 - It runs in a layout effect tied to **each finished render**, once the box is visible and before `refit`, also with
-  `fit="none"`; and again when the resize observer sees a box that had no size (a hidden tab) get one. Without `getBBox`
+  `fit="none"`; and again when the resize observer sees a box that had no size (a hidden tab) get one. The observer
+  exists only for `fit="width"` today; it now runs in both modes, and `refit` still scales only for `"width"`. Without `getBBox`
   (jsdom) it does nothing: a throw there would unmount the app's tree.
 - The cleaner marks these `<svg>` elements. Their first child always has a tag of the library's own list, so it stays; if it were
   dropped, an empty `<g>` takes its place, or the callback throws.
@@ -136,7 +138,9 @@ dropped before the pattern sees it. Two kinds are not under that limit:
 
 - **Counters.** The library writes one `counter-reset` on `.docx-wrapper` with every level of every list (3313 ff.): 2,798
   characters for 20 lists. Without it, lists continue with wrong numbers and no error. So `counter-reset`, `counter-set` and
-  `counter-increment` are split at white space and each part is checked alone: a `docx-num-…` name or a whole number.
+  `counter-increment` are split at white space and each pair of a name and a number is checked
+  alone: a `docx-num-…` name and a whole number. A pair that fails is dropped and the others stay: a malformed file gives
+  `docx-num-1-0 NaN`, which browsers read as one more counter.
 - **Base64 addresses**, which have their own form (4.4).
 
 ### 4.4 Custom properties
@@ -263,7 +267,8 @@ them. Payloads must be balanced, or jsdom drops the sheet and the test passes fo
   `<template>`; a sheet in `<!-- -->` stays; an app's `setConfig()` changes nothing.
 - HTML files in the viewer: `preconnect` and `href` are gone; a cleaner that is not supported shows the viewer's error.
 - A drawing gets its size after cleaning, also after an earlier 0 × 0; without `getBBox` nothing throws. A value over 2,000
-  characters is dropped; a long base64 address and a long `counter-reset` pass, but not one with a foreign name in it.
+  characters is dropped; a long base64 address and a long `counter-reset` pass; a foreign name in
+  it is gone and the rest stays.
 - The box has `contain`, also with a `className`. Items 1-3 (item 1 guards what is there).
 
 **Guards, which pass on the first day:**
@@ -286,7 +291,7 @@ them. Payloads must be balanced, or jsdom drops the sheet and the test passes fo
    and change the page; without that, a clean result proves nothing. The control is per route, not only
    for the file with all of them.
 4. The app before, during and after: the same screenshot outside the box, computed styles of `body`, text in the app's font.
-5. A `v:line` shows in 12 of 12 runs, also in a large file. 50,000 formatted runs: cleaning adds less than 0.5 s. An embedded
+5. A `v:line` shows in 12 of 12 runs, also in a large file; a `rect` without a size in its style shows too, above all in WebKit. 50,000 formatted runs: cleaning adds less than 0.5 s. An embedded
    font of about 20 MB works. The file with 20 lists shows the same numbers before and after.
 6. Normal documents before and after, pixel by pixel; light and dark, a right-to-left app, 375 and 1280 px, a strict CSP;
    Escape in a dialog, in-document links, two previews. A person checks real Safari; not needed to merge.
@@ -306,6 +311,6 @@ them. Payloads must be balanced, or jsdom drops the sheet and the test passes fo
 - **D3. HTML files in the viewer** (`renderers/text.internal.tsx:68`) use the same locked frame without the cleaning of 4.8, so by
   the same reasoning `preconnect` works there too (not measured on that path). Decided here: the same function there, in this
   PR. `useText` already reads the file asynchronously, ignores a stale result and calls `fail` on a rejection. It gets an
-  optional step, `cleanPage`, which loads `DOMPurify` and rejects when that is not supported. The step runs **before** the
-  `.then` that has the two handlers, or its rejection would reach nobody; and it is a module-level function, because it is an
+  optional step, `cleanPage`, which loads `DOMPurify` and rejects when that is not supported. The chain is read, decode, `cleanPage`,
+  and then the `.then` that has the two handlers, or its rejection would reach nobody; and it is a module-level function, because it is an
   effect dependency.
