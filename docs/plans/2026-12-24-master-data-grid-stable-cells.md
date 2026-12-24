@@ -1,6 +1,6 @@
 # MasterDataGrid: keep cells mounted when the app writes its config inline
 
-Status: sixth version. The review approved the design; this version closes the last differences from today. Waiting for review. Base `703d6a07`, installed `@tanstack/react-table` 8.21.3 and React 19.3.1.
+Status: approved by the owner, with its own code and all five points of section 10. Base `703d6a07`, installed `@tanstack/react-table` 8.21.3 and React 19.3.1.
 
 ## 1. The rule
 
@@ -67,7 +67,7 @@ The file needs `"use no memo"`: TanStack's cell context is the same object acros
 
 **Without `getRowId`** one step at the end of `useColumns` wraps the cell of every column, the grid's own ones too, in a function that calls TanStack's `flexRender`. A column without a `cell` stays as it is: with the key left out, TanStack's own default cell would show a value that is hidden today. `flexRender` tells functions apart by identity, so each cell mounts again for the same causes as today. Nothing inside the cells asks for `getRowId`.
 
-**`preventClose`:** a dialog action copies it into state when it mounts, so a new value reached it only because the cell was mounted again. It is now part of the dialog's key, so it behaves as today: a new value mounts the dialog again, which closes an open one, and `setPreventClose` from the content lasts until then. Reading it when the dialog opens was tried and dropped: a dialog whose content allowed closing would be locked again the next time, which it is not today.
+**`preventClose`:** a dialog action copies it into state when it mounts, so a new value reached it only because the cell was mounted again. It is now part of the dialog's key (`action.preventClose ?? false`, so leaving it out and `false` are the same), so it behaves as today: a new value mounts the dialog again, which closes an open one, and `setPreventClose` from the content lasts until then. Reading it when the dialog opens was tried and dropped: a dialog whose content allowed closing would be locked again the next time, which it is not today.
 
 **With `getRowId` nothing else is needed** (tested): a dialog and a menu follow their record to its new position and show its new data, they close when it leaves the page, and a second click during a dialog's closing animation reaches the same record.
 
@@ -106,7 +106,7 @@ Texts that say something else today:
 
 ## 6. Tests
 
-`master-data-grid-stable-cells.test.tsx` has 86 cases. **47 fail on the base, all 86 pass on the prototype.** It takes about 90 seconds on a loaded machine.
+`master-data-grid-stable-cells.test.tsx` has 86 cases. **47 fail on the base, all 86 pass on the prototype.** It takes about 90 seconds on a loaded machine. A case added with the code makes it 87: a dialog stays open when its `preventClose` goes from left out to `false`.
 
 **The proof that nothing changes without `getRowId`** is in the cases that pass on both:
 
@@ -168,7 +168,7 @@ Separate PRs, each with another cause; none needs this fix first:
 
 Not touched: `TanstackTable`, which also uses `flexRender` (not measured); `expansion.renderContent`, `renderGroupLabel` and `groupFallbackRenderer`, which are called as plain functions; turning `memoizeRows` on or off at runtime.
 
-## 10. To confirm by the owner
+## 10. Confirmed by the owner
 
 1. The rule: apps get the effect in rows only with `getRowId`.
 2. An id from the index becomes dangerous for an app with an inline config (risk 2). The changelog and a development warning say so.
