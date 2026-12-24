@@ -10,7 +10,13 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { MasterDataGrid } from "../custom/master-data-grid";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "../components/sheet";
+import { MasterDataGrid, RowLink } from "../custom/master-data-grid";
 import type {
   ColumnConfig,
   MasterDataGridConfig,
@@ -54,10 +60,11 @@ interface Item {
 }
 type Config = MasterDataGridConfig<Item>;
 
-const data: Item[] = [
+const makeRows = (): Item[] => [
   { id: "a", name: "Alpha", status: "open", team: "north" },
   { id: "b", name: "Beta", status: "done", team: "north" },
 ];
+const data = makeRows();
 
 // Each call makes new objects and functions with the same content, as a render
 // of an app does.
@@ -83,6 +90,7 @@ const make = {
   }),
   rowActions: (): RowAction<Item>[] => [
     { id: "ping", label: "Ping", onClick: () => {} },
+    { id: "own", render: () => <button type="button">Own</button> },
     {
       id: "details",
       type: "dialog",
@@ -147,6 +155,9 @@ const parts = () => ({
   "expander cell": rowOf("Alpha").querySelector(".expander")!,
   "select checkbox": inRow("Alpha").getByRole("checkbox"),
   "inline action": inRow("Alpha").getByRole("button", { name: "Ping" }),
+  "inline `render` action": inRow("Alpha").getByRole("button", {
+    name: "Own",
+  }),
   "inline dialog action": inRow("Alpha").getByRole("button", {
     name: "Details",
   }),
@@ -169,18 +180,23 @@ const replacedBy = (change: () => void) => {
 /** Mounts the grid; `refresh` hands it the given inputs again as new objects. */
 const mount = (extra: Partial<Config> = {}, rows = data) => {
   let current = inputs();
+  let shown = rows;
   const view = render(
-    <MasterDataGrid<Item> data={rows} config={configOf(current, extra)} />
+    <MasterDataGrid<Item> data={shown} config={configOf(current, extra)} />
   );
   return {
-    refresh: (...keys: Input[]) => {
+    /** `"data"` hands it the same rows as new objects, as a reload does. */
+    refresh: (...keys: (Input | "data")[]) => {
       const next = inputs();
+      if (keys.includes("data")) shown = structuredClone(shown);
       current = {
         ...current,
-        ...Object.fromEntries(keys.map((key) => [key, next[key]])),
+        ...Object.fromEntries(
+          keys.flatMap((key) => (key === "data" ? [] : [[key, next[key]]]))
+        ),
       };
       view.rerender(
-        <MasterDataGrid<Item> data={rows} config={configOf(current, extra)} />
+        <MasterDataGrid<Item> data={shown} config={configOf(current, extra)} />
       );
     },
   };
@@ -197,9 +213,10 @@ describe("the same content in new objects replaces no element", () => {
     ["memoizeRows", { memoizeRows: true }],
     ["windowedRows", { windowedRows: {} }],
     ["virtualization", { virtualization: { enabled: true } }],
-  ])("everything new, with %s", (_mode, extra) => {
+    ["responsive actions", { rowActionsDisplay: "responsive" }],
+  ])("everything new, rows too, with %s", (_mode, extra) => {
     const { refresh } = mount(extra);
-    expect(replacedBy(() => refresh(...ALL))).toEqual([]);
+    expect(replacedBy(() => refresh(...ALL, "data"))).toEqual([]);
   });
 
   it("everything new, in a row under a group header", async () => {
@@ -251,15 +268,16 @@ describe("what the user is doing goes on", () => {
     }
   );
 
-  it("an open row menu stays open, on the same item", async () => {
+  it.each(["Ping", "Own"])("an open row menu stays open, on `%s`", async (name) => {
     const user = userEvent.setup();
     const { refresh } = mount({ rowActionsDisplay: "dropdown" });
     inRow("Alpha").getByRole("button", { name: "column.openMenu" }).focus();
     await user.keyboard("{Enter}");
-    const item = await screen.findByRole("menuitem", { name: "Ping" });
+    const item = await screen.findByRole("menuitem", { name });
+    if (name === "Own") await user.keyboard("{ArrowDown}");
     await waitFor(() => expect(item).toHaveFocus());
-    refresh("rowActions");
-    expect(screen.queryByRole("menuitem", { name: "Ping" })).toBe(item);
+    refresh("rowActions", "data");
+    expect(screen.queryByRole("menuitem", { name })).toBe(item);
     expect(item).toHaveFocus();
   });
 
@@ -284,7 +302,7 @@ describe("what the user is doing goes on", () => {
         name: "Note on Alpha",
       });
       await user.type(note, "half a sen");
-      refresh("rowActions");
+      refresh("rowActions", "data");
       expect(screen.queryByRole("textbox", { name: "Note on Alpha" })).toBe(
         note
       );
@@ -302,11 +320,250 @@ describe("what the user is doing goes on", () => {
     expect(within(screen.getByRole("menu")).getByRole("textbox")).toBe(filter);
     expect(filter).toHaveValue("al");
   });
+
+  it.each([false, true])(
+    "the focus returns to the link that opened a drawer, after the list was refreshed (memoizeRows: %s)",
+    async (memoizeRows) => {
+      const user = userEvent.setup();
+      let refresh = () => {};
+      function Page() {
+        const [open, setOpen] = useState(false);
+        const [, setCount] = useState(0);
+        refresh = () => setCount((count) => count + 1);
+        return (
+          <>
+            <MasterDataGrid<Item>
+              data={makeRows()}
+              config={configOf(inputs(), {
+                memoizeRows,
+                customRenderers: {
+                  name: ({ row }) => (
+                    <RowLink
+                      label={row.original.name}
+                      onClick={() => setOpen(true)}
+                    />
+                  ),
+                },
+              })}
+            />
+            <Sheet open={open} onOpenChange={setOpen}>
+              <SheetContent>
+                <SheetTitle>Drawer</SheetTitle>
+                <SheetDescription>One item</SheetDescription>
+              </SheetContent>
+            </Sheet>
+          </>
+        );
+      }
+      render(<Page />);
+      const link = screen.getByRole("button", { name: "Alpha" });
+      act(() => link.focus());
+      await user.keyboard("{Enter}");
+      await screen.findByRole("dialog");
+      act(() => refresh());
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.getByRole("button", { name: "Alpha" })).toBe(link);
+      await waitFor(() => expect(link).toHaveFocus());
+    }
+  );
+});
+
+/**
+ * Without `getRowId` a row is known by its position only, and a refresh can put
+ * another record there. What the user opened for one record must not act on it.
+ */
+describe("an open menu or dialog stays with its record", () => {
+  const [alpha, beta] = makeRows() as [Item, Item];
+  const zeta: Item = { id: "z", name: "Zeta", status: "open", team: "north" };
+  const deleted = jest.fn();
+  const pinged = jest.fn();
+  beforeEach(() => {
+    deleted.mockClear();
+    pinged.mockClear();
+  });
+
+  function Confirm({ name }: { name: string }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Remove
+        </button>
+        {open && <p>{`Remove ${name}?`}</p>}
+      </>
+    );
+  }
+  const setup = (withId: boolean, display: "inline" | "dropdown") => {
+    const config = () =>
+      ({
+        ...configOf(inputs(), {
+          rowActionsDisplay: display,
+          rowActions: [
+            { id: "ping", label: "Ping", onClick: (row) => pinged(row.id) },
+            {
+              id: "delete",
+              type: "dialog",
+              label: "Delete",
+              title: (row) => `About ${row.name}`,
+              children: ({ row, close }) => (
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleted(row.id);
+                    close();
+                  }}
+                >{`Delete ${row.name}`}</button>
+              ),
+            },
+            { id: "own", render: (row) => <Confirm name={row.name} /> },
+          ],
+        }),
+        getRowId: withId ? getRowId : undefined,
+      }) as Config;
+    const view = render(
+      <MasterDataGrid<Item> data={[alpha, beta]} config={config()} />
+    );
+    return (rows: Item[]) =>
+      view.rerender(
+        <MasterDataGrid<Item>
+          data={structuredClone(rows)}
+          config={config()}
+        />
+      );
+  };
+  const openMenu = (name: string) =>
+    userEvent.click(
+      inRow(name).getByRole("button", { name: "column.openMenu" })
+    );
+  const openDialog = async (name: string, display: "inline" | "dropdown") => {
+    if (display === "inline") {
+      await userEvent.click(
+        inRow(name).getByRole("button", { name: "Delete" })
+      );
+    } else {
+      await openMenu(name);
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: "Delete" })
+      );
+    }
+    await screen.findByRole("dialog", { name: `About ${name}` });
+  };
+
+  const cases = [
+    [true, "inline"],
+    [true, "dropdown"],
+    [false, "inline"],
+    [false, "dropdown"],
+  ] as const;
+
+  it.each(cases)(
+    "a dialog, when a row arrives on top (getRowId: %s, %s)",
+    async (withId, display) => {
+      const refresh = setup(withId, display);
+      await openDialog("Alpha", display);
+      refresh([zeta, alpha, beta]);
+      screen.getByRole("dialog", { name: "About Alpha" });
+      await userEvent.click(
+        screen.getByRole("button", { name: "Delete Alpha" })
+      );
+      expect(deleted.mock.calls).toEqual([["a"]]);
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      if (display === "dropdown" && !withId) {
+        // Its menu hung on the row that is another record now.
+        await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      }
+      if (display === "dropdown" && withId) await userEvent.keyboard("{Escape}");
+      // The next one is about the row it is opened from.
+      await openDialog("Zeta", display);
+    }
+  );
+
+  it.each(cases)(
+    "a dialog, when its record changes (getRowId: %s, %s)",
+    async (withId, display) => {
+      const refresh = setup(withId, display);
+      await openDialog("Alpha", display);
+      refresh([{ ...alpha, name: "Alpha 2" }, beta]);
+      screen.getByRole("dialog", {
+        name: withId ? "About Alpha 2" : "About Alpha",
+      });
+    }
+  );
+
+  it.each(cases)(
+    "a dialog, when its record leaves the page (getRowId: %s, %s)",
+    async (withId, display) => {
+      const refresh = setup(withId, display);
+      await openDialog("Alpha", display);
+      refresh([beta]);
+      if (withId) {
+        expect(screen.queryByRole("dialog")).toBeNull();
+      } else {
+        // Beta is in its place now; the dialog is still about Alpha.
+        screen.getByRole("dialog", { name: "About Alpha" });
+        refresh([]);
+        expect(screen.queryByRole("dialog")).toBeNull();
+      }
+    }
+  );
+
+  it("a menu, when a row arrives on top, with getRowId: it goes on", async () => {
+    const refresh = setup(true, "dropdown");
+    await openMenu("Alpha");
+    const item = await screen.findByRole("menuitem", { name: "Ping" });
+    refresh([zeta, alpha, beta]);
+    expect(screen.getByRole("menuitem", { name: "Ping" })).toBe(item);
+    await userEvent.click(item);
+    expect(pinged.mock.calls).toEqual([["a"]]);
+  });
+
+  it("a menu, when a row arrives on top, without getRowId: it closes", async () => {
+    const refresh = setup(false, "dropdown");
+    const trigger = inRow("Alpha").getByRole("button", {
+      name: "column.openMenu",
+    });
+    await openMenu("Alpha");
+    await screen.findByRole("menuitem", { name: "Ping" });
+    refresh([zeta, alpha, beta]);
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(pinged).not.toHaveBeenCalled();
+  });
+
+  it("a menu without getRowId stays open while the rows are the same objects", async () => {
+    const user = userEvent.setup();
+    const { refresh } = mount({
+      rowActionsDisplay: "dropdown",
+      getRowId: undefined,
+    });
+    await user.click(
+      inRow("Alpha").getByRole("button", { name: "column.openMenu" })
+    );
+    const item = await screen.findByRole("menuitem", { name: "Ping" });
+    refresh(...ALL);
+    expect(screen.queryByRole("menuitem", { name: "Ping" })).toBe(item);
+  });
+
+  it.each([true, false])(
+    "what a `render` action opened, when a row arrives on top (getRowId: %s)",
+    async (withId) => {
+      const refresh = setup(withId, "inline");
+      await userEvent.click(
+        inRow("Alpha").getByRole("button", { name: "Remove" })
+      );
+      screen.getByText("Remove Alpha?");
+      refresh([zeta, alpha, beta]);
+      expect(screen.queryByText(/^Remove .*\?$/)?.textContent).toBe(
+        withId ? "Remove Alpha?" : undefined
+      );
+    }
+  );
 });
 
 // These pass before the fix, because everything is mounted again. They keep a
-// fix from being too simple: one that calls the newest function in a component
-// that stays would throw, or show old content.
+// fix from being too simple: one component per cell that calls the newest
+// function would throw, or show old content.
 describe("a real change still shows, and is safe", () => {
   /** Two renderers with other hooks, and a state each. */
   const plain: ColumnConfig<Item>["cell"] = function Plain({ row }) {
@@ -399,6 +656,46 @@ describe("a real change still shows, and is safe", () => {
     screen.getByText("plain action");
   });
 
+  /** An action whose `render` uses a hook. */
+  const hooked = (id: string, hidden = false): RowAction<Item> => ({
+    id,
+    hidden,
+    render: () => {
+      // eslint-disable-next-line react-hooks/rules-of-hooks
+      const [word] = useState(`hooked ${id}`);
+      return <b>{word}</b>;
+    },
+  });
+
+  it("a `render` action with a hook that is hidden, shown and hidden again", () => {
+    const config = (hidden: boolean) =>
+      configOf(inputs(), {
+        rowActions: [hooked("one", hidden), hooked("two")],
+      });
+    const { rerender } = render(
+      <MasterDataGrid<Item> data={oneItem} config={config(true)} />
+    );
+    rerender(<MasterDataGrid<Item> data={oneItem} config={config(false)} />);
+    screen.getByText("hooked one");
+    screen.getByText("hooked two");
+    rerender(<MasterDataGrid<Item> data={oneItem} config={config(true)} />);
+    expect(screen.queryByText("hooked one")).toBeNull();
+    screen.getByText("hooked two");
+  });
+
+  it("`rowActionsDisplay` going from inline to responsive, with a hook in `render`", () => {
+    const config = (rowActionsDisplay: "inline" | "responsive") =>
+      configOf(inputs(), { rowActionsDisplay, rowActions: [hooked("one")] });
+    const { rerender } = render(
+      <MasterDataGrid<Item> data={oneItem} config={config("inline")} />
+    );
+    rerender(
+      <MasterDataGrid<Item> data={oneItem} config={config("responsive")} />
+    );
+    screen.getByText("hooked one");
+    inRow("Alpha").getByRole("button", { name: "column.openMenu" });
+  });
+
   it("a dialog action's new `preventClose` holds when the dialog opens next", async () => {
     const user = userEvent.setup();
     const config = (preventClose: boolean) =>
@@ -420,6 +717,10 @@ describe("a real change still shows, and is safe", () => {
     rerender(<MasterDataGrid<Item> data={oneItem} config={config(true)} />);
     await user.click(screen.getByRole("button", { name: "Details" }));
     await screen.findByText("content");
+    await user.keyboard("{Escape}");
+    screen.getByText("content");
+    // While it is open, only its own content decides (`setPreventClose`).
+    rerender(<MasterDataGrid<Item> data={oneItem} config={config(false)} />);
     await user.keyboard("{Escape}");
     screen.getByText("content");
   });
