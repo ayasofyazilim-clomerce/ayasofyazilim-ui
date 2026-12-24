@@ -35,14 +35,18 @@ export function withoutFrames(create: () => CreateNode): CreateNode {
   };
 }
 
-/** The browser's own parser, so `java\nscript:` is seen as what it is. */
-function isSafeLink(href: string): boolean {
-  if (href.startsWith("#")) return true;
+/**
+ * The full address of a link, or nothing when it is not a plain one. Read by the
+ * browser's own parser, so `java\nscript:` is seen as what it is.
+ */
+function safeAddress(href: string): string | undefined {
+  if (href.startsWith("#")) return href;
   try {
-    return LINK_PROTOCOLS.includes(new URL(href).protocol);
+    const url = new URL(href);
+    return LINK_PROTOCOLS.includes(url.protocol) ? url.href : undefined;
   } catch {
     // Relative to the file, which has no address here.
-    return false;
+    return undefined;
   }
 }
 
@@ -55,11 +59,15 @@ export function makeDocxSafe(rendered: HTMLElement) {
     frame.srcdoc = EMBEDDED_POLICY + (typeof html === "string" ? html : "");
     box.replaceWith(frame);
   }
-  for (const link of rendered.querySelectorAll("[href]")) {
-    const href = link.getAttribute("href") ?? "";
-    if (!isSafeLink(href)) link.removeAttribute("href");
-    else if (!href.startsWith("#")) {
-      link.setAttribute("rel", "noopener noreferrer");
+  // Links only: an older kind of picture is an SVG `<image href="data:…">`.
+  for (const link of rendered.querySelectorAll("a[href]")) {
+    const address = safeAddress(link.getAttribute("href") ?? "");
+    if (address === undefined) {
+      link.removeAttribute("href");
+      continue;
     }
+    // Written back in full: a page reads `https:logout` as its own address.
+    link.setAttribute("href", address);
+    if (!address.startsWith("#")) link.setAttribute("rel", "noopener noreferrer");
   }
 }
