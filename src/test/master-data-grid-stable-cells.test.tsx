@@ -925,6 +925,14 @@ describe("without getRowId, the parts of the grid", () => {
     expect(replaced.includes("custom column cell")).toBe(input === "columns");
   });
 
+  it("in the rows are replaced also when an untyped app passes null", () => {
+    const { refresh } = mount({ getRowId: null as never });
+    const replaced = replacedBy(() => refresh("rowActions"));
+    expect(replaced.filter((part) => ROW_PARTS.includes(part))).toEqual(
+      ROW_PARTS
+    );
+  });
+
   it("in the header and footer are kept", () => {
     const { refresh } = mount({ getRowId: undefined });
     const replaced = replacedBy(() => refresh(...ALL, "data"));

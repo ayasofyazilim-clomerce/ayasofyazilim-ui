@@ -738,9 +738,9 @@ rowActions: [
 - To change `preventClose` while the dialog is open, use `setPreventClose` from the content: a new `preventClose` on the
   action mounts the dialog again, which closes it.
 - Return a component instead of calling hooks in `render`, or in another renderer (`cell`, `header`, `footer`,
-  `customRenderers`). One that calls hooks itself is mounted again only when its source text differs, so swapping it for
-  one with the same text but other hooks throws. State from hooks called directly in a menu `render` lasts as long as the
-  menu is open: keep state that must last somewhere else.
+  `customRenderers`). With `getRowId`, and always in headers and footers, one that calls hooks itself is mounted again
+  only when its source text differs, so swapping it for one with the same text but other hooks throws. State from hooks
+  called directly in a menu `render` lasts as long as the menu is open: keep state that must last somewhere else.
 
 ## Common mistakes
 

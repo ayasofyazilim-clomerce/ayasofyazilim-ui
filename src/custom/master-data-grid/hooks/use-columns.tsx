@@ -618,7 +618,7 @@ export function useColumns<TData>({
   // Assigned while rendering, like configRef: the cells read it as they render.
   const getRowIdRef = useRef(getRowId);
   getRowIdRef.current = getRowId;
-  const hasRowId = getRowId !== undefined;
+  const hasRowId = Boolean(getRowId);
   return useMemo<ColumnDef<TData>[]>(() => {
     const rowIdOf = (row: TData, index: number) =>
       getRowIdRef.current?.(row, index) ?? String(index);
