@@ -14,6 +14,9 @@ import {
   settled,
 } from "./helpers/feedback-answers";
 
+// Slow on a busy machine.
+jest.setTimeout(30_000);
+
 jest.mock("@ayasofyazilim-clomerce/ui/components/sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));

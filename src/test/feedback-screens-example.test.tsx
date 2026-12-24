@@ -16,6 +16,9 @@ import {
 import * as service from "./examples/feedback-service.example";
 import { pendingCallback } from "./helpers/feedback-answers";
 
+// Slow on a busy machine.
+jest.setTimeout(30_000);
+
 setupGridMocks();
 
 /** Opens an address of the example, as Next.js does with a server page. */

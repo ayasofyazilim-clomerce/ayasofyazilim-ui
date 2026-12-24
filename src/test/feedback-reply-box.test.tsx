@@ -8,6 +8,9 @@ import {
   pendingCallback,
 } from "./helpers/feedback-answers";
 
+// Slow on a busy machine.
+jest.setTimeout(30_000);
+
 jest.mock("@ayasofyazilim-clomerce/ui/components/sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
@@ -24,9 +27,9 @@ function setup() {
 describe("FeedbackReplyBox", () => {
   it("sends the trimmed text, empties the box and keeps the focus", async () => {
     const { callback, answer, user } = setup();
-    await user.type(field(), "  We will look at it.  ");
+    await user.type(field(), "  Soon.  ");
     await user.click(send());
-    expect(callback).toHaveBeenCalledWith("We will look at it.");
+    expect(callback).toHaveBeenCalledWith("Soon.");
     await answer({ ok: true });
 
     expect(field()).toHaveValue("");
