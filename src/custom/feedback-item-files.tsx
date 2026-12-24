@@ -280,7 +280,11 @@ function FileRow({
               data-slot="feedback-file-remove"
             >
               {isRemoving ? (
-                <Spinner aria-hidden="true" role={undefined} aria-label={undefined} />
+                <Spinner
+                  aria-hidden="true"
+                  aria-label={undefined}
+                  role={undefined}
+                />
               ) : (
                 <Trash2Icon aria-hidden="true" />
               )}

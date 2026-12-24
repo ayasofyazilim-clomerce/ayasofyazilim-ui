@@ -273,7 +273,11 @@ function ItemView({
                   data-testid="feedback-item-menu"
                 >
                   {deletion.busy ? (
-                    <Spinner aria-hidden="true" role={undefined} aria-label={undefined} />
+                    <Spinner
+                      aria-hidden="true"
+                      aria-label={undefined}
+                      role={undefined}
+                    />
                   ) : (
                     <MoreHorizontalIcon aria-hidden="true" />
                   )}
