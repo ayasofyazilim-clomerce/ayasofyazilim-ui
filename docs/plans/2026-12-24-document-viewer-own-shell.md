@@ -1,7 +1,8 @@
 # DocumentViewer without `react-doc-viewer`
 
 Research: `docs/research/2026-12-23-document-viewer-without-react-doc-viewer.md`. The owner approved the custom code
-(option (a), our own small shell) on 2026-12-24. Second version, after an independent review.
+(option (a), our own small shell) on 2026-12-24. Third version; an independent review
+passed it.
 
 **Depends on** the fix that makes `DocxPreview` safe for files from other people (its own PR, first): this plan makes
 `DocxPreview` the default for Word files.
@@ -82,7 +83,9 @@ export type DocumentRenderer = {
 
 1. **Type:** candidates in this order: `fileType` (parameters after `;` and a leading dot cut), the MIME type of the
    `Blob` or `data:` address, the extension of `fileName`, the extension of the path of `uri` (query and hash cut; not for
-   `data:` and `blob:`). The first candidate that a renderer handles wins.
+   `data:` and `blob:`), and `text/plain` for a `fileData` string that is not a `data:` address. The first candidate that a
+   renderer handles wins. It is turned into one canonical name (`application/pdf` and `pdf` are both `pdf`) before the key,
+   the load rule and the download name use it. The docs say: pass `fileType` when the address does not tell the truth.
 2. **No candidate matches:**
    - an explicit, specific `fileType` (`xlsx`): "unsupported" at once, without a request;
    - `fileData` or a `data:` address: "unsupported", never a request;
@@ -155,7 +158,8 @@ About 300 lines of new code (estimate). No new dependency.
 - Each failure of §5.6 shows the message **with and without** `onLoadError`; a page that fails to draw keeps the pages.
 - Another `Blob` under the same `uri`: a clean renderer, and the end, the progress and an error are reported again. The
   same `Blob` and a new `document` object: nothing starts again. The error goes away with the next file.
-- An inline renderer list with a stable component: one request, no remount. A late `fileName`: no reload.
+- An inline renderer list with a stable component: one request, no remount. A late `fileName`: no reload, also when
+  the type first came from the `Content-Type`.
 - `/download.php?id=5`, `/report.v2` and octet-stream ask the network; `xlsx`, `fileData` and `data:` never do. A `Blob`'s
   own type is used. From A to B and back to A: one report for A. A PDF renderer on its own reports through the provider.
 - Unknown type: the body of a type nobody shows is cancelled; a PDF found that way is not read by the shell.
