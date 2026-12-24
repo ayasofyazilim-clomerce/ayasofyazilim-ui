@@ -253,6 +253,17 @@ describe.each([
   });
 });
 
+it("focus on the drawer itself, where Radix puts it, counts as lost", async () => {
+  const { confirmRemoval, load, removeButton } = setup({
+    ids: ["a", "b"],
+    inDrawer: true,
+  });
+  await confirmRemoval("a");
+  act(() => screen.getByRole("dialog").focus());
+  await load(["b"]);
+  expect(removeButton("b")).toHaveFocus();
+});
+
 describe("while the confirm dialog is still closing", () => {
   // jsdom runs no animation, so a second dialog stands in for the exit.
   it("focus waits for its end", async () => {
