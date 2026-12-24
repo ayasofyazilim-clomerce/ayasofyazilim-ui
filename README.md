@@ -190,6 +190,8 @@ The stylesheet adds three keys to Tailwind's spacing scale, so every spacing and
 - [ChangeList](docs/components/change-list.md)
 - [WhatsNew](docs/components/whats-new.md) (what changed in each version for an app's users, with optional read state)
 - [FeedbackLauncher](docs/components/feedback-launcher.md)
+- [FeedbackList](docs/components/feedback-list.md) (the screen that lists sent feedback, with its views and filters)
+- [Feedback wiring](docs/components/feedback-wiring.md) (what an app provides for the feedback screens, step by step)
 - [FeedbackThread](docs/components/feedback-thread.md)
 - [FeedbackNotesView](docs/components/feedback-notes-view.md) (the notes sent with an item, as cards and a page map, and the reader of their text)
 - [Feedback image tools](docs/components/feedback-image-tools.md) (snip and draw for the launcher)
