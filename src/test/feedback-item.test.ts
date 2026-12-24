@@ -58,22 +58,22 @@ describe("buildFeedbackThread", () => {
   const item: FeedbackItemDetail = {
     creatorUserRef: OTHER,
     creatorDisplayName: "Sam",
-    text: "Line one\nLine two",
-    creationTime: "2026-12-16T14:00:00Z",
+    text: "The first line\nThe second line",
+    creationTime: "2026-03-05T14:00:00Z",
     replies: [
       {
         id: "r1",
         authorUserRef: ME,
         authorDisplayName: "Alex",
-        text: "On it.",
-        time: "2026-12-16T15:00:00Z",
+        text: "We will look at it.",
+        time: "2026-03-05T15:00:00Z",
       },
       {
         id: "r2",
         authorUserRef: OTHER,
         authorDisplayName: "Sam",
-        text: "Thanks!",
-        time: "2026-12-16T17:00:00Z",
+        text: "That helps.",
+        time: "2026-03-05T17:00:00Z",
       },
     ],
     statusChanges: [
@@ -83,7 +83,7 @@ describe("buildFeedbackThread", () => {
         toStatus: "UnderReview",
         userRef: ME,
         displayName: "Alex",
-        time: "2026-12-16T15:00:00Z",
+        time: "2026-03-05T15:00:00Z",
       },
       {
         id: "s2",
@@ -91,7 +91,7 @@ describe("buildFeedbackThread", () => {
         toStatus: "Done",
         userRef: "aaaaaaaa-0000-4000-8000-000000000003",
         displayName: "",
-        time: "2026-12-16T16:00:00Z",
+        time: "2026-03-05T16:00:00Z",
       },
     ],
   };
@@ -103,9 +103,9 @@ describe("buildFeedbackThread", () => {
     const images = [{ id: "p", src: "/p", alt: "Picture" }];
     expect(build({ images }).message).toEqual({
       who: "Sam",
-      time: "at 2026-12-16T14:00:00Z",
-      dateTime: "2026-12-16T14:00:00Z",
-      text: "Line one\nLine two",
+      time: "at 2026-03-05T14:00:00Z",
+      dateTime: "2026-03-05T14:00:00Z",
+      text: "The first line\nThe second line",
       images,
     });
   });
@@ -217,22 +217,22 @@ describe("parseFeedbackIssueLink", () => {
 
   it("takes an absolute http or https address, trimmed", () => {
     expect(
-      parseFeedbackIssueLink(" https://tracker.example/issues/7 ")
-    ).toEqual({ ok: true, value: "https://tracker.example/issues/7" });
-    expect(parseFeedbackIssueLink("http://tracker.example/7").ok).toBe(true);
+      parseFeedbackIssueLink(" https://issues.example/issues/7 ")
+    ).toEqual({ ok: true, value: "https://issues.example/issues/7" });
+    expect(parseFeedbackIssueLink("http://issues.example/7").ok).toBe(true);
   });
 
   it.each([
-    "tracker.example/7",
+    "issues.example/7",
     "/issues/7",
-    "ftp://tracker.example/7",
+    "ftp://issues.example/7",
     "javascript:alert(1)",
     "https:/api/x",
-    "https:tracker.example/7",
-    "http:\\\\tracker.example\\7",
+    "https:issues.example/7",
+    "http:\\\\issues.example\\7",
     "https://",
-    "https://user:word@tracker.example/7",
-    "https://user@tracker.example/7",
+    "https://user:word@issues.example/7",
+    "https://user@issues.example/7",
     "not a link",
   ])("refuses %s", (input) => {
     expect(parseFeedbackIssueLink(input)).toEqual({ ok: false });
@@ -240,7 +240,7 @@ describe("parseFeedbackIssueLink", () => {
   });
 
   it("lets only a valid stored link be a link", () => {
-    expect(isSafeIssueLink("https://tracker.example/7")).toBe(true);
+    expect(isSafeIssueLink("https://issues.example/7")).toBe(true);
     expect(isSafeIssueLink("")).toBe(false);
     expect(isSafeIssueLink(" ")).toBe(false);
     expect(isSafeIssueLink(null)).toBe(false);
@@ -281,8 +281,8 @@ describe("the files of an item", () => {
   });
 
   it("drops the characters that could hide a name's real ending", () => {
-    expect(feedbackFileName({ fileName: "evil\u202Efdp.exe" })).toBe(
-      "evilfdp.exe"
+    expect(feedbackFileName({ fileName: "photo\u202Egnp.exe" })).toBe(
+      "photognp.exe"
     );
     expect(feedbackFileName({ fileName: "a\u0000b\nc\u200Fd" })).toBe("abcd");
   });
@@ -317,7 +317,7 @@ describe("the notes of an item", () => {
     undefined,
     null,
     "",
-    "Just a message.\nWith two lines.",
+    "Only words.\nNo notes.",
     "Notes (0) · Orders · /en/orders · 1440x900",
     "Notes (3) · broken",
   ])("gives null for a text without notes: %s", (text) => {
@@ -352,13 +352,13 @@ describe("the notes of an item", () => {
     expect(
       pictures([
         image("1", "page 1.png", "image/png"),
-        image("2", "shot.JPG", "IMAGE/JPEG"),
+        image("2", "second.JPG", "IMAGE/JPEG"),
         image("3", "a.webp", "image/webp"),
         image("4", "b.gif", "image/gif"),
       ])
     ).toEqual([
       { name: "page 1.png", src: "/images/1" },
-      { name: "shot.JPG", src: "/images/2" },
+      { name: "second.JPG", src: "/images/2" },
       { name: "a.webp", src: "/images/3" },
       { name: "b.gif", src: "/images/4" },
     ]);

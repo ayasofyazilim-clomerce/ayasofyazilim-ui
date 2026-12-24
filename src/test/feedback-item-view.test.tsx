@@ -38,20 +38,20 @@ const ITEM: FeedbackItemDetail = {
   visibility: "Public",
   creatorUserRef: SAM,
   creatorDisplayName: "Sam",
-  creationTime: "2026-12-16T14:00:00Z",
+  creationTime: "2026-03-05T14:00:00Z",
   tenantName: "North office",
-  url: "/en/reports",
-  issueLink: "https://tracker.example/issues/7",
+  url: "/en/invoices",
+  issueLink: "https://issues.example/issues/7",
   imageCount: 2,
   images: [{ id: "p1" }, { id: "p2" }],
   attachments: [{ id: "f1", mimeType: "text/plain", sizeBytes: 3 }],
   replies: [
     {
       id: "r1",
-      text: "On it.",
+      text: "We will look at it.",
       authorUserRef: ALEX,
       authorDisplayName: "Alex",
-      time: "2026-12-16T15:00:00Z",
+      time: "2026-03-05T15:00:00Z",
     },
   ],
 };
@@ -125,7 +125,7 @@ describe("what an item shows", () => {
     expect(screen.getByText("I expected this month.")).toBeInTheDocument();
     expect(screen.getByText("Sam")).toBeInTheDocument();
     expect(screen.getByText("You")).toBeInTheDocument();
-    expect(screen.getByText("at 2026-12-16T15:00:00Z")).toBeInTheDocument();
+    expect(screen.getByText("at 2026-03-05T15:00:00Z")).toBeInTheDocument();
     expect(
       screen.getByRole("link", {
         name: "Picture 2 of 2. Opens the picture in a new tab",
@@ -140,11 +140,11 @@ describe("what an item shows", () => {
 
   it("links the page it was sent from only to the address the app gives", () => {
     const { update } = show();
-    expect(screen.getByText("/en/reports").closest("a")).toBeNull();
-    update({ sentFromHref: "/en/reports?tab=1" });
-    expect(screen.getByRole("link", { name: "/en/reports" })).toHaveAttribute(
+    expect(screen.getByText("/en/invoices").closest("a")).toBeNull();
+    update({ sentFromHref: "/en/invoices?tab=1" });
+    expect(screen.getByRole("link", { name: "/en/invoices" })).toHaveAttribute(
       "href",
-      "/en/reports?tab=1"
+      "/en/invoices?tab=1"
     );
   });
 
@@ -152,7 +152,7 @@ describe("what an item shows", () => {
     const { update } = show();
     const link = screen.getByRole("link", { name: /^Issue: / });
     expect(link).toHaveAttribute("href", ITEM.issueLink);
-    expect(link).toHaveTextContent("Issue · tracker.example");
+    expect(link).toHaveTextContent("Issue · issues.example");
     // Without the "//" a browser opens a page of the app.
     for (const issueLink of ["javascript:alert(1)", "https:/api/x"]) {
       update({ item: { ...ITEM, issueLink } });
@@ -162,10 +162,10 @@ describe("what an item shows", () => {
 
   it("shows the issue address that opens", () => {
     show({
-      item: { ...ITEM, issueLink: "https://tracker.example\\@other.example/7" },
+      item: { ...ITEM, issueLink: "https://issues.example\\@other.example/7" },
     });
     const link = screen.getByRole("link", { name: /^Issue: / });
-    const opens = "https://tracker.example/@other.example/7";
+    const opens = "https://issues.example/@other.example/7";
     expect(link).toHaveAttribute("href", opens);
     expect(link).toHaveAttribute("title", opens);
     expect(link).toHaveAccessibleName(

@@ -24,9 +24,9 @@ function setup() {
 describe("FeedbackReplyBox", () => {
   it("sends the trimmed text, empties the box and keeps the focus", async () => {
     const { callback, answer, user } = setup();
-    await user.type(field(), "  On it.  ");
+    await user.type(field(), "  We will look at it.  ");
     await user.click(send());
-    expect(callback).toHaveBeenCalledWith("On it.");
+    expect(callback).toHaveBeenCalledWith("We will look at it.");
     await answer({ ok: true });
 
     expect(field()).toHaveValue("");

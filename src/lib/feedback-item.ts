@@ -288,7 +288,7 @@ export function isFeedbackTextFile(
   return kind !== "pdf" && kind !== "other";
 }
 
-/** Control characters, and the ones that turn text around ("evil\u202Efdp.exe"). */
+/** Control characters, and the ones that turn text around ("photo\u202Egnp.exe"). */
 const UNSAFE_IN_NAME =
   // eslint-disable-next-line no-control-regex
   /[\u0000-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;

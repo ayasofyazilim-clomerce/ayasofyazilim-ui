@@ -23,7 +23,7 @@ const LOG = {
   fileName: "crash.log",
   mimeType: "text/x-log",
   sizeBytes: 1536,
-  creationTime: "2026-12-16T14:00:00Z",
+  creationTime: "2026-03-05T14:00:00Z",
 };
 const PDF = { id: "b", mimeType: "application/pdf", sizeBytes: 10 };
 
@@ -53,7 +53,7 @@ describe("FeedbackItemFiles", () => {
     ).toBeInTheDocument();
     const [log, pdf] = screen.getAllByRole("listitem");
     expect(log).toHaveTextContent(
-      "crash.logLog file · 1.5 KB · at 2026-12-16T14:00:00Z"
+      "crash.logLog file · 1.5 KB · at 2026-03-05T14:00:00Z"
     );
     expect(within(pdf!).getByText("PDF document")).toBeInTheDocument();
     expect(

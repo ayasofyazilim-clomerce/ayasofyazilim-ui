@@ -11,8 +11,8 @@ jest.mock("@ayasofyazilim-clomerce/ui/components/sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
-const STORED = "https://tracker.example/1";
-const NEXT = "https://tracker.example/2";
+const STORED = "https://issues.example/1";
+const NEXT = "https://issues.example/2";
 const field = () => screen.getByRole<HTMLInputElement>("textbox");
 const button = (name: string) => screen.getByRole("button", { name });
 const dialog = () => screen.queryByRole("dialog");
@@ -62,7 +62,7 @@ describe("FeedbackIssueLinkDialog", () => {
   it("refuses what is not an http(s) address, and says so at the field", async () => {
     const { callback, user } = await setup(null);
     await user.click(field());
-    await user.paste("tracker.example/7");
+    await user.paste("issues.example/7");
     await user.keyboard("{Enter}");
     expect(callback).not.toHaveBeenCalled();
     expect(field()).toBeInvalid();
