@@ -1289,6 +1289,10 @@
         "types": "./dist/custom/rich-text-editor.d.ts",
         "default": "./dist/custom/rich-text-editor.js"
       },
+      "./custom/risk-matrix": {
+        "types": "./dist/custom/risk-matrix.d.ts",
+        "default": "./dist/custom/risk-matrix.js"
+      },
       "./custom/schema-form": {
         "types": "./dist/custom/schema-form/index.d.ts",
         "default": "./dist/custom/schema-form/index.js"
@@ -2077,6 +2081,7 @@
     "./custom/relation-canvas/parts": "./src/custom/relation-canvas/parts.tsx",
     "./custom/responsive-sheet": "./src/custom/responsive-sheet.tsx",
     "./custom/rich-text-editor": "./src/custom/rich-text-editor.tsx",
+    "./custom/risk-matrix": "./src/custom/risk-matrix.tsx",
     "./custom/schema-form": "./src/custom/schema-form/index.tsx",
     "./custom/schema-form/core": "./src/custom/schema-form/core/index.ts",
     "./custom/schema-form/core/use-schema-form": "./src/custom/schema-form/core/use-schema-form.ts",
