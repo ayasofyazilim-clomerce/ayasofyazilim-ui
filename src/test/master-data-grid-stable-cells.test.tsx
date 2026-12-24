@@ -370,58 +370,44 @@ describe("what the user is doing goes on", () => {
   );
 });
 
-/**
- * Without `getRowId` a row is known by its position only, and a refresh can put
- * another record there. What the user opened for one record must not act on it.
- */
-describe("an open menu or dialog stays with its record", () => {
+/** With `getRowId` a menu or dialog follows its record, wherever that goes. */
+describe("with getRowId, an open menu or dialog stays with its record", () => {
   const [alpha, beta] = makeRows() as [Item, Item];
   const zeta: Item = { id: "z", name: "Zeta", status: "open", team: "north" };
-  const deleted = jest.fn();
-  const pinged = jest.fn();
+  let told: string[] = [];
   beforeEach(() => {
-    deleted.mockClear();
-    pinged.mockClear();
+    told = [];
   });
 
-  function Confirm({ name }: { name: string }) {
-    const [open, setOpen] = useState(false);
-    return (
-      <>
-        <button type="button" onClick={() => setOpen(true)}>
-          Remove
-        </button>
-        {open && <p>{`Remove ${name}?`}</p>}
-      </>
-    );
-  }
-  const setup = (withId: boolean, display: "inline" | "dropdown") => {
+  const setup = (display: "inline" | "dropdown") => {
     const config = () =>
-      ({
-        ...configOf(inputs(), {
-          rowActionsDisplay: display,
-          rowActions: [
-            { id: "ping", label: "Ping", onClick: (row) => pinged(row.id) },
-            {
-              id: "delete",
-              type: "dialog",
-              label: "Delete",
-              title: (row) => `About ${row.name}`,
-              children: ({ row, close }) => (
-                <button
-                  type="button"
-                  onClick={() => {
-                    deleted(row.id);
-                    close();
-                  }}
-                >{`Delete ${row.name}`}</button>
-              ),
+      configOf(inputs(), {
+        rowActionsDisplay: display,
+        rowActions: [
+          {
+            id: "ping",
+            label: "Ping",
+            onClick: (row) => {
+              told.push(`ping ${row.id}`);
             },
-            { id: "own", render: (row) => <Confirm name={row.name} /> },
-          ],
-        }),
-        getRowId: withId ? getRowId : undefined,
-      }) as Config;
+          },
+          {
+            id: "delete",
+            type: "dialog",
+            label: "Delete",
+            title: (row) => `About ${row.name}`,
+            children: ({ row, close }) => (
+              <button
+                type="button"
+                onClick={() => {
+                  told.push(`delete ${row.id}`);
+                  close();
+                }}
+              >{`Delete ${row.name}`}</button>
+            ),
+          },
+        ],
+      });
     const view = render(
       <MasterDataGrid<Item> data={[alpha, beta]} config={config()} />
     );
@@ -433,195 +419,51 @@ describe("an open menu or dialog stays with its record", () => {
         />
       );
   };
-  const openMenu = (name: string) =>
+  const openMenu = () =>
     userEvent.click(
-      inRow(name).getByRole("button", { name: "column.openMenu" })
+      inRow("Alpha").getByRole("button", { name: "column.openMenu" })
     );
-  const openDialog = async (name: string, display: "inline" | "dropdown") => {
+  const openDialog = async (display: "inline" | "dropdown") => {
     if (display === "inline") {
       await userEvent.click(
-        inRow(name).getByRole("button", { name: "Delete" })
+        inRow("Alpha").getByRole("button", { name: "Delete" })
       );
     } else {
-      await openMenu(name);
+      await openMenu();
       await userEvent.click(
         await screen.findByRole("menuitem", { name: "Delete" })
       );
     }
-    await screen.findByRole("dialog", { name: `About ${name}` });
+    await screen.findByRole("dialog", { name: "About Alpha" });
   };
 
-  const cases = [
-    [true, "inline"],
-    [true, "dropdown"],
-    [false, "inline"],
-    [false, "dropdown"],
-  ] as const;
-
-  it.each(cases)(
-    "a dialog, when a row arrives on top (getRowId: %s, %s)",
-    async (withId, display) => {
-      const refresh = setup(withId, display);
-      await openDialog("Alpha", display);
+  describe.each(["inline", "dropdown"] as const)("a dialog, %s", (display) => {
+    it("when a row arrives on top", async () => {
+      const refresh = setup(display);
+      await openDialog(display);
       refresh([zeta, alpha, beta]);
-      screen.getByRole("dialog", { name: "About Alpha" });
       await userEvent.click(
         screen.getByRole("button", { name: "Delete Alpha" })
       );
-      expect(deleted.mock.calls).toEqual([["a"]]);
+      expect(told).toEqual(["delete a"]);
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      if (display === "dropdown" && !withId) {
-        // Its menu hung on the row that is another record now.
-        await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-      }
-      if (display === "dropdown" && withId) await userEvent.keyboard("{Escape}");
-      // The next one is about the row it is opened from.
-      await openDialog("Zeta", display);
-    }
-  );
+    });
 
-  it.each(cases)(
-    "a dialog, when its record changes (getRowId: %s, %s)",
-    async (withId, display) => {
-      const refresh = setup(withId, display);
-      await openDialog("Alpha", display);
+    it("when its record changes", async () => {
+      const refresh = setup(display);
+      await openDialog(display);
       refresh([{ ...alpha, name: "Alpha 2" }, beta]);
-      screen.getByRole("dialog", {
-        name: withId ? "About Alpha 2" : "About Alpha",
-      });
-    }
-  );
+      screen.getByRole("dialog", { name: "About Alpha 2" });
+    });
 
-  it.each(cases)(
-    "a dialog, when its record leaves the page (getRowId: %s, %s)",
-    async (withId, display) => {
-      const refresh = setup(withId, display);
-      await openDialog("Alpha", display);
+    it("when its record leaves the page", async () => {
+      const refresh = setup(display);
+      await openDialog(display);
       refresh([beta]);
-      if (withId) {
-        expect(screen.queryByRole("dialog")).toBeNull();
-      } else {
-        // Beta is in its place now; the dialog is still about Alpha.
-        screen.getByRole("dialog", { name: "About Alpha" });
-        refresh([]);
-        expect(screen.queryByRole("dialog")).toBeNull();
-      }
-    }
-  );
-
-  it("a menu, when a row arrives on top, with getRowId: it goes on", async () => {
-    const refresh = setup(true, "dropdown");
-    await openMenu("Alpha");
-    const item = await screen.findByRole("menuitem", { name: "Ping" });
-    refresh([zeta, alpha, beta]);
-    expect(screen.getByRole("menuitem", { name: "Ping" })).toBe(item);
-    await userEvent.click(item);
-    expect(pinged.mock.calls).toEqual([["a"]]);
-  });
-
-  it("a menu, when a row arrives on top, without getRowId: it closes", async () => {
-    const refresh = setup(false, "dropdown");
-    const trigger = inRow("Alpha").getByRole("button", {
-      name: "column.openMenu",
+      expect(screen.queryByRole("dialog")).toBeNull();
     });
-    await openMenu("Alpha");
-    await screen.findByRole("menuitem", { name: "Ping" });
-    refresh([zeta, alpha, beta]);
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    await waitFor(() => expect(trigger).toHaveFocus());
-    expect(pinged).not.toHaveBeenCalled();
-  });
 
-  it("a menu without getRowId stays open while the rows are the same objects", async () => {
-    const user = userEvent.setup();
-    const { refresh } = mount({
-      rowActionsDisplay: "dropdown",
-      getRowId: undefined,
-    });
-    await user.click(
-      inRow("Alpha").getByRole("button", { name: "column.openMenu" })
-    );
-    const item = await screen.findByRole("menuitem", { name: "Ping" });
-    refresh(...ALL);
-    expect(screen.queryByRole("menuitem", { name: "Ping" })).toBe(item);
-  });
-
-  // The app's `rowActions` stay the same here. Before, both went on: the price
-  // of never acting on another record when the grid cannot tell the records.
-  it.each([true, false])(
-    "with stable `rowActions`, the same records reloaded (getRowId: %s)",
-    async (withId) => {
-      const rowActions: RowAction<Item>[] = [
-        { id: "own", render: () => <button type="button">Own</button> },
-      ];
-      const inputsOnce = inputs();
-      const grid = (display: "inline" | "dropdown") => (
-        <MasterDataGrid<Item>
-          data={makeRows()}
-          config={
-            {
-              ...configOf(inputsOnce, {
-                rowActions,
-                rowActionsDisplay: display,
-              }),
-              getRowId: withId ? getRowId : undefined,
-            } as Config
-          }
-        />
-      );
-      const view = render(grid("inline"));
-      const own = inRow("Alpha").getByRole("button", { name: "Own" });
-      act(() => own.focus());
-      view.rerender(grid("inline"));
-      expect(document.activeElement).toBe(withId ? own : document.body);
-
-      view.rerender(grid("dropdown"));
-      await openMenu("Alpha");
-      await screen.findByRole("menu");
-      view.rerender(grid("dropdown"));
-      await waitFor(() =>
-        expect(screen.queryAllByRole("menu")).toHaveLength(withId ? 1 : 0)
-      );
-    }
-  );
-
-  it.each(["inline", "dropdown"] as const)(
-    "a dialog without getRowId, when the new row hides its action (%s)",
-    async (display) => {
-      const config = () =>
-        ({
-          ...configOf(inputs(), {
-            rowActionsDisplay: display,
-            rowActions: [
-              { id: "ping", label: "Ping", onClick: () => {} },
-              {
-                id: "delete",
-                type: "dialog",
-                label: "Delete",
-                title: (row) => `About ${row.name}`,
-                hidden: (row) => row.name === "Zeta",
-                children: () => null,
-              },
-            ],
-          }),
-          getRowId: undefined,
-        }) as Config;
-      const { rerender } = render(
-        <MasterDataGrid<Item> data={[alpha, beta]} config={config()} />
-      );
-      await openDialog("Alpha", display);
-      rerender(
-        <MasterDataGrid<Item> data={[zeta, alpha, beta]} config={config()} />
-      );
-      expect(
-        screen.queryAllByRole("dialog", { name: "About Alpha" })
-      ).toHaveLength(display === "dropdown" ? 1 : 0);
-    }
-  );
-
-  it.each(["inline", "dropdown"] as const)(
-    "a second click while the dialog closes, without getRowId (%s)",
-    async (display) => {
+    it("when it is clicked again while it closes", async () => {
       // jsdom runs no animations. With a name for the closing one, Radix keeps
       // the content until its end, which never comes here.
       const real = window.getComputedStyle.bind(window);
@@ -643,325 +485,421 @@ describe("an open menu or dialog stays with its record", () => {
           });
         });
       try {
-        const refresh = setup(false, display);
-        await openDialog("Alpha", display);
-        refresh([zeta, alpha, beta]);
+        const refresh = setup(display);
+        await openDialog(display);
         const button = screen.getByRole("button", { name: "Delete Alpha" });
         fireEvent.click(button);
-        const dialog = button.closest("[role=dialog]");
-        if (display === "inline") {
-          expect(dialog).toHaveAttribute("data-state", "closed");
-          expect(button).toBeInTheDocument();
-        }
-        if (button.isConnected) fireEvent.click(button);
-        expect(new Set(deleted.mock.calls.flat())).toEqual(new Set(["a"]));
+        refresh([zeta, alpha, beta]);
+        expect(button.closest("[role=dialog]")).toHaveAttribute(
+          "data-state",
+          "closed"
+        );
+        fireEvent.click(button);
+        expect(told).toEqual(["delete a", "delete a"]);
       } finally {
         spy.mockRestore();
       }
-    }
-  );
+    });
+  });
 
-  it.each([true, false])(
-    "what a `render` action opened, when a row arrives on top (getRowId: %s)",
-    async (withId) => {
-      const refresh = setup(withId, "inline");
-      await userEvent.click(
-        inRow("Alpha").getByRole("button", { name: "Remove" })
-      );
-      screen.getByText("Remove Alpha?");
-      refresh([zeta, alpha, beta]);
-      expect(screen.queryByText(/^Remove .*\?$/)?.textContent).toBe(
-        withId ? "Remove Alpha?" : undefined
-      );
-    }
-  );
+  it("a menu, when a row arrives on top and when its record leaves", async () => {
+    const refresh = setup("dropdown");
+    await openMenu();
+    const item = await screen.findByRole("menuitem", { name: "Ping" });
+    refresh([zeta, alpha, beta]);
+    expect(screen.getByRole("menuitem", { name: "Ping" })).toBe(item);
+    refresh([zeta, beta]);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(told).toEqual([]);
+  });
 });
 
 /**
- * What an app opens inside its own cell is the app's state, so the grid cannot
- * hold a row for it. Without `getRowId` such a cell mounts again exactly when
- * it did before the fix, so the cases without an id pass there too.
+ * Without `getRowId` a row is a position, and a refresh can put another record
+ * there. So nothing changes for the rows: what mounted again before the fix
+ * mounts again, for the same causes, and all of these pass there too. Each step
+ * is prepared for Alpha, then Zeta arrives on top, then the user goes on.
  */
-describe("a confirm that an app's own cell opened", () => {
-  const [alpha, beta] = makeRows() as [Item, Item];
-  const zeta: Item = { id: "z", name: "Zeta", status: "locked", team: "north" };
-  const onTop = [zeta, alpha, beta];
+describe("which record a row's control acts on after a row arrived on top", () => {
+  interface Site extends Item {
+    site: string;
+    active: boolean;
+    kind: string;
+  }
+  const record = (id: string, name: string): Site => ({
+    id,
+    name,
+    status: "open",
+    team: "north",
+    site: `https://example.com/${id}`,
+    active: false,
+    kind: "all",
+  });
+  const before = () => [record("a", "Alpha"), record("b", "Beta")];
+  const after = () => [record("z", "Zeta"), ...before()];
 
-  function Sure({ name }: { name: string }) {
+  let told: string[] = [];
+  const tell = (what: string, row: { id: string }) => {
+    told.push(`${what} ${row.id}`);
+  };
+  function Sure({ row, what }: { row: Site; what: string }) {
     const [open, setOpen] = useState(false);
-    return (
-      <>
-        <button type="button" onClick={() => setOpen(true)}>
-          {`Remove ${name}`}
-        </button>
-        {open && <p>{`Sure about ${name}?`}</p>}
-      </>
+    return open ? (
+      <button type="button" onClick={() => tell(what, row)}>
+        Yes
+      </button>
+    ) : (
+      <button type="button" onClick={() => setOpen(true)}>
+        {what}
+      </button>
     );
   }
-  const column = (id: string) => (): Partial<Config> => ({
-    columns: [{ id, cell: ({ row }) => <Sure name={row.original.name} /> }],
-  });
-  /** The grid's options, and the ones that hold the app's own function. */
-  const kinds: Record<string, [Partial<Config>, () => Partial<Config>]> = {
-    "a custom column": [{}, column("custom")],
-    "a schema column's `cell`": [{}, column("status")],
-    "the same, in a grid with editing": [
-      { editing: { enabled: true, mode: "row" } },
-      column("status"),
-    ],
-    "an expander column's `cell`": [
-      { expansion: { enabled: true, expanderColumns: ["status"] } },
-      column("status"),
-    ],
-    "a custom renderer": [
-      {},
-      () => ({
-        customRenderers: {
-          status: ({ row }) => <Sure name={row.original.name} />,
+
+  type SiteConfig = MasterDataGridConfig<Site>;
+  const configFor = (extra: Partial<SiteConfig>) =>
+    ({
+      schema: {
+        type: "object",
+        properties: {
+          name: { type: "string", readOnly: true },
+          status: { type: "string", enum: ["open", "done", "locked"] },
+          team: { type: "string", readOnly: true },
+          site: { type: "string", format: "uri", readOnly: true },
+          active: { type: "boolean" },
+          kind: { type: "string", readOnly: true },
         },
-      }),
-    ],
-  };
-  type Refresh = "inline function" | "same function, new texts" | "rows only";
-
-  /** Opens it for Alpha, refreshes, and says for whom it is open then. */
-  const askedAfter = async (
-    kind: string,
-    refresh: Refresh,
-    rows: Item[],
-    withId: boolean
-  ) => {
-    const [options, own] = kinds[kind]!;
-    const fixed = {
-      schema: make.schema(),
+      },
       localization: make.localization(),
+      t: make.t(),
       enablePagination: false,
-      getRowId: withId ? getRowId : undefined,
-      ...options,
-    } as unknown as Config;
-    let t = make.t();
-    let app = own();
-    const grid = (shown: Item[]) => (
-      <MasterDataGrid<Item>
-        data={shown}
-        config={{ ...fixed, ...app, t } as Config}
-      />
-    );
-    const { rerender } = render(grid([alpha, beta]));
-    await userEvent.click(screen.getByRole("button", { name: "Remove Alpha" }));
-    screen.getByText("Sure about Alpha?");
-    if (refresh === "inline function") app = own();
-    if (refresh !== "rows only") t = make.t();
-    rerender(grid(rows));
-    return screen.queryByText(/^Sure about/)?.textContent ?? "closed";
-  };
+      rowActionsDisplay: "inline",
+      selection: {
+        enabled: true,
+        onSelectionChange: (rows) => rows.forEach((row) => tell("tick", row)),
+      },
+      columns: [
+        {
+          id: "own",
+          cell: ({ row }) => <Sure row={row.original} what="own cell" />,
+        },
+      ],
+      customRenderers: {
+        team: ({ row }) => <Sure row={row.original} what="renderer" />,
+      },
+      rowActions: [
+        { id: "ping", label: "Ping", onClick: (row) => tell("ping", row) },
+        {
+          id: "delete",
+          type: "dialog",
+          label: "Delete",
+          // Names nobody, so the user cannot see a change of record.
+          title: "Delete this item?",
+          children: ({ row }) => (
+            <button type="button" onClick={() => tell("delete", row)}>
+              Confirm
+            </button>
+          ),
+        },
+        {
+          id: "render",
+          render: (row) => (
+            <button type="button" onClick={() => tell("render", row)}>
+              Render
+            </button>
+          ),
+        },
+      ],
+      ...extra,
+    }) as SiteConfig;
 
-  describe.each(Object.keys(kinds))("%s", (kind) => {
-    it.each<[Refresh, string, Item[]]>([
-      ["inline function", "the same rows", [alpha, beta]],
-      ["inline function", "a row on top", onTop],
-      ["same function, new texts", "a row on top", onTop],
-      ["rows only", "a row on top", onTop],
-    ])("with getRowId it stays: %s, %s", async (refresh, _rows, rows) => {
-      expect(await askedAfter(kind, refresh, rows, true)).toBe(
-        "Sure about Alpha?"
-      );
-    });
-
-    it.each([
-      ["the same rows", [alpha, beta]],
-      ["a row on top", onTop],
-    ])(
-      "without getRowId it closes with an inline function: %s",
-      async (_rows, rows) => {
-        expect(await askedAfter(kind, "inline function", rows, false)).toBe(
-          "closed"
-        );
-      }
-    );
-
-    // A function that stays the same never mounted its cell again, so there it
-    // meets the other record, now as before. Only `getRowId` prevents that.
-    it("without getRowId and with the same function, as before", async () => {
-      const kept = ["a custom column", "a schema column's `cell`"];
-      expect(
-        await askedAfter(kind, "same function, new texts", onTop, false)
-      ).toBe(kept.includes(kind) ? "Sure about Zeta?" : "closed");
-      cleanup();
-      expect(await askedAfter(kind, "rows only", onTop, false)).toBe(
-        "Sure about Zeta?"
-      );
-    });
-  });
-
-  it.each([true, false])(
-    "an open list of an editor, when a row arrives on top (getRowId: %s)",
-    async (withId) => {
-      const config = () =>
-        ({
-          localization: make.localization(),
-          t: make.t(),
-          enablePagination: false,
-          getRowId: withId ? getRowId : undefined,
-          editing: { enabled: true, mode: "cell" },
-          schema: {
-            type: "object",
-            properties: {
-              name: { type: "string", readOnly: true },
-              status: { type: "string", enum: ["open", "done", "locked"] },
-            },
-          },
-        }) as unknown as Config;
-      const { rerender } = render(
-        <MasterDataGrid<Item> data={[alpha, beta]} config={config()} />
-      );
-      const select = inRow("Alpha").getByRole("combobox");
-      act(() => select.focus());
-      await userEvent.keyboard("{Enter}");
-      const list = await screen.findByRole("listbox");
-      rerender(<MasterDataGrid<Item> data={onTop} config={config()} />);
-      expect(screen.queryByRole("listbox")).toBe(withId ? list : null);
-    }
-  );
-});
-
-/**
- * A control that acts at once must not keep the focus while another record
- * takes its row: the next key press would act on that one. Without `getRowId`
- * it mounts again as before the fix, so those cases pass there too.
- */
-describe("a key press after a row arrived on top", () => {
-  const [alpha, beta] = makeRows() as [Item, Item];
-  const zeta: Item = { id: "z", name: "Zeta", status: "locked", team: "north" };
-
-  /** What the grid told the app, as `<what> <record>`. */
-  let told: string[] = [];
-  beforeEach(() => {
-    told = [];
-  });
-  const actions = (): RowAction<Item>[] => [
-    {
-      id: "ping",
-      label: "Ping",
-      onClick: (row) => {
-        told.push(`ping ${row.id}`);
+  const modes: Record<string, Partial<SiteConfig>> = {
+    plain: {},
+    memoizeRows: { memoizeRows: true },
+    windowedRows: { windowedRows: {} },
+    "windowedRows and memoizeRows": { windowedRows: {}, memoizeRows: true },
+    virtualization: { virtualization: { enabled: true } },
+    "tree rows": {
+      subRows: {
+        getSubRows: (row: Site) => row.parts as Site[] | undefined,
+        expanderColumn: "name",
+      },
+    } as Partial<SiteConfig>,
+    "grouped rows": { grouping: { enabled: true, groupBy: ["kind"] } },
+    "expander columns": {
+      expansion: {
+        enabled: true,
+        expanderColumns: ["status", "site", "active"],
+        renderContent: (row) => row.id,
       },
     },
-  ];
-  const mountGrid = (
-    withId: boolean,
-    extra: Partial<Config>,
-    rowActions = actions
-  ) => {
-    const grid = (rows: Item[]) => (
-      <MasterDataGrid<Item>
-        data={rows}
-        config={
-          {
-            ...configOf(inputs(), {
-              columns: undefined,
-              customRenderers: undefined,
-              expansion: undefined,
-              rowActions: rowActions(),
-              ...extra,
-            }),
-            getRowId: withId ? getRowId : undefined,
-          } as Config
-        }
-      />
-    );
-    const { rerender } = render(grid([alpha, beta]));
-    return () => rerender(grid([zeta, alpha, beta]));
   };
 
-  it.each([true, false])(
-    "on an inline action (getRowId: %s)",
-    async (withId) => {
-      const refresh = mountGrid(withId, { editing: undefined });
-      act(() => inRow("Alpha").getByRole("button", { name: "Ping" }).focus());
-      refresh();
-      await userEvent.keyboard("{Enter}");
-      expect(told).toEqual(withId ? ["ping a"] : []);
-    }
-  );
+  // Plain selectors: hundreds of grids are drawn here, and role queries are slow.
+  const find = (selector: string, name?: string) => {
+    const link = document.querySelector('a[href="https://example.com/a"]')!;
+    const found = [
+      ...link.closest("tr")!.querySelectorAll<HTMLElement>(selector),
+    ].find(
+      (element) =>
+        name === undefined ||
+        (element.getAttribute("aria-label") ?? element.textContent) === name
+    );
+    if (!found) throw new Error(`No ${selector} ${name ?? ""} in Alpha's row`);
+    return found;
+  };
+  const button = (name: string) => () => find("button", name);
+  const focus = (element: HTMLElement) => act(() => element.focus());
+  const press = (keys: string) => async () => {
+    await userEvent.keyboard(keys);
+  };
+  const dropdown: Partial<SiteConfig> = { rowActionsDisplay: "dropdown" };
+  const cells: Partial<SiteConfig> = {
+    editing: {
+      enabled: true,
+      mode: "cell",
+      onDirtyChange: () => told.push("change"),
+    },
+  };
+  const rows: Partial<SiteConfig> = {
+    editing: { enabled: true, mode: "row", onRowSave: (row) => tell("save", row) },
+  };
+  const confirm = (name: string) => async () => {
+    await userEvent.click(button(name)());
+    focus(button("Yes")());
+  };
+  const editThen = (name: string) => async () => {
+    await userEvent.click(button("column.edit")());
+    focus(button(name)());
+  };
+  const editing = () => screen.queryAllByText("column.save").length;
 
-  // With nothing rebuilt it never mounted again: this is so before the fix too.
-  it.each([true, false])(
-    "on an inline action of a config that stays the same (getRowId: %s)",
-    async (withId) => {
-      const config = {
-        ...configOf(inputs(), { editing: undefined, rowActions: actions() }),
-        getRowId: withId ? getRowId : undefined,
-      } as Config;
-      const { rerender } = render(
-        <MasterDataGrid<Item> data={[alpha, beta]} config={config} />
-      );
-      act(() => inRow("Alpha").getByRole("button", { name: "Ping" }).focus());
-      rerender(
-        <MasterDataGrid<Item> data={[zeta, alpha, beta]} config={config} />
-      );
-      await userEvent.keyboard("{Enter}");
-      expect(told).toEqual([withId ? "ping a" : "ping z"]);
-    }
-  );
+  /** A control: extra config, what happens before and after the refresh. */
+  const steps: Record<
+    string,
+    [Partial<SiteConfig>, () => Promise<void> | void, () => Promise<void>]
+  > = {
+    "own cell's button": [{}, () => focus(button("own cell")()), press("{Enter}{Enter}")],
+    "own cell's open confirm": [{}, confirm("own cell"), press("{Enter}")],
+    "renderer's open confirm": [{}, confirm("renderer"), press("{Enter}")],
+    link: [
+      {},
+      () => focus(find("a")),
+      async () => {
+        const link = document.activeElement?.getAttribute("href");
+        if (link) told.push(`link ${link.split("/").pop()}`);
+      },
+    ],
+    checkbox: [{}, () => focus(find("[role=checkbox]")), press(" ")],
+    "`onClick` action": [{}, () => focus(button("Ping")()), press("{Enter}")],
+    "`render` action": [{}, () => focus(button("Render")()), press("{Enter}")],
+    "dialog button, twice": [
+      {},
+      () => focus(button("Delete")()),
+      async () => {
+        await userEvent.keyboard("{Enter}");
+        await userEvent.keyboard("{Enter}");
+      },
+    ],
+    "open dialog": [
+      {},
+      async () => {
+        await userEvent.click(button("Delete")());
+        focus(await screen.findByText("Confirm"));
+      },
+      press("{Enter}"),
+    ],
+    "menu button, twice": [
+      dropdown,
+      () => focus(button("column.openMenu")()),
+      async () => {
+        await userEvent.keyboard("{Enter}");
+        await userEvent.keyboard("{Enter}");
+      },
+    ],
+    "open menu": [
+      dropdown,
+      async () => {
+        focus(button("column.openMenu")());
+        await userEvent.keyboard("{Enter}");
+      },
+      press("{Enter}"),
+    ],
+    switch: [cells, () => focus(find("[role=switch]")), press(" ")],
+    "open list of an editor": [
+      cells,
+      async () => {
+        focus(find("[role=combobox]"));
+        await userEvent.keyboard("{Enter}");
+        await screen.findByRole("listbox");
+      },
+      async () => {
+        await userEvent.keyboard("{ArrowDown}{Enter}");
+        // An editor hands its change over after 150 ms.
+        await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+      },
+    ],
+    Edit: [
+      rows,
+      () => focus(button("column.edit")()),
+      async () => {
+        await userEvent.keyboard("{Enter}");
+        if (editing()) told.push("edit");
+      },
+    ],
+    Save: [rows, editThen("column.save"), press("{Enter}")],
+    Cancel: [
+      rows,
+      editThen("column.cancel"),
+      async () => {
+        await userEvent.keyboard("{Enter}");
+        if (!editing()) told.push("cancel");
+      },
+    ],
+  };
 
-  it.each([
-    ["column.save", true],
-    ["column.save", false],
-    ["column.cancel", true],
-    ["column.cancel", false],
-  ] as const)(
-    "on `%s` of a row being edited (getRowId: %s)",
-    async (name, withId) => {
-      const refresh = mountGrid(withId, {
-        editing: {
-          enabled: true,
-          mode: "row",
-          onRowSave: (row) => {
-            told.push(`save ${row.id}`);
-          },
-        },
+  /** What each control told the app, for one kind of grid. */
+  const run = async (
+    mode: Partial<SiteConfig>,
+    { withId, inline }: { withId: boolean; inline: boolean }
+  ) => {
+    const results: Record<string, string> = {};
+    for (const [name, [extra, prepare, goOn]] of Object.entries(steps)) {
+      told = [];
+      const build = () => ({
+        ...configFor({ ...mode, ...extra } as Partial<SiteConfig>),
+        ...(withId && { getRowId: (row: Site) => row.id }),
       });
-      await userEvent.click(
-        inRow("Alpha").getByRole("button", { name: "column.edit" })
+      const once = build();
+      const grid = (shown: Site[]) => (
+        <MasterDataGrid<Site>
+          data={
+            mode.subRows
+              ? [{ ...record("p", "Parent"), parts: shown }]
+              : shown
+          }
+          config={inline ? build() : once}
+        />
       );
-      const button = screen.getByRole("button", { name });
-      act(() => button.focus());
-      refresh();
-      await userEvent.keyboard("{Enter}");
-      expect(told).toEqual(
-        withId && name === "column.save" ? ["save a"] : []
-      );
-      // Without an id the row at that position is still being edited.
-      expect(screen.queryAllByRole("button", { name })).toHaveLength(
-        withId ? 0 : 1
-      );
+      const { rerender } = render(grid(before()));
+      if (mode.subRows) {
+        await userEvent.click(
+          screen.getByRole("button", { name: "Expand row" })
+        );
+      }
+      if (mode.grouping) {
+        await userEvent.click(screen.getByRole("button", { name: /^all/ }));
+      }
+      await prepare();
+      rerender(grid(after()));
+      await goOn();
+      results[name] = told.join(", ") || "nothing";
+      cleanup();
     }
+    return results;
+  };
+  /** Every control acting on the record with this id. */
+  const allOn = (id: string) => ({
+    "own cell's button": `own cell ${id}`,
+    "own cell's open confirm": `own cell ${id}`,
+    "renderer's open confirm": `renderer ${id}`,
+    link: `link ${id}`,
+    checkbox: `tick ${id}`,
+    "`onClick` action": `ping ${id}`,
+    "`render` action": `render ${id}`,
+    "dialog button, twice": `delete ${id}`,
+    "open dialog": `delete ${id}`,
+    "menu button, twice": `ping ${id}`,
+    "open menu": `ping ${id}`,
+    switch: "change",
+    "open list of an editor": "change",
+    Edit: "edit",
+    Save: `save ${id}`,
+    Cancel: "cancel",
+  });
+  const nothing = Object.fromEntries(
+    Object.keys(steps).map((name) => [name, "nothing"])
   );
 
-  it.each([true, false])(
-    "on the switch of a cell (getRowId: %s)",
-    async (withId) => {
-      const refresh = mountGrid(withId, {
-        schema: {
-          type: "object",
-          properties: {
-            name: { type: "string", readOnly: true },
-            active: { type: "boolean" },
-          },
-        },
-        editing: {
-          enabled: true,
-          mode: "cell",
-          onDirtyChange: (ids) => told.push(`changed ${ids.join()}`),
-        },
-      });
-      act(() => inRow("Alpha").getByRole("switch").focus());
-      refresh();
-      await userEvent.keyboard(" ");
-      expect(told).toEqual(withId ? ["changed a"] : []);
-    }
-  );
+  describe.each(Object.keys(modes))("%s", (mode) => {
+    it("without getRowId, an inline config: on none, as before", async () => {
+      expect(
+        await run(modes[mode]!, { withId: false, inline: true })
+      ).toEqual(nothing);
+    }, 120_000);
+
+    it("without getRowId, a config that stays the same: on the new one, as before", async () => {
+      expect(
+        await run(modes[mode]!, { withId: false, inline: false })
+      ).toEqual(allOn("z"));
+    }, 120_000);
+
+    it("with getRowId, an inline config: on its own", async () => {
+      expect(await run(modes[mode]!, { withId: true, inline: true })).toEqual(
+        allOn("a")
+      );
+    }, 120_000);
+  });
+
+  it("an id built from the index is taken at its word", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    const grid = (shown: Site[]) => (
+      <MasterDataGrid<Site>
+        data={shown}
+        config={{ ...configFor({}), getRowId: (_, index) => String(index) }}
+      />
+    );
+    told = [];
+    const { rerender } = render(grid(before()));
+    focus(button("Ping")());
+    rerender(grid(after()));
+    await userEvent.keyboard("{Enter}");
+    expect(told).toEqual(["ping z"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toContain("getRowId returns the index");
+    warn.mockRestore();
+  });
+
+  it("the records' own ids 0, 1 and 2 give no warning", () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    render(
+      <MasterDataGrid<Site>
+        data={["0", "1", "2"].map((id) => record(id, `Item ${id}`))}
+        config={{ ...configFor({}), getRowId: (row) => row.id }}
+      />
+    );
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
+describe("without getRowId, the parts of the grid", () => {
+  const ROW_PARTS = [
+    "schema cell",
+    "customRenderers cell",
+    "expander cell",
+    "select checkbox",
+    "inline action",
+    "inline `render` action",
+    "inline dialog action",
+    "edit action",
+  ];
+
+  it.each(ALL)("in the rows are replaced by a new `%s`, as before", (input) => {
+    const { refresh } = mount({ getRowId: undefined });
+    const replaced = replacedBy(() => refresh(input));
+    expect(replaced.filter((part) => ROW_PARTS.includes(part))).toEqual(
+      ROW_PARTS
+    );
+    expect(replaced.includes("custom column cell")).toBe(input === "columns");
+  });
+
+  it("in the header and footer are kept", () => {
+    const { refresh } = mount({ getRowId: undefined });
+    const replaced = replacedBy(() => refresh(...ALL, "data"));
+    expect(
+      replaced.filter((part) => /header|footer/.test(part))
+    ).toEqual([]);
+  });
 });
 
 // These pass before the fix, because everything is mounted again. They keep a
