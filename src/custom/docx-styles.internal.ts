@@ -27,8 +27,8 @@ const DRAWING_ATTRIBUTES = words(
 
 /**
  * Written in this order, not the file's: a shorthand before its parts. The library
- * never sets `margin-left` and `margin-inline-start` on one element, where the
- * order of the file would matter.
+ * never sets `margin-left` and `margin-inline-start` on one element, nor `border`
+ * and one of its sides, where the order of the file would matter.
  */
 const PROPERTIES = Array.from(words(`
   color font-family font-size font-style font-weight font-variant text-align text-indent text-transform
@@ -43,8 +43,10 @@ const PROPERTIES = Array.from(words(`
 
 const TEXT = String.raw`"(?:[^"\\\n\r\f]|\\[^\n\r\f])*"|'(?:[^'\\\n\r\f]|\\[^\n\r\f])*'`;
 // No `*` anywhere: a comment that a sheet never closes could swallow what follows it.
+// Each piece fits one alternative only. With two, a file of 100 characters that fails
+// at its end is tried in every combination, and the page stands still.
 const VALUE = new RegExp(
-  String.raw`^(?:${TEXT}|var\(\s*--docx-[\w-]+\s*\)|(?:calc|counter|rgba?|rotate|scale|rect)\((?:[\w\s.,%+/-]|var\(\s*--docx-[\w-]+\s*\))*\)|#[\da-f]+|[\w\s.,%+/-]|[^\0-\x7f])+$`,
+  String.raw`^(?:${TEXT}|var\(\s*--docx-[\w-]+\s*\)|(?:calc|counter|rgba?|rotate|scale|rect)\((?:[\w\s.,%+/-]|var\(\s*--docx-[\w-]+\s*\))*\)|#[\da-f]+(?![\da-f])|[\w\s.,%+/\u0080-\uffff-])+$`,
   "i"
 );
 /** Longer ones overflow the regular expression engine. */
@@ -60,8 +62,10 @@ const COLOUR = /^#(?:[\da-f]{3}|[\da-f]{6}|[\da-f]{8})$/i;
 const FONT_NAME = /^[^"'\\;(){}\p{Cc}]{1,200}$/u;
 
 const COMPOUND = String.raw`(?=[a-z.])(?:[a-z][a-z\d]*)?(?:\.[\w\u0080-\uffff-]+)*(?:::?before)?`;
+// Not `\s`: a no-break space is a letter of a class name.
+const SPACE = String.raw`[ \t\r\n\f]`;
 const SELECTOR = new RegExp(
-  String.raw`^${COMPOUND}(?:(?:\s*>\s*|\s+)${COMPOUND})*$`
+  String.raw`^${COMPOUND}(?:(?:${SPACE}*>${SPACE}*|${SPACE}+)${COMPOUND})*$`
 );
 const NAMES_THE_LIBRARY = /\.docx(?:-wrapper|_[^\s.:>]*|-num-[^\s.:>]*)?(?![^\s.:>])/;
 

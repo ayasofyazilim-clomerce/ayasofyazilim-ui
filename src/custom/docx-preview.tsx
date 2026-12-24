@@ -79,7 +79,11 @@ export function DocxPreview({
 
   useEffect(() => {
     const body = bodyRef.current;
-    if (!body) return undefined;
+    const stage = stageRef.current;
+    if (!body || !stage) return undefined;
+    // Nothing in the file covers what is outside. On the element, so no class undoes
+    // it, and not in the JSX: a CSP can block a `style` in the server's HTML.
+    stage.style.setProperty("contain", "layout paint style");
     generation.current += 1;
     const mine = generation.current;
     const isCurrent = () => generation.current === mine;
@@ -149,8 +153,6 @@ export function DocxPreview({
       ref={stageRef}
       className={cn("relative w-full overflow-auto p-3", className)}
       data-status={status}
-      // Inline, so no class undoes it: nothing in the file covers what is outside.
-      style={{ contain: "layout paint style" }}
     >
       {status !== "ready" && (
         <div

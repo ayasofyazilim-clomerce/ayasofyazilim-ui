@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { parseAsync, renderDocument } from "docx-preview";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { renderToString } from "react-dom/server";
 import { DocxPreview } from "../custom/docx-preview";
 import { cleanDocx, sizeDrawings } from "../custom/docx-styles.internal";
 import {
@@ -317,6 +318,25 @@ describe("DocxPreview keeps the styles of a file inside its box", () => {
       container.querySelector<HTMLElement>("[data-status]")!.style.contain
     ).toBe("layout paint style");
   });
+
+  it("keeps the box closed when a CSP blocked the styles in the server's HTML", async () => {
+    const element = <DocxPreview file={file(paragraph("t"))} />;
+    const container = document.createElement("div");
+    document.body.append(container);
+    container.innerHTML = renderToString(element);
+    for (const styled of container.querySelectorAll("[style]")) {
+      styled.removeAttribute("style");
+    }
+    render(element, { container, hydrate: true, onRecoverableError: () => {} });
+    await waitFor(
+      () =>
+        expect(container.querySelector("[data-status=ready]")).not.toBeNull(),
+      { timeout: 30_000 }
+    );
+    expect(
+      container.querySelector<HTMLElement>("[data-status]")!.style.contain
+    ).toBe("layout paint style");
+  });
 });
 
 describe("DocxPreview keeps the ids of a file apart", () => {
@@ -384,6 +404,26 @@ describe("DocxPreview limits long values", () => {
     expect(css).toContain(
       `{counter-reset:${[...counters.slice(0, 99), "docx-num-x-0", ...counters.slice(99)].join(" ")}}`
     );
+  });
+
+  // Each took seconds, twice as long with every repeat, and showed nothing in the end.
+  it.each([
+    ["a colour", { value: `${"#aa".repeat(27)}[` }],
+    ["no-break spaces in a value", { value: `${"\u00a0".repeat(28)}[` }],
+    ["no-break spaces in a selector", { selector: `.docx_a${"\u00a0.b".repeat(27)}#` }],
+  ])("gives up at once on a prepared file: %s", (_, { value = "red", selector = ".docx" }: { value?: string; selector?: string }) => {
+    CSSStyleSheet.prototype.replaceSync = function () {
+      const style = {
+        length: 0,
+        getPropertyValue: (name: string) => (name === "color" ? value : ""),
+      };
+      Object.defineProperty(this, "cssRules", {
+        value: [{ type: 1, selectorText: selector, style }],
+      });
+    };
+    const start = performance.now();
+    expect(cleaned("")).toBe("");
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 
   it("drops a value with the start of a comment, which could swallow what follows", () => {

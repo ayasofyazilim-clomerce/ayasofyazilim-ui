@@ -32,7 +32,7 @@ export function WordPreview({ file }: { file: File }) {
 
 ## Layout
 
-The component sets the docx wrapper to hug the page's natural width (no CSS needed from the consumer). The document is built off the page, cleaned (see "Files from other people") and put on the page in one step; its size and the size of its drawings are measured once it shows, and again when a hidden tab with the preview opens. The scrolling container has an inline `contain: layout paint style`, so nothing in the document shows outside it. Word tab stops are not laid out: `docx-preview`'s `experimental` option is off, so each tab renders as a fixed-width space and tab-aligned text (columns of figures, leader dots) can sit differently from Word.
+The component sets the docx wrapper to hug the page's natural width (no CSS needed from the consumer). The document is built off the page, cleaned (see "Files from other people") and put on the page in one step; its size and the size of its drawings are measured once it shows, and again when a hidden tab with the preview opens. The scrolling container gets an inline `contain: layout paint style`, so nothing in the document shows outside it. Word tab stops are not laid out: `docx-preview`'s `experimental` option is off, so each tab renders as a fixed-width space and tab-aligned text (columns of figures, leader dots) can sit differently from Word.
 
 ## Status
 

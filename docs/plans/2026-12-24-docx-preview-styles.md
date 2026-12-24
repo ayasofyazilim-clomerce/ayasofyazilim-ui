@@ -31,7 +31,7 @@ Not covered: what a page shows inside its own box (a fake form looks like one), 
 | 10 | **Ids.** A bookmark can shadow the app's `label for`, `aria-labelledby` or `window.<name>` | 3673 | 4.6 |
 | 11 | Requests: `@import`, `url()`, `image-set()`, cursors, masks, filters, font sources, also escaped (`\75 rl(`) | through 1-8 | 4.2-4.6 |
 | 12 | Pictures with a web address | 1235 looks in the zip only | never fetched. `src` becomes `null`, so the browser asks **the app's own server** for `null`; harmless, left as it is |
-| 13 | Embedded pages: `<link rel="preconnect">` connects in Chromium (measured); a CSP does not stop it | 3594 | 4.8 |
+| 13 | Embedded pages: `<link rel="preconnect">` connects in Chromium and Firefox (measured); a CSP does not stop it | 3594 | 4.8 |
 | 14 | Links | 3541 | #1359 |
 
 ## 3. Open source first
@@ -134,7 +134,9 @@ function from this list: `calc`, `var`, `counter`, `rgb`, `rgba`, `rotate`, `sca
 
 The pattern is a second wall on one parsed value, not a filter over CSS text. A repeated group overflows the regular expression
 engine on megabytes (it throws in Chromium and Firefox and gives `false` in WebKit), so a value over 2,000 characters is
-dropped before the pattern sees it. Two kinds are not under that limit:
+dropped before the pattern sees it. And each piece of a text fits **one** alternative of a pattern only: with two (`#aa`, or a
+no-break space, which is both white space and a letter of a name), about 90 characters froze the page for a minute and more (found in the final
+review). A test holds both patterns to it. Two kinds are not under that limit:
 
 - **Counters.** The library writes one `counter-reset` on `.docx-wrapper` with every level of every list (3313 ff.): 2,798
   characters for 20 lists. Without it, lists continue with wrong numbers and no error. So `counter-reset`, `counter-set` and
@@ -182,7 +184,8 @@ One walk over the tree. A tag that is not on the library's list is removed with 
 ### 4.7 The preview's own box
 
 The scroll container (`stageRef`) gets an inline `contain: layout paint style`; inline, so a `className`
-cannot undo it. It becomes the containing block for `absolute` and `fixed` boxes, clips at its edge, keeps
+cannot undo it, and set from the effect: a strict CSP blocks a `style` attribute in HTML from the server, and React does
+not set it again when it hydrates. It becomes the containing block for `absolute` and `fixed` boxes, clips at its edge, keeps
 `z-index` inside and keeps counters apart ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/contain), in all browsers
 since March 2022). It is the second wall for route 6 and the first for negative margins, transforms and huge sizes.
 
@@ -199,8 +202,8 @@ besides the defaults `template`, `form`, `href`, `xlink:href`, `action`, `ping`.
 `<style>`: Word writes them, and DOMPurify drops such a sheet whole. If `isSupported` is false it would return its input: the
 page is then left out. Lost: links, pictures inside an SVG, the `text` colour of an old `<body>`, a few ids such as `title`.
 
-Measured in Chromium: `preconnect` plain, in an inner `srcdoc` and in a shadow `<template>` connects under the policy alone and
-not after cleaning; 198,074 random documents left no forbidden element.
+Measured in Chromium and Firefox: `preconnect` plain, in an inner `srcdoc` and in a shadow `<template>` connects under the policy alone and
+not after cleaning; 198,074 random documents (Chromium) left no forbidden element.
 
 ## 5. Behaviour that changes for apps
 
@@ -291,7 +294,7 @@ them. Payloads must be balanced, or jsdom drops the sheet and the test passes fo
    and change the page; without that, a clean result proves nothing. The control is per route, not only
    for the file with all of them.
 4. The app before, during and after: the same screenshot outside the box, computed styles of `body`, text in the app's font.
-5. A `v:line` shows in 12 of 12 runs, also in a large file; a `rect` without a size in its style shows too, above all in WebKit. 50,000 formatted runs: cleaning adds less than 0.5 s. An embedded
+5. A `v:line` shows in 12 of 12 runs, also in a large file; a `rect` without a size in its style shows too, above all in WebKit. 50,000 formatted runs: the target was that cleaning adds less than 0.5 s. **Missed, and accepted** for a file of that size: about 0.6 s in Chromium and 1.3 s in Firefox and WebKit, on a busy computer. An embedded
    font of about 20 MB works. The file with 20 lists shows the same numbers before and after.
 6. Normal documents before and after, pixel by pixel; light and dark, a right-to-left app, 375 and 1280 px, a strict CSP;
    Escape in a dialog, in-document links, two previews. A person checks real Safari; not needed to merge.
