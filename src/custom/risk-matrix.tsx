@@ -5,6 +5,11 @@ import Link from "next/link";
 
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@ayasofyazilim-clomerce/ui/components/popover";
+import {
   itemFit,
   layOut,
   levelColor,
@@ -218,6 +223,73 @@ type CountProps<T> = {
   className: string | undefined;
 };
 
+/** The number of items of a cell; opens their list. */
+function Count<T extends RiskMatrixItem>({
+  items,
+  onSelect,
+  ids,
+  label,
+  heading,
+  className,
+}: CountProps<T>) {
+  const headingId = `${ids.count}-heading`;
+  const isPlain = !onSelect && !items.some(({ href }) => href);
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          aria-describedby={ids.level}
+          aria-label={label}
+          aria-labelledby={`${ids.count} ${ids.place}`}
+          className={cn(
+            "border-foreground bg-foreground text-background h-6 max-w-full min-w-6 overflow-hidden rounded-full border px-px text-[0.6875rem] font-medium tabular-nums",
+            FOCUS,
+            className
+          )}
+          data-slot="risk-matrix-count"
+          id={ids.count}
+          type="button"
+        >
+          {items.length}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        aria-labelledby={headingId}
+        className="max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-1rem)] gap-0 p-0"
+        collisionPadding={8}
+        data-slot="risk-matrix-list"
+        // Radix passes over links and would focus the popover itself, which
+        // shows no focus.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          const content = event.currentTarget as HTMLElement;
+          const first =
+            content.querySelector<HTMLElement>("a[href], button") ??
+            content.querySelector<HTMLElement>("ul");
+          first?.focus({ preventScroll: true });
+        }}
+      >
+        <p
+          className="border-b px-3 py-2 text-sm wrap-anywhere"
+          id={headingId}
+        >
+          {heading}
+        </p>
+        <ItemList
+          aria-labelledby={headingId}
+          className={cn(
+            "max-h-72 min-h-0 overflow-y-auto p-1",
+            isPlain && [FOCUS, "rounded-b-lg focus-visible:-outline-offset-2"]
+          )}
+          items={items}
+          onSelect={onSelect}
+          tabIndex={isPlain ? 0 : undefined}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /** What a cell holds: its level, and its items or their count, by its own width. */
 function CellContent<T extends RiskMatrixItem>({
   level,
@@ -255,6 +327,9 @@ function CellContent<T extends RiskMatrixItem>({
               />
             ))}
           </div>
+        )}
+        {fit !== "none" && fit !== "one" && (
+          <Count {...countProps} className={classes?.count} />
         )}
       </div>
     </div>

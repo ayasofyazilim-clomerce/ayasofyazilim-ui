@@ -1,10 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { formatHex, interpolate, wcagContrast } from "culori";
+import { Sheet, SheetContent, SheetTitle } from "../components/sheet";
 import {
   RiskMatrix,
   type RiskMatrixItem,
@@ -78,12 +79,14 @@ const texts = (nodes: Iterable<Element>) =>
   Array.from(nodes, (node) => node.textContent);
 const textOfIds = (ids: string | null) =>
   ids?.split(" ").map((id) => document.getElementById(id)?.textContent);
+const theCount = () => screen.getByRole("button", { name: /^\d+ items/ });
 const legend = () => texts(slot("legend")[0]?.children ?? []);
 
 describe("RiskMatrix", () => {
   it("renders on the server", () => {
     const html = renderToString(<Matrix items={itemsOf(upTo(4))} />);
     expect(html).toContain("Severity");
+    expect(html).toContain('aria-label="4 items"');
   });
 
   it.each([
@@ -227,6 +230,159 @@ describe("RiskMatrix", () => {
     expect(item).toHaveFocus();
     expect(reveal.mock.contexts).toEqual([item]);
     expect(reveal).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+  });
+
+  it.each([
+    [[], null, null],
+    [["12"], "flex", null],
+    [["12", "123"], "hidden @[3.25rem]/cell:flex", "@[3.25rem]/cell:hidden"],
+    [["1", "2", "3"], "hidden @[4.875rem]/cell:flex", "@[4.875rem]/cell:hidden"],
+    [upTo(4), null, ""],
+    [["R-12"], "hidden @[5.5rem]/cell:flex", "@[5.5rem]/cell:hidden"],
+    [["1", "R-12"], null, ""],
+  ])("shows %j as items from %j, and else as a count", (labels, items, count) => {
+    render(<Matrix items={itemsOf(labels)} />);
+    const [group] = slot("items");
+    const [button] = slot("count");
+    if (items === null) expect(group).toBeUndefined();
+    else expect(group).toHaveClass(...items.split(" "));
+    if (group) expect(slot("item", group)).toHaveLength(labels.length);
+    if (count === null) expect(button).toBeUndefined();
+    else {
+      expect(button).toHaveTextContent(String(labels.length));
+      if (count) expect(button).toHaveClass(count);
+      else expect(button?.className).not.toMatch(/:hidden/);
+    }
+  });
+
+  it("names the count with its cell, and describes it with the level", () => {
+    render(<Matrix items={itemsOf(upTo(4))} />);
+    const count = screen.getByRole("button", {
+      name: "4 items Severity Major Likelihood Likely",
+    });
+    expect(count).toHaveAccessibleDescription("High");
+  });
+
+  it("opens a named list with every item", async () => {
+    render(<Matrix items={itemsOf(upTo(200), { href: "/r" })} />);
+    await userEvent.click(theCount());
+    const name = "Severity Major · Likelihood Likely · High";
+    expect(screen.getByRole("dialog", { name })).toBeInTheDocument();
+    const items = within(screen.getByRole("list", { name })).getAllByRole("link");
+    expect(items).toHaveLength(200);
+    expect(items[0]).toHaveAccessibleName("1 Risk 1");
+    expect(items.some((item) => item.hasAttribute("aria-describedby"))).toBe(false);
+  });
+
+  describe.each([
+    ["links", { href: "/r" }],
+    ["buttons", {}],
+  ])("with %s", (_, rest) => {
+    function WithDrawer({ items }: { items: RiskMatrixItem[] }) {
+      const [selected, setSelected] = React.useState<RiskMatrixItem | null>(null);
+      return (
+        <>
+          <Matrix items={items} onSelect={setSelected} />
+          <Sheet onOpenChange={() => setSelected(null)} open={selected !== null}>
+            <SheetContent aria-describedby={undefined}>
+              <SheetTitle>Drawer {selected?.label}</SheetTitle>
+            </SheetContent>
+          </Sheet>
+        </>
+      );
+    }
+    const item = (label: string) => {
+      const found = slot("item").find((node) => node.textContent === `${label} Risk ${label}`);
+      if (!found) throw new Error(`no item ${label}`);
+      return found;
+    };
+
+    it("moves the focus into the list, round in it, and back", async () => {
+      const user = userEvent.setup();
+      const reveal = jest.mocked(Element.prototype.scrollIntoView);
+      render(<Matrix items={itemsOf(upTo(4), rest)} onSelect={jest.fn()} />);
+      await user.tab();
+      await user.tab();
+      expect(theCount()).toHaveFocus();
+      reveal.mockClear();
+      const count = theCount();
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(item("1")).toHaveFocus());
+      expect(reveal).not.toHaveBeenCalled();
+      expect(item("1").closest("ul")).not.toHaveAttribute("tabindex");
+      await user.tab({ shift: true });
+      expect(item("4")).toHaveFocus();
+      await user.tab();
+      expect(item("1")).toHaveFocus();
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(count).toHaveFocus());
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("returns the focus from a drawer to the count", async () => {
+      const user = userEvent.setup();
+      render(<WithDrawer items={itemsOf(upTo(4), rest)} />);
+      const count = theCount();
+      await user.click(count);
+      await user.click(item("3"));
+      expect(await screen.findByRole("dialog", { name: "Drawer 3" })).toBeInTheDocument();
+      await waitFor(() => expect(slot("list")).toHaveLength(0));
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(count).toHaveFocus());
+    });
+
+    it("returns the focus from a drawer to the item in its cell", async () => {
+      const user = userEvent.setup();
+      render(<WithDrawer items={itemsOf(["3"], rest)} />);
+      const inCell = item("3");
+      await user.click(inCell);
+      expect(await screen.findByRole("dialog", { name: "Drawer 3" })).toBeInTheDocument();
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(inCell).toHaveFocus());
+    });
+  });
+
+  it("focuses a list of plain texts itself, so the arrow keys scroll it", async () => {
+    const user = userEvent.setup();
+    render(<Matrix items={itemsOf(upTo(4))} />);
+    await user.click(theCount());
+    const list = screen.getByRole("list", { name: /^Severity Major/ });
+    await waitFor(() => expect(list).toHaveFocus());
+    expect(list).toHaveAttribute("tabindex", "0");
+  });
+
+  it("explains the count when some cell can show one", () => {
+    const { rerender } = render(<Matrix items={itemsOf(["1"])} />);
+    expect(legend()).toEqual(["LLow", "MMedium", "HHigh"]);
+    rerender(<Matrix items={itemsOf(["1", "2"])} />);
+    expect(legend()).toEqual(["LLow", "MMedium", "HHigh", "nNumber of items"]);
+    rerender(<Matrix items={itemsOf(["R-12"])} />);
+    expect(legend()).toContain("nNumber of items");
+  });
+
+  it("takes every text of its own from the caller", () => {
+    render(
+      <Matrix
+        cells={[]}
+        items={[...itemsOf(upTo(4)), ...itemsOf(["9"], { y: undefined })]}
+        labels={{
+          items: (count) => `${count} kayıt`,
+          count: "Kayıt sayısı",
+          noLevel: "Düzey yok",
+          outside: "Matriste olmayanlar",
+        }}
+      />
+    );
+    expect(screen.getByRole("button", { name: /^4 kayıt Severity/ })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Matriste olmayanlar" })).toBeInTheDocument();
+    expect(legend()).toEqual([
+      "LLow",
+      "MMedium",
+      "HHigh",
+      "–Düzey yok",
+      "nKayıt sayısı",
+    ]);
+    expect(document.body.textContent).not.toMatch(/item|No level|Not in the/i);
   });
 });
 
