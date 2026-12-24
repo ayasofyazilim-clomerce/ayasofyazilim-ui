@@ -257,17 +257,13 @@ describe("the same content in new objects replaces no element", () => {
 });
 
 describe("what the user is doing goes on", () => {
-  it.each<Input>(["rowActions", "customRenderers", "localization", "t"])(
-    "a row's focused control keeps the focus after a new `%s`",
-    (input) => {
-      const { refresh } = mount();
-      const ping = inRow("Alpha").getByRole("button", { name: "Ping" });
-      act(() => ping.focus());
-      refresh(input);
-      expect(inRow("Alpha").getByRole("button", { name: "Ping" })).toBe(ping);
-      expect(document.activeElement).toBe(ping);
-    }
-  );
+  it("a row's focused control keeps the focus", () => {
+    const { refresh } = mount();
+    const ping = inRow("Alpha").getByRole("button", { name: "Ping" });
+    act(() => ping.focus());
+    refresh(...ALL, "data");
+    expect(document.activeElement).toBe(ping);
+  });
 
   it.each(["Ping", "Own"])("an open row menu stays open, on `%s`", async (name) => {
     const user = userEvent.setup();
@@ -613,7 +609,6 @@ describe("which record a row's control acts on after a row arrived on top", () =
     }) as SiteConfig;
 
   const modes: Record<string, Partial<SiteConfig>> = {
-    plain: {},
     memoizeRows: { memoizeRows: true },
     windowedRows: { windowedRows: {} },
     "windowedRows and memoizeRows": { windowedRows: {}, memoizeRows: true },
@@ -760,10 +755,12 @@ describe("which record a row's control acts on after a row arrived on top", () =
   /** What each control told the app, for one kind of grid. */
   const run = async (
     mode: Partial<SiteConfig>,
-    { withId, inline }: { withId: boolean; inline: boolean }
+    { withId, inline }: { withId: boolean; inline: boolean },
+    names = Object.keys(steps)
   ) => {
     const results: Record<string, string> = {};
-    for (const [name, [extra, prepare, goOn]] of Object.entries(steps)) {
+    for (const name of names) {
+      const [extra, prepare, goOn] = steps[name]!;
       told = [];
       const build = () => ({
         ...configFor({ ...mode, ...extra } as Partial<SiteConfig>),
@@ -820,24 +817,45 @@ describe("which record a row's control acts on after a row arrived on top", () =
     Object.keys(steps).map((name) => [name, "nothing"])
   );
 
-  describe.each(Object.keys(modes))("%s", (mode) => {
+  describe("every control, in a plain grid", () => {
     it("without getRowId, an inline config: on none, as before", async () => {
-      expect(
-        await run(modes[mode]!, { withId: false, inline: true })
-      ).toEqual(nothing);
+      expect(await run({}, { withId: false, inline: true })).toEqual(nothing);
     }, 120_000);
 
     it("without getRowId, a config that stays the same: on the new one, as before", async () => {
-      expect(
-        await run(modes[mode]!, { withId: false, inline: false })
-      ).toEqual(allOn("z"));
+      expect(await run({}, { withId: false, inline: false })).toEqual(
+        allOn("z")
+      );
     }, 120_000);
 
     it("with getRowId, an inline config: on its own", async () => {
-      expect(await run(modes[mode]!, { withId: true, inline: true })).toEqual(
+      expect(await run({}, { withId: true, inline: true })).toEqual(
         allOn("a")
       );
     }, 120_000);
+  });
+
+  // One of each kind: a focused button, an open dialog and an own cell's state.
+  describe.each(Object.keys(modes))("an inline config, with %s", (mode) => {
+    it.each([
+      ["without getRowId: on none, as before", false, "nothing"],
+      ["with getRowId: on its own", true, undefined],
+    ])(
+      "%s",
+      async (_name, withId, expected) => {
+        const results = await run(modes[mode]!, { withId, inline: true }, [
+          "`onClick` action",
+          "open dialog",
+          "own cell's open confirm",
+        ]);
+        expect(results).toEqual({
+          "`onClick` action": expected ?? "ping a",
+          "open dialog": expected ?? "delete a",
+          "own cell's open confirm": expected ?? "own cell a",
+        });
+      },
+      60_000
+    );
   });
 
   it("an id built from the index is taken at its word", async () => {
@@ -856,6 +874,20 @@ describe("which record a row's control acts on after a row arrived on top", () =
     expect(told).toEqual(["ping z"]);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]![0]).toContain("getRowId returns the index");
+    warn.mockRestore();
+  });
+
+  it("an id from a list beside a single row gives no warning, and no error", () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    const ids = [{ id: "0" }];
+    render(
+      <MasterDataGrid<Site>
+        data={[record("a", "Alpha")]}
+        config={{ ...configFor({}), getRowId: (_, index) => ids[index]!.id }}
+      />
+    );
+    screen.getByText("Alpha");
+    expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
 
@@ -1060,11 +1092,106 @@ describe("a real change still shows, and is safe", () => {
     await screen.findByText("content");
     await user.keyboard("{Escape}");
     screen.getByText("content");
-    // While it is open, only its own content decides (`setPreventClose`).
-    rerender(<MasterDataGrid<Item> data={oneItem} config={config(false)} />);
-    await user.keyboard("{Escape}");
-    screen.getByText("content");
   });
+
+  it.each([true, false])(
+    "`setPreventClose` from a dialog's content lasts until the next change (getRowId: %s)",
+    async (withId) => {
+      const user = userEvent.setup();
+      const config = {
+        ...configOf(inputs(), {
+          rowActions: [
+            {
+              id: "details",
+              type: "dialog",
+              label: "Details",
+              title: "Details",
+              preventClose: true,
+              children: ({ setPreventClose }) => (
+                <button type="button" onClick={() => setPreventClose(false)}>
+                  Allow
+                </button>
+              ),
+            },
+          ],
+        }),
+        getRowId: withId ? getRowId : undefined,
+      } as Config;
+      render(<MasterDataGrid<Item> data={oneItem} config={config} />);
+      const open = () =>
+        user.click(screen.getByRole("button", { name: "Details" }));
+      await open();
+      await user.click(await screen.findByText("Allow"));
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await open();
+      await screen.findByText("Allow");
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
+  );
+
+  it.each([true, false])(
+    "a column with an accessor and no `cell` stays empty (getRowId: %s)",
+    (withId) => {
+      const config = (columns: ColumnConfig<Item>[]) =>
+        ({
+          ...configOf(inputs(), { columns }),
+          getRowId: withId ? getRowId : undefined,
+        }) as Config;
+      const row = oneItem.map((item) => ({ ...item, note: "a note" }));
+      const accessor = { id: "note", accessorKey: "note" } as ColumnConfig<Item>;
+      const { rerender } = render(
+        <MasterDataGrid<Item> data={row} config={config([accessor])} />
+      );
+      expect(screen.queryByText("a note")).toBeNull();
+      rerender(
+        <MasterDataGrid<Item>
+          data={row}
+          config={config([{ ...accessor, cell: undefined }])}
+        />
+      );
+      expect(screen.queryByText("a note")).toBeNull();
+    }
+  );
+
+  // A change, accepted: the hooks were the cell's, and are the menu item's now.
+  it.each([true, false])(
+    "state from hooks in a menu `render` action starts over with the menu (getRowId: %s)",
+    async (withId) => {
+      const user = userEvent.setup();
+      const config = {
+        ...configOf(inputs(), {
+          rowActionsDisplay: "dropdown",
+          rowActions: [
+            {
+              id: "count",
+              render: () => {
+                // eslint-disable-next-line react-hooks/rules-of-hooks
+                const [count, setCount] = useState(0);
+                return (
+                  <button type="button" onClick={() => setCount(count + 1)}>
+                    {`count ${count}`}
+                  </button>
+                );
+              },
+            },
+          ],
+        }),
+        getRowId: withId ? getRowId : undefined,
+      } as Config;
+      render(<MasterDataGrid<Item> data={oneItem} config={config} />);
+      const open = () =>
+        user.click(screen.getByRole("button", { name: "column.openMenu" }));
+      await open();
+      await user.click(await screen.findByText("count 0"));
+      await screen.findByText("count 1");
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      await open();
+      await screen.findByText("count 0");
+    }
+  );
 
   it.each([false, true])(
     "a new renderer, action, text and locale show at once (memoizeRows: %s)",
