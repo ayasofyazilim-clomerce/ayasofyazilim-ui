@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.22.0 (2026-12-25)
+
+A minor release. **If you use `DocumentViewer`, read Changed before you update. The viewer is now our own, and Office files no longer go to Microsoft's online viewer: `.docx` is shown in the browser, and one at another origin needs that server's permission (CORS); `.xlsx`, `.pptx` and the old formats show a download link.** New: the screens for sent feedback (`FeedbackList`, `FeedbackItemView`) with their rules, and a guide to connect them. Three security fixes: a Word file can no longer change the page around its preview or make the browser contact an address, a `SchemaForm` submitted before the page's JavaScript runs no longer puts its fields in the address, and old packages with known faults are gone. The dependency `react-doc-viewer` is removed. No import path is removed and no peer range changes, but the names that `custom/document-viewer` re-exported from `react-doc-viewer` are gone.
+
+### Added
+
+- `FeedbackList` (`custom/feedback-list`): the screen that lists sent feedback, with its views (Mine, Shared with everyone, Whole organisation, All organisations), server filters, paging and a chip for a chosen sender. It takes no functions, so a server page can render it. `FeedbackViewSwitch`, `feedbackListGridConfig` and `FeedbackSenderChip` (`custom/feedback-sender-chip`) are the parts alone. See `docs/components/feedback-list.md`. (#1362)
+- `FeedbackItemView` (`custom/feedback-item-view`): the screen of one feedback item, as a page or, in `FeedbackItemSheet`, a drawer. Its parts are exported too: `FeedbackItemFiles`, `FeedbackItemNotes`, `FeedbackStatusSelect`, `FeedbackIssueLinkDialog`, `FeedbackReplyBox`. `onDeleted({ stillShown })` says whether the item is still on screen. See `docs/components/feedback-item-view.md`. (#1364)
+- `lib/feedback-access`, `lib/feedback-list-query`, `lib/feedback-labels` and `lib/feedback-item` (server-safe): what a user may see and do from the app's capabilities, whether to offer the feedback button, the checked query from the address, the English texts, how a status looks, and the rules of one item. `isFeedbackAvailable` counts no answer within `timeoutMs` (3000 by default) as off. (#1362, #1364)
+- `docs/components/feedback-wiring.md`: what an app provides for the feedback screens, with a tested example and steps for a coding agent. (#1362, #1364)
+- `FeedbackThread`: `removingImageId` shows a spinner on the button of the picture that is being removed; names, message and replies choose their own text direction. (#1364)
+- `DocumentViewer`: `renderFallback`, the labels `loading`, `unsupported`, `loadError` and `document`, `fileData` as a `Blob`, and `OfficeOnlineRenderer` (`custom/document-viewer/renderers/office-online`). Types are in `custom/document-viewer/types`. It also shows `webp`, `svg` and `csv` files, and `gif` by its extension. (#1360)
+- `formatBytes` takes a `locale`. (#1364)
+
+### Changed
+
+- `DocumentViewer` no longer sends Office files to Microsoft's online viewer. `.docx` is shown in the browser; `.doc`, `.xls`, `.xlsx`, `.ppt` and `.pptx` show a message with a download link. Pass `renderers={[OfficeOnlineRenderer]}` for the old behaviour, which sends the address of `.docx` files to Microsoft too; `renderers={[DocxRenderer, OfficeOnlineRenderer]}` keeps those in the browser. It works for an address that Microsoft can open, and never sends the file itself. (#1360)
+- `DocumentViewer`: **a `.docx` at another origin is now downloaded by the browser, so its server must allow that (CORS).** Under a strict CSP, a `.docx` needs `style-src 'unsafe-inline'`, `img-src data:` and `font-src data:`, and a picture passed as a `Blob` or `ArrayBuffer` needs `img-src blob:`. (#1360)
+- `DocumentViewer`: `document.fileData` is now the source, and `uri` is not downloaded when it is set; before, it was ignored. An app that passes both can see another file. Keep the object the same between renders: a new one starts the viewer again. (#1360)
+- `DocumentViewer`: `react-doc-viewer` is gone, with everything that was re-exported from it and the previews of `.msg` and TIFF files. If your app imports `react-doc-viewer` itself, list it in its own `package.json`. Code that builds a `Required<DocumentViewerLabels>` must add `loading`, `unsupported`, `loadError` and `document`. (#1360)
+- `DocumentViewer`: an app's own renderer is `{ fileTypes, component, load? }` and gets `{ document, file }`. `renderers={[DocxRenderer]}` keeps working. The default exports of `renderers/pdf` and `renderers/image` take `{ document, file }` instead of `mainState` and have no `fileTypes` or `weight`; `DocxRenderer` is an object without `weight`. (#1360)
+- `DocumentViewer`: `onLoadError` fires for every type whose file cannot be loaded, not only for PDFs. A document whose type is unknown is asked for with `GET`, not `HEAD`. (#1360)
+- `DocumentViewer`: images fit the width of the viewer; zooming with the wheel and dragging are gone. An HTML file no longer loads its own pictures and styles from the web, and its links are plain text. (#1360, #1365)
+- `DocxPreview`: bookmarks have new ids, new ones in each render, so an in-document link puts another `#…` in the address than before, and that address is no use later. Links in an embedded web page are plain text. (#1365)
+- Tests that mock `docx-preview` must mock `parseAsync` and `renderDocument`, not `renderAsync`. A test that shows a real `.docx` in jsdom gets the error label, because jsdom has no `CSSStyleSheet.replaceSync`; `docs/components/docx-preview.md` has a small stand-in. (#1365)
+- `SchemaForm`: the `<form>` has `method="post"`, so a snapshot of its markup changes. A server that takes no POST at the page's address, such as a purely static host, answers a submit before the page's JavaScript runs with an error. (#1363)
+
+### Fixed
+
+- `DocumentViewer`: a window resize no longer loads a PDF again, the start of a PDF page wider than the viewer can be reached, and Word pages show in right-to-left apps. (#1360)
+- `DocumentViewer`: a download no longer gets the extension of a server page (`/download.php`), and the toolbar over a tiny file is not cut off. (#1365)
+- `DocxPreview`: two Word previews on one page no longer share styles, and drawn lines no longer go missing now and then. (#1365)
+- `MasterDataGrid`: the list under "Add filter" is named with `filter.addFilter` for screen readers, not always "Suggestions". (#1364)
+
+### Security
+
+- `SchemaForm`: a form submitted before the page's JavaScript runs no longer puts its fields, passwords included, in the address, the browser's history and the server's log. The form's `method` is `"post"` unless you pass your own. (#1363)
+- `DocxPreview`, `DocxRenderer`: the styles, fonts, class names and bookmark names of a Word file no longer affect the app's page, and showing a file asks nothing from an address in it. An embedded web page, and an HTML file in `DocumentViewer`, can no longer make the browser connect to an address. (#1365)
+- `pdfjs-dist` 4, `canvas` 2, `styled-components` and `wl-msg-reader` no longer reach apps through this package. (#1360)
+
 ## 0.21.0 (2026-12-24)
 
 A minor release. **If you preview Word files from other people with `DocxPreview` or `DocxRenderer`, update: a Word file could run its own scripts in your app (see Security). If a control opens a dialog in `onFocus`, read the first entry under Changed before you update: the dialog could no longer be closed.** New: `section` groups the pages of a module under headings in `AppShell`. Focus returns to where it was when a dialog without a trigger closes, and `SchemaForm` tells screen readers which fields have an error and keeps saved keys that have no option. No exports, required props, dependencies or peer ranges change.
