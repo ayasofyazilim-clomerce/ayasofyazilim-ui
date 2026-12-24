@@ -72,6 +72,7 @@ after the name ("changed the status from New to Under review") and say in it wha
 - The message is an `article` with the sender and the time in a header. The pictures are a labelled list of links.
 - Replies and events share one `Timeline` (a labelled list), a reply as a block under its header and an event as a
   sentence. Nothing is grouped by day: the app puts the date in `time`.
+- Each name, the message and each reply has `dir="auto"`, so a text in another language is written in its own direction.
 - With no entries it says "No replies yet." (`texts.empty`).
 - `afterMessage` is drawn in a block of its own (`data-slot="feedback-thread-after-message"`) after the message and before the
   replies, also when there are none. Use it to show a second view of the message in a narrow place, for example the notes
