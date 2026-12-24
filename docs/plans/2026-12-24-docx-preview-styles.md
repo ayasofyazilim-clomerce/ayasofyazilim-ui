@@ -1,272 +1,265 @@
 # DocxPreview: keep the styles of somebody else's file away from the app
 
+**Decided by the user, 2026-12-24: B, clean the styles.** The document stays in the app's page, without a frame around it.
+
 Follows the fix for links and embedded pages (#1359). Must land before a release that contains the new document viewer.
-Line numbers are those of `docx-preview` 0.4.1 (`dist/docx-preview.mjs`). **(unverified)** marks what was not proven; section 9
-says where it is checked. There is no `docs/adr/` in this repository.
+Line numbers are those of `docx-preview` 0.4.1 (`dist/docx-preview.mjs`), which is pinned exactly. **(prototype)** marks what
+is not proven yet; section 9 lists what the prototype must show **before** the rest is built.
 
 ## 1. Goal
 
-A prepared `.docx` can change only its own preview, and opening it tells nobody.
-
-1. Nothing in the file changes the look, the ids or the fonts of the page around the preview, or covers it, not even while
-   it renders.
-2. Rendering makes no request to an address from the file.
-3. Normal documents keep fonts, bullets, tables, theme colours, right-to-left paragraphs, pictures and text boxes.
-4. Links, in-document links, `fit`, `labels` and `onError` keep working.
-5. The three small viewer items of section 7.
+1. Nothing in a file changes the look, the ids or the fonts of the page around the preview, or covers it, and showing a file
+   makes no request to an address from it.
+2. Normal documents, links, `fit`, `labels`, `onError` and the keyboard work as today.
+3. Fail closed: what the lists below do not name is dropped; what cannot be cleaned gives the error label.
 
 Not covered: what a page shows inside its own box (a fake form looks like one), and very large files.
 
-## 2. Threats: every route, and how it is closed
+## 2. Threats, and what closes each
 
-"Frame" is the frame of section 3; "policy" is the CSP inside it.
-
-| # | Route | Where | Closed by |
+| # | Route | Where | Closed in |
 |---|---|---|---|
-| 1 | Style values, style ids and targets as CSS text: `}` ends the rule, then any rule | `styleToString` 3866, `renderStyles` 3370 | frame: a style sheet belongs to one document |
-| 2 | Numbering: level text, format, picture bullet `style`, `var()` names, on `.docx-wrapper` | `renderNumbering` 3313 | frame |
-| 3 | Theme fonts and colours as custom properties, later used through `var()` | `renderTheme` 2976 | frame; policy for a hidden `url()` |
-| 4 | `@font-face` with the name of the app's font | `renderFontTable` 2999 | frame: fonts are per document |
-| 5 | Inline styles: colours, fonts, sizes, borders (`convertLength` 116 passes any text that ends in `pt`, `px` or `%`) | `toH` 3849, 1540, 2539 | frame; policy |
-| 6 | VML `style` text as a whole, so `position: fixed` without any trick | 1302, 3743 | frame: `fixed` is fixed to the frame |
-| 7 | Symbol font | 1947, 3653 | frame |
-| 8 | SVG attributes `fill` and `stroke`, which take `url(…)` | 1305, 1346, 3759 | policy |
-| 9 | **The app's own classes.** `escapeClassName` (41) replaces spaces and dots, not tabs: a style named `x&#9;fixed&#9;inset-0&#9;z-50` gives an element the app's Tailwind classes. No CSS is involved | `toH` 3851 | frame: the app's sheet is not in it |
-| 10 | **Ids.** A bookmark name becomes an `id` in the app's page and can shadow the app's (`label for`, `aria-labelledby`, `window.<name>`) | 3673, 3684 | frame: ids are per document |
-| 11 | Requests from CSS: `@import`, `url()`, `image-set()`, cursors, masks, filters, font sources | through 1-8 | policy: `default-src 'none'`, only `data:` pictures and fonts |
-| 12 | Pictures with a web address | `getPathById` 1235 looks the path up in the zip | already closed: not found, never fetched. `src` becomes the text `null`, so the browser asks **the app's own server** for `null`; nobody outside learns of it |
-| 13 | Embedded web pages (`altChunk`) | 3594 | scripts and ordinary requests closed (#1359); still in their own `sandbox=""` frame, now inside this one. **Open today:** `<link rel="preconnect">` makes Chromium connect to the sender's address (measured); a CSP does not govern it. Closed here by cleaning the page's HTML, see section 3 |
-| 14 | Links | 3541 | already closed (#1359); see `target` in section 3 |
+| 1 | Style values, ids and targets as CSS text: `}` ends the rule, then any rule | 3866, 3370 | 4.2, 4.3 |
+| 2 | Numbering: level text, format, picture bullet `style`, counter names | 3313 | 4.2, 4.3 |
+| 3 | Theme fonts and colours, used later through `var()` | 2976 | 4.4 |
+| 4 | `@font-face` with the name of the app's font | 2999 | 4.5 |
+| 5 | Inline styles (`convertLength` 116 passes any text that ends in `pt`, `px` or `%`) | 3849 | 4.3 |
+| 6 | VML `style` text as a whole, so `position: fixed` without any trick | 1302, 3743 | 4.3, 4.7 |
+| 7 | Symbol font | 1947, 3653 | 4.3, 4.5 |
+| 8 | SVG `fill` and `stroke`, which take `url(…)`; set **after** `h` | 1305, 1346, 3759 | 4.6 |
+| 9 | **The app's own classes.** `escapeClassName` (41) keeps tabs: a style named `x&#9;fixed&#9;inset-0` puts the app's Tailwind classes on an element | 3851 | 4.6 |
+| 10 | **Ids.** A bookmark can shadow the app's `label for`, `aria-labelledby` or `window.<name>` | 3673 | 4.6 |
+| 11 | Requests: `@import`, `url()`, `image-set()`, cursors, masks, filters, font sources, also escaped (`\75 rl(`) | through 1-8 | 4.2-4.6 |
+| 12 | Pictures with a web address | 1235 looks in the zip only | never fetched. `src` becomes `null`, so the browser asks **the app's own server** for `null`; harmless, left as it is |
+| 13 | Embedded pages: `<link rel="preconnect">` connects in Chromium (measured); a CSP does not stop it | 3594 | 4.8 |
+| 14 | Links | 3541 | #1359 |
 
-Elements are made by the app's document but are not attached to it. A detached `<style>` applies nothing and inline styles
-load nothing until layout. They first get attached inside the frame (`renderAsync` 3994-4004).
+## 3. Open source first
 
-## 3. The choice: A, a same-origin frame with a policy of its own
+- **The browser's own parser** (chosen): no bytes, and a rule means to our cleaner what it means to the page.
+- `dompurify` (installed) does not claim to clean CSS; its
+  [CSS demo](https://github.com/cure53/DOMPurify/blob/main/demos/hooks-sanitize-css-demo.html) lets `background: url(https://…)`
+  through. Used for embedded pages only (4.8). `docx-preview` has no isolation option (3963).
+- `postcss` and `lightningcss` are in the lockfile as build tools of other packages; `css-tree` is not installed. They parse,
+  they don't clean: a new runtime dependency that would still need all our lists.
 
-| | A. Frame (**recommended**) | B. Clean the CSS in `h` | C. Shadow DOM | D. OSS sanitizer |
-|---|---|---|---|---|
-| Style rules (1-3) | closed by the browser | our allow-list of selectors, at-rules and properties | closed, except `:host` | not covered |
-| Font names (4) | closed | rename each font and every use of it | closed, but embedded fonts are lost | no |
-| Classes and ids (9, 10) | closed | separate code for each | classes closed, ids closed | no |
-| Requests (11) | closed by CSP | our code; `var()` can carry an escaped `url` | open | no |
-| `position: fixed` | closed | `contain: layout paint` on the container | needs `contain` too | no |
-| Keyboard, dialogs | some events must be passed on; focus order needs care | as today | mostly as today | as today |
-| Own code (estimate) | about 80 lines | about 250, to check at each `docx-preview` update | about 100, plus B's address filter | B's code in hooks |
-| Testable in jsdom | mostly | poorly: jsdom 26.1 has no `replaceSync` | partly | poorly |
+**The alternative not chosen:** a same-origin frame with its own CSP. The browser would keep the border, with less code, but
+keyboard and pointer events, app fonts and apps' tests would have to reach through it. Shadow DOM loses embedded fonts and does
+not stop requests.
 
-**Why A:** the browser enforces the border and we don't have to know every CSS feature. B must be right about each one, now
-and later, and routes 9 and 10 show that CSS is not the only way out. `@scope` could shorten B, but MDN calls it Baseline
-only since March 2026.
+## 4. Design
 
-**D, checked:** DOMPurify (`^3.5.1`, already a dependency) allows CSS and does not say it cleans it. Its own
-[CSS demo](https://github.com/cure53/DOMPurify/blob/main/demos/hooks-sanitize-css-demo.html) is a hook with a property list:
-it drops every at-rule and all SVG, and lets `background: url(https://…)` through. No other sanitizer was examined.
+### 4.1 Where: on the finished tree, before it is attached
 
-**How it works**
+`renderAsync` builds the nodes and attaches them in one step (3994). The package also exports its two halves: `parseAsync`
+(3985) and `renderDocument` (3989). The second takes no container and returns **unattached** nodes. So:
 
-- `createDocxFrame()` makes a plain `<iframe>` whose document has the policy. **No `sandbox` attribute.** The policy blocks
-  every script by itself (`default-src 'none'` covers script elements, `on…` attributes and `javascript:` links; proven in
-  section 3a), and a script-free sandbox is what WebKit bug [218086](https://bugs.webkit.org/show_bug.cgi?id=218086)
-  is about: there the app's own listeners do not run in the frame. `sandbox` with both `allow-scripts` and
-  `allow-same-origin` would add no border and a console warning. Compared with today, when the document is in the app's own
-  page with the app's own policy or none, this is stricter in every case. Embedded pages keep `sandbox=""`.
-- `srcdoc` is the existing `LOCKED_PAGE_POLICY` with `form-action 'none'` added (`default-src` does not cover it), then `<base href="about:srcdoc">` and a small `<style>` in the head: no
-  body margin, `overflow: hidden`. Without that `base`, `#part2` resolves against the app's address and would load the app
-  inside the frame ([MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe)).
-- After the frame's `load`, `renderAsync` gets the frame's `body` as its container. The policy is then already in force.
-  No `contentDocument` is an error, never a fallback to the app's page.
-- If the frame is removed before its `load`, the event never comes: the cleanup abandons that render.
-- One new frame per render, hidden (`visibility`, not `display`) until ready. It is never moved: moving a frame reloads it.
-  This replaces the staging node; a stale render still touches only its own frame.
-- **Size.** The body box keeps the footprint while the frame is measured at a fixed size, then both get the scaled size.
-  Measuring at a fixed size stops a file with `height: 200vh` from growing the frame in a loop, and the box stops the scroll
-  position from jumping. A `ResizeObserver` on `.docx-wrapper` measures again when fonts or pictures arrive late: a frame
-  cuts off what the old `div` let overflow. This applies to `fit="none"` too.
-- **Look.** `color-scheme: light` on the frame element, else a dark app gets an opaque white area between the pages
-  ([CSS Color Adjust 2.4](https://drafts.csswg.org/css-color-adjust-1/)). The app's `lang` is copied, for hyphenation.
-- **Links.** A web link gets `target="_blank"` in `makeDocxSafe`, else the site would open in the frame; the browser opens it,
-  without code of ours. `mailto:` and `tel:` get no target. An in-document link needs a `click` listener, because Firefox does
-  not scroll the box around the frame: on a plain click or Enter it finds the target by the raw name first, then by the
-  decoded one (a stray `%` must not throw), and it **always** cancels the browser's jump, also when there is no target: an app
-  whose CSP has `base-uri 'none'` switches off our `<base>`, and `#missing` would then load the app inside the preview
-  (measured). It calls `scrollIntoView()`, and focuses the target (`tabindex="-1"`,
-  `preventScroll`), so the next Tab goes on from there. No `instanceof`: a node can belong to either window.
-- **Embedded pages** are cleaned with `DOMPurify` (already a dependency, used by `HtmlContent`) before they get their
-  `sandbox=""` frame and policy: `WHOLE_DOCUMENT`, and forbidden besides its defaults: `template` and `form`, and the
-  attributes `href`, `xlink:href`, `action` and `ping`. Our own removal of `<link>` would not do: review got past it with a
-  `<link>` inside an inner `srcdoc` and inside a `<template>`. Checked with 3.5.1 in jsdom: `link`, `meta`, inner frames,
-  `template`, `noscript` and a parser trick with `<math>` all lose the `<link>`; text, tables, `<style>`, inline styles and
-  `<img>` with `data:` stay. Without links, a click cannot blank the page, as it does in Chromium under the outer policy. If
-  We use an instance of our own (`DOMPurify(window)`), separate from the one of `HtmlContent`: on the shared one, an app's
-  `setConfig()` or hooks would undo our options (measured in review). A hook on it removes `<!--` and `-->` from `<style>`
-  text first: Word writes its styles that way, and DOMPurify drops such a sheet whole. `SAFE_FOR_XML` stays on. Lost: links,
-  pictures inside an SVG, the `text` colour of an old `<body>`, a few ids such as `title`. If `isSupported` is false, it would return its input unchanged: the page is then left out. It loads with
-  `docx-preview`, on demand.
-- **Name.** The frame's `title` comes from a new optional label, `labels.document` (default "Document"). `DocxRenderer`
-  passes `fileName`, else the viewer's `document` label.
-- **Events.** The app hears nothing from inside a frame, so three events are sent again on the frame element, as copies:
-  - `keydown`, **except Tab**: Escape closes a dialog and app shortcuts work. A cancelled copy cancels the original. Tab stays
-    the browser's: a Radix dialog sees the frame as its last stop and would jump to the start, so links in the document could
-    not be reached (measured in review).
-  - `pointerdown` and `click`: a menu closes on the first, a Radix `Popover` waits for the second. The copy has no default
-    action, so a link is followed once.
+`parseAsync` → `renderDocument` → `cleanDocx(nodes)` → `makeDocxSafe` → append.
 
-**What A leaves open**
+This is stricter than cleaning in `h`: the library sets `fill`, `stroke`, numbering classes, `src` and some styles **after**
+`h` returns (3759, 3537, 3623, 3177), so `h` alone would miss them. `h` keeps only `withoutFrames`. The staging node goes: it
+served `experimental` tab stops, which are off. An unattached `<style>` applies nothing, and unattached inline styles load
+nothing. If `cleanDocx` throws, nothing was attached and the error label shows.
 
-- **The policy is the only thing that stops scripts** in this frame. Behind it are the filters of #1359, and `docx-preview`
-  offers no way to make a script or an `on…` attribute (checked in its source, twice).
-- **Real Safari** was not tested, only Playwright's WebKit.
-- Animated styles in a file can keep changing the height of the preview's own box.
-- Text cannot be selected across the edge of the preview. Printing the app's page may cut a long preview **(unverified)**.
-- Page notes can no longer attach to an element inside the document **(unverified)**.
+### 4.2 Style sheets: parse, pick, write new text
 
-### 3a. Measured
+`new CSSStyleSheet().replaceSync(text)` parses. It is in all browsers since March 2023, takes no `@import` and belongs to no
+page, so it applies and loads nothing **(prototype)**. A `<style>` in `createHTMLDocument()` was compared: its `@import` might
+be requested (not measured), and it is no easier to test, because in jsdom its `sheet` stays `null` without a window
+(`HTMLStyleElement-impl.js:54`). jsdom 26.1 has no `replaceSync` either; a test helper supplies it (section 8). Without
+`replaceSync` the error label shows. The text of each `<style>` is thrown away and written again from what passed:
 
-Throwaway pages, 2026-12-24, on Windows: Chromium 159, Firefox 162, Playwright's WebKit 27.2. "Control" is the same page
-without the policy.
+- **Rules:** plain style rules and `@font-face` (4.5). Everything else goes: `@import`, `@media`, `@layer`, `@property`,
+  `@keyframes`, `@counter-style`, nested rules.
+- **Selectors:** each one in the list must match a full pattern: compounds of an optional tag, classes and an optional
+  `::before`, joined by a space or `>`, with at least one class of the library (`docx`, `docx-wrapper`, `docx_…`,
+  `docx-num-…`). No `(`, `[`, `#`, `*`, `&` or `\`. A selector that fails is dropped, the others stay.
+- **Scope:** each selector then gets `:where([data-docx-preview="<n>"])` and a space in front. Whatever follows, its subject
+  is inside our box. `:where` adds no weight, so the app's own `.docx …` CSS wins or loses as before. `<n>` is a counter, new
+  for each render, so **two previews** no longer share styles, theme colours or numbering.
 
-| Question | Result, all three unless noted |
+### 4.3 Declarations: one function for rules and for inline styles
+
+`cleanDeclarations(from: CSSStyleDeclaration)` reads **our** list of names from `from`, never the names in the file. For
+inline styles it reads `element.style`, which the browser has already parsed (from a `cssStyle` object, VML text or a symbol
+font), then empties the attribute and sets only what passed. `!important` is not copied; the library never writes it.
+
+**Names** (all that 0.4.1 writes, from its source):
+
+- Text: `color`, `font-family`, `font-size`, `font-style`, `font-weight`, `font-variant`, `text-align`, `text-indent`,
+  `text-transform`, `text-decoration`, `text-underline-position`, `vertical-align`, `line-height`, `direction`,
+  `writing-mode`, `white-space`, `overflow-wrap`, `hyphens`.
+- Box: `width`, `height`, `min-height`, `margin`, `padding` and their four sides, `margin-inline-start`, `margin-inline-end`,
+  `border` and its four sides, `border-collapse`, `border-spacing`, `table-layout`, `box-sizing`, `box-shadow`, `background`,
+  `background-color`, `display`, `float`, `flex-flow`, `align-items`, `overflow`, `column-count`, `column-gap`, `column-rule`.
+- Place: `position`, `left`, `top`, `z-index`, `transform`, `clip-path`. Lists: `content`, `list-style-position`,
+  `list-style-type`, `counter-reset`, `counter-set`, `counter-increment`. SVG: `fill`.
+- Added by us: `text-decoration-line`, `-style` and `-color`, because a shorthand reads as empty when one part has a `var()`;
+  and `visibility`, only as `hidden`, which VML uses.
+
+**Values:** the browser has split the text into declarations, so a value is one value. It must then match, **from start to
+end**, a sequence of: a quoted string without a raw line break; a number, name, `#hex`, comma, `/`, `+`, `-`, `%`; or a
+function from this list: `calc`, `var`, `counter`, `rgb`, `rgba`, `rotate`, `scale`, `rect`. So:
+
+- an address needs `url(`, `src(`, `image(` or `image-set(`, and none of them passes, in any property; a `\` outside a string
+  fails too, so `\75 rl(` never gets to mean anything;
+- `var()` takes one name `--docx-…` and no fallback; the three counter properties take only `docx-num-…` names and numbers;
+- `position` is only `static`, `relative` or `absolute` (floating VML boxes use the last).
+
+The pattern is a second wall on one parsed value, not a filter over CSS text. A test gives it 1 MB: it must run in linear time.
+
+### 4.4 Custom properties
+
+Browsers keep these as raw text, so each has a full pattern of its own; any other `--name` is dropped.
+
+- `--docx-<letters and digits>-color`: `#` and 3, 6 or 8 hex digits.
+- `--docx-majorHAnsi-font`, `--docx-minorHAnsi-font`: one name of letters (any script), digits, spaces, `-` and `_`; written
+  back quoted, with the alias of 4.5 in front.
+- `--docx-<relationship id>` (picture bullet): exactly one `url(…)` with a base64 `data:` address, checked to the end.
+
+### 4.5 Fonts
+
+- From `@font-face` only `font-family`, `src`, `font-weight` and `font-style` are read; `src` must be one base64 `data:`
+  address, as for bullets.
+- Each embedded family gets the alias `docx-<n>-font-<i>`; only the alias is declared. So the app's fonts stay as they are.
+- Every `font-family` list (rules, inline styles, symbols, theme) that names an embedded font gets the alias **in front of**
+  the name: `"docx-7-font-1", Calibri`. Names are compared without quotes and case. The aliases are collected first, because
+  the library puts the fonts after the styles that use them.
+- A font that is not embedded keeps its name: installed fonts and the app's own go on working. The rule leaves with the
+  preview's `<style>`; `FontFace` in `document.fonts` would need its own clean-up.
+
+### 4.6 Elements, attributes, classes, ids
+
+One walk over the tree. A tag that is not on the library's list is removed with its content. Attributes not named here go:
+
+| Attribute | Kept when |
 |---|---|
-| Script element, `onerror`, `javascript:` link, with the policy and **no** `sandbox` | none ran. Control: all ran |
-| Script by address | not requested. Control: requested |
-| A hostile file through the real `docx-preview`: scripts, event attributes, `meta` refresh, `base`, inner frames, `object`, forms and links in an embedded page, also clicked | no script, no HTTP request, no new tab, the app's page and address unchanged |
-| `<link rel="preconnect">` in an embedded page (Chromium only; no working control elsewhere) | **connects** under the policy alone |
-| Requests with full addresses: `@import`, `url()` in rules and inline, `var()`, `image-set`, cursor, mask, a font in use, a picture in an embedded page | none. Control: requested |
-| Rules, ids, `position: fixed` and an `@font-face` with the app's font name | stay in the frame. Control: the font rule in the app changes the app |
-| The real `docx-preview` renders into the frame's `body`; VML pictures and embedded pages show | yes |
-| `load` once; the parent's `ResizeObserver` sees a change inside | yes |
-| Also with `frame-src 'none'` in the app's CSP | yes, measured with a `sandbox` attribute on the frame |
-| The app's listeners in the frame run | yes |
-| Web link with `target="_blank"`, plain and middle click | opens. WebKit's test build failed to open it in some runs, once also in the control |
-| In-document link without our listener scrolls the box around | Chromium and WebKit yes, **Firefox no**; with `scrollIntoView()` yes |
-| Tab through three links in a Radix dialog | all reached when Tab is not passed on (WebKit skips links, Safari's default) |
-| Radix `Popover` closes on a click in the frame | only when `click` is passed on too |
+| `class` | each name, split at any white space, is `docx`, `docx-wrapper`, one of the 14 table marks (`first-row`, `no-hband` … from 2717 and 2774), or starts with `docx_` or `docx-num-`. A real style name has no tab, so its rules still match |
+| `id` | becomes `docx-<n>-<id>` |
+| `href` on `a` | `makeDocxSafe` as today; `#name` becomes `#` + `encodeURIComponent("docx-<n>-" + name)` |
+| `src` on `img`, `href` on SVG `image` | starts with `data:` |
+| `fill`, `stroke`, `stroke-width`, `x1` … `ry`, `width`, `height` | the value passes 4.3 |
+| `style` | 4.3 |
+| `lang`, `colspan`, `rowspan`, our placeholder mark | always |
 
-Not measured: `fit` and scaling, a `200vh` file, late fonts, a dark app, `mailto:` and `tel:`, printing, touch, real Safari.
+### 4.7 The preview's own box
 
-## 4. Behaviour that changes for apps
+The scroll container (`stageRef`) gets an inline `contain: layout paint style` and `isolation: isolate`; inline, so a
+`className` cannot undo it. It becomes the containing block for `absolute` and `fixed` boxes, clips at its edge, keeps
+`z-index` inside and keeps counters apart ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/contain), in all browsers
+since March 2022). It is the second wall for route 6 and the first for negative margins, transforms and huge sizes.
 
-`CHANGELOG.md` is written in the release PR; these lines go in this PR's body:
+- Not on the inner box: that one has a fixed scaled size, and text that grows when a font arrives would be cut off.
+- `fit` reads `clientWidth` and `offsetWidth`, which containment does not change; the box scrolls as before. Floating
+  pictures are placed and clipped by their page (`section.docx`, 3290), inside this box **(prototype)**.
+
+### 4.8 Embedded pages
+
+They keep `sandbox=""` and the policy of #1359. Before that, their HTML is cleaned with a `DOMPurify(window)` **of our own**
+(on the shared one an app's `setConfig()` undoes our options, measured), loaded on demand: `WHOLE_DOCUMENT`, and forbidden
+besides the defaults `template`, `form`, `href`, `xlink:href`, `action`, `ping`. A hook first removes `<!--` and `-->` inside
+`<style>`: Word writes them, and DOMPurify drops such a sheet whole. If `isSupported` is false it would return its input: the
+page is then left out. Lost: links, pictures inside an SVG, the `text` colour of an old `<body>`, a few ids such as `title`.
+
+Measured in Chromium: `preconnect` plain, in an inner `srcdoc` and in a shadow `<template>` connects under the policy alone and
+not after cleaning; 198,074 random documents left no forbidden element.
+
+## 5. Behaviour that changes for apps
+
+Text for this PR's body; `CHANGELOG.md` is written in the release PR.
 
 - **Security:** `DocxPreview`, `DocxRenderer`: the styles, fonts, class names and bookmark names of a Word file no longer
-  reach the app's page, and showing a file asks nothing from an address in it. Before, its styles could load a picture, and
-  an embedded web page could make the browser connect to an address.
-- **Changed:** the page is inside an `<iframe>`. App CSS for `.docx…` no longer reaches it, and a test finds its text through
-  `iframe.contentDocument`, not with `screen`.
-- **Changed:** web links open in a new tab. An in-document link no longer changes the app's address. Links in an embedded web
-  page are plain text; before, they opened inside that page's frame.
-- **Changed:** the app's fonts and Tailwind's reset no longer apply to the document (section 5).
-- **Added:** `labels.document`, the accessible name of the preview.
-- **Fixed:** the two viewer fixes of section 7.
+  affect the app's page, and showing a file asks nothing from an address in it. An embedded web page can no longer make the
+  browser connect to an address.
+- **Changed:** bookmarks have new ids, so an in-document link puts another `#…` in the address than before. Links in an embedded
+  web page are plain text. A test that mocks `docx-preview` must mock `parseAsync` and `renderDocument`, not `renderAsync`.
+- **Fixed:** two previews on one page no longer share styles; the two viewer fixes of section 7.
 
-CSP: no new source is expected. `srcdoc` inherits the app's policy
-([CSP3 7.8](https://www.w3.org/TR/CSP3/#security-inherit-csp)), so `style-src 'unsafe-inline'`, `img-src data:` and
-`font-src data:` stay needed. An app's own `frame-src 'none'` does not block the frame (section 3a).
+**As today:** web links open in the same tab; the markup, `.docx…` classes, props and CSP needs stay; the app's own CSS still
+reaches the document.
 
-## 5. Normal documents
+## 6. Normal documents
 
-Pages lose Tailwind's Preflight and the app's inherited text styles, which `docx-preview` was not written for. Compare
-screenshots before and after:
-
-| Part | Expected |
-|---|---|
-| Fonts | embedded and installed fonts as before. A font that only the **app** loads falls back; text without any font gets the browser's default, not the app's |
-| Line height | `normal` instead of the app's 1.5 where the file sets none: some pages get shorter |
-| Bullets, numbering | same rules. Footnotes and endnotes get their numbers back (Preflight hides them in `ol`) |
-| Tables | same borders and widths; cells without margins in the file get the browser's 1px padding |
-| Theme colours, right to left | unchanged: variables and `direction` are inside the frame |
-| Pictures, floating too | Preflight's `max-width: 100%` is gone. It may hide "in front of text" pictures today, whose box is 0 wide (2126) **(unverified)** |
-| Text boxes (VML) | unchanged: the `style` in the file sets their size. `getBBox` runs in the next frame and may give 0, as it can today |
-
-## 6. Browsers and jsdom
-
-- **Range:** the library states none; Tailwind 4 needs Chrome 111, Safari 16.4 and Firefox 128. `sandbox`, `srcdoc`, a CSP
-  in `<meta>` and `ResizeObserver` are older than that. B's constructable sheets (March 2023) just fit.
-- **jsdom 26.1** ignores `srcdoc` and `sandbox` (`HTMLFrameElement-impl.js`): the frame is an empty same-origin page that
-  fires `load`. So Jest can prove where things land, but not the policy, `base`, sizes, focus or links.
+Expected as today: fonts, bullets, tables, theme colours, right-to-left text, floating pictures, text boxes. **Lost on
+purpose**, and without effect today either: `verticalAlign:` in a sheet (2384), `null` values, invalid colours such as
+`#4f81bd [3204]`, unknown VML names (`mso-…`), `visibility: visible`, and rules of a style id that needs an escape.
 
 ## 7. Three small items in the same PR
 
-1. **`role="status"` while a PDF loads.** `renderers/pdf.tsx:119` already has it; only the test is missing, because the mock
-   in `document-viewer-shell.test.tsx` never shows `loading`. Add a `mockPdfLoading` switch that renders that prop, and
-   expect the status with the default and with a passed label. No code change.
-2. **Download name.** `source.internal.ts:240` falls back to the first candidate that looks like an extension, and the
-   address is one of them: `fileData` with `/download.php` gives `Document.php`. Fix: in that fallback, use the address's
-   extension unless it is one of a server page (`php`, `asp`, `aspx`, `ashx`, `jsp`, `do`, `cgi`). `/a.xlsx` and `/a.zip` keep
-   theirs; `/download.php` gives `Document`.
-3. **Toolbar cut off.** The toolbar is `absolute` in a root with `overflow-hidden` (`controllers.tsx:169`, `index.tsx:337`),
-   so without a height the root is only as tall as a tiny file. Fix: a zero-width strut, `before:block before:content-['']`
-   with `before:h-31` in the picture's flex row (3 buttons, 124px) and `before:h-53` in the PDF's (5 buttons, 212px); the
-   row's `p-4` matches the toolbar's `top-4`. Not a `min-h` on the root: that would override an app's own small height.
+1. **`role="status"` while a PDF loads.** `renderers/pdf.tsx:119` has it; only the test is missing, because the mock in
+   `document-viewer-shell.test.tsx` never shows `loading`. Add a `mockPdfLoading` switch; expect the status with the default
+   and with a passed label. No code change.
+2. **Download name.** `source.internal.ts:240` can take the extension from the address: `fileData` with `/download.php` gives
+   `Document.php`. Fix: in that fallback, not when it is a server page (`php`, `asp`, `aspx`, `ashx`, `jsp`, `do`, `cgi`).
+   `/a.xlsx` and `/a.zip` keep theirs.
+3. **Toolbar cut off** (`controllers.tsx:169`, `index.tsx:337`) over a tiny file in a viewer without a height. Fix: a
+   zero-width strut, `before:block before:content-['']` with `before:h-31` in the picture's flex row and `before:h-53` in the
+   PDF's. Not a `min-h` on the root: that would override an app's own small height.
 
-## 8. Files, custom code and tests
+## 8. Files, own code, tests
 
 | File | Change |
 |---|---|
-| `src/custom/docx-safety.internal.ts` | `createDocxFrame`, passing events on, the in-document link listener, `target` on links, embedded pages cleaned with `DOMPurify` |
-| `src/custom/docx-preview.tsx` | the frame in place of the staging node; sizes; `labels.document` |
-| `src/custom/document-viewer/renderers/docx.tsx` | passes the name |
-| `src/custom/document-viewer/source.internal.ts`, `renderers/{image,pdf}.tsx` | items 2 and 3 |
-| `src/test/docx-preview-styles.test.tsx` (new), `docx-preview*.test.tsx`, `document-viewer-shell.test.tsx` | tests; the old ones look inside the frame |
-| `docs/components/{docx-preview,document-viewer}.md` | "Files from other people", CSP, labels, testing. The text there now, that an embedded page makes "no requests by itself" and that its links open in its frame, changes |
+| `src/custom/docx-styles.internal.ts` (new) | `cleanDocx` and its lists |
+| `src/custom/docx-safety.internal.ts` | embedded pages through DOMPurify; the prefix in in-document links |
+| `src/custom/docx-preview.tsx` | 4.1 and 4.7; the staging node goes |
+| `document-viewer/source.internal.ts`, `renderers/{image,pdf}.tsx` | items 2 and 3 |
+| `src/test/docx-preview-styles.test.tsx` (new), a shared `docx()` helper, the three files that mock `docx-preview` | tests |
+| `docs/components/docx-preview.md` | "Files from other people": what is cleaned |
 
-No new export (`*.internal.ts` is skipped by `scripts/exports.mjs`) and no new dependency.
+**Own code for approval (estimate): about 215 lines.** Name lists 45, declarations and values 35, sheets and selectors 40, custom
+properties 15, fonts 25, the walk 40, embedded pages 15. The staging node saves about 10. No new export or dependency.
 
-**Custom code for approval (estimates):** frame and its head, 25 lines; passing events on, 20; the in-document link listener, 15;
-sizes and late refit, 20 net. About 80 in all, plus a `DOMPurify` configuration with the hook of about 15 lines.
-Checked first: `docx-preview` has no isolation option (`defaultOptions` 3963); B, C and D above.
+**Jest** (real `docx-preview`, tiny files). The helper for `replaceSync` parses in a `<style>` of an empty iframe, which has a
+window in jsdom. jsdom does not check values, so only our patterns stand between a payload and the page: a stricter test of
+them. Payloads must be balanced, or jsdom drops the sheet and the test passes for the wrong reason. **Each fails today:**
 
-**Jest, each failing on today's code** (real `docx-preview`, tiny files from the existing `docx()` helper, moved to a shared
-test file):
+- 1, 2, 5: a colour, a numbering text and a size that add `body{display:none}`: the app's computed style stays. Every selector
+  in every attached `<style>` starts with our scope. 3: a theme font with `url(` and one with `\75 rl(` are gone.
+- 4, 7: an embedded font named like the app's: only the alias is declared; rules, inline styles, a symbol and the theme use it.
+- 6: VML `position:fixed`, `!important`, `background:url(…)`: gone; `position:absolute` and sizes stay. 8: `fill="url(…)"`.
+- 9: the tab trick leaves only `docx_x`. 10: a bookmark named like an app's id: `getElementById` finds the app's; the link
+  points to the new id, also with a space, `%` and `ş`; two previews with the same file have different ids and scopes.
+- 11: no `url(` in any `<style>`, `style`, `fill` or `stroke` except base64 `data:`. 13: `preconnect` plain, in `srcdoc`, in a
+  `<template>`; a sheet in `<!-- -->` stays; an app's `setConfig()` changes nothing.
+- The box has `contain` and `isolation`, also with a `className`. Items 1-3 (item 1 guards what is there).
 
-- Payloads must be balanced (`red} body{display:none} z{x:y`): jsdom drops a whole sheet with a stray `}`, so an unbalanced
-  one would pass on today's code. `scrollIntoView` needs a stub. The old test that expects the container to be an
-  `HTMLElement` of the app's window changes.
-- 1-3: a style colour, a numbering text and a theme font that each close their rule and add `body{display:none}`: the app's
-  computed style stays, and no `<style>` of the file is ever in the app's document (`MutationObserver`, as in the #1359 test).
-- 4: an embedded font named like the app's: no `@font-face` in `document.styleSheets`.
-- 5-8: `position:fixed` and `url(https://example.com/x)` in VML, colours, a symbol font and `fill`: no such element in the
-  app's document.
-- 9 and 10: a style name with tabs and a bookmark called `app-root`: no such class or id in the app's document.
-- 11: the frame's `srcdoc` starts with the policy, which has `default-src 'none'` and no `script-src`; embedded pages keep
-  `sandbox=""`. 13: `<link rel="preconnect">` is gone from an
-  embedded page: plain, inside an inner `srcdoc`, inside a `<template>`; its links have no `href`; a sheet in
-  `<!-- -->` still applies; an app's `DOMPurify.setConfig()` changes nothing.
-- Behaviour: the frame's name, by default and passed in; `target`; an in-document link scrolls and focuses its target, also with `%` in the name, and is cancelled when the
-  target is missing; Escape
-  passed on, and cancelled; **Tab not passed on**; `pointerdown` and `click` passed on, with a real `Popover`; a stale render;
-  `fit`; no frame document gives the error label.
-- Items 1-3. Item 1 passes today: it guards what is there. Item 3 checks classes only.
+**Guards, which pass on the first day:**
+
+- **No loss (own CSS):** one normal file with styles, table styles, numbering, a picture bullet, theme, fonts, notes and VML.
+  Rule by rule, what went in equals what came out, except the scope, the aliases and the list of section 6.
+- **An update of `docx-preview`:** (a) the installed version is `0.4.1`; the message says to check 4.3 and 4.6 again; (b) the
+  property names in the installed source (`style["…"]`, `cssStyle["…"]`, `output["…"]`, `style.x =`) are all on our list;
+  (c) every tag, attribute, class form and selector of the normal file passes. In production, something new is only missing.
+- Fail closed: no `replaceSync`, or a cleaner that throws: the error label, and nothing of the file in the page.
 
 ## 9. Verification
 
-1. The checks of `AGENTS.md`, then an independent review of the plan and of the final head.
-2. **Real browser** (Chromium, Firefox and WebKit, throwaway script, no new dependency), with one prepared file per route:
-   - no request except the known `null` one (full addresses, a local server that counts, and a control without the policy);
-     no script runs; `preconnect` with a normal Chromium profile and a server that counts connections; the app looks the same;
-   - the policy is in force before the first node, `load` comes once, and an embedded page still shows;
-   - in-document links scroll the box around the frame; web, mail and phone links open;
-   - Escape in a dialog, Tab in and out, a menu closing, copying text, the wheel and arrow keys over the page;
-   - late fonts are not cut off, a `200vh` file settles, a resize keeps the scroll position;
-   - dark app, right-to-left app, 375 and 1280 px, a strict CSP (`base-uri 'none'`, `frame-src 'none'`), printing; a
-     `mailto:` link when the mail handler is a web page (a second `load` means the document is gone); how a focused bookmark looks; the toolbar over a 1px picture.
-3. Safari itself needs a person with a Mac or an iPhone: Escape, a web link, an in-document link. Not needed to merge.
-4. Screenshots before and after of normal documents that cover every row of section 5.
+1. **Prototype first**, in Chromium, Firefox and WebKit. It must show that `replaceSync` with `@import` and `url()` requests
+   nothing; that `contain` keeps `fixed`, a large `z-index`, negative margins and transforms inside, also while the box scrolls
+   and with `fit` on and off; and that the normal file loses nothing: what `getPropertyValue` returns for each name of 4.3,
+   above all shorthands with `var()`, `content` with counters, and `src` with and without quotes. If a shorthand reads as empty
+   in one browser, add its parts to the list. If that is not enough, stop and report.
+2. The checks of `AGENTS.md`, then an independent review of the plan and of the final head.
+3. **Hostile files** in the three browsers, one per route and one with all: full addresses, a server that counts requests and
+   connections, `preconnect` in a normal Chromium profile. **Control:** the same files with the cleaner off must send requests
+   and change the page; without that, a clean result proves nothing.
+4. The app before, during and after: the same screenshot outside the box, computed styles of `body`, text in the app's font.
+5. Normal documents before and after, pixel by pixel; light and dark, a right-to-left app, 375 and 1280 px, a strict CSP;
+   Escape in a dialog, in-document links, two previews. A person checks real Safari; not needed to merge.
 
-## 10. Risks
+## 10. Risks that stay
 
-| Risk | Answer |
-|---|---|
-| Apps' tests look for the document's text on the page | first line under Changed, with an example in the docs |
-| A browser runs the parent's `ResizeObserver` differently on nodes in a frame | step 2; else measure after `fonts.ready` |
-| The nested frame is blocked by `default-src 'none'` | step 2; else give the outer policy a `frame-src` that allows it |
-| Forwarded events reach an app handler twice | sent once, on the frame element; the originals never leave the frame |
+- **Our lists are the border, not the browser.** A mistake in them is a hole. Three things limit it: lists of what is allowed,
+  a scope in front of every selector, and `contain` around the box. For requests there is no third wall: only 4.3 to 4.6.
+  An app that needs one sets `img-src` and `font-src` in its CSP.
+- Each update of `docx-preview` needs a person to look at the lists; until then new styling is missing, not dangerous.
+- Jest uses another CSS parser than browsers do, so the browser runs of section 9 are part of the proof, not an extra.
 
 ## 11. Decisions
 
-- **D1. Approach.** (a) The frame, A (recommended). (b) B plus `contain`: no change for keyboard or tests, but about three
-  times the code, and a missed CSS feature is a new hole.
-- **D2. The custom code of section 8:** approve, or name the part to drop.
-
-Decided here, open to change: web links open in a new tab, because replacing the app's page can lose a person's work; the
-harmless `null` request (route 12) stays as it is.
+- **D1. Approach:** decided, B (top of this page).
+- **D2. The own code of section 8:** approved with D1, which was put to the user as about 250 lines of our own code.
+- **D3. HTML files in the viewer** (`renderers/text.internal.tsx:68`) use the same locked frame without the cleaning of 4.8, so by
+  the same reasoning `preconnect` works there too (not measured on that path). Decided here: the same function there, in this
+  PR, one line plus a test. Links in such files become plain text.
