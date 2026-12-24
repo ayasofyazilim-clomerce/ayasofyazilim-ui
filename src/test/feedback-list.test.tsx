@@ -269,6 +269,14 @@ describe("FeedbackList: a row", () => {
     expect(screen.getByText("OnHold")).not.toHaveClass("bg-primary");
     expect(screen.getByText("Team")).toBeInTheDocument();
   });
+
+  it("shows a raw status and visibility that are names of every object", () => {
+    renderList({
+      items: [item({ status: "constructor", visibility: "toString" })],
+    });
+    expect(screen.getByText("constructor")).toHaveClass("bg-muted");
+    expect(screen.getByText("toString")).toBeInTheDocument();
+  });
 });
 
 describe("FeedbackList: the views", () => {

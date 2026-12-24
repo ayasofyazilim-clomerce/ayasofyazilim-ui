@@ -10,6 +10,8 @@ each picture's address is.
 ## When to use
 
 - The detail of a feedback or support item, in a drawer or on a page: one thread, oldest first.
+- For a whole feedback item with its status, files, notes and reply box, use [FeedbackItemView](feedback-item-view.md),
+  which has this thread in it.
 - Not for a list of items (use `MasterDataGrid`) and not for the history of a record's fields (use `ChangeList`).
 
 ## Example
@@ -55,6 +57,7 @@ import { FeedbackThread } from "@ayasofyazilim-clomerce/ui/custom/feedback-threa
 | `entries` | `(FeedbackThreadReply \| FeedbackThreadEvent)[]` | required | Oldest first; shown in the order given. |
 | `texts` | `Partial<FeedbackThreadTexts>` | English | `conversation`, `images`, `openImage`, `removeImage`, `empty`. |
 | `onRemoveImage` | `(image) => void` | none | The remove button shows on each picture only when this is given. The app asks the person to confirm. |
+| `removingImageId` | `string \| null` | none | The picture that is being removed: its button shows a spinner. |
 | `afterMessage` | `ReactNode` | none | Between the message (its words and pictures) and the replies, for what the app has to say about the message, such as the notes the sender made on a page. Nothing is drawn without it. |
 | `composer` | `ReactNode` | none | Under the thread. Leave it out when the person may not reply. |
 | `className` | `string` | | |
@@ -69,6 +72,7 @@ after the name ("changed the status from New to Under review") and say in it wha
 - The message is an `article` with the sender and the time in a header. The pictures are a labelled list of links.
 - Replies and events share one `Timeline` (a labelled list), a reply as a block under its header and an event as a
   sentence. Nothing is grouped by day: the app puts the date in `time`.
+- Each name, the message and each reply has `dir="auto"`, so a text in another language is written in its own direction.
 - With no entries it says "No replies yet." (`texts.empty`).
 - `afterMessage` is drawn in a block of its own (`data-slot="feedback-thread-after-message"`) after the message and before the
   replies, also when there are none. Use it to show a second view of the message in a narrow place, for example the notes

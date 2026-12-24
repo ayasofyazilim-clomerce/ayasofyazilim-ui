@@ -20,6 +20,16 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+function formatNumber(value: number, locale: string, decimals: number) {
+  const options = { maximumFractionDigits: decimals };
+  try {
+    return new Intl.NumberFormat(locale, options).format(value);
+  } catch {
+    // Not a locale.
+    return new Intl.NumberFormat("en", options).format(value);
+  }
+}
+
 export function formatBytes(
   bytes: number,
   opts: {
@@ -32,9 +42,15 @@ export function formatBytes(
      * @example units={["Bayt", "KB", "MB", "GB", "TB"]}
      */
     units?: readonly string[];
+    /**
+     * Writes the number as this language does, with at most `decimals`
+     * decimals ("1,5"). An invalid one gives English. Without it the number has
+     * a point and exactly `decimals` decimals.
+     */
+    locale?: string;
   } = {}
 ) {
-  const { decimals = 0, sizeType = "normal" } = opts;
+  const { decimals = 0, sizeType = "normal", locale } = opts;
 
   const sizes = ["Bytes", "KB", "MB", "GB", "TB"];
   const accurateSizes = ["Bytes", "KiB", "MiB", "GiB", "TiB"];
@@ -50,7 +66,12 @@ export function formatBytes(
           units.length - 1
         )
       : 0;
-  return `${(bytes / Math.pow(1024, i)).toFixed(decimals)} ${units[i]}`;
+  const value = bytes / Math.pow(1024, i);
+  const number =
+    locale === undefined
+      ? value.toFixed(decimals)
+      : formatNumber(value, locale, decimals);
+  return `${number} ${units[i]}`;
 }
 
 export function replacePlaceholders(

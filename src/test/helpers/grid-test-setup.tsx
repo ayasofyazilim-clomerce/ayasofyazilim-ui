@@ -12,6 +12,7 @@ import { MasterDataGrid } from "../../custom/master-data-grid/components/master-
 
 export const mockNavigate = jest.fn();
 export const mockRouterPush = jest.fn();
+export const mockRouterRefresh = jest.fn();
 let mockSearchParams = new URLSearchParams();
 
 jest.mock("../../custom/master-data-grid/hooks/use-grid-navigation", () => ({
@@ -23,7 +24,11 @@ jest.mock("../../custom/master-data-grid/hooks/use-grid-navigation", () => ({
 }));
 
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockRouterPush, replace: jest.fn() }),
+  useRouter: () => ({
+    push: mockRouterPush,
+    replace: jest.fn(),
+    refresh: mockRouterRefresh,
+  }),
   usePathname: () => "/en/management/logs/audit",
   useSearchParams: () => mockSearchParams,
 }));

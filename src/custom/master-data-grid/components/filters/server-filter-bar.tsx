@@ -307,7 +307,7 @@ export function ServerFilterBar<TData>({
             <CommandInput
               placeholder={getTranslations("filter.selectColumn", t)}
             />
-            <CommandList>
+            <CommandList label={getTranslations("filter.addFilter", t)}>
               <CommandEmpty>
                 {getTranslations("filter.selectColumn", t)}
               </CommandEmpty>

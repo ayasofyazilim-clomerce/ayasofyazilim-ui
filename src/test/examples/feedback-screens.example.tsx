@@ -3,30 +3,47 @@
  * type-checked and rendered in `feedback-screens-example.test.tsx`; the guide is
  * docs/components/feedback-wiring.md.
  *
- * In an app, `FeedbackPage` is `app/[lang]/feedback/page.tsx`, a server
- * component, and the service is a real one.
+ * In an app, `FeedbackPage` is `app/[lang]/feedback/page.tsx` and
+ * `FeedbackItemPage` is `app/[lang]/feedback/[id]/page.tsx`, both server
+ * components, and the service is a real one.
  */
 import * as React from "react";
 import { FeedbackList } from "@ayasofyazilim-clomerce/ui/custom/feedback-list";
 import {
+  canOpenFeedbackItem,
   feedbackAccess,
+  feedbackItemActions,
+  isFeedbackAuthor,
   isFeedbackAvailable,
   type FeedbackCapabilities,
 } from "@ayasofyazilim-clomerce/ui/lib/feedback-access";
-import type { FeedbackListItem } from "@ayasofyazilim-clomerce/ui/lib/feedback-item";
+import {
+  feedbackModuleLabel,
+  readFeedbackNotes,
+} from "@ayasofyazilim-clomerce/ui/lib/feedback-item";
 import {
   feedbackListQuery,
-  type FeedbackListQuery,
+  isFeedbackId,
 } from "@ayasofyazilim-clomerce/ui/lib/feedback-list-query";
-
-const ALEX = "aaaaaaaa-0000-4000-8000-000000000001";
-const SAM = "aaaaaaaa-0000-4000-8000-000000000002";
+import { FeedbackItemScreen } from "./feedback-item-screen.example";
+import { ALEX, loadItem, loadItems } from "./feedback-service.example";
 
 // What the app knows of the signed-in user.
 const session = {
   userId: ALEX,
-  permissions: ["feedback", "feedback.send", "feedback.organisation"],
+  permissions: [
+    "feedback",
+    "feedback.send",
+    "feedback.organisation",
+    "feedback.reply",
+    "feedback.status",
+  ],
 };
+
+const MODULES = [
+  { value: "reports", label: "Reports" },
+  { value: "settings", label: "Settings" },
+];
 
 /** The app's permissions as capabilities. What is left out is a "no". */
 export function feedbackCapabilities(
@@ -41,53 +58,15 @@ export function feedbackCapabilities(
     canSeeAll: base && has("feedback.all"),
     canSend: base && has("feedback.send"),
     canList: base,
-    // No `canOpen`: this app has no item page yet, so a row does not link to one.
-  };
-}
-
-const ITEMS: FeedbackListItem[] = [
-  {
-    id: "cccccccc-0000-4000-8000-000000000001",
-    title: "The report opens on the wrong month",
-    text: "The report opens on the wrong month. I expected this month.",
-    status: "New",
-    visibility: "Public",
-    module: "reports",
-    creatorUserRef: SAM,
-    creatorDisplayName: "Sam",
-    imageCount: 1,
-    creationTime: "2026-12-16T14:12:00Z",
-  },
-  {
-    id: "cccccccc-0000-4000-8000-000000000002",
-    title: "Add a dark mode",
-    text: "Add a dark mode",
-    status: "Planned",
-    visibility: "Private",
-    module: "settings",
-    creatorUserRef: ALEX,
-    creatorDisplayName: "Alex",
-    imageCount: 0,
-    creationTime: "2026-12-15T09:30:00Z",
-  },
-];
-
-/** The service: it filters and pages, and checks the permissions again. */
-async function loadItems(query: FeedbackListQuery) {
-  const matches = ITEMS.filter(
-    (item) =>
-      (!query.status || item.status === query.status) &&
-      (!query.module || item.module === query.module) &&
-      (!query.visibility || item.visibility === query.visibility) &&
-      (!query.filterCreatorUserId ||
-        item.creatorUserRef === query.filterCreatorUserId)
-  );
-  return {
-    items: matches.slice(
-      query.skipCount,
-      query.skipCount + query.maxResultCount
-    ),
-    totalCount: matches.length,
+    canOpen: base,
+    canReply: has("feedback.reply"),
+    canReplyOwn: base,
+    canSetStatus: has("feedback.status"),
+    canDelete: base,
+    canDeleteFiles: base,
+    canViewImages: base,
+    canDownloadFiles: base,
+    canReadFiles: base,
   };
 }
 
@@ -130,10 +109,35 @@ export async function FeedbackPage({
       basePath={`/${lang}/feedback`}
       currentUserRef={session.userId}
       localization={{ lang, locale: "en-GB", timeZone: "UTC" }}
-      moduleOptions={[
-        { value: "reports", label: "Reports" },
-        { value: "settings", label: "Settings" },
-      ]}
+      moduleOptions={MODULES}
+    />
+  );
+}
+
+export async function FeedbackItemPage({
+  params,
+}: {
+  params: Promise<{ lang: string; id: string }>;
+}) {
+  const { lang, id } = await params;
+  const can = feedbackCapabilities(session.permissions);
+  const item =
+    canOpenFeedbackItem(can) && isFeedbackId(id) ? await loadItem(id) : null;
+  if (!item) return <p>There is no such feedback.</p>;
+
+  // Plain data only: the functions are in the client component.
+  return (
+    <FeedbackItemScreen
+      item={item}
+      actions={feedbackItemActions(
+        can,
+        isFeedbackAuthor(session.userId, item.creatorUserRef)
+      )}
+      currentUserRef={session.userId}
+      notes={readFeedbackNotes(item.text)}
+      moduleLabel={item.module && feedbackModuleLabel(MODULES, item.module)}
+      listHref={`/${lang}/feedback`}
+      locale="en-GB"
     />
   );
 }

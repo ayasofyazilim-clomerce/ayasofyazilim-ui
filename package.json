@@ -793,6 +793,26 @@
         "types": "./dist/custom/feedback-image-tools.d.ts",
         "default": "./dist/custom/feedback-image-tools.js"
       },
+      "./custom/feedback-issue-link-dialog": {
+        "types": "./dist/custom/feedback-issue-link-dialog.d.ts",
+        "default": "./dist/custom/feedback-issue-link-dialog.js"
+      },
+      "./custom/feedback-item-files": {
+        "types": "./dist/custom/feedback-item-files.d.ts",
+        "default": "./dist/custom/feedback-item-files.js"
+      },
+      "./custom/feedback-item-notes": {
+        "types": "./dist/custom/feedback-item-notes.d.ts",
+        "default": "./dist/custom/feedback-item-notes.js"
+      },
+      "./custom/feedback-item-sheet": {
+        "types": "./dist/custom/feedback-item-sheet.d.ts",
+        "default": "./dist/custom/feedback-item-sheet.js"
+      },
+      "./custom/feedback-item-view": {
+        "types": "./dist/custom/feedback-item-view.d.ts",
+        "default": "./dist/custom/feedback-item-view.js"
+      },
       "./custom/feedback-launcher": {
         "types": "./dist/custom/feedback-launcher.d.ts",
         "default": "./dist/custom/feedback-launcher.js"
@@ -805,6 +825,10 @@
         "types": "./dist/custom/feedback-notes-view.d.ts",
         "default": "./dist/custom/feedback-notes-view.js"
       },
+      "./custom/feedback-reply-box": {
+        "types": "./dist/custom/feedback-reply-box.d.ts",
+        "default": "./dist/custom/feedback-reply-box.js"
+      },
       "./custom/feedback-select-tool": {
         "types": "./dist/custom/feedback-select-tool.d.ts",
         "default": "./dist/custom/feedback-select-tool.js"
@@ -812,6 +836,10 @@
       "./custom/feedback-sender-chip": {
         "types": "./dist/custom/feedback-sender-chip.d.ts",
         "default": "./dist/custom/feedback-sender-chip.js"
+      },
+      "./custom/feedback-status-select": {
+        "types": "./dist/custom/feedback-status-select.d.ts",
+        "default": "./dist/custom/feedback-status-select.js"
       },
       "./custom/feedback-thread": {
         "types": "./dist/custom/feedback-thread.d.ts",
@@ -1925,11 +1953,18 @@
     "./custom/email-input/types": "./src/custom/email-input/types.ts",
     "./custom/error-component": "./src/custom/error-component.tsx",
     "./custom/feedback-image-tools": "./src/custom/feedback-image-tools.tsx",
+    "./custom/feedback-issue-link-dialog": "./src/custom/feedback-issue-link-dialog.tsx",
+    "./custom/feedback-item-files": "./src/custom/feedback-item-files.tsx",
+    "./custom/feedback-item-notes": "./src/custom/feedback-item-notes.tsx",
+    "./custom/feedback-item-sheet": "./src/custom/feedback-item-sheet.tsx",
+    "./custom/feedback-item-view": "./src/custom/feedback-item-view.tsx",
     "./custom/feedback-launcher": "./src/custom/feedback-launcher.tsx",
     "./custom/feedback-list": "./src/custom/feedback-list.tsx",
     "./custom/feedback-notes-view": "./src/custom/feedback-notes-view.tsx",
+    "./custom/feedback-reply-box": "./src/custom/feedback-reply-box.tsx",
     "./custom/feedback-select-tool": "./src/custom/feedback-select-tool.tsx",
     "./custom/feedback-sender-chip": "./src/custom/feedback-sender-chip.tsx",
+    "./custom/feedback-status-select": "./src/custom/feedback-status-select.tsx",
     "./custom/feedback-thread": "./src/custom/feedback-thread.tsx",
     "./custom/file-uploader": "./src/custom/file-uploader.tsx",
     "./custom/filter-component": "./src/custom/filter-component/index.tsx",
