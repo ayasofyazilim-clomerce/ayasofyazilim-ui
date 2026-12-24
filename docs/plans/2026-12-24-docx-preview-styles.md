@@ -96,8 +96,11 @@ it drops every at-rule and all SVG, and lets `background: url(https://…)` thro
   attributes `href`, `xlink:href`, `action` and `ping`. Our own removal of `<link>` would not do: review got past it with a
   `<link>` inside an inner `srcdoc` and inside a `<template>`. Checked with 3.5.1 in jsdom: `link`, `meta`, inner frames,
   `template`, `noscript` and a parser trick with `<math>` all lose the `<link>`; text, tables, `<style>`, inline styles and
-  `data:` pictures stay. Without links, a click cannot blank the page, as it does in Chromium under the outer policy. If
-  `DOMPurify.isSupported` is false, it would return its input unchanged: the page is then left out. It loads with
+  `<img>` with `data:` stay. Without links, a click cannot blank the page, as it does in Chromium under the outer policy. If
+  We use an instance of our own (`DOMPurify(window)`), separate from the one of `HtmlContent`: on the shared one, an app's
+  `setConfig()` or hooks would undo our options (measured in review). A hook on it removes `<!--` and `-->` from `<style>`
+  text first: Word writes its styles that way, and DOMPurify drops such a sheet whole. `SAFE_FOR_XML` stays on. Lost: links,
+  pictures inside an SVG, the `text` colour of an old `<body>`, a few ids such as `title`. If `isSupported` is false, it would return its input unchanged: the page is then left out. It loads with
   `docx-preview`, on demand.
 - **Name.** The frame's `title` comes from a new optional label, `labels.document` (default "Document"). `DocxRenderer`
   passes `fileName`, else the viewer's `document` label.
@@ -210,7 +213,7 @@ screenshots before and after:
 No new export (`*.internal.ts` is skipped by `scripts/exports.mjs`) and no new dependency.
 
 **Custom code for approval (estimates):** frame and its head, 25 lines; passing events on, 20; the in-document link listener, 15;
-sizes and late refit, 20 net. About 80 in all, plus a `DOMPurify` configuration of about 10 lines.
+sizes and late refit, 20 net. About 80 in all, plus a `DOMPurify` configuration with the hook of about 15 lines.
 Checked first: `docx-preview` has no isolation option (`defaultOptions` 3963); B, C and D above.
 
 **Jest, each failing on today's code** (real `docx-preview`, tiny files from the existing `docx()` helper, moved to a shared
@@ -227,7 +230,8 @@ test file):
 - 9 and 10: a style name with tabs and a bookmark called `app-root`: no such class or id in the app's document.
 - 11: the frame's `srcdoc` starts with the policy, which has `default-src 'none'` and no `script-src`; embedded pages keep
   `sandbox=""`. 13: `<link rel="preconnect">` is gone from an
-  embedded page: plain, inside an inner `srcdoc`, inside a `<template>`; its links have no `href`.
+  embedded page: plain, inside an inner `srcdoc`, inside a `<template>`; its links have no `href`; a sheet in
+  `<!-- -->` still applies; an app's `DOMPurify.setConfig()` changes nothing.
 - Behaviour: the frame's name, by default and passed in; `target`; an in-document link scrolls and focuses its target, also with `%` in the name, and is cancelled when the
   target is missing; Escape
   passed on, and cancelled; **Tab not passed on**; `pointerdown` and `click` passed on, with a real `Popover`; a stale render;
