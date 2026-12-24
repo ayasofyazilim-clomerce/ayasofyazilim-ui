@@ -1,10 +1,10 @@
 "use no memo";
 import type { RowEventsConfig } from "../../types";
 import type { Row } from "@tanstack/react-table";
-import { flexRender } from "@tanstack/react-table";
 import React from "react";
 import { TableCell, TableRow } from "../../../../components/table";
 import { cn } from "../../../../lib/utils";
+import { renderContent } from "./column-content.internal";
 import {
   getPinningCellClassNames,
   getPinningCellStyles,
@@ -152,8 +152,8 @@ export function GridRow<TData>({
 
           const treeCell =
             tree && tree.expanderColumn === cell.column.id ? tree : undefined;
-          const renderContent = () => {
-            const rendered = flexRender(
+          const renderCell = () => {
+            const rendered = renderContent(
               cell.column.columnDef.cell,
               cell.getContext()
             );
@@ -190,7 +190,7 @@ export function GridRow<TData>({
                     "hover:border-muted-foreground/40"
                 )}
               >
-                {renderContent()}
+                {renderCell()}
               </TableCell>
             );
           }
@@ -231,10 +231,10 @@ export function GridRow<TData>({
             >
               {isSelectionRow ? (
                 <div className="flex items-center justify-center">
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  {renderContent(cell.column.columnDef.cell, cell.getContext())}
                 </div>
               ) : (
-                renderContent()
+                renderCell()
               )}
             </TableCell>
           );
