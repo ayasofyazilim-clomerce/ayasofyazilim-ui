@@ -190,9 +190,9 @@ function createCleaner(scope: string, prefix: string) {
       result = cleanDeclarations(element.style).join(";");
       cleaned.set(text, result);
     }
-    element.removeAttribute("style");
-    // Not `setAttribute`, which a CSP can block.
+    // This replaces all of it. Not `setAttribute`, which a CSP can block.
     if (result) element.style.cssText = result;
+    else element.removeAttribute("style");
   }
 
   function cleanAttribute(element: Element, name: string, value: string) {
