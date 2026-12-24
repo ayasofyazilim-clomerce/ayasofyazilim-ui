@@ -268,7 +268,7 @@ them. Payloads must be balanced, or jsdom drops the sheet and the test passes fo
 ## 9. Verification
 
 1. **Prototype: done in review.** 76 elements of a normal file had the same computed styles before and after cleaning in the
-   three browsers. It did not cover fonts, classes, ids and attributes: steps 3 and 5 prove those on the real code.
+   three browsers. It did not cover fonts, classes, ids and attributes: steps 3 and 6 prove those on the real code.
 2. The checks of `AGENTS.md`, then an independent review of the plan and of the final head.
 3. **Hostile files** in the three browsers, one per route and one with all: full addresses, a server that counts requests and
    connections, `preconnect` in a normal Chromium profile. **Control:** the same files with the cleaner off must send requests
