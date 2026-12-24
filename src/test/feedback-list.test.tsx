@@ -177,6 +177,22 @@ describe("FeedbackList: a row", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("cuts a long sender and organisation, and has the full text as a title", () => {
+    const long = "A very long name ".repeat(8).trim();
+    renderList({
+      view: "all",
+      items: [
+        item({ creatorDisplayName: long, tenantName: `${long} Ltd` }),
+        item({ id: "2", creatorDisplayName: `${long} Jr`, creatorUserRef: "x" }),
+      ],
+    });
+    for (const text of [long, `${long} Ltd`, `${long} Jr`]) {
+      const cell = screen.getByText(text);
+      expect(cell).toHaveClass("truncate", "max-w-56");
+      expect(cell).toHaveAttribute("title", expect.stringContaining(text));
+    }
+  });
+
   it("links a sender to their items and keeps the other filters", () => {
     renderList({
       view: "all",
@@ -325,6 +341,18 @@ describe("FeedbackList: the filters", () => {
     expect(filterKeys({ organisationOptions })).not.toContain("filterTenantId");
   });
 
+  it("has none in a column's menu, which would search the loaded page only", () => {
+    renderList();
+    const message = screen.getByRole("columnheader", { name: /Message/ });
+    fireEvent.keyDown(within(message).getByRole("button"), { key: "Enter" });
+    expect(
+      screen.getByRole("menuitem", { name: /Pin to left/ })
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("menu")).queryByText("Filter")
+    ).not.toBeInTheDocument();
+  });
+
   it("stay on screen when nothing matches", () => {
     renderList({ items: [], totalCount: 0, query: { status: "Done" } });
     expect(
@@ -378,6 +406,14 @@ describe("FeedbackList: the chosen sender", () => {
   it("is told in general words when no row gives the name", () => {
     renderList({ query, items: [], totalCount: 0 });
     expect(screen.getByText("Sent by the chosen person")).toBeInTheDocument();
+  });
+
+  it("is You for the user, as in the rows", () => {
+    renderList({
+      items: [item({ creatorUserRef: ME, creatorDisplayName: "Alex" })],
+      query: { filterCreatorUserId: ME },
+    });
+    expect(screen.getByText("Sent by You")).toBeInTheDocument();
   });
 
   it("is absent in Mine and without a sender", () => {

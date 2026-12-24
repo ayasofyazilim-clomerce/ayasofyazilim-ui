@@ -96,6 +96,8 @@ export default async function Page({ params, searchParams }) {
 - **`localization`** is the one `MasterDataGrid` takes: `lang`, `locale` and `timeZone`.
 - **URL keys.** The list owns `view`, `status`, `module`, `visibility`, `filterCreatorUserId`, `filterTenantId`,
   `skipCount` and `maxResultCount`, without a prefix. Do not use them for something else on that page.
+- **The page is not kept over a reload.** Views and filters are. The page and the page size are not: after a reload, a
+  link or Back from an item, the list starts at page one with 10 rows. That is how `MasterDataGrid` works with these keys.
 - **Errors, loading and no access** are the app's own screens.
 - **A statically rendered page** needs a `<Suspense>` boundary around the list, because the grid reads the URL. The
   page above reads `searchParams`, so it is dynamic and needs none.
@@ -104,7 +106,7 @@ export default async function Page({ params, searchParams }) {
 
 Every text has an English default. Pass translations as `labels` (see [FeedbackList](feedback-list.md#texts)). The
 grid's own texts come from a `MasterDataGridResourcesProvider` above the page, or from `gridResources`. An app with
-neither gets the grid's English.
+neither gets the grid's English, except that the number of items stands without a word: pass `pagination.totalItems` for it.
 
 ## 3. The feedback button
 

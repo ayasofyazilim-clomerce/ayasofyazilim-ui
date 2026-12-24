@@ -203,6 +203,8 @@ export function feedbackListGridConfig({
     enableSorting: false,
     enableSearch: false,
     enableExport: false,
+    // A column's own filter would search only the page that is loaded.
+    enableFiltering: false,
     rowCount: totalCount,
     serverFilters,
     getRowId: (row, index) => row.id ?? String(index),
@@ -253,7 +255,15 @@ export function feedbackListGridConfig({
         }
         if (!creatorDisplayName) return <EmptyCell />;
         if (!creatorUserRef || !isFeedbackId(creatorUserRef)) {
-          return <span dir="auto">{creatorDisplayName}</span>;
+          return (
+            <span
+              dir="auto"
+              title={creatorDisplayName}
+              className="block max-w-56 truncate"
+            >
+              {creatorDisplayName}
+            </span>
+          );
         }
         const label = fillTemplate(text.filterBySender, creatorDisplayName);
         return (
@@ -267,7 +277,7 @@ export function feedbackListGridConfig({
             title={label}
             aria-label={label}
             data-testid="feedback-sender-link"
-            className="hover:underline"
+            className="block max-w-56 truncate hover:underline"
           >
             {creatorDisplayName}
           </Link>
@@ -275,7 +285,13 @@ export function feedbackListGridConfig({
       },
       tenantName: ({ row }) =>
         row.original.tenantName ? (
-          <span dir="auto">{row.original.tenantName}</span>
+          <span
+            dir="auto"
+            title={row.original.tenantName}
+            className="block max-w-56 truncate"
+          >
+            {row.original.tenantName}
+          </span>
         ) : (
           <EmptyCell />
         ),
@@ -353,7 +369,10 @@ export function FeedbackList({
   // The service gives no list of senders, so the name comes from a row.
   const senderName =
     sender &&
-    items.find((item) => item.creatorUserRef === sender)?.creatorDisplayName;
+    (isFeedbackAuthor(options.currentUserRef, sender)
+      ? text.you
+      : items.find((item) => item.creatorUserRef === sender)
+          ?.creatorDisplayName);
   const showViews = access.views.length > 1;
 
   return (

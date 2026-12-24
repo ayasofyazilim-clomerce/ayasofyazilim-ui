@@ -22,9 +22,9 @@ export function FeedbackSenderChip({
     <div>
       <Badge
         variant="secondary"
-        className="max-w-full gap-1.5 py-1 pe-1 text-sm"
+        className="max-w-full gap-1.5 py-0.5 pe-0.5 text-sm"
       >
-        <span dir="auto" className="truncate">
+        <span dir="auto" title={text} className="truncate">
           {text}
         </span>
         <Link
@@ -32,9 +32,9 @@ export function FeedbackSenderChip({
           aria-label={clearLabel}
           title={clearLabel}
           data-testid="feedback-clear-sender"
-          className="hover:bg-background/60 focus-visible:ring-ring shrink-0 rounded-full p-0.5 outline-none focus-visible:ring-2"
+          className="hover:bg-background/60 focus-visible:ring-ring shrink-0 rounded-full p-1 outline-none focus-visible:ring-2"
         >
-          <X className="size-3.5" aria-hidden="true" />
+          <X className="size-4" aria-hidden="true" />
         </Link>
       </Badge>
     </div>
