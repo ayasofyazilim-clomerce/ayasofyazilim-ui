@@ -8,8 +8,9 @@ import { SchemaForm } from "../custom/schema-form";
  * `ErrorComponent` without `reference`. The snapshots were captured on `main`
  * at 0.18.0, before either prop existed: a diff here means a form or an error
  * view that does not use them renders differently, so the change has to go,
- * not the snapshot. One change was made on purpose: an input with an error has
- * `aria-invalid`, and the classes that keep its colours.
+ * not the snapshot. Two changes were made on purpose: an input with an error
+ * has `aria-invalid`, and the classes that keep its colours; and the form has
+ * `method="post"`.
  *
  * React's and Radix's generated ids depend on test order; they become
  * `_r_ID_`. A newline between adjacent tags points a diff at one element.
