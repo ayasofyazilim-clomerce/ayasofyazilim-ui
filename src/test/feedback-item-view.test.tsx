@@ -1,0 +1,441 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { toast } from "@ayasofyazilim-clomerce/ui/components/sonner";
+import {
+  FeedbackItemView,
+  type FeedbackItemViewProps,
+} from "@ayasofyazilim-clomerce/ui/custom/feedback-item-view";
+import {
+  feedbackItemActions,
+  type FeedbackItemActions,
+} from "@ayasofyazilim-clomerce/ui/lib/feedback-access";
+import {
+  readFeedbackNotes,
+  type FeedbackItemDetail,
+} from "@ayasofyazilim-clomerce/ui/lib/feedback-item";
+import {
+  NO_ANSWER,
+  pendingCallback,
+  settled,
+} from "./helpers/feedback-answers";
+
+jest.mock("@ayasofyazilim-clomerce/ui/components/sonner", () => ({
+  toast: { success: jest.fn(), error: jest.fn() },
+}));
+
+const ALEX = "aaaaaaaa-0000-4000-8000-000000000001";
+const SAM = "aaaaaaaa-0000-4000-8000-000000000002";
+
+const ITEM: FeedbackItemDetail = {
+  id: "item",
+  title: "The report opens on the wrong month",
+  text: "I expected this month.",
+  status: "New",
+  visibility: "Public",
+  creatorUserRef: SAM,
+  creatorDisplayName: "Sam",
+  creationTime: "2026-12-16T14:00:00Z",
+  tenantName: "North office",
+  url: "/en/reports",
+  issueLink: "https://tracker.example/issues/7",
+  imageCount: 2,
+  images: [{ id: "p1" }, { id: "p2" }],
+  attachments: [{ id: "f1", mimeType: "text/plain", sizeBytes: 3 }],
+  replies: [
+    {
+      id: "r1",
+      text: "On it.",
+      authorUserRef: ALEX,
+      authorDisplayName: "Alex",
+      time: "2026-12-16T15:00:00Z",
+    },
+  ],
+};
+
+const EVERY_ACTION: FeedbackItemActions = {
+  setStatus: true,
+  reply: true,
+  setIssueLink: true,
+  deleteItem: true,
+  deleteImage: true,
+  viewImages: true,
+  downloadFile: true,
+  readFile: true,
+  deleteFile: true,
+  isAuthor: false,
+};
+
+function show(props: Partial<FeedbackItemViewProps> = {}) {
+  const ok = () => jest.fn(async () => ({ ok: true as const }));
+  const callbacks = {
+    onReply: ok(),
+    onSetStatus: ok(),
+    onSetIssueLink: ok(),
+    onRemoveImage: ok(),
+    onRemoveFile: ok(),
+    onReadFile: jest.fn(async () => ({ ok: true as const, text: "x" })),
+    onDelete: ok(),
+    onDeleted: jest.fn(),
+  };
+  const view = (more?: Partial<FeedbackItemViewProps>) => (
+    <FeedbackItemView
+      item={ITEM}
+      actions={EVERY_ACTION}
+      currentUserRef={ALEX}
+      locale="en"
+      formatTime={(iso) => `at ${iso}`}
+      imageHref={(id) => `/images/${id}`}
+      fileHref={(id) => `/files/${id}`}
+      {...callbacks}
+      {...props}
+      {...more}
+    />
+  );
+  const { rerender } = render(view());
+  return {
+    ...callbacks,
+    user: userEvent.setup(),
+    update: (more: Partial<FeedbackItemViewProps>) => rerender(view(more)),
+  };
+}
+
+const button = (name: RegExp | string) => screen.getByRole("button", { name });
+const noButton = (name: RegExp | string) =>
+  expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+
+describe("what an item shows", () => {
+  it("has its header, its files and its conversation", () => {
+    show({ moduleLabel: "Reports", showOrganisation: true });
+    expect(
+      screen.getByRole("heading", { name: ITEM.title! })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Public")).toBeInTheDocument();
+    expect(screen.getByText("Reports")).toBeInTheDocument();
+    expect(screen.getByText("North office")).toBeInTheDocument();
+    expect(screen.getByText("Files (1)")).toBeInTheDocument();
+    expect(screen.getByText("I expected this month.")).toBeInTheDocument();
+    expect(screen.getByText("Sam")).toBeInTheDocument();
+    expect(screen.getByText("You")).toBeInTheDocument();
+    expect(screen.getByText("at 2026-12-16T15:00:00Z")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", {
+        name: "Picture 2 of 2. Opens the picture in a new tab",
+      })
+    ).toHaveAttribute("href", "/images/p2");
+  });
+
+  it("names the organisation only when it is asked to", () => {
+    show();
+    expect(screen.queryByText("North office")).not.toBeInTheDocument();
+  });
+
+  it("links the page it was sent from only to the address the app gives", () => {
+    const { update } = show();
+    expect(screen.getByText("/en/reports").closest("a")).toBeNull();
+    update({ sentFromHref: "/en/reports?tab=1" });
+    expect(screen.getByRole("link", { name: "/en/reports" })).toHaveAttribute(
+      "href",
+      "/en/reports?tab=1"
+    );
+  });
+
+  it("links a safe issue address by its host, and shows any other as text", () => {
+    const { update } = show();
+    const link = screen.getByRole("link", { name: /^Issue: / });
+    expect(link).toHaveAttribute("href", ITEM.issueLink);
+    expect(link).toHaveTextContent("Issue · tracker.example");
+    update({ item: { ...ITEM, issueLink: "javascript:alert(1)" } });
+    expect(
+      screen.getByText("javascript:alert(1)").closest("a")
+    ).toBeNull();
+  });
+
+  it("shows markup as text", () => {
+    const title = "<img src=x onerror=alert(1)>";
+    show({ item: { ...ITEM, title, text: title } });
+    expect(screen.getAllByText(title)).toHaveLength(2);
+  });
+
+  it("says how many pictures a user may not see, and does not offer to remove one", () => {
+    show({ actions: { ...EVERY_ACTION, viewImages: false } });
+    expect(
+      screen.getByText(
+        "Pictures sent with the message: 2. You may not view them."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Picture/ })).toBeNull();
+    noButton(/^Remove this picture/);
+  });
+
+  it("shows the raw name of a status it does not know, in gray", () => {
+    show({
+      item: { ...ITEM, status: "OnHold" },
+      actions: { ...EVERY_ACTION, setStatus: false },
+    });
+    const badge = screen.getByTestId("feedback-item-status");
+    expect(badge).toHaveTextContent("OnHold");
+    expect(badge).toHaveClass("bg-muted");
+  });
+
+  it("takes labels, in part and as undefined", () => {
+    show({
+      labels: {
+        you: "Siz",
+        statuses: { New: "Yeni" },
+        menu: { label: undefined },
+        files: { heading: "Dosyalar ({0})" },
+        reply: { send: "Yanıtla" },
+      },
+    });
+    expect(screen.getByText("Siz")).toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toHaveTextContent("Yeni");
+    expect(screen.getByText("Dosyalar (1)")).toBeInTheDocument();
+    expect(button("Yanıtla")).toBeInTheDocument();
+    expect(button("More actions")).toBeInTheDocument();
+  });
+});
+
+describe("the actions of an item", () => {
+  const ACTIONS = () => [
+    screen.queryByRole("combobox", { name: "Status" }),
+    screen.queryByRole("button", { name: "Change the issue link" }),
+    screen.queryByRole("button", { name: "More actions" }),
+    screen.queryByRole("button", { name: "Remove this picture: Picture 1 of 2" }),
+    screen.queryByRole("button", { name: /^Read file/ }),
+    screen.queryByRole("button", { name: /^Remove file/ }),
+    screen.queryByRole("textbox", { name: "Reply to the sender" }),
+  ];
+
+  it("show when they are allowed and have a callback", () => {
+    show();
+    expect(ACTIONS()).not.toContain(null);
+  });
+
+  it("are hidden when they are not allowed", () => {
+    show({ actions: feedbackItemActions({ canViewImages: true }, false) });
+    expect(ACTIONS().every((action) => action === null)).toBe(true);
+    expect(screen.getByTestId("feedback-item-status")).toHaveTextContent("New");
+  });
+
+  it("are hidden without a callback", () => {
+    show({
+      onReply: undefined,
+      onSetStatus: undefined,
+      onSetIssueLink: undefined,
+      onRemoveImage: undefined,
+      onRemoveFile: undefined,
+      onReadFile: undefined,
+      onDelete: undefined,
+    });
+    expect(ACTIONS().every((action) => action === null)).toBe(true);
+  });
+
+  it("call the app with the right values", async () => {
+    const calls = show();
+    const { user } = calls;
+    await user.type(screen.getByRole("textbox"), "Hi");
+    await user.click(button("Send reply"));
+    expect(calls.onReply).toHaveBeenCalledWith("Hi");
+
+    await user.click(button(/^Read file/));
+    expect(calls.onReadFile).toHaveBeenCalledWith("f1");
+
+    await user.click(button(/^Remove file/));
+    await user.click(button("Remove"));
+    expect(calls.onRemoveFile).toHaveBeenCalledWith("f1");
+    await settled();
+
+    await user.click(button("Remove this picture: Picture 2 of 2"));
+    expect(
+      screen.getByRole("alertdialog", { name: "Remove this picture?" })
+    ).toBeInTheDocument();
+    await user.click(button("Remove"));
+    expect(calls.onRemoveImage).toHaveBeenCalledWith("p2");
+    await settled();
+    expect(toast.success).toHaveBeenCalledWith("Picture removed.");
+
+    await user.click(button("Change the issue link"));
+    await user.click(button("Remove link"));
+    expect(calls.onSetIssueLink).toHaveBeenCalledWith(null);
+    await settled();
+
+    act(() => screen.getByRole("combobox").focus());
+    await user.keyboard("{Enter}");
+    act(() => screen.getByRole("option", { name: "Done" }).focus());
+    await user.keyboard("{Enter}");
+    expect(calls.onSetStatus).toHaveBeenCalledWith("Done");
+  });
+
+  it.each([
+    ["with a message", "Down", "Down"],
+    ["that the app has shown itself", undefined, null],
+    ["without an answer", null, NO_ANSWER],
+  ])(
+    "say that removing a picture failed %s, once",
+    async (_name, message, said) => {
+      const remove = pendingCallback<[string]>();
+      const { user } = show({ onRemoveImage: remove.callback });
+      const first = button("Remove this picture: Picture 1 of 2");
+      await user.click(first);
+      await user.click(button("Remove"));
+      await settled();
+      // Ignored while the request runs.
+      await user.click(button("Remove this picture: Picture 2 of 2"));
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      await user.click(first);
+
+      if (message === null) await remove.lose();
+      else await remove.answer({ ok: false, message });
+      if (said === null) expect(toast.error).not.toHaveBeenCalled();
+      else expect(toast.error).toHaveBeenCalledWith(said);
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(remove.callback).toHaveBeenCalledTimes(1);
+      expect(first).toHaveFocus();
+
+      await user.click(first);
+      expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    }
+  );
+});
+
+describe("deleting an item", () => {
+  async function ask(props: Partial<FeedbackItemViewProps> = {}) {
+    const calls = show(props);
+    const again = async () => {
+      await calls.user.click(button("More actions"));
+      await calls.user.click(screen.getByRole("menuitem", { name: "Delete" }));
+      await settled();
+    };
+    await again();
+    return { ...calls, again };
+  }
+
+  it("asks first", async () => {
+    const { onDelete, user } = await ask();
+    expect(
+      screen.getByRole("alertdialog", { name: "Delete this feedback?" })
+    ).toBeInTheDocument();
+    await user.click(button("Cancel"));
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it("tells the app when it is done", async () => {
+    const { onDelete, onDeleted, user } = await ask();
+    await user.click(button("Delete"));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith("Feedback deleted.");
+    expect(onDeleted).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["with a message", "Down", "Down"],
+    ["that the app has shown itself", undefined, null],
+    ["without an answer", null, NO_ANSWER],
+  ])("a failure %s leaves the item as it was", async (_name, message, said) => {
+    const remove = pendingCallback<[]>();
+    const { onDeleted, onReply, user, again } = await ask({
+      onDelete: remove.callback,
+    });
+    await user.click(button("Delete"));
+    await settled();
+    // Ignored while the request runs.
+    await again();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+
+    if (message === null) await remove.lose();
+    else await remove.answer({ ok: false, message });
+    if (said === null) expect(toast.error).not.toHaveBeenCalled();
+    else expect(toast.error).toHaveBeenCalledWith(said);
+    expect(onDeleted).not.toHaveBeenCalled();
+    expect(remove.callback).toHaveBeenCalledTimes(1);
+
+    await user.type(screen.getByRole("textbox"), "Hi");
+    await user.click(button("Send reply"));
+    expect(onReply).toHaveBeenCalledTimes(1);
+    await again();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("locks every action until the item leaves the screen", async () => {
+    const calls = await ask();
+    const { user, again } = calls;
+    await user.click(button("Delete"));
+    await settled();
+
+    await again();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await user.type(screen.getByRole("textbox"), "Hi");
+    await user.click(button("Send reply"));
+    await user.click(button("Remove this picture: Picture 1 of 2"));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await user.click(button(/^Read file/));
+    await user.click(button(/^Remove file/));
+    await user.click(button("Remove"));
+    await settled();
+    act(() => screen.getByRole("combobox").focus());
+    await user.keyboard("d");
+    await user.click(button("Change the issue link"));
+    await user.click(button("Save"));
+
+    expect(calls.onDelete).toHaveBeenCalledTimes(1);
+    expect(calls.onReply).not.toHaveBeenCalled();
+    expect(calls.onRemoveImage).not.toHaveBeenCalled();
+    expect(calls.onReadFile).not.toHaveBeenCalled();
+    expect(calls.onRemoveFile).not.toHaveBeenCalled();
+    expect(calls.onSetStatus).not.toHaveBeenCalled();
+    expect(calls.onSetIssueLink).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("an item with notes", () => {
+  const TEXT = [
+    "Two things.",
+    "",
+    "Notes (1) · Orders · /en/orders · 1440x900",
+    '1. "Wrong date" [element 612,340 118x19] — cell "29 Dec 2026" · picture: shot.png',
+  ].join("\n");
+  const item = {
+    ...ITEM,
+    text: TEXT,
+    images: [{ id: "p1", fileName: "shot.png", mimeType: "image/png" }],
+  };
+  const column = () =>
+    document.querySelector<HTMLElement>(
+      '[data-slot="feedback-item-notes-column"]'
+    );
+
+  it("has them in a column and under the message, which keeps the sender's words", () => {
+    show({ item, notes: readFeedbackNotes(TEXT) });
+    expect(screen.getByText("Two things.")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("heading", { name: "Notes on the page · 1" })
+    ).toHaveLength(2);
+    expect(column()).toHaveClass(
+      "@3xl/item:max-h-[calc(100dvh-var(--feedback-top,4rem)-2rem)]"
+    );
+    expect(
+      within(column()!).getByRole("link", {
+        name: /^The picture sent with note 1/,
+      })
+    ).toHaveAttribute("href", "/images/p1");
+  });
+
+  it("does not show their pictures to a user who may not see them", () => {
+    show({
+      item,
+      notes: readFeedbackNotes(TEXT),
+      variant: "drawer",
+      actions: { ...EVERY_ACTION, viewImages: false },
+    });
+    expect(column()).toHaveClass("@3xl/item:max-h-[calc(100dvh-5rem)]");
+    expect(
+      within(column()!).queryByRole("link", { name: /^The picture/ })
+    ).not.toBeInTheDocument();
+  });
+
+  it("has no column without notes", () => {
+    show();
+    expect(column()).toBeNull();
+  });
+});
