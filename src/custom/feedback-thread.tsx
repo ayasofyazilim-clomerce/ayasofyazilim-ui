@@ -160,8 +160,9 @@ function Thumbnails({
               {image.id === removingImageId ? (
                 <Spinner
                   aria-hidden="true"
+                  aria-label={undefined}
                   className="size-3.5"
-                  role={undefined} aria-label={undefined}
+                  role={undefined}
                 />
               ) : (
                 <XIcon aria-hidden="true" className="size-3.5" />
@@ -200,12 +201,16 @@ function FeedbackThread({
         data-slot="feedback-thread-message"
       >
         <header className="flex flex-wrap items-baseline gap-x-2 text-sm">
-          <span className="font-medium">{message.who}</span>
+          <span className="font-medium" dir="auto">
+            {message.who}
+          </span>
           <time className="text-muted-foreground" dateTime={message.dateTime}>
             {message.time}
           </time>
         </header>
-        <p className={cn(BODY, "text-sm")}>{message.text}</p>
+        <p className={cn(BODY, "text-sm")} dir="auto">
+          {message.text}
+        </p>
         {message.images?.length ? (
           <Thumbnails
             images={message.images}
@@ -242,7 +247,9 @@ function FeedbackThread({
               <TimelineSeparator />
               <TimelineHeader>
                 <TimelineTitle className="text-sm">
-                  <span className="font-medium">{entry.who}</span>
+                  <span className="font-medium" dir="auto">
+                    {entry.who}
+                  </span>
                   {entry.kind === "event" ? (
                     <span className="text-muted-foreground font-normal">
                       {" "}
@@ -255,7 +262,10 @@ function FeedbackThread({
                 </TimelineDate>
               </TimelineHeader>
               {entry.kind === "reply" ? (
-                <TimelineContent className="bg-muted text-foreground mt-1 rounded-lg px-3 py-2 text-sm">
+                <TimelineContent
+                  className="bg-muted text-foreground mt-1 rounded-lg px-3 py-2 text-sm"
+                  dir="auto"
+                >
                   <span className={BODY}>{entry.text}</span>
                 </TimelineContent>
               ) : null}

@@ -65,6 +65,19 @@ describe("FeedbackThread", () => {
     expect(text.className).toMatch(/whitespace-pre-wrap/);
   });
 
+  it("lets each name and text choose its own direction", () => {
+    render(<FeedbackThread message={message} entries={entries} />);
+    const names = [screen.getByText("Sam"), ...screen.getAllByText("Alex")];
+    expect(names).toHaveLength(3);
+    for (const name of names) expect(name).toHaveAttribute("dir", "auto");
+    for (const text of [/^The grid freezes/, "Thanks. Which browser?"]) {
+      expect(screen.getByText(text).closest("[dir]")).toHaveAttribute(
+        "dir",
+        "auto"
+      );
+    }
+  });
+
   it("shows the pictures as links that open larger in a new tab", () => {
     render(<FeedbackThread message={message} entries={[]} />);
     const list = screen.getByRole("list", { name: "Images" });
