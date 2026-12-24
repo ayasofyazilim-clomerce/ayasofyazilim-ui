@@ -358,4 +358,26 @@ describe("isFeedbackAvailable", () => {
       gate({ answer: () => Promise.reject(new Error("network down")) }).result
     ).resolves.toBe(false);
   });
+
+  it("is off when the service gives no answer in time", async () => {
+    jest.useFakeTimers();
+    try {
+      const { result } = gate({ answer: () => new Promise(() => {}) });
+      await jest.advanceTimersByTimeAsync(3000);
+      await expect(result).resolves.toBe(false);
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("leaves no timer behind after an answer", async () => {
+    jest.useFakeTimers();
+    try {
+      await expect(gate().result).resolves.toBe(true);
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

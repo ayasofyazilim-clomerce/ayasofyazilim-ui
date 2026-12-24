@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { ServerFilterBar } from "../custom/master-data-grid/components/filters/server-filter-bar";
 import type {
   MasterDataGridConfig,
+  MasterDataGridResources,
   ServerFilterConfig,
 } from "../custom/master-data-grid/types";
 
@@ -228,6 +229,22 @@ describe("ServerFilterBar", () => {
     await user.click(screen.getByTestId("server-filter-add"));
     expect(screen.getByTestId("server-filter-option-url")).toBeInTheDocument();
     expect(screen.queryByTestId("server-filter-option-userName")).toBeNull();
+  });
+
+  it("names the list of filters with the app's own text", async () => {
+    const user = userEvent.setup();
+    render(
+      <ServerFilterBar
+        config={{
+          ...config(),
+          t: { "filter.addFilter": "Filtre ekle" } as MasterDataGridResources,
+        }}
+      />
+    );
+    await user.click(screen.getByTestId("server-filter-add"));
+    expect(
+      screen.getByRole("listbox", { name: "Filtre ekle" })
+    ).toBeInTheDocument();
   });
 
   it("never offers a filter whose when is false", async () => {

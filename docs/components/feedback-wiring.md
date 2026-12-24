@@ -94,6 +94,8 @@ export default async function Page({ params, searchParams }) {
   between 1 and 100. Send `query` to the service as it is: `status`, `module`, `visibility`, `filterCreatorUserId`,
   `filterTenantId`, `skipCount` and `maxResultCount`. In Mine the sender is always the user; without a user id, Mine
   asks for an id that nobody has, so it is empty.
+- **The names in the filters.** `moduleOptions` (the parts of the app) and `organisationOptions` are lists of
+  `{ value, label }`. The Module and Organisation filters show only when their list has something in it.
 - **Ids are GUIDs in lower case**, for items, users and organisations. The query writes them that way, and compares them
   that way with `creatorUserRef`. A sender whose reference is not a GUID is plain text, not a link.
 - **`basePath`** is the page's path with the language, without a slash at the end. An item opens at `${basePath}/${id}`.
@@ -125,8 +127,9 @@ const show = await isFeedbackAvailable({
 });
 ```
 
-The service is asked only when the first two allow it. Any answer other than `true`, and a call that fails, count as
-off.
+`enabled` is the app's own switch; pass `true` if it has none. The service is asked only when the first two allow it. Any
+answer other than `true`, a call that fails, and no answer within three seconds (`timeoutMs`) count as off. Put a
+`<Suspense>` boundary around the button, so that the page does not wait for the answer.
 
 ## 4. The item page
 
@@ -195,10 +198,13 @@ export function FeedbackItemScreen({ item, listHref, ...data }) {
 }
 ```
 
-- **What a callback answers.** `{ ok: true }` when it worked, after it has asked for fresh data.
+- **What a callback answers.** `{ ok: true }` when it worked, after it has asked for fresh data. `onDelete` is
+  different: it must not ask for fresh data, or the page shows "not found" before `onDeleted` can leave it.
   `{ ok: false, message }` shows `message` as a toast. **`{ ok: false }` alone shows nothing**: use it when the app has
   shown its own error. A callback that rejects, such as a server action without a connection, shows `labels.noAnswer`.
   [Reading a file](feedback-item-view.md#reading-a-file) has its own answers.
+- **The same `item` object until it loads again.** Rename the service's fields on the server, not in this component: a new
+  object on each render makes the status select show the old status after a change.
 - **A status that was saved without an answer.** The select shows the old status until the page loads the item again.
 - **Toasts** need a `Toaster` from `components/sonner` in the layout.
 - **Focus after a delete.** Give an element of the layout around the list and the item an `id` and `tabIndex={-1}`, and
@@ -209,10 +215,13 @@ export function FeedbackItemScreen({ item, listHref, ...data }) {
 ### Pictures and files
 
 `imageHref` and `fileHref` give addresses of the app, such as route handlers that check the user and redirect to a
-short-lived link.
+short-lived link. They check the capability too: `canViewImages` for a picture, `canDownloadFiles` for a file.
 
 - Serve **raster pictures only** (PNG, JPEG, WebP, GIF). An SVG that opens in a tab can run scripts as your app.
 - Send files with `Content-Disposition: attachment`, so that the browser saves them.
+- **Uploads through a server action** fail above 1 MB by default in Next.js. Set
+  `experimental.serverActions.bodySizeLimit` to the service's largest file and a little more. If the app has a
+  `proxy.ts`, set `experimental.proxyClientMaxBodySize` too: its default is 10 MB. A small test file does not show this.
 
 ### The drawer
 
@@ -274,11 +283,24 @@ Check these. **If one is missing, stop and tell the person which one.** Do not w
 | reply, set the status, set the issue link | those actions | the item's id and the new value |
 | delete an item, a picture, a file | those actions | the ids |
 | get a picture, get a file, get a file's text | showing, downloading and reading them | the ids |
+| organisations and parts of the app, with their names | the Organisation and Module filters | ids and names; the parts may be a fixed list |
 
 The first four are required. Without one of the others, tell the person, and leave its callback and its capability out if
 they want to go on: the action then does not show. The types are in `ui/lib/feedback-list-query` and
-`ui/lib/feedback-item`. If the service uses other names, map them in one place. Statuses are `New`, `UnderReview`,
-`Planned`, `Done` and `Declined`.
+`ui/lib/feedback-item`. Statuses are `New`, `UnderReview`, `Planned`, `Done` and `Declined`.
+
+**Compare the service's field names with the library's, one by one.** Almost every field is optional, so TypeScript does
+not report a field with another name: its place on the screen just stays empty. Map the names in one place, on the server.
+Look at these first:
+
+| The library's name | What it is |
+| --- | --- |
+| `module` | the part of the app; also in the list query |
+| `tenantName`, and `filterTenantId` in the query | the organisation |
+| `creatorUserRef`, `creatorDisplayName` | the sender's user id and name |
+| `issueLink` | the address of the issue |
+| `url`, `page` | the address and the name of the page it was sent from |
+| `replies`, `statusChanges`, `images`, `attachments` | the lists of an item; look at the fields of their entries too |
 
 ### Find in the app first
 
@@ -296,10 +318,13 @@ Find how the app does each of these, and use that. **Do not add a second way.**
 Ask only what the code cannot answer, in one message:
 
 - **Which permission opens which capability** of [the table](#1-capabilities), and which of them is the base permission.
-  **Never guess a permission**, also when a name looks right.
+  **Never guess a permission**, also when a name looks right. Propose a full table and let the person confirm it.
+- Which parts of the app an item can belong to, if the service has no list of them, and which page belongs to which part.
+- Whether a user may choose Public, and which visibility is chosen at first.
 - Where the button goes: a corner, or the header.
 - Where the list goes in the menu.
 - Whether an item opens as a page only, or also in a drawer over the list.
+- Whether they want [Show on page](#show-on-page). It is not in the steps below.
 - Whether the list and the items stay open when Feedback is switched off. `isFeedbackAvailable` is for the button only.
 
 ### Steps
@@ -325,11 +350,19 @@ Notes on the steps:
   and then answer `{ ok: false }`; else answer with the `message`.
 - **7: the launcher.** `onSubmit(draft, images, files)` saves the item first, then uploads the images and files to it, and
   resolves with `{ ref, failed }`: the new id and the `File` objects that did not upload. It must reject when the item was
-  not saved. Pass `visibilityOptions` with the values `Public` and `Private`, and `acceptedFileTypes` only if the service
-  takes files. Everything else is in
+  not saved. Send `composeFeedbackText(draft)` from `ui/lib/feedback-compose` as the text, not `draft.text`, which leaves
+  out the notes made on the page. The draft does not know where it was made: add the page's path and its part of the app
+  yourself. Pass `visibilityOptions` with the values `Public` and `Private`, and `defaultVisibility`.
+- **7: the service's limits.** Pass `maxImages`, `maxImageBytes`, `acceptedImageTypes`, `maxFiles` and `maxFileBytes`: the
+  defaults (5 images, 10 files, 10 MB each) may be more than the service takes. Pass `acceptedFileTypes` only if it takes
+  files and this user may add them; without it there is no "Attach a file". See also
+  [the size of uploads](#pictures-and-files).
+- **7: the corner.** The button lies over the page. Give the pages enough space at the bottom, so that it does not cover
+  the last control, such as the paging of a list. Everything else is in
   [the launcher's guide](https://github.com/ayasofyazilim-clomerce/ayasofyazilim-ui/blob/main/docs/components/feedback-launcher.md).
 - **8: labels.** Pass them as `labels`; the types name every text. What is left out stays English. The names of statuses
-  are in both the list's and the item's labels: use one translation for both.
+  are in both the list's and the item's labels: use one translation for both. **The grid has its own texts** (filters,
+  paging, about 90): if the app has no `MasterDataGridResourcesProvider`, translate them too, see [Texts](#texts).
 
 ### Never
 
