@@ -2,6 +2,7 @@
 import { setupGridMocks, testResources } from "./helpers/grid-test-setup";
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -545,6 +546,121 @@ describe("an open menu or dialog stays with its record", () => {
     expect(screen.queryByRole("menuitem", { name: "Ping" })).toBe(item);
   });
 
+  // The app's `rowActions` stay the same here. Before, both went on: the price
+  // of never acting on another record when the grid cannot tell the records.
+  it.each([true, false])(
+    "with stable `rowActions`, the same records reloaded (getRowId: %s)",
+    async (withId) => {
+      const rowActions: RowAction<Item>[] = [
+        { id: "own", render: () => <button type="button">Own</button> },
+      ];
+      const inputsOnce = inputs();
+      const grid = (display: "inline" | "dropdown") => (
+        <MasterDataGrid<Item>
+          data={makeRows()}
+          config={
+            {
+              ...configOf(inputsOnce, {
+                rowActions,
+                rowActionsDisplay: display,
+              }),
+              getRowId: withId ? getRowId : undefined,
+            } as Config
+          }
+        />
+      );
+      const view = render(grid("inline"));
+      const own = inRow("Alpha").getByRole("button", { name: "Own" });
+      act(() => own.focus());
+      view.rerender(grid("inline"));
+      expect(document.activeElement).toBe(withId ? own : document.body);
+
+      view.rerender(grid("dropdown"));
+      await openMenu("Alpha");
+      await screen.findByRole("menu");
+      view.rerender(grid("dropdown"));
+      await waitFor(() =>
+        expect(screen.queryAllByRole("menu")).toHaveLength(withId ? 1 : 0)
+      );
+    }
+  );
+
+  it.each(["inline", "dropdown"] as const)(
+    "a dialog without getRowId, when the new row hides its action (%s)",
+    async (display) => {
+      const config = () =>
+        ({
+          ...configOf(inputs(), {
+            rowActionsDisplay: display,
+            rowActions: [
+              { id: "ping", label: "Ping", onClick: () => {} },
+              {
+                id: "delete",
+                type: "dialog",
+                label: "Delete",
+                title: (row) => `About ${row.name}`,
+                hidden: (row) => row.name === "Zeta",
+                children: () => null,
+              },
+            ],
+          }),
+          getRowId: undefined,
+        }) as Config;
+      const { rerender } = render(
+        <MasterDataGrid<Item> data={[alpha, beta]} config={config()} />
+      );
+      await openDialog("Alpha", display);
+      rerender(
+        <MasterDataGrid<Item> data={[zeta, alpha, beta]} config={config()} />
+      );
+      expect(
+        screen.queryAllByRole("dialog", { name: "About Alpha" })
+      ).toHaveLength(display === "dropdown" ? 1 : 0);
+    }
+  );
+
+  it.each(["inline", "dropdown"] as const)(
+    "a second click while the dialog closes, without getRowId (%s)",
+    async (display) => {
+      // jsdom runs no animations. With a name for the closing one, Radix keeps
+      // the content until its end, which never comes here.
+      const real = window.getComputedStyle.bind(window);
+      const spy = jest
+        .spyOn(window, "getComputedStyle")
+        .mockImplementation((element, pseudo) => {
+          const style = real(element, pseudo);
+          if (element.getAttribute("role") !== "dialog") return style;
+          return new Proxy(style, {
+            get: (target, name) => {
+              if (name === "animationName") {
+                return element.getAttribute("data-state") === "open"
+                  ? "enter"
+                  : "exit";
+              }
+              const value: unknown = Reflect.get(target, name, target);
+              return typeof value === "function" ? value.bind(target) : value;
+            },
+          });
+        });
+      try {
+        const refresh = setup(false, display);
+        await openDialog("Alpha", display);
+        refresh([zeta, alpha, beta]);
+        const button = screen.getByRole("button", { name: "Delete Alpha" });
+        fireEvent.click(button);
+        const dialog = button.closest("[role=dialog]");
+        if (display === "inline") {
+          expect(dialog).toHaveAttribute("data-state", "closed");
+          expect(button).toBeInTheDocument();
+        }
+        if (button.isConnected) fireEvent.click(button);
+        expect(new Set(deleted.mock.calls.flat())).toEqual(new Set(["a"]));
+      } finally {
+        spy.mockRestore();
+      }
+    }
+  );
+
   it.each([true, false])(
     "what a `render` action opened, when a row arrives on top (getRowId: %s)",
     async (withId) => {
@@ -557,6 +673,154 @@ describe("an open menu or dialog stays with its record", () => {
       expect(screen.queryByText(/^Remove .*\?$/)?.textContent).toBe(
         withId ? "Remove Alpha?" : undefined
       );
+    }
+  );
+});
+
+/**
+ * What an app opens inside its own cell is the app's state, so the grid cannot
+ * hold a row for it. Without `getRowId` such a cell mounts again exactly when
+ * it did before the fix, so the cases without an id pass there too.
+ */
+describe("a confirm that an app's own cell opened", () => {
+  const [alpha, beta] = makeRows() as [Item, Item];
+  const zeta: Item = { id: "z", name: "Zeta", status: "locked", team: "north" };
+  const onTop = [zeta, alpha, beta];
+
+  function Sure({ name }: { name: string }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          {`Remove ${name}`}
+        </button>
+        {open && <p>{`Sure about ${name}?`}</p>}
+      </>
+    );
+  }
+  const column = (id: string) => (): Partial<Config> => ({
+    columns: [{ id, cell: ({ row }) => <Sure name={row.original.name} /> }],
+  });
+  /** The grid's options, and the ones that hold the app's own function. */
+  const kinds: Record<string, [Partial<Config>, () => Partial<Config>]> = {
+    "a custom column": [{}, column("custom")],
+    "a schema column's `cell`": [{}, column("status")],
+    "the same, in a grid with editing": [
+      { editing: { enabled: true, mode: "row" } },
+      column("status"),
+    ],
+    "an expander column's `cell`": [
+      { expansion: { enabled: true, expanderColumns: ["status"] } },
+      column("status"),
+    ],
+    "a custom renderer": [
+      {},
+      () => ({
+        customRenderers: {
+          status: ({ row }) => <Sure name={row.original.name} />,
+        },
+      }),
+    ],
+  };
+  type Refresh = "inline function" | "same function, new texts" | "rows only";
+
+  /** Opens it for Alpha, refreshes, and says for whom it is open then. */
+  const askedAfter = async (
+    kind: string,
+    refresh: Refresh,
+    rows: Item[],
+    withId: boolean
+  ) => {
+    const [options, own] = kinds[kind]!;
+    const fixed = {
+      schema: make.schema(),
+      localization: make.localization(),
+      enablePagination: false,
+      getRowId: withId ? getRowId : undefined,
+      ...options,
+    } as unknown as Config;
+    let t = make.t();
+    let app = own();
+    const grid = (shown: Item[]) => (
+      <MasterDataGrid<Item>
+        data={shown}
+        config={{ ...fixed, ...app, t } as Config}
+      />
+    );
+    const { rerender } = render(grid([alpha, beta]));
+    await userEvent.click(screen.getByRole("button", { name: "Remove Alpha" }));
+    screen.getByText("Sure about Alpha?");
+    if (refresh === "inline function") app = own();
+    if (refresh !== "rows only") t = make.t();
+    rerender(grid(rows));
+    return screen.queryByText(/^Sure about/)?.textContent ?? "closed";
+  };
+
+  describe.each(Object.keys(kinds))("%s", (kind) => {
+    it.each<[Refresh, string, Item[]]>([
+      ["inline function", "the same rows", [alpha, beta]],
+      ["inline function", "a row on top", onTop],
+      ["same function, new texts", "a row on top", onTop],
+      ["rows only", "a row on top", onTop],
+    ])("with getRowId it stays: %s, %s", async (refresh, _rows, rows) => {
+      expect(await askedAfter(kind, refresh, rows, true)).toBe(
+        "Sure about Alpha?"
+      );
+    });
+
+    it.each([
+      ["the same rows", [alpha, beta]],
+      ["a row on top", onTop],
+    ])(
+      "without getRowId it closes with an inline function: %s",
+      async (_rows, rows) => {
+        expect(await askedAfter(kind, "inline function", rows, false)).toBe(
+          "closed"
+        );
+      }
+    );
+
+    // A function that stays the same never mounted its cell again, so there it
+    // meets the other record, now as before. Only `getRowId` prevents that.
+    it("without getRowId and with the same function, as before", async () => {
+      const kept = ["a custom column", "a schema column's `cell`"];
+      expect(
+        await askedAfter(kind, "same function, new texts", onTop, false)
+      ).toBe(kept.includes(kind) ? "Sure about Zeta?" : "closed");
+      cleanup();
+      expect(await askedAfter(kind, "rows only", onTop, false)).toBe(
+        "Sure about Zeta?"
+      );
+    });
+  });
+
+  it.each([true, false])(
+    "an open list of an editor, when a row arrives on top (getRowId: %s)",
+    async (withId) => {
+      const config = () =>
+        ({
+          localization: make.localization(),
+          t: make.t(),
+          enablePagination: false,
+          getRowId: withId ? getRowId : undefined,
+          editing: { enabled: true, mode: "cell" },
+          schema: {
+            type: "object",
+            properties: {
+              name: { type: "string", readOnly: true },
+              status: { type: "string", enum: ["open", "done", "locked"] },
+            },
+          },
+        }) as unknown as Config;
+      const { rerender } = render(
+        <MasterDataGrid<Item> data={[alpha, beta]} config={config()} />
+      );
+      const select = inRow("Alpha").getByRole("combobox");
+      act(() => select.focus());
+      await userEvent.keyboard("{Enter}");
+      const list = await screen.findByRole("listbox");
+      rerender(<MasterDataGrid<Item> data={onTop} config={config()} />);
+      expect(screen.queryByRole("listbox")).toBe(withId ? list : null);
     }
   );
 });

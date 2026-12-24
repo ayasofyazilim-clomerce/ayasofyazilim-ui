@@ -1,16 +1,26 @@
 # MasterDataGrid: keep cells mounted when the app writes its config inline
 
-Status: second version, after a review rejected the first (one key for a whole cell). Waiting for review. Base `703d6a07`, installed `@tanstack/react-table` 8.21.3 and React 19.3.1.
+Status: third version. The review approved the design; this version limits it for grids without `getRowId` and lists every change in behaviour. Waiting for review. Base `703d6a07`, installed `@tanstack/react-table` 8.21.3 and React 19.3.1.
 
 ## 1. Goal
 
-The same config in new objects replaces no element of the grid. The focus stays where it is, an open row menu or column menu stays open, and a row's dialog keeps what was typed in it.
+The same config in new objects should not replace the grid's elements, so the focus, open menus and typed text survive a refresh. How far that can go depends on `getRowId`. Without it a row is only a position, and a refresh can put another record there. Most apps we looked at do not pass it.
 
-1. This holds for inline `rowActions`, `customRenderers` and `columns`, for the new `localization` and texts that a `router.refresh()` brings, and for the new row objects of a reload.
-2. A real change (renderer, action, text, locale) still shows at once, also with `memoizeRows`.
-3. An app function swapped for one that calls other hooks does not throw, except in the case named under Risks.
-4. **A menu or dialog that stays open never acts on another record.**
-5. No new prop, type, export or dependency.
+| After a refresh | With `getRowId` | Without |
+|---|---|---|
+| Headers, their open menu, footers, plain cells, row checkbox, inline action buttons, menu button | Kept | Kept. **See the first question in section 11** |
+| An open dialog of `rowActions` | Kept, follows its record | Kept, stays with the row it was opened for |
+| An open menu of `rowActions` | Kept, follows its record | Kept if only the config is new. **Closes on new row objects** |
+| Inline `render` action | Kept | Kept if only the config is new. **Mounted again on new row objects** |
+| The app's own `columns[].cell` and `customRenderers`, and editors: focus, open confirm, open list | Kept | **As today**: mounted again when their function is rebuilt |
+| Drawer opened from a link in an own cell: the focus returns to the link | Yes | Only if the app keeps that function stable, as today |
+
+Bold cells in the last column are where the goal is not reached, on purpose.
+
+1. A real change (renderer, action, text, locale) still shows at once, also with `memoizeRows`.
+2. An app function swapped for one that calls other hooks does not throw, except in the case named under Risks.
+3. What was opened for one record never acts on another, **with two exceptions**: an own cell whose function stays the same, without `getRowId`, as today (risk 3); and the keyboard focus on an inline action (section 11).
+4. No new prop, type, export or dependency.
 
 ## 2. What happens today
 
@@ -62,7 +72,7 @@ So React's own rule is enough. What is missing is a component that stays, and a 
 A small internal file has two functions:
 
 - `renderContent(fn, context)` returns `<Content key={sourceKey(fn)} draw={fn} context={context} />`, and `Content` calls `draw(context)`. `Content` is one component for the whole grid, so its type never changes, and the function always comes from the current column. No ref and no write while rendering. Text, `memo`, `forwardRef` and classes still go to `flexRender`.
-- `sourceKey(fn)`: an inline renderer is a new function on every render, but has the same source text; a different renderer has another one. The key is a number per source text (`Function.prototype.toString`), from a module-level map with one entry per renderer in the code. A bound function hides its source, so it is told apart by identity and remounts, as today.
+- `sourceKey(fn)`: an inline renderer is a new function on every render, but has the same source text; a different renderer has another one. The key is a number per source text (`Function.prototype.toString`), from a module-level map with one entry per renderer in the code. A bound function hides its source, so it is told apart by identity and remounts, as today. The key is kept per function in a `WeakMap`: for 100 rows and 30 renderers of 1 KB that is 0.3 ms per render instead of 1.9 (Node, on its own).
 
 Every place where the grid calls an app function gets its own component:
 
@@ -89,6 +99,7 @@ Without `getRowId` a row is known only by its position. Now that a dialog stays 
 | **Dialog open**, a row arrives above | Stays with its record, which moved | Stays with the row it was opened for, until it is closed |
 | Dialog open, its record changes | Shows the new data | Shows the data it was opened with |
 | Dialog open, its record leaves the page | Closes | Stays and still names the old record; the app's action gets that record. If the position is gone too (a shorter list), it closes |
+| Dialog open, the row now at that position hides the action | Not possible, the row is the same record | Opened from an inline button: closes. Opened from the menu: stays |
 | **Menu open**, rows are new objects | Stays, and acts on its record | **Closes**, and the focus goes to the menu's button |
 | Menu open, record leaves the page | Closes | Closes |
 | **Inline `render` action** (a confirm it opened) | Stays | Mounted again, so what it opened closes |
@@ -100,6 +111,31 @@ Without `getRowId` a row is known only by its position. Now that a dialog stays 
 - Without `getRowId` the grid cannot tell a reload of the same records from other records. So these rules apply to every new row object, and the docs recommend `getRowId`.
 - After a dialog closes without `getRowId`, the focus returns to the button at that position, which can be another record's.
 
+### The app's own cells
+
+What an app opens inside its own `columns[].cell` or custom renderer is the app's state, so the grid cannot hold a row for it. The previous version kept these cells mounted everywhere: with an inline cell and no `getRowId`, an open "Sure about Alpha?" became "Sure about Zeta?" after a refresh. On the base it closes.
+
+So without `getRowId` such a cell mounts again exactly when it does today. In `use-columns.tsx`, its function is wrapped in one that calls TanStack's `flexRender`, and that tells functions apart by identity:
+
+- A plain `columns[].cell` mounts again when its function is a new one.
+- A custom renderer, a merged cell in a grid with editing and an own cell in an expander column mount again with every rebuild, also for a new `t` alone, because the grid's function around them is new.
+- **Editors count too.** An open list of an enum editor would otherwise write its choice into another record. In a grid with editing, all schema cells mount again as today.
+
+This takes 14 lines and one new dependency (whether there is a `getRowId`). 35 tests compare five kinds of cells: inline or the same function, new texts or rows only, with and without `getRowId`. **All 15 cases without `getRowId` pass on the base too, so nothing changes there.**
+
+### What apps with stable `rowActions` lose
+
+Without `getRowId`, these work today when `rowActions` keeps its identity and the row objects are new, and stop working:
+
+- A focused inline `render` button loses the focus.
+- An open row menu closes, with any confirm that a `render` action opened in it.
+
+This also happens on every render of the parent if the app builds its rows inline (`rows.map(…)`). In return the menu and the confirm cannot reach another record, which they can today. `getRowId` gives both back.
+
+### An id from the index
+
+`getRowId: (row, index) => String(index)` is the same as no id, but the grid takes it as a promise: menus, dialogs and own cells then follow the position. The docs say so. Our `FeedbackList` falls back to the index only for an item without an id. That is fine: such a row has no link, and no cell of the list opens or keeps anything.
+
 ### `preventClose`
 
 A dialog action copies `preventClose` into state when it mounts, so a new value reached it only because the cell was mounted again. It is now read when the dialog opens. A new value during an open dialog is ignored: there only its content decides, with `setPreventClose`.
@@ -110,17 +146,17 @@ Measured on the prototype:
 
 | | Lines |
 |---|---|
-| Own code, new | **130** (101 without comments): the internal file 57; `RenderedAction`, `useOpenForRow` and `RowActionsMenu` 73 |
-| Changed lines in the six existing files, besides those | **92 added, 66 removed**, many of them the row menu's markup, which moves and is indented again |
+| Own code, new | **149** (115 without comments): the internal file 62; `RenderedAction`, `useOpenForRow` and `RowActionsMenu` 73; the rule for own cells 14 |
+| Changed lines in the six existing files, besides those | **97 added, 69 removed**, many of them the row menu's markup, which moves and is indented again |
 
-About 60 of the 130 lines are for section 5.
+About 75 of the 149 lines are for section 5.
 
 | File | Change |
 |---|---|
 | `components/table/column-content.internal.tsx` (new) | `renderContent`, `sourceKey`, `identityKey`, `Content`. `.internal`, so it is no subpath export |
 | `components/table/grid-row.tsx`, `table-body-renderer.tsx`, `grid-header.tsx`, `grid-footer.tsx` | `renderContent` for `flexRender`. `windowed-body` and `virtual-body` draw through `grid-row` |
 | `utils/column-generator.tsx` | The key on `CellRenderer`, both branches of the merged cell |
-| `hooks/use-columns.tsx` | The expander and action cells; `RenderedAction`; `useOpenForRow` and `RowActionsMenu` for section 5; `preventClose`. `useColumns` keeps its dependencies |
+| `hooks/use-columns.tsx` | The expander and action cells; `RenderedAction`; `useOpenForRow`, `RowActionsMenu` and the rule for own cells for section 5; `preventClose` |
 | `src/test/master-data-grid-no-memo.test.ts` | Also requires the directive in the new file, which takes no `Table` or `Row` prop |
 
 Texts that say something else today:
@@ -130,45 +166,49 @@ Texts that say something else today:
 | `types.ts:364` (`selection.rowLabel`) | A new function remounts every cell | It only draws the rows again; keep it stable for `memoizeRows` |
 | `use-columns.tsx:605`, `use-editing.ts:58` and `:64` | A rebuild remounts every cell under the focus | A rebuild draws every row again, also memoized ones |
 | `docs/components/master-data-grid.md`, `selection.rowLabel` and "Memoized rows" | As in `types.ts` | The same |
-| The same file, `render` notes | "A new `rowActions` array rebuilds the columns and closes an open menu, with any dialog in it" | It stays open. Section 5 in short, with `getRowId`; return a component instead of calling hooks in a renderer or `render`; call `close()` |
+| The same file, `render` notes | "A new `rowActions` array rebuilds the columns and closes an open menu, with any dialog in it" | It stays open. Section 5 in short: what `getRowId` changes, that an id from the index is the same as no id, and that an own cell with a stable function and no id can meet another record; return a component instead of calling hooks in a renderer or `render`; call `close()` |
 
 ## 7. Tests
 
-`master-data-grid-stable-cells.test.tsx` has 56 cases. **46 fail on the base, all 56 pass on the prototype.** New in this version: the drawer from a row's link with the real `Sheet`, new row objects, `responsive`, a `render` action, and section 5 with and without `getRowId`.
+`master-data-grid-stable-cells.test.tsx` has 99 cases. **64 fail on the base, all 99 pass on the prototype.** New in this version: own cells with an open confirm, an open editor list, what stable `rowActions` lose, a new row that hides the action, and a second click while a dialog closes (the test gives the closing animation a name, so that Radix keeps the content).
 
-Ten pass on the base, because everything is mounted again there. They guard the fix:
+35 pass on the base. They guard the fix:
 
 | Guard | Fails on the prototype when |
 |---|---|
 | A `cell`, a custom renderer, an action's `render` and dialog content swapped for ones with other hooks (3) | The keys are left out |
 | A `render` action with a hook is hidden, shown, hidden; `inline` becomes `responsive` (2) | One key per cell (A1) |
 | **A new renderer, action, text and locale show at once, with and without `memoizeRows`** (2) | `Content` keeps the first function it got |
-| An inline `render` action's confirm closes for another record, without `getRowId` (1) | The rules of section 5 are left out |
-| A dialog closes when its record leaves, with `getRowId` (2) | Not tried: React unmounts the row |
+| Own cells and an editor's list without `getRowId` do as on the base (16) | The rule for own cells is left out; 14 of them fail |
+| An inline `render` action's confirm closes for another record, without `getRowId` (1) | The rules for `rowActions` are left out |
+| Cases that already work today and must go on: own cells with `getRowId` (7), stable `rowActions` with `getRowId` (1), a dialog closes when its record leaves, with `getRowId` (2), or when the new row hides its inline action (1) | Not tried |
 
-The prototype also passes `tsc`, `eslint` and the grid, row-action and feedback-list suites: 40 files, 915 tests.
+The second click also fails when the closing dialog does not hold its row (inline). From the menu, the content is gone at once.
 
-Before the PR: the checks in `AGENTS.md`, and the reported case in a browser: open a drawer from a row's link in `FeedbackList`, let the list refresh, close the drawer; the focus returns to the link. Also the menu and the dialog of section 5, light and dark.
+The prototype also passes `tsc`, `eslint` and the grid, row-action and feedback-list suites: 40 files, 958 tests.
+
+Before the PR: the checks in `AGENTS.md`, and the reported case in a browser: open a drawer from a row's link in `FeedbackList`, let the list refresh, close the drawer; the focus returns to the link. Also the menu and the dialog of section 5, and a double click on a dialog's button, light and dark.
 
 ## 8. Risks
 
 1. **Same source, other hooks.** `const makeCell = (useText) => () => <b>{useText()}</b>`: swapping `makeCell(useOne)` for `makeCell(useTwo)` in the same column throws "Rendered more hooks" (measured on the prototype). Today it remounts. After minifying, two short wrappers such as `(e) => n(e)` can also have the same text; this matters only if what they call uses hooks directly. Returning a component (`() => <Status />`) is always safe. **Accepted for this plan; the owner has to confirm it.**
 2. **State now survives.** A renderer that copies `value` into `useState` was reset by accident and now keeps the old value.
-3. **State an app's own cell keeps without `getRowId`** (a dialog opened inside `columns[].cell` or a custom renderer) stays at the position and can meet another record. An app with a stable config has this today. The grid cannot hold a row for it without dropping the focus on every reload, so the docs say: pass `getRowId`.
+3. **An own cell with a stable function and no `getRowId`** keeps what it opened, and that can meet another record: "Sure about Alpha?" becomes "Sure about Zeta?" when a row arrives on top. This is so today and does not change. The docs say: pass `getRowId`.
 4. State from hooks in a `render` action in the menu lasts only while the menu is open, as today.
 5. A custom renderer gets `value` from `CellRenderer`'s own state (`localValue`), which follows in an effect. So after new data it sees the new `row` with the old `value` for one commit. An app with a stable config has this today; an inline one was spared by the remount.
 6. An error shown in an open editor keeps its old language until the next keystroke.
-7. Rows render as often as before. The added cost is one `toString` and one lookup per app function per cell. For 30 inline renderers of about 1 KB each that is 0.03 ms (Node, on its own; not measured in a grid).
+7. Rows render as often as before. The added cost is one lookup per app function per cell (section 4).
 
 ## 9. What a consumer notices
 
 For the changelog:
 
-- **Changed**: `MasterDataGrid` keeps its cells and headers mounted when `rowActions`, `customRenderers`, `columns`, `localization`, `t` or another column option is a new object. **An open row menu or row dialog now stays open when the list refreshes. Call `close()` in a dialog action's `children` when its work is done.** Pass `getRowId`: without it a refresh closes an open row menu, and a dialog keeps the row it was opened for and does not show its new data.
+- **Changed**: `MasterDataGrid` keeps its cells and headers mounted when `rowActions`, `customRenderers`, `columns`, `localization`, `t` or another column option is a new object with the same content. **An open row menu or row dialog now stays open when the list refreshes: call `close()` in a dialog action's `children` when its work is done.** For the full effect pass a `getRowId` that returns the record's own id, not its index. Without it, `columns[].cell`, `customRenderers` and editors mount again as before.
+- **Changed**: without `getRowId`, new row objects close an open row menu, with any confirm that a `render` action opened in it, and mount an inline `render` action again, so it loses the focus. **This also applies if your `rowActions` are stable, and happens on every render if you build the rows inline.** A dialog of `rowActions` stays with the row it was opened for and does not show its new data.
 - **Changed**: a renderer (`cell`, `header`, `footer`, `customRenderers`, a row action's `render`) should return a component instead of calling hooks itself. One that calls hooks is mounted again only when its source differs, and one that copies `value` into state must update it when `value` changes.
 - **Changed**: a dialog action's `preventClose` is read when the dialog opens.
-- **Fixed**: the focus, an open menu and typed text in a row's dialog or a column's filter are no longer lost when the app writes its config inline or refreshes a server page.
-- **Fixed**: without `getRowId`, an open row menu or dialog no longer moves to another record when a refresh changes the rows.
+- **Fixed**: the focus, an open menu and typed text in a row's dialog or a column's filter are no longer lost when the app writes its config inline or refreshes a server page. In your own cells and in editors this needs `getRowId`.
+- **Fixed**: without `getRowId`, an open menu or dialog of `rowActions` no longer moves to another record when a refresh changes the rows.
 
 ## 10. Out of scope
 
@@ -184,7 +224,11 @@ These go in their own PRs. Each has another cause and needs its own decision, an
 | Escape in the Add filter list leaves the focus on `body` | `server-filter-bar.tsx` always cancels the focus return |
 | A keyboard way to expand a row | A new behaviour: the expander is a `div` with only `onClick`. It touches the same lines in `use-columns.tsx`, so do it after this PR |
 
-## 11. To confirm by the owner
+## 11. To decide or confirm
 
-1. Risk 1.
-2. The first changelog line (menus and dialogs stay open) in a minor release.
+1. **Keyboard focus on an inline action, without `getRowId`** (new, found in this version). The grid's own buttons stay mounted, so the focus stays at the position. Measured with inline `rowActions`: focus "Ping" of Alpha, a refresh puts Zeta on top, press Enter. On the base nothing happens, because the focus was lost. On the prototype **"Ping" runs for Zeta**. An app with stable `rowActions` has this today.
+   - The other parts are visible first or can be undone: the menu and dialog buttons only open something, the checkbox only ticks.
+   - **Recommended**: without `getRowId`, mount only the inline `onClick` buttons again with every rebuild, as today. That is a `key` on one element. The price: they lose the focus on a refresh, as today. Not in the prototype.
+2. Without `getRowId`, apps with stable `rowActions` lose the focus of an inline `render` button and their open row menu on new row objects (section 5).
+3. Same source with other hooks throws (risk 1).
+4. Menus and dialogs stay open, in a minor release (first changelog line).
