@@ -212,6 +212,31 @@ describe("RiskMatrix", () => {
     expect(screen.getByRole("group", { name: "After" })).toBeInTheDocument();
   });
 
+  it.each([
+    ["ltr", undefined, false],
+    ["rtl", undefined, true],
+    ["rtl", "ltr", false],
+    ["ltr", "rtl", true],
+  ])("follows the nearest direction: a page in %s, a block in %s", (page, block, mirrored) => {
+    render(
+      <div dir={page}>
+        <div dir={block}>
+          <Matrix />
+        </div>
+      </div>
+    );
+    const [scroller] = slot("scroller");
+    const inner = scroller?.firstElementChild;
+    // The scroller runs against the direction, and the div in it with it.
+    for (const [node, own] of [[scroller, "ltr"], [inner, "rtl"]] as const) {
+      const variant = /\[&(\S+)\]:\[direction:(\w+)\]/.exec(node?.className ?? "");
+      expect(variant?.[2]).toBe(own);
+      expect(node?.matches(variant?.[1]?.replaceAll("_", " ") ?? "")).toBe(mirrored);
+      // Lightning CSS, in Next.js, turns `:dir()` into a list of languages.
+      expect(variant?.[1]).not.toContain(":dir(");
+    }
+  });
+
   it("has a named, focusable scroller, also with one column", async () => {
     const reveal = jest.mocked(Element.prototype.scrollIntoView);
     render(

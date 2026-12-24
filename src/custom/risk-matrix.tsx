@@ -404,7 +404,7 @@ function RiskMatrix<T extends RiskMatrixItem = RiskMatrixItem>({
     legend.push({
       mark: "n",
       text: labels.count,
-      className: "border-foreground bg-foreground text-background rounded-full border",
+      className: "border-foreground bg-foreground text-background rounded-full border leading-[1.375rem]",
       style: undefined,
     });
   }
@@ -472,12 +472,14 @@ function RiskMatrix<T extends RiskMatrixItem = RiskMatrixItem>({
         <>
           {/* The scroller runs against the page's direction, so it opens at the
               high end without a script; the div in it turns the direction back.
-              `:dir()` and not `rtl:`, which also matches a left-to-right block
-              in a right-to-left page. */}
+              The nearest `dir` counts: `rtl:` also matches a left-to-right block
+              in a right-to-left page, and Next.js's CSS build turns `:dir()`
+              into a list of languages. */}
           <div
             {...name}
             className={cn(
-              "isolate overflow-x-auto [direction:rtl] [&:dir(rtl)]:[direction:ltr]",
+              "isolate overflow-x-auto [direction:rtl]",
+              "[&:is([dir=rtl]_*):not([dir=rtl]_[dir=ltr]_*)]:[direction:ltr]",
               "[--risk-labels:4.5rem]",
               xs.length > 5
                 ? "@5xl/risk-matrix:[--risk-labels:8rem]"
@@ -492,7 +494,7 @@ function RiskMatrix<T extends RiskMatrixItem = RiskMatrixItem>({
           >
             <div
               // The space at the end is for the outline of an item in the last column.
-              className="[direction:ltr] pe-px [&:dir(rtl)]:[direction:rtl]"
+              className="[direction:ltr] pe-px [&:is([dir=rtl]_*):not([dir=rtl]_[dir=ltr]_*)]:[direction:rtl]"
               style={{
                 minWidth: `calc(var(--risk-labels) + ${xs.length * 1.625}rem + ${xs.length + 3}px)`,
               }}
@@ -511,7 +513,7 @@ function RiskMatrix<T extends RiskMatrixItem = RiskMatrixItem>({
                   <tr>
                     <td colSpan={xs.length + 1}>
                       <span
-                        className="sticky start-0 inline-block max-w-[100cqw] pb-1 text-xs font-medium wrap-anywhere"
+                        className="sticky start-0 inline-block max-w-[calc(100cqw-4px)] pb-1 text-xs font-medium wrap-anywhere"
                         id={yTitle}
                       >
                         {yAxis.title}
@@ -531,8 +533,8 @@ function RiskMatrix<T extends RiskMatrixItem = RiskMatrixItem>({
                         scope="col"
                         title={x.label}
                       >
-                        <div className="@container/label">
-                          <span className="mx-auto block max-h-32 w-fit max-w-full overflow-hidden py-1 wrap-anywhere hyphens-auto [writing-mode:vertical-rl] @[5.5rem]/label:max-h-none @[5.5rem]/label:[writing-mode:horizontal-tb]">
+                        <div className="@container/label flex justify-center">
+                          <span className="max-h-32 max-w-full overflow-hidden py-1 wrap-anywhere hyphens-auto [writing-mode:vertical-rl] @[5.5rem]/label:max-h-none @[5.5rem]/label:[writing-mode:horizontal-tb]">
                             {x.label}
                           </span>
                         </div>

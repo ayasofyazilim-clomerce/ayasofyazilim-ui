@@ -397,9 +397,13 @@ With A:
   work for a matrix that is hidden at first (a closed tab, say): it has no width yet when the effect runs, so it would
   still open at the low end there.
 
-**The direction classes use `[&:dir(rtl)]:`, not Tailwind's `rtl:`.** `rtl:` also matches everything inside a
-`[dir="rtl"]` ancestor, so a left-to-right block in a right-to-left page would come out mirrored. `:dir()` follows the
-nearest `dir`. Otherwise only logical classes are used (`start`, `ps`, `text-start`), and the table mirrors itself.
+**The direction classes look for the nearest `dir` attribute**, with
+`[&:is([dir=rtl]_*):not([dir=rtl]_[dir=ltr]_*)]:`. Tailwind's `rtl:` also matches everything inside a `[dir="rtl"]`
+ancestor, so a left-to-right block in a right-to-left page would come out mirrored. `:dir()` was planned and failed in
+step 2: Next.js's CSS build (Lightning CSS, for its default browsers) turns `:dir(rtl)` into a list of languages, so the
+block came out mirrored as well, and so would a right-to-left page without a listed `lang`. A third nested direction, and
+`dir="auto"`, are not followed. Otherwise only logical classes are used (`start`, `ps`, `text-start`), and the table
+mirrors itself.
 
 **The scroller is always focusable** (`tabindex="0"`), with its own focus outline. Whether it scrolls depends on its
 width, not only on the number of columns: 5 columns scroll below 210 px and 7 below 264 px, which 200 % zoom reaches
@@ -595,6 +599,5 @@ None that block. Severity up or likelihood up is still open in the consuming app
 
 - How each screen reader reads `headers` that point to a row below, and a long `aria-describedby`.
 - The opening position in Firefox and Safari.
-- `[&:dir(rtl)]:` in place of the `[dir=rtl]` selectors used in the trial: checked in step 2.
 - Sideways, wrapping labels in table headers in Safari.
 - The role and server render of React Aria's `Table`: its documentation page was read in part, not its source.
