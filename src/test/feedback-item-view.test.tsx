@@ -431,6 +431,39 @@ describe("deleting an item", () => {
   });
 });
 
+describe("another item in the same place", () => {
+  const other = { ...ITEM, id: "other", title: "Another one" };
+
+  it("has no draft, chosen status or open dialog of the one before", async () => {
+    const { onDelete, user, update } = show();
+    await user.type(screen.getByRole("textbox"), "For the first one");
+    act(() => screen.getByRole("combobox").focus());
+    await user.keyboard("d");
+    expect(screen.getByRole("combobox")).toHaveTextContent("Done");
+    await user.click(button("More actions"));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+
+    update({ item: other });
+    await settled();
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    expect(screen.getByRole("combobox")).toHaveTextContent("New");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it("is not locked by the delete of the one before", async () => {
+    const { onReply, user, update } = show();
+    await user.click(button("More actions"));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.click(button("Delete"));
+    await settled();
+    update({ item: other });
+    await sendReply(user);
+    expect(onReply).toHaveBeenCalledWith("Hi");
+  });
+});
+
 describe("an item with notes", () => {
   const TEXT = [
     "Two things.",

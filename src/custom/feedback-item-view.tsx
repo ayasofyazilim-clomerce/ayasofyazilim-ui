@@ -122,7 +122,8 @@ const NOTES_COLUMN_HEIGHT = {
 export function FeedbackItemView(props: FeedbackItemViewProps) {
   const text = mergeFeedbackLabels(DEFAULT_FEEDBACK_ITEM_LABELS, props.labels);
   return (
-    <ConfirmProvider labels={{ cancel: text.cancel }}>
+    // Another item starts fresh: no draft, chosen status or open dialog of this one.
+    <ConfirmProvider key={props.item.id} labels={{ cancel: text.cancel }}>
       <ItemView {...props} text={text} />
     </ConfirmProvider>
   );

@@ -61,6 +61,9 @@ import { FeedbackItemView } from "@ayasofyazilim-clomerce/ui/custom/feedback-ite
 | `showOnPage` | `{ path, onShow } \| null` | none | A "Show on page" link on the notes made on `path`, the page the item was sent from. |
 | `labels` | part of `FeedbackItemLabels` | English | See [Texts](#texts). |
 
+When `item` becomes another one (another `id`) in the same place, the screen starts fresh: a draft reply or an open dialog
+does not move to the next item. A part used alone does not know the item, so give it `key={item.id}`.
+
 ## Actions
 
 An action shows only when `actions` allows it **and** its callback is given. Removing a picture also needs
