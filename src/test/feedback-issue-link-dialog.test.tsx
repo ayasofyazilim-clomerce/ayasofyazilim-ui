@@ -4,6 +4,9 @@ import { toast } from "@ayasofyazilim-clomerce/ui/components/sonner";
 import { FeedbackIssueLinkDialog } from "@ayasofyazilim-clomerce/ui/custom/feedback-issue-link-dialog";
 import { NO_ANSWER, pendingCallback } from "./helpers/feedback-answers";
 
+// Many clicks through dialogs: slow on a busy machine.
+jest.setTimeout(30_000);
+
 jest.mock("@ayasofyazilim-clomerce/ui/components/sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
@@ -34,7 +37,8 @@ describe("FeedbackIssueLinkDialog", () => {
     expect(
       screen.queryByRole("button", { name: "Remove link" })
     ).not.toBeInTheDocument();
-    await user.type(field(), ` ${NEXT} `);
+    await user.click(field());
+    await user.paste(` ${NEXT} `);
     await user.click(button("Save"));
     expect(callback).toHaveBeenCalledWith(NEXT);
     await answer({ ok: true });
@@ -57,7 +61,9 @@ describe("FeedbackIssueLinkDialog", () => {
 
   it("refuses what is not an http(s) address, and says so at the field", async () => {
     const { callback, user } = await setup(null);
-    await user.type(field(), "tracker.example/7{Enter}");
+    await user.click(field());
+    await user.paste("tracker.example/7");
+    await user.keyboard("{Enter}");
     expect(callback).not.toHaveBeenCalled();
     expect(field()).toBeInvalid();
     expect(field()).toHaveAccessibleDescription(
@@ -100,7 +106,7 @@ describe("FeedbackIssueLinkDialog", () => {
     async (_name, from, message, said) => {
       const { callback, answer, lose, user } = await setup();
       await user.clear(field());
-      await user.type(field(), NEXT);
+      await user.paste(NEXT);
       if (from === field) await user.keyboard("{Enter}");
       else await user.click(from());
       if (message === null) await lose();

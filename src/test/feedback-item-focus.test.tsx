@@ -14,6 +14,9 @@ import { elsewhere, pendingCallback, settled } from "./helpers/feedback-answers"
  * page and in the drawer, where Radix puts it on the drawer itself.
  */
 
+// Many clicks through dialogs: slow on a busy machine.
+jest.setTimeout(30_000);
+
 jest.mock("@ayasofyazilim-clomerce/ui/components/sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));

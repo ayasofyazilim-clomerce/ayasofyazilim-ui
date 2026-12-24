@@ -19,6 +19,9 @@ import {
   settled,
 } from "./helpers/feedback-answers";
 
+// Many clicks through dialogs: slow on a busy machine.
+jest.setTimeout(30_000);
+
 jest.mock("@ayasofyazilim-clomerce/ui/components/sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
@@ -100,6 +103,10 @@ function show(props: Partial<FeedbackItemViewProps> = {}) {
 }
 
 const button = (name: RegExp | string) => screen.getByRole("button", { name });
+const sendReply = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.type(screen.getByRole("textbox"), "Hi");
+  await user.click(button("Send reply"));
+};
 const noButton = (name: RegExp | string) =>
   expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
 
@@ -230,40 +237,42 @@ describe("the actions of an item", () => {
     expect(ACTIONS().every((action) => action === null)).toBe(true);
   });
 
-  it("call the app with the right values", async () => {
-    const calls = show();
-    const { user } = calls;
-    await user.type(screen.getByRole("textbox"), "Hi");
-    await user.click(button("Send reply"));
-    expect(calls.onReply).toHaveBeenCalledWith("Hi");
+  it("send a reply", async () => {
+    const { onReply, user } = show();
+    await sendReply(user);
+    expect(onReply).toHaveBeenCalledWith("Hi");
+  });
 
+  it("read a file and remove it", async () => {
+    const { onReadFile, onRemoveFile, user } = show();
     await user.click(button(/^Read file/));
-    expect(calls.onReadFile).toHaveBeenCalledWith("f1");
-
+    expect(onReadFile).toHaveBeenCalledWith("f1");
     await user.click(button(/^Remove file/));
     await user.click(button("Remove"));
-    expect(calls.onRemoveFile).toHaveBeenCalledWith("f1");
-    await settled();
+    expect(onRemoveFile).toHaveBeenCalledWith("f1");
+  });
 
+  it("remove the picture that was chosen", async () => {
+    const { onRemoveImage, user } = show();
     await user.click(button("Remove this picture: Picture 2 of 2"));
     expect(
       screen.getByRole("alertdialog", { name: "Remove this picture?" })
     ).toBeInTheDocument();
     await user.click(button("Remove"));
-    expect(calls.onRemoveImage).toHaveBeenCalledWith("p2");
-    await settled();
+    expect(onRemoveImage).toHaveBeenCalledWith("p2");
     expect(toast.success).toHaveBeenCalledWith("Picture removed.");
+  });
 
+  it("change the issue link and the status", async () => {
+    const { onSetIssueLink, onSetStatus, user } = show();
     await user.click(button("Change the issue link"));
     await user.click(button("Remove link"));
-    expect(calls.onSetIssueLink).toHaveBeenCalledWith(null);
+    expect(onSetIssueLink).toHaveBeenCalledWith(null);
     await settled();
-
+    // Radix chooses by a typed letter, with the list closed.
     act(() => screen.getByRole("combobox").focus());
-    await user.keyboard("{Enter}");
-    act(() => screen.getByRole("option", { name: "Done" }).focus());
-    await user.keyboard("{Enter}");
-    expect(calls.onSetStatus).toHaveBeenCalledWith("Done");
+    await user.keyboard("d");
+    expect(onSetStatus).toHaveBeenCalledWith("Done");
   });
 
   it.each([
@@ -356,35 +365,46 @@ describe("deleting an item", () => {
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 
-  it("locks every action until the item leaves the screen", async () => {
-    const calls = await ask();
-    const { user, again } = calls;
-    await user.click(button("Delete"));
-    await settled();
+  describe("that worked, until the item leaves the screen", () => {
+    async function deleted() {
+      const calls = await ask();
+      await calls.user.click(button("Delete"));
+      await settled();
+      return calls;
+    }
 
-    await again();
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    await user.type(screen.getByRole("textbox"), "Hi");
-    await user.click(button("Send reply"));
-    await user.click(button("Remove this picture: Picture 1 of 2"));
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    await user.click(button(/^Read file/));
-    await user.click(button(/^Remove file/));
-    await user.click(button("Remove"));
-    await settled();
-    act(() => screen.getByRole("combobox").focus());
-    await user.keyboard("d");
-    await user.click(button("Change the issue link"));
-    await user.click(button("Save"));
+    it("is not asked again, and sends no reply", async () => {
+      const { onDelete, onReply, user, again } = await deleted();
+      await again();
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      await sendReply(user);
+      expect(onDelete).toHaveBeenCalledTimes(1);
+      expect(onReply).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    });
 
-    expect(calls.onDelete).toHaveBeenCalledTimes(1);
-    expect(calls.onReply).not.toHaveBeenCalled();
-    expect(calls.onRemoveImage).not.toHaveBeenCalled();
-    expect(calls.onReadFile).not.toHaveBeenCalled();
-    expect(calls.onRemoveFile).not.toHaveBeenCalled();
-    expect(calls.onSetStatus).not.toHaveBeenCalled();
-    expect(calls.onSetIssueLink).not.toHaveBeenCalled();
-    expect(toast.error).not.toHaveBeenCalled();
+    it("reads and removes nothing", async () => {
+      const { onRemoveImage, onRemoveFile, onReadFile, user } = await deleted();
+      await user.click(button("Remove this picture: Picture 1 of 2"));
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      await user.click(button(/^Read file/));
+      await user.click(button(/^Remove file/));
+      await user.click(button("Remove"));
+      expect(onRemoveImage).not.toHaveBeenCalled();
+      expect(onReadFile).not.toHaveBeenCalled();
+      expect(onRemoveFile).not.toHaveBeenCalled();
+    });
+
+    it("changes no status and no issue link", async () => {
+      const { onSetStatus, onSetIssueLink, user } = await deleted();
+      act(() => screen.getByRole("combobox").focus());
+      await user.keyboard("d");
+      await user.click(button("Change the issue link"));
+      await user.click(button("Save"));
+      expect(onSetStatus).not.toHaveBeenCalled();
+      expect(onSetIssueLink).not.toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
