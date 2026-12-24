@@ -3,6 +3,8 @@
 What an app must provide to show its users the feedback they sent. The library has the rules and the screens; the app
 has the sign-in, the permissions, the service and the pages' addresses.
 
+A coding agent that connects Feedback to an app starts at [For coding agents](#for-coding-agents).
+
 A complete example with made-up data is in
 [`src/test/examples/feedback-screens.example.tsx`](../../src/test/examples/feedback-screens.example.tsx). It is
 type-checked and runs in the tests. Its client component for one item is in
@@ -233,3 +235,122 @@ An item with notes can offer to put them back on the page they were made on. Pas
 `path` is the address the item was sent from, and `onShow` opens it. The link shows on the notes made on that page.
 Opening the page and drawing the notes there is the app's part, with
 [Show on page](page-notes-replay.md).
+
+## For coding agents
+
+You were asked to connect Feedback to a Next.js app. Read this whole file first, then follow this section from top to
+bottom. The parts above say how each piece works; this section says what to do, in which order. The complete example,
+which is type-checked and tested:
+
+- [the two pages and the capabilities](https://github.com/ayasofyazilim-clomerce/ayasofyazilim-ui/blob/main/src/test/examples/feedback-screens.example.tsx)
+- [the client component for one item](https://github.com/ayasofyazilim-clomerce/ayasofyazilim-ui/blob/main/src/test/examples/feedback-item-screen.example.tsx)
+- [the service it talks to](https://github.com/ayasofyazilim-clomerce/ayasofyazilim-ui/blob/main/src/test/examples/feedback-service.example.ts), which is made up: do not copy it
+
+In the tables, `ui` stands for `@ayasofyazilim-clomerce/ui`.
+
+### Before you start
+
+Check these. **If one is missing, stop and tell the person which one.** Do not work around it.
+
+1. **Versions.** App Router, `next` `^16.2.10`, `react` and `react-dom` `^19.1.1`, `tailwindcss` and
+   `@tailwindcss/postcss` `^4.1.11`, `next-themes` `^0.4.6`, `zod` `^4.1.13`.
+2. **The package.** `@ayasofyazilim-clomerce/ui`, from the first release that has `FeedbackItemView`: its `package.json`
+   then has `./custom/feedback-item-view` under `exports`. It comes from GitHub Packages, which needs a token with
+   `read:packages`, also for a public package. [Install](https://github.com/ayasofyazilim-clomerce/ayasofyazilim-ui/blob/main/README.md#install) has the steps and the CSS imports. The
+   person sets the token up on their machine; never ask them to paste it.
+3. **The backend calls.** Look for them in the app's API client or the service's API description:
+
+| Call | Needed for | It takes or gives |
+| --- | --- | --- |
+| list items | the list | takes `FeedbackListQuery`; gives a page of `FeedbackListItem` and the total count |
+| one item by id | the item page | gives `FeedbackItemDetail` |
+| is Feedback on | the button | a yes or no |
+| send an item | the button | title, text and visibility (`Public` or `Private`); gives the new item's id |
+| add a picture or a file to an item | attachments of the button | |
+| reply, set the status, set the issue link | those actions | the item's id and the new value |
+| delete an item, a picture, a file | those actions | the ids |
+| get a picture, get a file, get a file's text | showing, downloading and reading them | the ids |
+
+The first four are required. Without one of the others, tell the person, and leave its callback and its capability out if
+they want to go on: the action then does not show. The types are in `ui/lib/feedback-list-query` and
+`ui/lib/feedback-item`. If the service uses other names, map them in one place. Statuses are `New`, `UnderReview`,
+`Planned`, `Done` and `Declined`.
+
+### Find in the app first
+
+Find how the app does each of these, and use that. **Do not add a second way.**
+
+- Who is signed in, and the user's id. It must be the same id that the items carry (see [ids](#2-the-list-page)).
+- How a page or a menu item checks a permission.
+- How it calls its backend: server actions, a generated client, route handlers; and how it shows a failed call.
+- Languages: the `lang` in the address, where translations are, the user's locale and time zone.
+- Its menu, and the layout that every signed-in page has.
+- A list page and a detail page that exist already. Put the new files where theirs would be, with the same names.
+
+### Ask the person
+
+Ask only what the code cannot answer, in one message:
+
+- **Which permission opens which capability** of [the table](#1-capabilities), and which of them is the base permission.
+  **Never guess a permission**, also when a name looks right.
+- Where the button goes: a corner, or the header.
+- Where the list goes in the menu.
+- Whether an item opens as a page only, or also in a drawer over the list.
+- Whether the list and the items stay open when Feedback is switched off. `isFeedbackAvailable` is for the button only.
+
+### Steps
+
+Finish and check each step before the next one. The file names are examples: follow the app's own.
+
+| # | Make | Import from ui | Check |
+| --- | --- | --- | --- |
+| 1 | `feedback-capabilities.ts`: permissions to `FeedbackCapabilities`, [as above](#1-capabilities). Leave `canOpen` out for now | `type FeedbackCapabilities` from `ui/lib/feedback-access` | A test: no permission gives `feedbackAccess(can).canList === false`; so does every permission without the base one |
+| 2 | `[lang]/feedback/page.tsx`: [the list page](#2-the-list-page), and its menu item | `FeedbackList` from `ui/custom/feedback-list`; `feedbackAccess` from `ui/lib/feedback-access`; `feedbackListQuery` from `ui/lib/feedback-list-query` | Items show. A filter, the next page and each view work |
+| 3 | `[lang]/feedback/[id]/page.tsx`: [the server page](#the-server-page), and `feedback-item-screen.tsx`: [the client component](#the-client-component), without callbacks yet. Then turn `canOpen` on | `canOpenFeedbackItem`, `feedbackItemActions` and `isFeedbackAuthor` from `ui/lib/feedback-access`; `isFeedbackId` from `ui/lib/feedback-list-query`; `readFeedbackNotes` from `ui/lib/feedback-item`; `FeedbackItemView` from `ui/custom/feedback-item-view` | A row opens its item. An id that is not one gives the app's "not found" |
+| 4 | Route handlers for [pictures and files](#pictures-and-files) | none | A picture shows and a file downloads; signed out, neither does |
+| 5 | The callbacks in `feedback-item-screen.tsx`, and an `id` with `tabIndex={-1}` in the layout for `focusAfterDeleteId` | `type FeedbackActionResult` and `type FeedbackReadResult` from `ui/custom/feedback-item-view`; `Toaster` from `ui/components/sonner`, unless the app has it | Each action works and its result shows without a reload |
+| 6 | [The drawer](#the-drawer), only if the person wants it | `FeedbackItemSheet` from `ui/custom/feedback-item-sheet` | A click on a row opens the drawer, a reload shows the page, and a delete closes the drawer |
+| 7 | [The button](#3-the-feedback-button): a server component that asks `isFeedbackAvailable`, and a client component with the launcher, once, in the layout of the signed-in pages | `isFeedbackAvailable` from `ui/lib/feedback-access`; `FeedbackLauncher` from `ui/custom/feedback-launcher` | What you send is in the list under Mine |
+| 8 | The texts of every language the app has | `type FeedbackLabelsInput`, `type FeedbackListLabels` and `type FeedbackItemLabels` from `ui/lib/feedback-labels`; `type FeedbackLauncherLabels` from `ui/custom/feedback-launcher` | No English is left on the screens in another language |
+
+Notes on the steps:
+
+- **2 and 3: plain data only.** `FeedbackList` has no function props, so the server page renders it directly.
+  `FeedbackItemView` has, so it needs the client component.
+- **5: what a callback answers** is [above](#the-client-component). Use the app's own way to show errors if it has one,
+  and then answer `{ ok: false }`; else answer with the `message`.
+- **7: the launcher.** `onSubmit(draft, images, files)` saves the item first, then uploads the images and files to it, and
+  resolves with `{ ref, failed }`: the new id and the `File` objects that did not upload. It must reject when the item was
+  not saved. Pass `visibilityOptions` with the values `Public` and `Private`, and `acceptedFileTypes` only if the service
+  takes files. Everything else is in
+  [the launcher's guide](https://github.com/ayasofyazilim-clomerce/ayasofyazilim-ui/blob/main/docs/components/feedback-launcher.md).
+- **8: labels.** Pass them as `labels`; the types name every text. What is left out stays English. The names of statuses
+  are in both the list's and the item's labels: use one translation for both.
+
+### Never
+
+- Copy the library's components or this example's service into the app, or change them there. If something does not fit,
+  tell the person.
+- Leave a check out of the service because the screen hides the action. The screen only decides what to show.
+- Put a token, a password or an internal address in code, in a log or in a browser bundle.
+- Invent a backend call, a permission, a prop or a label. If TypeScript does not know it, it is not there.
+- Silence a type error with `any` or `@ts-ignore`.
+
+### Done when
+
+Run the app and go through this list. Report each line as passed, failed or not checked, and say why.
+
+- [ ] The app's own type check, lint, tests and build pass.
+- [ ] A user with permission sends an item, finds it in the list, opens it and replies.
+- [ ] Someone who manages feedback changes a status, removes a file, and deletes a **test** item that you made.
+- [ ] A user **without** permission sees no menu item and no button. The list's address and an item's address, typed in,
+      show the app's "no access" or "not found". The backend refuses the calls too, when they are made directly.
+- [ ] A user who sees only their own items cannot open someone else's private item by its address.
+- [ ] A **failed call** (stop the backend, or go offline in the browser's tools) shows an error once, the reply that was
+      typed stays, and it can be sent again.
+- [ ] **Feedback switched off:** the button is gone, also when the service does not answer. The pages do what the person
+      chose.
+- [ ] Every language, light and dark, a phone's width, and the keyboard alone.
+- [ ] No secret and no made-up data in the changes.
+
+Then tell the person what you made, which permission opens which capability, and what is left.
