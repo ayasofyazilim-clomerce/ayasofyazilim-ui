@@ -1655,9 +1655,25 @@
         "types": "./dist/lib/encode-image.d.ts",
         "default": "./dist/lib/encode-image.js"
       },
+      "./lib/feedback-access": {
+        "types": "./dist/lib/feedback-access.d.ts",
+        "default": "./dist/lib/feedback-access.js"
+      },
       "./lib/feedback-compose": {
         "types": "./dist/lib/feedback-compose.d.ts",
         "default": "./dist/lib/feedback-compose.js"
+      },
+      "./lib/feedback-item": {
+        "types": "./dist/lib/feedback-item.d.ts",
+        "default": "./dist/lib/feedback-item.js"
+      },
+      "./lib/feedback-labels": {
+        "types": "./dist/lib/feedback-labels.d.ts",
+        "default": "./dist/lib/feedback-labels.js"
+      },
+      "./lib/feedback-list-query": {
+        "types": "./dist/lib/feedback-list-query.d.ts",
+        "default": "./dist/lib/feedback-list-query.js"
       },
       "./lib/fill-template": {
         "types": "./dist/lib/fill-template.d.ts",
@@ -2113,7 +2129,11 @@
     "./lib/chart-series-color": "./src/lib/chart-series-color.ts",
     "./lib/day-periods": "./src/lib/day-periods.ts",
     "./lib/encode-image": "./src/lib/encode-image.ts",
+    "./lib/feedback-access": "./src/lib/feedback-access.ts",
     "./lib/feedback-compose": "./src/lib/feedback-compose.ts",
+    "./lib/feedback-item": "./src/lib/feedback-item.ts",
+    "./lib/feedback-labels": "./src/lib/feedback-labels.ts",
+    "./lib/feedback-list-query": "./src/lib/feedback-list-query.ts",
     "./lib/fill-template": "./src/lib/fill-template.ts",
     "./lib/format-date": "./src/lib/format-date.ts",
     "./lib/image-markup": "./src/lib/image-markup.ts",
