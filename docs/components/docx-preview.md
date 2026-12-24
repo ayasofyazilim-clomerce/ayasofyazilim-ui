@@ -51,7 +51,9 @@ The component moves through `loading`, `ready` or `error` (exposed as `data-stat
 A Word file can carry links and whole web pages (an "alternative content" part). The preview treats both as untrusted:
 
 - **Links** keep only `http:`, `https:`, `mailto:`, `tel:` and links inside the document. Any other link stays as text. Links to another site carry `rel="noopener noreferrer"`.
-- **Embedded web pages** are shown in a frame with an empty `sandbox` and a policy of its own: no scripts, no forms, no access to the app, and no requests. Pictures that such a page loads from the web are not shown.
+- **Embedded web pages** are shown in a frame with an empty `sandbox` and a policy of its own: no scripts, no forms, no access to the app, and no requests by itself. Pictures that such a page loads from the web are not shown. A link in it opens inside that same locked frame.
+
+The file's **styles** are not isolated: a prepared file can change how the page around it looks, or load a picture from the web and so tell its sender that it was opened. It cannot run anything. Limit `img-src` and `font-src` in the app's CSP if that matters.
 
 ## Common mistakes
 

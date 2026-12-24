@@ -6,7 +6,12 @@ import { DocxPreview } from "../custom/docx-preview";
 // links and web pages is the point.
 
 // The first preview loads the package, which takes a while on a busy machine.
-jest.setTimeout(20_000);
+jest.setTimeout(40_000);
+
+// `docx-preview` measures older pictures with it; jsdom has no layout.
+Object.defineProperty(SVGElement.prototype, "getBBox", {
+  value: () => ({ x: 0, y: 0, width: 10, height: 10 }),
+});
 
 /** A zip file with the given text files, stored without compression. */
 function zip(files: Record<string, string>): ArrayBuffer {
@@ -73,7 +78,7 @@ async function preview(file: ArrayBuffer) {
   await waitFor(
     () =>
       expect(container.querySelector("[data-status=ready]")).not.toBeNull(),
-    { timeout: 15_000 }
+    { timeout: 30_000 }
   );
   return container;
 }
@@ -113,6 +118,25 @@ describe("DocxPreview with a file from somebody else", () => {
       expect(a.getAttribute("rel")).toBe("noopener noreferrer");
     }
   );
+
+  it("does not let a link without slashes lead into the app", async () => {
+    expect((await linkFor("https:logout")).getAttribute("href")).toBe(
+      "https://logout/"
+    );
+  });
+
+  it("keeps the older kind of picture, which is an SVG image with an address", async () => {
+    const container = await preview(
+      docx(
+        '<w:p><w:r><w:pict xmlns:v="urn:schemas-microsoft-com:vml"><v:shape style="width:10pt;height:10pt"><v:imagedata r:id="r9"/></v:shape></w:pict></w:r></w:p>',
+        `<Relationship Id="r9" Type="${OFFICE}/relationships/image" Target="media/a.png"/>`,
+        { "word/media/a.png": "picture" }
+      )
+    );
+    expect(container.querySelector("image")?.getAttribute("href")).toMatch(
+      /^data:/
+    );
+  });
 
   it.each(["mailto:someone@example.com", "tel:+100"])(
     "keeps %s",
