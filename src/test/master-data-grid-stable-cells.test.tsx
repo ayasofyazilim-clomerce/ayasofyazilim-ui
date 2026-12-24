@@ -825,6 +825,145 @@ describe("a confirm that an app's own cell opened", () => {
   );
 });
 
+/**
+ * A control that acts at once must not keep the focus while another record
+ * takes its row: the next key press would act on that one. Without `getRowId`
+ * it mounts again as before the fix, so those cases pass there too.
+ */
+describe("a key press after a row arrived on top", () => {
+  const [alpha, beta] = makeRows() as [Item, Item];
+  const zeta: Item = { id: "z", name: "Zeta", status: "locked", team: "north" };
+
+  /** What the grid told the app, as `<what> <record>`. */
+  let told: string[] = [];
+  beforeEach(() => {
+    told = [];
+  });
+  const actions = (): RowAction<Item>[] => [
+    {
+      id: "ping",
+      label: "Ping",
+      onClick: (row) => {
+        told.push(`ping ${row.id}`);
+      },
+    },
+  ];
+  const mountGrid = (
+    withId: boolean,
+    extra: Partial<Config>,
+    rowActions = actions
+  ) => {
+    const grid = (rows: Item[]) => (
+      <MasterDataGrid<Item>
+        data={rows}
+        config={
+          {
+            ...configOf(inputs(), {
+              columns: undefined,
+              customRenderers: undefined,
+              expansion: undefined,
+              rowActions: rowActions(),
+              ...extra,
+            }),
+            getRowId: withId ? getRowId : undefined,
+          } as Config
+        }
+      />
+    );
+    const { rerender } = render(grid([alpha, beta]));
+    return () => rerender(grid([zeta, alpha, beta]));
+  };
+
+  it.each([true, false])(
+    "on an inline action (getRowId: %s)",
+    async (withId) => {
+      const refresh = mountGrid(withId, { editing: undefined });
+      act(() => inRow("Alpha").getByRole("button", { name: "Ping" }).focus());
+      refresh();
+      await userEvent.keyboard("{Enter}");
+      expect(told).toEqual(withId ? ["ping a"] : []);
+    }
+  );
+
+  // With nothing rebuilt it never mounted again: this is so before the fix too.
+  it.each([true, false])(
+    "on an inline action of a config that stays the same (getRowId: %s)",
+    async (withId) => {
+      const config = {
+        ...configOf(inputs(), { editing: undefined, rowActions: actions() }),
+        getRowId: withId ? getRowId : undefined,
+      } as Config;
+      const { rerender } = render(
+        <MasterDataGrid<Item> data={[alpha, beta]} config={config} />
+      );
+      act(() => inRow("Alpha").getByRole("button", { name: "Ping" }).focus());
+      rerender(
+        <MasterDataGrid<Item> data={[zeta, alpha, beta]} config={config} />
+      );
+      await userEvent.keyboard("{Enter}");
+      expect(told).toEqual([withId ? "ping a" : "ping z"]);
+    }
+  );
+
+  it.each([
+    ["column.save", true],
+    ["column.save", false],
+    ["column.cancel", true],
+    ["column.cancel", false],
+  ] as const)(
+    "on `%s` of a row being edited (getRowId: %s)",
+    async (name, withId) => {
+      const refresh = mountGrid(withId, {
+        editing: {
+          enabled: true,
+          mode: "row",
+          onRowSave: (row) => {
+            told.push(`save ${row.id}`);
+          },
+        },
+      });
+      await userEvent.click(
+        inRow("Alpha").getByRole("button", { name: "column.edit" })
+      );
+      const button = screen.getByRole("button", { name });
+      act(() => button.focus());
+      refresh();
+      await userEvent.keyboard("{Enter}");
+      expect(told).toEqual(
+        withId && name === "column.save" ? ["save a"] : []
+      );
+      // Without an id the row at that position is still being edited.
+      expect(screen.queryAllByRole("button", { name })).toHaveLength(
+        withId ? 0 : 1
+      );
+    }
+  );
+
+  it.each([true, false])(
+    "on the switch of a cell (getRowId: %s)",
+    async (withId) => {
+      const refresh = mountGrid(withId, {
+        schema: {
+          type: "object",
+          properties: {
+            name: { type: "string", readOnly: true },
+            active: { type: "boolean" },
+          },
+        },
+        editing: {
+          enabled: true,
+          mode: "cell",
+          onDirtyChange: (ids) => told.push(`changed ${ids.join()}`),
+        },
+      });
+      act(() => inRow("Alpha").getByRole("switch").focus());
+      refresh();
+      await userEvent.keyboard(" ");
+      expect(told).toEqual(withId ? ["changed a"] : []);
+    }
+  );
+});
+
 // These pass before the fix, because everything is mounted again. They keep a
 // fix from being too simple: one component per cell that calls the newest
 // function would throw, or show old content.
