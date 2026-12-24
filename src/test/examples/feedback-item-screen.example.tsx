@@ -83,7 +83,7 @@ export function FeedbackItemScreen({
         router.refresh();
       }}
       // An element of the layout, which stays when the item goes.
-      focusAfterDeleteId="feedback-content"
+      focusAfterDeleteId="feedback-area"
     />
   );
 }

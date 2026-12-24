@@ -244,13 +244,13 @@ describe("the files of an item", () => {
 });
 
 describe("the notes of an item", () => {
-  const WORDS = "The date is wrong on the order list.";
+  const WORDS = "The buttons are hard to use.";
   const TEXT = [
     WORDS,
     "",
     "Notes (2) · Orders · /en/orders · 1440x900",
-    '1. "The date looks wrong" [element 612,340 118x19] — cell "29 Dec 2026"',
-    '2. "<b>Too much</b> space" [area 300,112 1092x64] — covering the heading "Orders"',
+    '1. "Too small" [element 40,60 80x24] — button "Print"',
+    '2. "<b>Odd</b> title" [area 20,10 600x48] — covering the heading "Orders"',
   ].join("\n");
 
   it("reads the notes and the sender's own words above them", () => {
@@ -260,11 +260,11 @@ describe("the notes of an item", () => {
     expect(notes?.notes).toMatchObject([
       {
         n: 1,
-        words: "The date looks wrong",
+        words: "Too small",
         kind: "element",
-        box: { x: 612, y: 340, w: 118, h: 19 },
+        box: { x: 40, y: 60, w: 80, h: 24 },
       },
-      { n: 2, words: "<b>Too much</b> space", kind: "area" },
+      { n: 2, words: "<b>Odd</b> title", kind: "area" },
     ]);
   });
 
@@ -306,13 +306,13 @@ describe("the notes of an item", () => {
   it("gives each raster picture by its exact name, with the app's address", () => {
     expect(
       pictures([
-        image("1", "screenshot-20261222-120000.png", "image/png"),
+        image("1", "page 1.png", "image/png"),
         image("2", "shot.JPG", "IMAGE/JPEG"),
         image("3", "a.webp", "image/webp"),
         image("4", "b.gif", "image/gif"),
       ])
     ).toEqual([
-      { name: "screenshot-20261222-120000.png", src: "/images/1" },
+      { name: "page 1.png", src: "/images/1" },
       { name: "shot.JPG", src: "/images/2" },
       { name: "a.webp", src: "/images/3" },
       { name: "b.gif", src: "/images/4" },

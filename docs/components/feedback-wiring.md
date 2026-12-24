@@ -184,7 +184,7 @@ export function FeedbackItemScreen({ item, listHref, ...data }) {
         router.push(listHref);
         router.refresh();
       }}
-      focusAfterDeleteId="feedback-content"
+      focusAfterDeleteId="feedback-area"
       // formatTime, locale, imageHref, fileHref and the other callbacks
     />
   );

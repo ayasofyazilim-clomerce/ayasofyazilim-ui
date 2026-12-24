@@ -413,7 +413,7 @@ describe("an item with notes", () => {
     "Two things.",
     "",
     "Notes (1) · Orders · /en/orders · 1440x900",
-    '1. "Wrong date" [element 612,340 118x19] — cell "29 Dec 2026" · picture: shot.png',
+    '1. "Too small" [element 40,60 80x24] — button "Print" · picture: shot.png',
   ].join("\n");
   const item = {
     ...ITEM,
