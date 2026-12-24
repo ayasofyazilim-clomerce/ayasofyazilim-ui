@@ -86,7 +86,7 @@ const { path } = sectioned;
 | `validator` | required | optional, RJSF's ajv8 validator |
 | `showErrorList` | `"top"` | `false`: errors show under each field |
 | `noHtml5Validate` | `false` | `true` |
-| `method` | none, so the browser's GET | `"post"`: a form submitted before the page's JavaScript runs is sent by the browser itself, and GET would put every field, passwords too, in the address, the history and the server's log. The server then gets a plain POST to the page's own address: a Next.js page shows again, but a purely static host may answer 405 |
+| `method` | none, so the browser's GET | `"post"`: a form submitted before the page's JavaScript runs is sent by the browser itself, and GET would put every field, passwords too, in the address, the history and the server's log. The server then gets a plain POST to the page's own address: a Next.js page shows again (with your own `enctype` it may answer with an error), and a purely static host may answer 405 |
 | `transformErrors` | yours only | first drops `format`, `minLength` and `pattern` errors on empty values (an empty optional email is not "invalid") and the errors of `dependencies` branches the value did not take, puts in the `errorMessages` texts, then calls yours with `(errors, uiSchema)` |
 | `experimental_defaultFormStateBehavior.requiredBooleanDefault` | `"populateFalse"` (a required boolean starts as `false`) | `"skip"` (left unset, so `required` means "must be answered"); pass `"populateFalse"` for RJSF's behaviour |
 | `formData` | re-read whenever any prop changes | a seed: the user's edits survive unrelated prop changes (such as `disabled` flipping during a save); the form resets only when `formData` changes by value |
