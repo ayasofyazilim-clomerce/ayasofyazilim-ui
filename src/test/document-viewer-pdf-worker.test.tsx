@@ -51,12 +51,9 @@ describe("pdf.js worker source", () => {
   });
 
   it("the renderer applies the provider's value before rendering Document", () => {
-    const mainState = {
-      currentDocument: { uri: "/a.pdf", fileType: "pdf" },
-    } as never;
     const { getByTestId } = render(
       <PdfWorkerSrcProvider value="/w.mjs">
-        <CustomPDFRenderer mainState={mainState} />
+        <CustomPDFRenderer document={{ uri: "/a.pdf", fileType: "pdf" }} />
       </PdfWorkerSrcProvider>
     );
     expect(getByTestId("pdf-document")).toBeTruthy();
@@ -64,10 +61,7 @@ describe("pdf.js worker source", () => {
   });
 
   it("the renderer falls back to the default without a provider", () => {
-    const mainState = {
-      currentDocument: { uri: "/a.pdf", fileType: "pdf" },
-    } as never;
-    render(<CustomPDFRenderer mainState={mainState} />);
+    render(<CustomPDFRenderer document={{ uri: "/a.pdf", fileType: "pdf" }} />);
     expect(mockPdfjs.GlobalWorkerOptions.workerSrc).toBe(DEFAULT_URL);
   });
 });

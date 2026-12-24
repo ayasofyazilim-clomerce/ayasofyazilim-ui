@@ -2,6 +2,7 @@
 
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { useEffect, useRef, useState } from "react";
+import { readBytes } from "../lib/blob-bytes.internal";
 import { makeDocxSafe, withoutFrames } from "./docx-safety.internal";
 
 export type DocxPreviewProps = {
@@ -19,17 +20,6 @@ const DEFAULT_LABELS = {
 };
 
 const STAGE_PADDING = 24;
-
-function toArrayBuffer(file: Blob | ArrayBuffer): Promise<ArrayBuffer> {
-  if (file instanceof ArrayBuffer) return Promise.resolve(file);
-  if (typeof file.arrayBuffer === "function") return file.arrayBuffer();
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsArrayBuffer(file);
-  });
-}
 
 /** Client-side Word (.docx) preview. Loads docx-preview lazily; reflow only, no overlay. */
 export function DocxPreview({
@@ -92,11 +82,12 @@ export function DocxPreview({
     // touches its own staging node, never the visible body.
     const target = document.createElement("div");
     target.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;top:0;left:0;width:${stage.clientWidth}px`;
+    target.dir = "ltr";
     stage.appendChild(target);
     (async () => {
       try {
         const { renderAsync, defaultOptions } = await import("docx-preview");
-        const buffer = await toArrayBuffer(file);
+        const buffer = await readBytes(file);
         if (!isCurrent()) return;
         await renderAsync(buffer, target, undefined, {
           className: "docx",
@@ -145,7 +136,9 @@ export function DocxPreview({
           <span>{status === "error" ? text.error : text.loading}</span>
         </div>
       )}
+      {/* A Word page runs left to right, and marks its right-to-left paragraphs itself. */}
       <div
+        dir="ltr"
         ref={bodyRef}
         style={{ display: status === "ready" ? "block" : "none" }}
       />

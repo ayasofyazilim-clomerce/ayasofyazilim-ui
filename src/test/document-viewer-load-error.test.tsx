@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useEffect, useRef, useState } from "react";
+import { cloneElement, useEffect, useRef, useState } from "react";
 
 /** What the mocked pdf.js does for the next document. */
 const mockPdf = {
@@ -66,27 +66,6 @@ jest.mock("react-pdf", () => ({
   Thumbnail: () => null,
 }));
 
-// react-doc-viewer mounts the renderer again whenever it re-renders; the mock
-// lets a test cause that.
-jest.mock("react-doc-viewer", () => ({
-  __esModule: true,
-  DocViewerRenderers: [],
-  default: function MockDocViewer({ documents, pluginRenderers }: any) {
-    const [mount, setMount] = useState(0);
-    const Renderer = pluginRenderers.find((renderer: any) =>
-      renderer.fileTypes?.includes("pdf")
-    );
-    return (
-      <div>
-        <button onClick={() => setMount((n) => n + 1)} type="button">
-          mount again
-        </button>
-        <Renderer key={mount} mainState={{ currentDocument: documents[0] }} />
-      </div>
-    );
-  },
-}));
-
 import DocumentViewer, { LoadErrorProvider } from "../custom/document-viewer";
 // From the public subpath, as an app's own renderer would import it.
 import {
@@ -108,6 +87,15 @@ const view = (
   onLoadError?: (document: unknown) => void,
   document: { uri: string; fileType: string } = report
 ) => <DocumentViewer document={document} onLoadError={onLoadError} />;
+
+/** Another file and back: the renderer is mounted again, at page 1. */
+const mountAgain = (
+  rerender: (ui: React.ReactElement) => void,
+  ui: React.ReactElement<{ document: unknown }>
+) => {
+  rerender(cloneElement(ui, { document: { uri: "/x.zip", fileType: "zip" } }));
+  rerender(ui);
+};
 
 describe("DocumentViewer onLoadError", () => {
   it("reports a PDF that fails to load, with the document", () => {
@@ -147,8 +135,8 @@ describe("DocumentViewer onLoadError", () => {
   it("reports once even when the renderer is mounted again", () => {
     mockPdf.loadError = true;
     const onLoadError = jest.fn();
-    render(view(onLoadError));
-    fireEvent.click(screen.getByRole("button", { name: "mount again" }));
+    const { rerender } = render(view(onLoadError));
+    mountAgain(rerender, view(onLoadError));
     expect(onLoadError).toHaveBeenCalledTimes(1);
   });
 
@@ -176,7 +164,7 @@ describe("DocumentViewer onLoadError", () => {
     expect(first).toHaveBeenCalledTimes(1);
     // The same file is not reported again, whichever callback is current.
     rerender(view(second));
-    fireEvent.click(screen.getByRole("button", { name: "mount again" }));
+    mountAgain(rerender, view(second));
     expect(second).not.toHaveBeenCalled();
     // A file that fails later reaches the callback the app passes now.
     rerender(view(second, { uri: "/next.pdf", fileType: "pdf" }));
@@ -192,7 +180,7 @@ describe("LoadErrorProvider", () => {
     render(
       <LoadErrorProvider value={onFail}>
         <CustomPDFRenderer
-          {...({ mainState: { currentDocument: report } } as any)}
+          document={report}
         />
       </LoadErrorProvider>
     );

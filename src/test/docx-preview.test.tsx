@@ -5,17 +5,6 @@ jest.mock("docx-preview", () => ({
   renderAsync: (...args: unknown[]) => mockRenderAsync(...args),
 }));
 
-// react-doc-viewer ships ESM only; the viewer shell is mocked and records the renderer list it receives.
-const mockPluginRenderers: unknown[][] = [];
-jest.mock("react-doc-viewer", () => ({
-  __esModule: true,
-  default: ({ pluginRenderers }: { pluginRenderers: unknown[] }) => {
-    mockPluginRenderers.push(pluginRenderers);
-    return <div data-testid="doc-viewer" />;
-  },
-  DocViewerRenderers: [],
-  arrayBufferFileLoader: jest.fn(),
-}));
 jest.mock("react-pdf", () => ({
   pdfjs: { version: "5.4.296", GlobalWorkerOptions: { workerSrc: "" } },
   Document: () => null,
@@ -91,6 +80,22 @@ describe("DocxPreview", () => {
     });
     await screen.findByText("page one");
     expect(screen.queryByText("Rendering preview…")).toBeNull();
+  });
+
+  it("lays the page out left to right in a right-to-left app", async () => {
+    let stagingDir: string | undefined;
+    mockRenderAsync.mockImplementation(async (_b, container: HTMLElement) => {
+      stagingDir = container.dir;
+      container.innerHTML = "<p>page one</p>";
+    });
+    render(
+      <div dir="rtl">
+        <DocxPreview file={bytes(1)} />
+      </div>
+    );
+    const page = await screen.findByText("page one");
+    expect(stagingDir).toBe("ltr");
+    expect(page.closest("[dir]")).toHaveAttribute("dir", "ltr");
   });
 
   it("uses custom labels", async () => {
@@ -215,24 +220,40 @@ describe("DocxPreview fit", () => {
 });
 
 describe("DocxRenderer", () => {
-  it("is weight 1 for docx files", () => {
-    expect(DocxRenderer.weight).toBe(1);
-    expect(DocxRenderer.fileTypes).toEqual([
-      "docx",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ]);
+  beforeAll(() => {
+    // jsdom has neither; the viewer's download link uses them.
+    URL.createObjectURL = () => "blob:test/1";
+    URL.revokeObjectURL = () => undefined;
+  });
+  const document = {
+    uri: "x.docx",
+    fileType: "docx",
+    fileData: bytes(1, 2),
+  };
+
+  it.each([
+    ["by default", undefined],
+    ["when the app passes it, as before", [DocxRenderer]],
+  ])("shows Word files in the browser %s", async (_name, renderers) => {
+    mockRenderAsync.mockImplementation(async (_b, container: HTMLElement) => {
+      container.textContent = "a Word page";
+    });
+    render(<DocumentViewer document={document} renderers={renderers} />);
+    expect(await screen.findByText("a Word page")).toBeTruthy();
   });
 
-  it("is not part of the default DocumentViewer renderers", () => {
-    render(<DocumentViewer document={{ uri: "x.docx", fileType: "docx" }} />);
-    expect(mockPluginRenderers).toHaveLength(1);
-    expect(mockPluginRenderers[0]).not.toContain(DocxRenderer);
+  it("uses the viewer's labels, and its message for a damaged file", async () => {
+    mockRenderAsync.mockRejectedValue(new Error("corrupt"));
+    const onLoadError = jest.fn();
     render(
       <DocumentViewer
-        document={{ uri: "x.docx", fileType: "docx" }}
-        renderers={[DocxRenderer]}
-      />,
+        document={document}
+        labels={{ loading: "Yükleniyor", loadError: "Açılamadı" }}
+        onLoadError={onLoadError}
+      />
     );
-    expect(mockPluginRenderers[1]).toContain(DocxRenderer);
+    expect(screen.getByText("Yükleniyor")).toBeTruthy();
+    expect((await screen.findByRole("alert")).textContent).toBe("Açılamadı");
+    expect(onLoadError).toHaveBeenCalledTimes(1);
   });
 });

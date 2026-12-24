@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { cloneElement, useCallback, useEffect, useRef, useState } from "react";
 
 /** What the mocked pdf.js does for the next document: its page count, and whether it loads. */
 const mockPdf = {
@@ -57,30 +57,6 @@ jest.mock("react-pdf", () => ({
     return <div data-testid={`pdf-page-${props.pageNumber}`} />;
   },
   Thumbnail: () => null,
-}));
-
-// react-doc-viewer mounts the renderer again whenever it re-renders; the mock lets
-// a test cause that. (`document-viewer-stable-documents.test.tsx` runs the real one.)
-jest.mock("react-doc-viewer", () => ({
-  __esModule: true,
-  DocViewerRenderers: [],
-  default: function MockDocViewer({ documents, pluginRenderers }: any) {
-    const [mount, setMount] = useState(0);
-    const Renderer = pluginRenderers.find((renderer: any) =>
-      renderer.fileTypes?.includes("pdf")
-    );
-    return (
-      <div>
-        <button onClick={() => setMount((n) => n + 1)} type="button">
-          mount again
-        </button>
-        <Renderer
-          key={mount}
-          mainState={{ currentDocument: documents[0] }}
-        />
-      </div>
-    );
-  },
 }));
 
 import DocumentViewer, {
@@ -145,6 +121,15 @@ const lastObserver = (): MockObserver => {
 const view = (onReachEnd?: (document: unknown) => void, document = terms) => (
   <DocumentViewer document={document} onReachEnd={onReachEnd} />
 );
+
+/** Another file and back: the renderer is mounted again, at page 1. */
+const mountAgain = (
+  rerender: (ui: React.ReactElement) => void,
+  ui: React.ReactElement<{ document: unknown }>
+) => {
+  rerender(cloneElement(ui, { document: { uri: "/x.zip", fileType: "zip" } }));
+  rerender(ui);
+};
 
 describe("DocumentViewer onReachEnd", () => {
   it("reports the document once, when the end of the last page is seen", () => {
@@ -270,12 +255,12 @@ describe("DocumentViewer onReachEnd", () => {
 
   it("reports a document once even when the renderer is mounted again", () => {
     const onReachEnd = jest.fn();
-    render(view(onReachEnd));
+    const { rerender } = render(view(onReachEnd));
     drawAll();
     act(() => lastObserver().see(true));
     expect(onReachEnd).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "mount again" }));
+    mountAgain(rerender, view(onReachEnd));
     drawAll();
     act(() => lastObserver().see(true));
     expect(onReachEnd).toHaveBeenCalledTimes(1);
@@ -298,7 +283,7 @@ describe("ReachEndProvider", () => {
     const onReach = jest.fn();
     render(
       <ReachEndProvider value={onReach}>
-        <CustomPDFRenderer mainState={{ currentDocument: terms } as never} />
+        <CustomPDFRenderer document={terms} />
       </ReachEndProvider>
     );
     drawAll();
@@ -317,7 +302,7 @@ describe("ReachEndProvider", () => {
       return (
         <ReachEndProvider value={report}>
           <CustomPDFRenderer
-            mainState={{ currentDocument: { uri, fileType: "pdf" } } as never}
+            document={{ uri, fileType: "pdf" }}
           />
         </ReachEndProvider>
       );
