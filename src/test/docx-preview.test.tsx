@@ -31,6 +31,7 @@ const OPTIONS = {
   inWrapper: true,
   useBase64URL: true,
   ignoreLastRenderedPageBreak: true,
+  h: expect.any(Function),
 };
 
 function bytes(...values: number[]) {
