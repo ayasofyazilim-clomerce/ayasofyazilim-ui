@@ -11,6 +11,10 @@ import type {
   MasterDataGridResources,
   SchemaColumns,
 } from "../types";
+import {
+  renderContent,
+  sourceKey,
+} from "../components/table/column-content.internal";
 import { getFilterOperators, masterFilter } from "./filter-fns";
 import { getColumnName } from "./translation-utils";
 import { GenericObjectType } from "@rjsf/utils";
@@ -208,6 +212,7 @@ function createColumnFromProperty<TData = unknown>(
 
       return (
         <CellRenderer
+          key={sourceKey(customRenderers?.[key as keyof TData & string])}
           value={displayValue}
           row={row}
           column={column}
@@ -287,14 +292,10 @@ export function mergeColumns<TData = unknown>(
           if (
             canEditCell(editingContext, String(schemaCol.id), props.row, rowId)
           ) {
-            return typeof schemaCell === "function"
-              ? schemaCell(props)
-              : schemaCell;
+            return renderContent(schemaCell, props);
           }
 
-          return typeof customCell === "function"
-            ? customCell(props)
-            : customCell;
+          return renderContent(customCell, props);
         };
       }
 

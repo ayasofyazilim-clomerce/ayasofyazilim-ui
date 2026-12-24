@@ -1094,6 +1094,32 @@ describe("a real change still shows, and is safe", () => {
     screen.getByText("content");
   });
 
+  it("a dialog stays open when its `preventClose` goes from left out to `false`", async () => {
+    const user = userEvent.setup();
+    const config = (preventClose?: boolean) =>
+      configOf(inputs(), {
+        rowActions: [
+          {
+            id: "details",
+            type: "dialog",
+            label: "Details",
+            title: "Details",
+            preventClose,
+            children: () => <input aria-label="Note" />,
+          },
+        ],
+      });
+    const { rerender } = render(
+      <MasterDataGrid<Item> data={oneItem} config={config()} />
+    );
+    await user.click(screen.getByRole("button", { name: "Details" }));
+    await user.type(await screen.findByLabelText("Note"), "half");
+    rerender(<MasterDataGrid<Item> data={oneItem} config={config(false)} />);
+    expect((screen.getByLabelText("Note") as HTMLInputElement).value).toBe(
+      "half"
+    );
+  });
+
   it.each([true, false])(
     "`setPreventClose` from a dialog's content lasts until the next change (getRowId: %s)",
     async (withId) => {

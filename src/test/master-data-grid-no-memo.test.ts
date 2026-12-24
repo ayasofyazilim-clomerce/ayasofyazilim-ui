@@ -80,6 +80,13 @@ describe("master-data-grid components opt out of the React Compiler", () => {
     );
   });
 
+  // Its props are generic, so the detection above does not see it. It draws
+  // the cells from TanStack's context, which is the same object across renders.
+  it('table/column-content.internal.tsx starts with "use no memo"', () => {
+    const file = join(ROOT, "table/column-content.internal.tsx");
+    expect(hasNoMemo(readFileSync(file, "utf8"))).toBe(true);
+  });
+
   it.each(
     files.filter((f) => !KNOWN_UNGUARDED.includes(rel(f))).map((f) => [rel(f), f])
   )(

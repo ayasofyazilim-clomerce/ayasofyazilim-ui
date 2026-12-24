@@ -1,8 +1,8 @@
 "use no memo";
 import type { Table as TanStackTable } from "@tanstack/react-table";
-import { flexRender } from "@tanstack/react-table";
 import { TableHead, TableHeader, TableRow } from "../../../../components/table";
 import { cn } from "../../../../lib/utils";
+import { renderContent } from "./column-content.internal";
 import {
   getPinningHeaderClassNames,
   getPinningHeaderStyles,
@@ -49,13 +49,13 @@ export function GridHeader<TData>({
             >
               {header.id === "select" ? (
                 <div className="flex items-center justify-center">
-                  {flexRender(
+                  {renderContent(
                     header.column.columnDef.header,
                     header.getContext()
                   )}
                 </div>
               ) : header.isPlaceholder ? null : (
-                flexRender(header.column.columnDef.header, header.getContext())
+                renderContent(header.column.columnDef.header, header.getContext())
               )}
             </TableHead>
           ))}
