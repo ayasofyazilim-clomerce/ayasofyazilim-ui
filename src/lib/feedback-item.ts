@@ -14,7 +14,7 @@ import {
   type FeedbackLabelsInput,
   type FeedbackThreadLabels,
 } from "@ayasofyazilim-clomerce/ui/lib/feedback-labels";
-import { mergeFeedbackLabels } from "./feedback-labels.internal";
+import { labelOf, mergeFeedbackLabels } from "./feedback-labels.internal";
 import type { FeedbackStatus } from "@ayasofyazilim-clomerce/ui/lib/feedback-list-query";
 import { fillTemplate } from "@ayasofyazilim-clomerce/ui/lib/fill-template";
 import {
@@ -179,8 +179,7 @@ export function buildFeedbackThread({
     iso && !Number.isNaN(Date.parse(iso))
       ? { time: formatTime(iso), dateTime: iso }
       : { time: "" };
-  const statusName = (status = "") =>
-    text.statuses[status as FeedbackStatus] ?? status;
+  const statusName = (status = "") => labelOf(text.statuses, status);
 
   const replies = (item.replies ?? []).map((reply, index) => ({
     at: Date.parse(reply.time ?? ""),

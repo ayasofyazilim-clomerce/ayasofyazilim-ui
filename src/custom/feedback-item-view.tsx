@@ -49,16 +49,13 @@ import {
   type FeedbackItemLabels,
   type FeedbackLabelsInput,
 } from "@ayasofyazilim-clomerce/ui/lib/feedback-labels";
-import type {
-  FeedbackStatus,
-  FeedbackVisibility,
-} from "@ayasofyazilim-clomerce/ui/lib/feedback-list-query";
+import type { FeedbackStatus } from "@ayasofyazilim-clomerce/ui/lib/feedback-list-query";
 import { fillTemplate } from "@ayasofyazilim-clomerce/ui/lib/fill-template";
 import type { ParsedPageNotes } from "@ayasofyazilim-clomerce/ui/lib/page-notes-text";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { useFocusAfterRemoval } from "../hooks/use-focus-after-removal.internal";
 import { useFeedbackAction } from "../lib/feedback-action.internal";
-import { mergeFeedbackLabels } from "../lib/feedback-labels.internal";
+import { labelOf, mergeFeedbackLabels } from "../lib/feedback-labels.internal";
 
 export type { FeedbackActionResult, FeedbackReadResult, FeedbackShowOnPage };
 
@@ -308,7 +305,7 @@ function ItemView({
               variant={feedbackStatusLook(status).badge}
               data-testid="feedback-item-status"
             >
-              {text.statuses[status as FeedbackStatus] ?? status}
+              {labelOf(text.statuses, status)}
             </Badge>
           )}
           <Badge variant="outline">
@@ -317,7 +314,7 @@ function ItemView({
             ) : (
               <LockIcon aria-hidden="true" />
             )}
-            {text.visibilities[visibility as FeedbackVisibility] ?? visibility}
+            {labelOf(text.visibilities, visibility)}
           </Badge>
           {issueLink ? (
             <IssueLink link={issueLink} text={text.issue} />

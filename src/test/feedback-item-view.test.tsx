@@ -200,6 +200,17 @@ describe("what an item shows", () => {
     expect(badge).toHaveClass("bg-muted");
   });
 
+  it("shows a raw status and visibility that are names of every object", () => {
+    show({
+      item: { ...ITEM, status: "constructor", visibility: "toString" },
+      actions: { ...EVERY_ACTION, setStatus: false },
+    });
+    expect(screen.getByTestId("feedback-item-status")).toHaveTextContent(
+      "constructor"
+    );
+    expect(screen.getByText("toString")).toBeInTheDocument();
+  });
+
   it("takes labels, in part and as undefined", () => {
     show({
       labels: {

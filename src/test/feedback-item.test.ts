@@ -161,6 +161,17 @@ describe("buildFeedbackThread", () => {
     });
   });
 
+  it("shows a raw status that is a name of every object", () => {
+    const { entries } = build({
+      item: {
+        statusChanges: [{ fromStatus: "constructor", toStatus: "toString" }],
+      },
+    });
+    expect(entries).toMatchObject([
+      { action: "changed the status from constructor to toString" },
+    ]);
+  });
+
   it("puts entries without a readable time last, and the others in order", () => {
     const day = (n: number) => `2026-01-0${n}T00:00:00Z`;
     const { message, entries } = build({

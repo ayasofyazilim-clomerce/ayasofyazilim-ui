@@ -22,7 +22,7 @@ import {
 } from "@ayasofyazilim-clomerce/ui/lib/feedback-list-query";
 import { fillTemplate } from "@ayasofyazilim-clomerce/ui/lib/fill-template";
 import { useFeedbackAction } from "../lib/feedback-action.internal";
-import { mergeFeedbackLabels } from "../lib/feedback-labels.internal";
+import { labelOf, mergeFeedbackLabels } from "../lib/feedback-labels.internal";
 
 export interface FeedbackStatusSelectProps {
   /** A `FeedbackStatus`; one that is not known shows its raw name. */
@@ -64,8 +64,7 @@ export function FeedbackStatusSelect({
     if (!busy) setChosen(null);
   }
   const value = chosen ?? status;
-  const nameOf = (name: string) =>
-    text.statuses[name as FeedbackStatus] ?? name;
+  const nameOf = (name: string) => labelOf(text.statuses, name);
 
   async function change(next: FeedbackStatus) {
     if (next === value) return;

@@ -22,3 +22,16 @@ export function mergeFeedbackLabels<T extends object>(
   }
   return merged as T;
 }
+
+/**
+ * The label of a value the service sent, or the value itself when it has none.
+ * Own keys only: a value such as `constructor` is a name on every object.
+ */
+export function labelOf<T extends string | undefined>(
+  labels: Readonly<Record<string, string>>,
+  value: T
+): string | T {
+  return value !== undefined && Object.hasOwn(labels, value)
+    ? (labels[value] ?? value)
+    : value;
+}

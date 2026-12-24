@@ -132,8 +132,11 @@ describe("FeedbackStatusSelect", () => {
     expect(trigger()).toHaveTextContent("New");
   });
 
-  it("shows the raw name of a status it does not know", () => {
-    render(<FeedbackStatusSelect status="OnHold" onSetStatus={jest.fn()} />);
-    expect(trigger()).toHaveTextContent("OnHold");
-  });
+  it.each(["OnHold", "constructor"])(
+    "shows the raw name of a status it does not know: %s",
+    (status) => {
+      render(<FeedbackStatusSelect status={status} onSetStatus={jest.fn()} />);
+      expect(trigger()).toHaveTextContent(status);
+    }
+  );
 });
