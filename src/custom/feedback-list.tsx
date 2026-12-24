@@ -259,7 +259,7 @@ export function feedbackListGridConfig({
             <span
               dir="auto"
               title={creatorDisplayName}
-              className="block max-w-56 truncate"
+              className="block w-fit max-w-56 truncate"
             >
               {creatorDisplayName}
             </span>
@@ -277,7 +277,7 @@ export function feedbackListGridConfig({
             title={label}
             aria-label={label}
             data-testid="feedback-sender-link"
-            className="block max-w-56 truncate hover:underline"
+            className="block w-fit max-w-56 truncate hover:underline"
           >
             {creatorDisplayName}
           </Link>
@@ -288,7 +288,7 @@ export function feedbackListGridConfig({
           <span
             dir="auto"
             title={row.original.tenantName}
-            className="block max-w-56 truncate"
+            className="block w-fit max-w-56 truncate"
           >
             {row.original.tenantName}
           </span>

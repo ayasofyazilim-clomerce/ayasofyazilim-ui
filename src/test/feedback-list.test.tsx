@@ -188,7 +188,7 @@ describe("FeedbackList: a row", () => {
     });
     for (const text of [long, `${long} Ltd`, `${long} Jr`]) {
       const cell = screen.getByText(text);
-      expect(cell).toHaveClass("truncate", "max-w-56");
+      expect(cell).toHaveClass("truncate", "w-fit", "max-w-56");
       expect(cell).toHaveAttribute("title", expect.stringContaining(text));
     }
   });
