@@ -13,6 +13,8 @@ import {
   feedbackCapabilities,
   showFeedbackButton,
 } from "./examples/feedback-screens.example";
+import * as service from "./examples/feedback-service.example";
+import { pendingCallback } from "./helpers/feedback-answers";
 
 setupGridMocks();
 
@@ -86,10 +88,10 @@ describe("the item page of the example", () => {
   async function openItem(id: string) {
     const page = () =>
       FeedbackItemPage({ params: Promise.resolve({ lang: "en", id }) });
-    const { rerender } = render(await page());
+    const { rerender, unmount } = render(await page());
     // As Next.js does after `router.refresh()`.
     mockRouterRefresh.mockImplementation(async () => rerender(await page()));
-    return userEvent.setup();
+    return { user: userEvent.setup(), leave: unmount };
   }
 
   it("opens from the list", async () => {
@@ -112,7 +114,7 @@ describe("the item page of the example", () => {
   const ID = "cccccccc-0000-4000-8000-000000000001";
 
   it("answers, reads and removes a file, and shows what was loaded again", async () => {
-    const user = await openItem(ID);
+    const { user } = await openItem(ID);
     await user.type(screen.getByRole("textbox"), "Fixed.");
     await user.click(screen.getByRole("button", { name: "Send reply" }));
     expect(await screen.findByText("Fixed.")).toBeInTheDocument();
@@ -127,8 +129,26 @@ describe("the item page of the example", () => {
     );
   });
 
+  it("does not take a user back who has left while the delete ran", async () => {
+    const remove = pendingCallback<[string], { status: number }>();
+    const deleteItem = jest
+      .spyOn(service, "deleteItem")
+      .mockImplementation(remove.callback);
+    const { user, leave } = await openItem(ID);
+    mockRouterRefresh.mockReset();
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    leave();
+    mockRouterPush.mockClear();
+    await remove.answer({ status: 200 });
+    expect(mockRouterRefresh).toHaveBeenCalledTimes(1);
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    deleteItem.mockRestore();
+  });
+
   it("goes to the list after a delete", async () => {
-    const user = await openItem(ID);
+    const { user } = await openItem(ID);
     await user.click(screen.getByRole("button", { name: "More actions" }));
     await user.click(screen.getByRole("menuitem", { name: "Delete" }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
