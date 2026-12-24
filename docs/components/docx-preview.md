@@ -50,7 +50,14 @@ import DocumentViewer, { DocxRenderer } from "@ayasofyazilim-clomerce/ui/custom/
 
 ## CSP
 
-`docx-preview` needs `style-src 'unsafe-inline'`, `img-src data:` and `font-src data:` (images are embedded as data URIs), plus `frame-src 'self'` for embedded HTML chunks.
+`docx-preview` needs `style-src 'unsafe-inline'`, `img-src data:` and `font-src data:` (images are embedded as data URIs). A web page embedded in the file is shown in an `<iframe srcdoc>`, which follows the app's own policy too.
+
+## Files from other people
+
+A Word file can carry links and whole web pages (an "alternative content" part). The preview treats both as untrusted:
+
+- **Links** keep only `http:`, `https:`, `mailto:`, `tel:` and links inside the document. Any other link stays as text. Links to another site carry `rel="noopener noreferrer"`.
+- **Embedded web pages** are shown in a frame with an empty `sandbox` and a policy of its own: no scripts, no forms, no access to the app, and no requests. Pictures that such a page loads from the web are not shown.
 
 ## Common mistakes
 

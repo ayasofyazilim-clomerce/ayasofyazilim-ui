@@ -2,6 +2,7 @@
 
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { useEffect, useRef, useState } from "react";
+import { makeDocxSafe, withoutFrames } from "./docx-safety.internal";
 
 export type DocxPreviewProps = {
   file: Blob | ArrayBuffer;
@@ -94,7 +95,7 @@ export function DocxPreview({
     stage.appendChild(target);
     (async () => {
       try {
-        const { renderAsync } = await import("docx-preview");
+        const { renderAsync, defaultOptions } = await import("docx-preview");
         const buffer = await toArrayBuffer(file);
         if (!isCurrent()) return;
         await renderAsync(buffer, target, undefined, {
@@ -102,8 +103,10 @@ export function DocxPreview({
           inWrapper: true,
           useBase64URL: true,
           ignoreLastRenderedPageBreak: true,
+          h: withoutFrames(() => defaultOptions.h as never),
         });
         if (!isCurrent()) return;
+        makeDocxSafe(target);
         body.replaceChildren(...Array.from(target.childNodes));
         target.remove();
         refit();
