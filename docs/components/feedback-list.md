@@ -11,7 +11,7 @@ None of its props is a function, so a server page can render it directly. The wh
 ## When to use
 
 - A page where people find the feedback they sent, and where admins find everyone's.
-- Not for the conversation of one item: use [FeedbackThread](feedback-thread.md).
+- Not for one item with its conversation: use [FeedbackItemView](feedback-item-view.md).
 - Not to send feedback: use [FeedbackLauncher](feedback-launcher.md).
 
 ## Example

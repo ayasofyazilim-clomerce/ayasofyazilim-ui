@@ -10,6 +10,8 @@ each picture's address is.
 ## When to use
 
 - The detail of a feedback or support item, in a drawer or on a page: one thread, oldest first.
+- For a whole feedback item with its status, files, notes and reply box, use [FeedbackItemView](feedback-item-view.md),
+  which has this thread in it.
 - Not for a list of items (use `MasterDataGrid`) and not for the history of a record's fields (use `ChangeList`).
 
 ## Example
