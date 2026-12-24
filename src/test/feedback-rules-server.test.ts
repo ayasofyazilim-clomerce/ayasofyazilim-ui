@@ -3,7 +3,7 @@
  * @jest-environment-options {"customExportConditions": ["react-server", "node"]}
  */
 import { existsSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import * as React from "react";
 import * as ts from "typescript";
 import { FeedbackSenderChip } from "@ayasofyazilim-clomerce/ui/custom/feedback-sender-chip";
@@ -11,7 +11,11 @@ import {
   feedbackAccess,
   feedbackItemActions,
 } from "@ayasofyazilim-clomerce/ui/lib/feedback-access";
-import { feedbackStatusLook } from "@ayasofyazilim-clomerce/ui/lib/feedback-item";
+import {
+  buildFeedbackThread,
+  feedbackStatusLook,
+  readFeedbackNotes,
+} from "@ayasofyazilim-clomerce/ui/lib/feedback-item";
 import { DEFAULT_FEEDBACK_LIST_LABELS } from "@ayasofyazilim-clomerce/ui/lib/feedback-labels";
 import {
   feedbackListHref,
@@ -49,7 +53,7 @@ function loadedModules(entry: string, seen = new Set<string>()): Set<string> {
   });
   for (const { fileName } of ts.preProcessFile(outputText).importedFiles) {
     if (fileName.startsWith(".")) {
-      throw new Error(`${path}: follow relative imports here too`);
+      loadedModules(relative(SRC, join(dirname(file), fileName)), seen);
     }
     if (fileName.startsWith(PACKAGE)) {
       loadedModules(fileName.slice(PACKAGE.length), seen);
@@ -75,6 +79,16 @@ describe("the feedback rules on the server", () => {
     expect(feedbackItemActions(can, true).isAuthor).toBe(true);
     expect(feedbackStatusLook("New").badge).toBe("info");
     expect(DEFAULT_FEEDBACK_LIST_LABELS.you).toBe("You");
+
+    const text =
+      'Hi\n\nNotes (1) · Orders · /orders · 1440x900\n1. "Late" [element 1,1 9x9] — cell "x"';
+    expect(readFeedbackNotes(text)?.before).toBe("Hi");
+    const { message } = buildFeedbackThread({
+      item: { text },
+      currentUserRef: null,
+      formatTime: String,
+    });
+    expect(message.who).toBe("Unknown user");
   });
 
   it("FeedbackSenderChip calls no client hook", () => {
@@ -96,6 +110,11 @@ describe("the feedback rules on the server", () => {
     ]);
     expect([...loadedModules("lib/feedback-item")]).toEqual([
       "lib/feedback-item.ts",
+      "lib/feedback-access.ts",
+      "lib/feedback-labels.ts",
+      "lib/feedback-labels.internal.ts",
+      "lib/fill-template.ts",
+      "lib/page-notes-text.ts",
     ]);
   });
 

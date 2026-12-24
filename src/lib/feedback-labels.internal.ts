@@ -1,21 +1,24 @@
 import type { FeedbackLabelsInput } from "@ayasofyazilim-clomerce/ui/lib/feedback-labels";
 
-/** `labels` over `defaults`, level by level; an `undefined` one keeps its default. */
+const isGroup = (value: unknown): value is object =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * `labels` over `defaults`, level by level; an `undefined` one keeps its
+ * default. A label without a default (the notes view has its own) is kept.
+ */
 export function mergeFeedbackLabels<T extends object>(
   defaults: T,
-  labels: FeedbackLabelsInput<T> | undefined
+  labels: FeedbackLabelsInput<NoInfer<T>> | undefined
 ): T {
-  const given = (labels ?? {}) as Partial<Record<keyof T, unknown>>;
-  const merged = { ...defaults };
-  for (const key of Object.keys(defaults) as (keyof T)[]) {
-    const value = given[key];
+  const merged = { ...defaults } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(labels ?? {})) {
     if (value === undefined || value === null) continue;
-    const fallback = defaults[key];
-    merged[key] = (
-      typeof fallback === "object" && fallback !== null
+    const fallback = merged[key];
+    merged[key] =
+      isGroup(fallback) && isGroup(value)
         ? mergeFeedbackLabels<object>(fallback, value)
-        : value
-    ) as T[keyof T];
+        : value;
   }
-  return merged;
+  return merged as T;
 }
