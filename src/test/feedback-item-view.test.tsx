@@ -94,10 +94,11 @@ function show(props: Partial<FeedbackItemViewProps> = {}) {
       {...more}
     />
   );
-  const { rerender } = render(view());
+  const { rerender, unmount } = render(view());
   return {
     ...callbacks,
     user: userEvent.setup(),
+    leave: unmount,
     update: (more: Partial<FeedbackItemViewProps>) => rerender(view(more)),
   };
 }
@@ -359,6 +360,19 @@ describe("deleting an item", () => {
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(toast.success).toHaveBeenCalledWith("Feedback deleted.");
     expect(onDeleted).toHaveBeenCalledTimes(1);
+    expect(onDeleted).toHaveBeenCalledWith({ stillShown: true });
+  });
+
+  it("tells the app when the user has left the item before it was done", async () => {
+    const remove = pendingCallback<[]>();
+    const { onDeleted, user, leave } = await ask({
+      onDelete: remove.callback,
+    });
+    await user.click(button("Delete"));
+    leave();
+    await remove.answer({ ok: true });
+    expect(onDeleted).toHaveBeenCalledTimes(1);
+    expect(onDeleted).toHaveBeenCalledWith({ stillShown: false });
   });
 
   it.each([

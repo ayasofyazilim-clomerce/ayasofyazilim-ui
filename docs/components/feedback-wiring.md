@@ -183,8 +183,9 @@ export function FeedbackItemScreen({ item, listHref, ...data }) {
         return { ok: true };
       }}
       onDelete={() => deleteFeedback(item.id)}
-      onDeleted={() => {
-        router.push(listHref);
+      onDeleted={({ stillShown }) => {
+        // Not when the user has gone to another page in the meantime.
+        if (stillShown) router.push(listHref);
         router.refresh();
       }}
       focusAfterDeleteId="feedback-area"

@@ -35,14 +35,12 @@ function setup({
   inDrawer = false,
   onRemove = ok,
   onDelete = ok,
-  onDeleted,
 }: {
   kind?: Kind;
   ids?: string[];
   inDrawer?: boolean;
   onRemove?: Callback;
   onDelete?: Callback;
-  onDeleted?: () => void;
 }) {
   const view = (current: string[]) => (
     <FeedbackItemView
@@ -73,7 +71,6 @@ function setup({
       onRemoveFile={onRemove}
       onRemoveImage={onRemove}
       onDelete={onDelete}
-      onDeleted={onDeleted}
       focusAfterDeleteId="region"
     />
   );

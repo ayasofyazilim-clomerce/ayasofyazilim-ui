@@ -56,7 +56,7 @@ import { FeedbackItemView } from "@ayasofyazilim-clomerce/ui/custom/feedback-ite
 | `imageHref`, `fileHref` | `(id) => string` | required | The app's address of a picture and of a file. |
 | `onReply`, `onSetStatus`, `onSetIssueLink`, `onRemoveImage`, `onRemoveFile`, `onDelete` | a function that gives a `Promise<FeedbackActionResult>` | none | See [Actions](#actions). |
 | `onReadFile` | `(id) => Promise<FeedbackReadResult>` | none | See [Reading a file](#reading-a-file). |
-| `onDeleted` | `() => void` | none | The item is deleted: go to the list and load it again. |
+| `onDeleted` | `({ stillShown }) => void` | none | The item is deleted: load the list again and, only when `stillShown`, go to it. It is `false` when the user has left the item while the delete ran. |
 | `focusAfterDeleteId` | `string` | none | The id of an element that outlives the item. It gets focus when a deleted item leaves the screen. |
 | `showOnPage` | `{ path, onShow } \| null` | none | A "Show on page" link on the notes made on `path`, the page the item was sent from. |
 | `labels` | part of `FeedbackItemLabels` | English | See [Texts](#texts). |

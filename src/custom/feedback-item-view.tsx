@@ -95,8 +95,11 @@ export interface FeedbackItemViewProps {
   onRemoveFile?: (fileId: string) => Promise<FeedbackActionResult>;
   onReadFile?: (fileId: string) => Promise<FeedbackReadResult>;
   onDelete?: () => Promise<FeedbackActionResult>;
-  /** The item is deleted: go to the list and load it again. */
-  onDeleted?: () => void;
+  /**
+   * The item is deleted: load the list again and, only when `stillShown`, go to
+   * it. Without that the user has left the item while the delete ran.
+   */
+  onDeleted?: (info: { stillShown: boolean }) => void;
   /** The id of an element that outlives the item. It gets focus when a deleted item leaves the screen. */
   focusAfterDeleteId?: string;
   showOnPage?: FeedbackShowOnPage | null;
@@ -189,7 +192,7 @@ function ItemView({
     });
     if (!confirmed || !(await deletion.run(call))) return;
     toast.success(text.delete.done);
-    onDeleted?.();
+    onDeleted?.({ stillShown: deletion.isShown() });
   }
 
   async function removeImage(
@@ -446,6 +449,7 @@ function useItemDeletion(noAnswer: string, focusId: string | undefined) {
   return {
     busy,
     isDeleted: () => deleted.current,
+    isShown: () => onScreen.current,
     run: async (call: () => Promise<FeedbackActionResult>) => {
       const done = await run(call);
       if (done) {

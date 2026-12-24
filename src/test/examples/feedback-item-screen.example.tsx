@@ -78,8 +78,9 @@ export function FeedbackItemScreen({
         const { status, message } = await deleteItem(id);
         return status === 200 ? { ok: true } : { ok: false, message };
       }}
-      onDeleted={() => {
-        router.push(listHref);
+      onDeleted={({ stillShown }) => {
+        // Not when the user has gone to another page in the meantime.
+        if (stillShown) router.push(listHref);
         router.refresh();
       }}
       // An element of the layout, which stays when the item goes.
