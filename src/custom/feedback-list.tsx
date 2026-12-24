@@ -30,15 +30,13 @@ import {
   type FeedbackLabelsInput,
   type FeedbackListLabels,
 } from "@ayasofyazilim-clomerce/ui/lib/feedback-labels";
-import { mergeFeedbackLabels } from "../lib/feedback-labels.internal";
+import { labelOf, mergeFeedbackLabels } from "../lib/feedback-labels.internal";
 import {
   FEEDBACK_STATUSES,
   FEEDBACK_VISIBILITIES,
   feedbackListHref,
   isFeedbackId,
   type FeedbackListQuery,
-  type FeedbackStatus,
-  type FeedbackVisibility,
 } from "@ayasofyazilim-clomerce/ui/lib/feedback-list-query";
 import { fillTemplate } from "@ayasofyazilim-clomerce/ui/lib/fill-template";
 import type { Localization } from "@ayasofyazilim-clomerce/ui/lib/format-date";
@@ -213,7 +211,7 @@ export function feedbackListGridConfig({
         const { status } = row.original;
         return (
           <Badge variant={feedbackStatusLook(status).badge}>
-            {text.statuses[status as FeedbackStatus] ?? status}
+            {labelOf(text.statuses, status)}
           </Badge>
         );
       },
@@ -305,7 +303,7 @@ export function feedbackListGridConfig({
         const { visibility } = row.original;
         return (
           <Badge variant="outline">
-            {text.visibilities[visibility as FeedbackVisibility] ?? visibility}
+            {labelOf(text.visibilities, visibility)}
           </Badge>
         );
       },

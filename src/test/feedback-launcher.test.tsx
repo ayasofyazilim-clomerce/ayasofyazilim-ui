@@ -196,15 +196,15 @@ describe("FeedbackLauncher: the button and the panel", () => {
   });
 
   it("shows the page as a chip only when a context is passed, named for screen readers and with a tooltip", async () => {
-    const first = setup({ context: "/en/crew" });
+    const first = setup({ context: "/en/stock" });
     await openPanel(first.user);
-    expect(screen.getByText("/en/crew", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("/en/stock", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Page:")).toBeInTheDocument();
     const chip = document.querySelector(
       "[data-slot='feedback-launcher-context']"
     );
     expect(chip).toHaveAttribute("title", "Sent with your feedback");
-    expect(chip).toHaveTextContent("Page: /en/crew Sent with your feedback");
+    expect(chip).toHaveTextContent("Page: /en/stock Sent with your feedback");
     first.unmount();
 
     const second = setup();
@@ -1485,7 +1485,7 @@ describe("FeedbackLauncher: attachment actions", () => {
 
 describe("FeedbackLauncher: texts", () => {
   it("speaks English by default", async () => {
-    const { user } = setup({ context: "/en/crew" });
+    const { user } = setup({ context: "/en/stock" });
     await openPanel(user);
     expect(screen.getByLabelText("What happened?")).toBeInTheDocument();
     expect(

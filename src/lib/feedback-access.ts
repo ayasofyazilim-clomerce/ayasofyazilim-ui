@@ -174,22 +174,31 @@ export function feedbackItemActions(
 /**
  * Whether to offer the feedback button. `getAvailability` asks the service
  * whether feedback is on; it is called only when the rest allows it, and a
- * failed call counts as off.
+ * call that fails, or gives no answer in time, counts as off.
  */
 export async function isFeedbackAvailable({
   enabled,
   canSend,
   getAvailability,
+  timeoutMs = 3000,
 }: {
   /** False when the deployment has switched feedback off. */
   enabled: boolean;
   canSend: boolean;
   getAvailability: () => Promise<boolean>;
+  /** How long to wait for the answer, in milliseconds, as `setTimeout` takes it. Default `3000`. */
+  timeoutMs?: number;
 }): Promise<boolean> {
   if (!enabled || !canSend) return false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), timeoutMs);
+  });
   try {
-    return (await getAvailability()) === true;
+    return (await Promise.race([getAvailability(), late])) === true;
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 }

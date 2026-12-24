@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { ArrowRightLeftIcon, MessageSquareIcon, XIcon } from "lucide-react";
+import { Spinner } from "@ayasofyazilim-clomerce/ui/components/spinner";
 import {
   Timeline,
   TimelineContent,
@@ -99,6 +100,8 @@ export interface FeedbackThreadProps {
    * not remove pictures leaves it out.
    */
   onRemoveImage?: (image: FeedbackThreadImage) => void;
+  /** The picture that is being removed: its button shows a spinner. */
+  removingImageId?: string | null;
   /**
    * Between what the person sent (their words and pictures) and the replies: whatever the app has to say about the
    * message, such as the notes the sender made on a page. Left out, nothing is drawn.
@@ -116,9 +119,11 @@ function Thumbnails({
   images,
   texts,
   onRemoveImage,
+  removingImageId,
 }: {
   images: FeedbackThreadImage[];
   texts: FeedbackThreadTexts;
+  removingImageId?: string | null;
   onRemoveImage?: (image: FeedbackThreadImage) => void;
 }) {
   return (
@@ -146,12 +151,22 @@ function Thumbnails({
           </a>
           {onRemoveImage ? (
             <button
+              aria-busy={image.id === removingImageId || undefined}
               aria-label={`${texts.removeImage}: ${image.alt}`}
               className="bg-background/90 text-foreground hover:bg-background focus-visible:ring-ring/50 absolute top-1 right-1 flex size-6 items-center justify-center rounded-full border focus-visible:ring-[3px] focus-visible:outline-none"
               onClick={() => onRemoveImage(image)}
               type="button"
             >
-              <XIcon aria-hidden="true" className="size-3.5" />
+              {image.id === removingImageId ? (
+                <Spinner
+                  aria-hidden="true"
+                  aria-label={undefined}
+                  className="size-3.5"
+                  role={undefined}
+                />
+              ) : (
+                <XIcon aria-hidden="true" className="size-3.5" />
+              )}
             </button>
           ) : null}
         </li>
@@ -170,6 +185,7 @@ function FeedbackThread({
   entries,
   texts: textsProp,
   onRemoveImage,
+  removingImageId,
   afterMessage,
   composer,
   className,
@@ -185,16 +201,21 @@ function FeedbackThread({
         data-slot="feedback-thread-message"
       >
         <header className="flex flex-wrap items-baseline gap-x-2 text-sm">
-          <span className="font-medium">{message.who}</span>
+          <span className="font-medium" dir="auto">
+            {message.who}
+          </span>
           <time className="text-muted-foreground" dateTime={message.dateTime}>
             {message.time}
           </time>
         </header>
-        <p className={cn(BODY, "text-sm")}>{message.text}</p>
+        <p className={cn(BODY, "text-sm")} dir="auto">
+          {message.text}
+        </p>
         {message.images?.length ? (
           <Thumbnails
             images={message.images}
             onRemoveImage={onRemoveImage}
+            removingImageId={removingImageId}
             texts={texts}
           />
         ) : null}
@@ -226,7 +247,9 @@ function FeedbackThread({
               <TimelineSeparator />
               <TimelineHeader>
                 <TimelineTitle className="text-sm">
-                  <span className="font-medium">{entry.who}</span>
+                  <span className="font-medium" dir="auto">
+                    {entry.who}
+                  </span>
                   {entry.kind === "event" ? (
                     <span className="text-muted-foreground font-normal">
                       {" "}
@@ -239,7 +262,10 @@ function FeedbackThread({
                 </TimelineDate>
               </TimelineHeader>
               {entry.kind === "reply" ? (
-                <TimelineContent className="bg-muted text-foreground mt-1 rounded-lg px-3 py-2 text-sm">
+                <TimelineContent
+                  className="bg-muted text-foreground mt-1 rounded-lg px-3 py-2 text-sm"
+                  dir="auto"
+                >
                   <span className={BODY}>{entry.text}</span>
                 </TimelineContent>
               ) : null}
