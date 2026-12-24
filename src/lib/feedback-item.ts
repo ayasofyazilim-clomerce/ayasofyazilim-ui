@@ -222,23 +222,22 @@ export function buildFeedbackThread({
 
 /**
  * What the issue-link field holds: nothing removes the link (`null`), otherwise
- * an absolute `http` or `https` address with no user name or password.
+ * an absolute `http` or `https` address with no user name or password. It needs
+ * the `//`: a browser reads `https:page` as a path of the page it is on.
  */
 export function parseFeedbackIssueLink(
   input: string
 ): { ok: true; value: string | null } | { ok: false } {
   const value = input.trim();
   if (value === "") return { ok: true, value: null };
+  if (!/^https?:\/\//i.test(value)) return { ok: false };
   let url: URL;
   try {
     url = new URL(value);
   } catch {
     return { ok: false };
   }
-  const isWeb = url.protocol === "http:" || url.protocol === "https:";
-  if (!isWeb || !url.hostname || url.username || url.password) {
-    return { ok: false };
-  }
+  if (url.username || url.password) return { ok: false };
   return { ok: true, value };
 }
 

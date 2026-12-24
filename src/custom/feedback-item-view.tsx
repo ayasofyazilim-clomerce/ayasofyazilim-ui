@@ -476,19 +476,21 @@ function IssueLink({
       </Badge>
     );
   }
+  // As the browser reads it, so that what is shown is what opens.
+  const { href, host } = new URL(link);
   return (
     <a
-      href={link}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
-      title={link}
-      aria-label={`${text.label}: ${link} (${text.open})`}
+      title={href}
+      aria-label={`${text.label}: ${href} (${text.open})`}
       className="focus-visible:ring-ring/50 max-w-full rounded-md focus-visible:ring-[3px] focus-visible:outline-none"
     >
       <Badge variant="outline" className="hover:bg-accent max-w-full">
         <ExternalLinkIcon aria-hidden="true" />
         <span className="truncate">
-          {text.label} · {new URL(link).host}
+          {text.label} · {host}
         </span>
       </Badge>
     </a>

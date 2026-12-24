@@ -151,10 +151,24 @@ describe("what an item shows", () => {
     const link = screen.getByRole("link", { name: /^Issue: / });
     expect(link).toHaveAttribute("href", ITEM.issueLink);
     expect(link).toHaveTextContent("Issue · tracker.example");
-    update({ item: { ...ITEM, issueLink: "javascript:alert(1)" } });
-    expect(
-      screen.getByText("javascript:alert(1)").closest("a")
-    ).toBeNull();
+    // Without the "//" a browser opens a page of the app.
+    for (const issueLink of ["javascript:alert(1)", "https:/api/x"]) {
+      update({ item: { ...ITEM, issueLink } });
+      expect(screen.getByText(issueLink).closest("a")).toBeNull();
+    }
+  });
+
+  it("shows the issue address that opens", () => {
+    show({
+      item: { ...ITEM, issueLink: "https://tracker.example\\@other.example/7" },
+    });
+    const link = screen.getByRole("link", { name: /^Issue: / });
+    const opens = "https://tracker.example/@other.example/7";
+    expect(link).toHaveAttribute("href", opens);
+    expect(link).toHaveAttribute("title", opens);
+    expect(link).toHaveAccessibleName(
+      `Issue: ${opens} (Open the issue in a new tab)`
+    );
   });
 
   it("shows markup as text", () => {
