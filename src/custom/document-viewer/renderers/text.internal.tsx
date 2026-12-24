@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { readBytes } from "../../../lib/blob-bytes.internal";
-import { LOCKED_PAGE_POLICY } from "../../docx-safety.internal";
+import { loadPageCleaner, LOCKED_PAGE_POLICY } from "../../docx-safety.internal";
 import { useDocumentViewerLabels } from "../controllers";
 import { LoadingMessage } from "../message.internal";
 import type { DocumentRendererProps } from "../types";
@@ -25,21 +25,36 @@ function decode(bytes: ArrayBuffer, type: string): string {
   }
 }
 
-function useText(file: Blob | undefined): string | undefined {
+/** Rejects when it cannot clean, so the viewer shows its error. */
+async function cleanPage(html: string): Promise<string> {
+  const clean = await loadPageCleaner();
+  if (!clean) throw new Error("This page cannot be cleaned here");
+  return clean(html);
+}
+
+/** `step` works on the text before it is shown. It must stay the same function. */
+function useText(
+  file: Blob | undefined,
+  step?: (text: string) => Promise<string>
+): string | undefined {
   const fail = useViewer()?.fail;
   const [read, setRead] = useState<{ file: Blob; text: string }>();
   useEffect(() => {
     if (!file) return;
     let current = true;
-    readBytes(file).then(
-      (bytes) =>
-        current && setRead({ file, text: decode(bytes, file.type) }),
-      () => current && fail?.()
-    );
+    readBytes(file)
+      .then((bytes) => {
+        const text = decode(bytes, file.type);
+        return step ? step(text) : text;
+      })
+      .then(
+        (text) => current && setRead({ file, text }),
+        () => current && fail?.()
+      );
     return () => {
       current = false;
     };
-  }, [file, fail]);
+  }, [file, fail, step]);
   return read && read.file === file ? read.text : undefined;
 }
 
@@ -59,7 +74,7 @@ export function TextDocument({ file }: DocumentRendererProps) {
 /** Somebody else's page: it runs nothing, asks the network for nothing and cannot reach the app. */
 export function HtmlDocument({ document, file }: DocumentRendererProps) {
   const labels = useDocumentViewerLabels();
-  const html = useText(file);
+  const html = useText(file, cleanPage);
   if (html === undefined) return <LoadingMessage />;
   return (
     <iframe

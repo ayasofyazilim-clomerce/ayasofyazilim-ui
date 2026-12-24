@@ -41,7 +41,9 @@ const CustomImageRenderer = ({
   // Fitted to the width, and never enlarged at zoom 1.
   const fitted = naturalWidth > 0 ? `min(100%, ${naturalWidth}px)` : "100%";
   return (
-    <div className="flex min-h-full w-full p-4">
+    // The strut keeps room for the buttons over a tiny picture. Not a `min-h` on the
+    // viewer: that would override an app's own small height.
+    <div className="flex min-h-full w-full p-4 before:block before:h-31 before:content-['']">
       <Controllers
         documentUri={currentDocument.uri}
         zoom={zoom}
