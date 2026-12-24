@@ -18,6 +18,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/dropdown-menu";
+import { Spinner } from "@ayasofyazilim-clomerce/ui/components/spinner";
 import { toast } from "@ayasofyazilim-clomerce/ui/components/sonner";
 import {
   ConfirmProvider,
@@ -164,6 +165,7 @@ function ItemView({
   const titleRef = React.useRef<HTMLHeadingElement>(null);
   const deletion = useItemDeletion(text.noAnswer, focusAfterDeleteId);
   const imageRemoval = useFeedbackAction(text.noAnswer);
+  const [removingImage, setRemovingImage] = React.useState<string>();
 
   const images = (actions.viewImages ? (item.images ?? []) : []).flatMap(
     ({ id }) => (id ? [id] : [])
@@ -214,6 +216,7 @@ function ItemView({
     });
     if (!confirmed) return;
     const removed = await imageRemoval.run(() => {
+      setRemovingImage(id);
       removal.start(id);
       return call(id);
     });
@@ -269,9 +272,14 @@ function ItemView({
                   variant="ghost"
                   size="icon"
                   aria-label={text.menu.label}
+                  aria-busy={deletion.busy}
                   data-testid="feedback-item-menu"
                 >
-                  <MoreHorizontalIcon aria-hidden="true" />
+                  {deletion.busy ? (
+                    <Spinner aria-hidden="true" role={undefined} aria-label={undefined} />
+                  ) : (
+                    <MoreHorizontalIcon aria-hidden="true" />
+                  )}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -372,6 +380,7 @@ function ItemView({
             ? ({ id }) => void removeImage(id, deletion.guard(onRemoveImage))
             : undefined
         }
+        removingImageId={imageRemoval.busy ? removingImage : undefined}
         composer={
           actions.reply && onReply ? (
             <FeedbackReplyBox

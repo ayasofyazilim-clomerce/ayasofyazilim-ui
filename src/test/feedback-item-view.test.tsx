@@ -14,6 +14,7 @@ import {
   type FeedbackItemDetail,
 } from "@ayasofyazilim-clomerce/ui/lib/feedback-item";
 import {
+  isSpinning,
   NO_ANSWER,
   pendingCallback,
   settled,
@@ -314,6 +315,11 @@ describe("the actions of an item", () => {
       await user.click(first);
       await user.click(button("Remove"));
       await settled();
+      expect(isSpinning(first)).toBe(true);
+      expect(first).toHaveFocus();
+      expect(
+        isSpinning(button("Remove this picture: Picture 2 of 2"))
+      ).toBe(false);
       // Ignored while the request runs.
       await user.click(button("Remove this picture: Picture 2 of 2"));
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
@@ -326,6 +332,7 @@ describe("the actions of an item", () => {
       expect(toast.success).not.toHaveBeenCalled();
       expect(remove.callback).toHaveBeenCalledTimes(1);
       expect(first).toHaveFocus();
+      expect(isSpinning(first)).toBe(false);
 
       await user.click(first);
       expect(screen.getByRole("alertdialog")).toBeInTheDocument();
@@ -386,6 +393,8 @@ describe("deleting an item", () => {
     });
     await user.click(button("Delete"));
     await settled();
+    expect(isSpinning(button("More actions"))).toBe(true);
+    expect(button("More actions")).toHaveFocus();
     // Ignored while the request runs.
     await again();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
@@ -394,6 +403,7 @@ describe("deleting an item", () => {
     else await remove.answer({ ok: false, message });
     if (said === null) expect(toast.error).not.toHaveBeenCalled();
     else expect(toast.error).toHaveBeenCalledWith(said);
+    expect(isSpinning(button("More actions"))).toBe(false);
     expect(onDeleted).not.toHaveBeenCalled();
     expect(remove.callback).toHaveBeenCalledTimes(1);
 

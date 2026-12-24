@@ -4,6 +4,7 @@ import * as React from "react";
 import { DownloadIcon, FileIcon, FileTextIcon, Trash2Icon } from "lucide-react";
 
 import { Button } from "@ayasofyazilim-clomerce/ui/components/button";
+import { Spinner } from "@ayasofyazilim-clomerce/ui/components/spinner";
 import { toast } from "@ayasofyazilim-clomerce/ui/components/sonner";
 import {
   ConfirmProvider,
@@ -73,6 +74,7 @@ function Files({
   const headingId = React.useId();
   const sectionRef = React.useRef<HTMLElement>(null);
   const { busy, run } = useFeedbackAction(text.noAnswer);
+  const [removing, setRemoving] = React.useState<string>();
   const files = allFiles.filter((file): file is SavedFile => Boolean(file.id));
   // Here and not in the section, which goes with its last file.
   const removal = useFocusAfterRemoval({
@@ -97,6 +99,7 @@ function Files({
     });
     if (!confirmed) return;
     const removed = await run(() => {
+      setRemoving(id);
       removal.start(id);
       return onRemove(id);
     });
@@ -134,6 +137,7 @@ function Files({
                 ? () => void remove(file.id, onRemoveFile)
                 : undefined
             }
+            isRemoving={busy && removing === file.id}
             text={text}
           />
         ))}
@@ -155,6 +159,7 @@ function FileRow({
   href,
   onRead,
   onRemove,
+  isRemoving,
   text: { files: text, noAnswer },
 }: {
   file: SavedFile;
@@ -165,6 +170,7 @@ function FileRow({
   href?: string;
   onRead?: () => Promise<FeedbackReadResult>;
   onRemove?: () => void;
+  isRemoving: boolean;
   text: FeedbackItemLabels;
 }) {
   const regionId = React.useId();
@@ -270,9 +276,14 @@ function FileRow({
               size="icon"
               aria-label={nameButton(text.removeLabel)}
               onClick={onRemove}
+              aria-busy={isRemoving}
               data-slot="feedback-file-remove"
             >
-              <Trash2Icon aria-hidden="true" />
+              {isRemoving ? (
+                <Spinner aria-hidden="true" role={undefined} aria-label={undefined} />
+              ) : (
+                <Trash2Icon aria-hidden="true" />
+              )}
             </Button>
           ) : null}
         </div>

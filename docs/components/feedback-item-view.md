@@ -81,7 +81,7 @@ A callback answers with a `FeedbackActionResult`, after it has loaded the item a
 - **After every failure** the control is ready again, what was typed stays, and so does the focus.
 - While a request runs, its control ignores input and says that it is busy (`aria-busy`). It is not disabled, because
   that would take the focus away.
-- Deleting and removing ask first. The dialog closes, then the request runs.
+- Deleting and removing ask first. The dialog closes, then the request runs, with a spinner on the button that started it.
 - After a delete that worked, every action of the item does nothing until the item leaves the screen.
 - **A saved status** shows until the next load, then what was loaded shows, also when someone has set it back. So pass the
   same `item` object until the item is loaded again, not a copy made on each render.

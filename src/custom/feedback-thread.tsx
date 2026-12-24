@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { ArrowRightLeftIcon, MessageSquareIcon, XIcon } from "lucide-react";
+import { Spinner } from "@ayasofyazilim-clomerce/ui/components/spinner";
 import {
   Timeline,
   TimelineContent,
@@ -99,6 +100,8 @@ export interface FeedbackThreadProps {
    * not remove pictures leaves it out.
    */
   onRemoveImage?: (image: FeedbackThreadImage) => void;
+  /** The picture that is being removed: its button shows a spinner. */
+  removingImageId?: string | null;
   /**
    * Between what the person sent (their words and pictures) and the replies: whatever the app has to say about the
    * message, such as the notes the sender made on a page. Left out, nothing is drawn.
@@ -116,9 +119,11 @@ function Thumbnails({
   images,
   texts,
   onRemoveImage,
+  removingImageId,
 }: {
   images: FeedbackThreadImage[];
   texts: FeedbackThreadTexts;
+  removingImageId?: string | null;
   onRemoveImage?: (image: FeedbackThreadImage) => void;
 }) {
   return (
@@ -146,12 +151,21 @@ function Thumbnails({
           </a>
           {onRemoveImage ? (
             <button
+              aria-busy={image.id === removingImageId || undefined}
               aria-label={`${texts.removeImage}: ${image.alt}`}
               className="bg-background/90 text-foreground hover:bg-background focus-visible:ring-ring/50 absolute top-1 right-1 flex size-6 items-center justify-center rounded-full border focus-visible:ring-[3px] focus-visible:outline-none"
               onClick={() => onRemoveImage(image)}
               type="button"
             >
-              <XIcon aria-hidden="true" className="size-3.5" />
+              {image.id === removingImageId ? (
+                <Spinner
+                  aria-hidden="true"
+                  className="size-3.5"
+                  role={undefined} aria-label={undefined}
+                />
+              ) : (
+                <XIcon aria-hidden="true" className="size-3.5" />
+              )}
             </button>
           ) : null}
         </li>
@@ -170,6 +184,7 @@ function FeedbackThread({
   entries,
   texts: textsProp,
   onRemoveImage,
+  removingImageId,
   afterMessage,
   composer,
   className,
@@ -195,6 +210,7 @@ function FeedbackThread({
           <Thumbnails
             images={message.images}
             onRemoveImage={onRemoveImage}
+            removingImageId={removingImageId}
             texts={texts}
           />
         ) : null}

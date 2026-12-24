@@ -8,6 +8,7 @@ import {
 import type { FeedbackReadResult } from "@ayasofyazilim-clomerce/ui/lib/feedback-item";
 import {
   elsewhere,
+  isSpinning,
   NO_ANSWER,
   pendingCallback,
   settled,
@@ -207,11 +208,15 @@ describe("removing a file", () => {
     await user.click(button("Remove"));
     await settled();
     expect(callback).toHaveBeenCalledWith("a");
+    expect(isSpinning(removeButton())).toBe(true);
+    expect(removeButton()).toHaveFocus();
+    expect(isSpinning(button(/^Remove file 2 of 2/))).toBe(false);
     // While the request runs, for any file; then for this one.
     await user.click(button(/^Remove file 2 of 2/));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     await answer({ ok: true });
     expect(toast.success).toHaveBeenCalledWith("File removed.");
+    expect(isSpinning(removeButton())).toBe(false);
     await user.click(removeButton());
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(callback).toHaveBeenCalledTimes(1);

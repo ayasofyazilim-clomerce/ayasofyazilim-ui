@@ -57,6 +57,7 @@ import { FeedbackThread } from "@ayasofyazilim-clomerce/ui/custom/feedback-threa
 | `entries` | `(FeedbackThreadReply \| FeedbackThreadEvent)[]` | required | Oldest first; shown in the order given. |
 | `texts` | `Partial<FeedbackThreadTexts>` | English | `conversation`, `images`, `openImage`, `removeImage`, `empty`. |
 | `onRemoveImage` | `(image) => void` | none | The remove button shows on each picture only when this is given. The app asks the person to confirm. |
+| `removingImageId` | `string \| null` | none | The picture that is being removed: its button shows a spinner. |
 | `afterMessage` | `ReactNode` | none | Between the message (its words and pictures) and the replies, for what the app has to say about the message, such as the notes the sender made on a page. Nothing is drawn without it. |
 | `composer` | `ReactNode` | none | Under the thread. Leave it out when the person may not reply. |
 | `className` | `string` | | |
