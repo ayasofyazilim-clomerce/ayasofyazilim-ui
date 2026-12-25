@@ -2,7 +2,7 @@ import type { ChangeListDay } from "@ayasofyazilim-clomerce/ui/custom/change-lis
 
 /**
  * Lists that use none of the optional per-entry fields (`badge`, `actions`, `earlierText`). The markup these render is
- * pinned in `change-list-baseline.ts`, captured from the component as it was before those fields existed, so a change
+ * pinned in `change-list-baseline.json`, captured from the component as it was before those fields existed, so a change
  * to the component can show that such an entry still renders as it did.
  */
 export const BASELINE_LISTS: Record<string, ChangeListDay[]> = {

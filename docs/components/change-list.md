@@ -146,14 +146,15 @@ import { ChangeList } from "@ayasofyazilim-clomerce/ui/custom/change-list";
 />;
 ```
 
-The entry reads, top to bottom: who and action, the badge, the time; then the text; then one row with the summary, the
-fold toggles and the buttons.
+The entry reads, top to bottom: who and action, the badge, the time; then the text; then the row with the summary and the
+fold toggles; then the buttons, on a row of their own.
 
 - **`badge`** sits after the action text, in the header, and wraps with it. It is rendered as given: use `<Badge
   variant="outline">` and keep the words short (a badge of 46 characters ran 8 px over its line at 320 px). Say what it
   means in `action` too, or in the badge's own text, not by colour alone.
-- **`actions`** go under the entry's text, on the row of the fold toggles: after them, or alone on a row of their own.
-  They are rendered as given, with no wrapper role. **Give each button a name of its own.** The same "Edit…" repeats on
+- **`actions`** go under the entry's text and its fold toggles, on a row of their own. They are rendered as given, with
+  no wrapper role. The row of the toggles is the same element whether or not the entry has actions, so a toggle that
+  has the focus keeps it when the actions appear or go. **Give each button a name of its own.** The same "Edit…" repeats on
   every entry, and a reader that lists the page's buttons hears it again and again. Put who and when into the name with
   a screen-reader-only part: `Edit…<span className="sr-only"> sam, added a note, 14:12</span>`. A date alone is not
   enough, because one day has several entries.
@@ -182,10 +183,11 @@ as they were, and an attribute would disappear in the same update that removes t
 
 #### Keeping an open fold and a focused button
 
-An entry's open folds and the focus on its button live in the DOM that `id` keys. If a dialog's state lives in the same
-component that builds the entries, every keystroke rebuilds them. Memoise the entries (`useMemo`, keyed by the data they
-come from), so a rerender passes the list the same entries and nothing the user has opened closes. A badge that appears
-on an entry after a save keeps the entry's open folds and the focus on its button, as long as its `id` stays.
+An entry's open folds and the focus on its button live in the DOM that `id` keys. They stay while the entry's `id` stays,
+also when the app builds new entry objects on every render: a rebuilt entry does not close a fold. A badge or the
+buttons that appear or go on an entry after a save keep its open folds and the focus on its toggles and on a button that
+stays. If a dialog's state lives in the component that builds the entries, memoise them (`useMemo`, keyed by the data
+they come from) to save the work of building them again on every keystroke; that is all the memo is for.
 
 #### Narrow screens and right-to-left
 

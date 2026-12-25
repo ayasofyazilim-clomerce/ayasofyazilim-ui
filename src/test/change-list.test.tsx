@@ -443,7 +443,7 @@ describe("ChangeList actions", () => {
     </button>
   );
 
-  it("sit under the text, on the row of the fold toggles, not in the header", () => {
+  it("sit under the text and the fold toggles, on a row of their own, not in the header", () => {
     render(
       <ChangeList
         days={oneDay({
@@ -460,8 +460,10 @@ describe("ChangeList actions", () => {
       .getByRole("listitem")
       .querySelector('[data-slot="timeline-header"]') as HTMLElement;
     expect(header).not.toContainElement(button);
-    // The same row as the summary and the toggle, after them, and after the entry's text.
-    expect(toggle.parentElement).toContainElement(button);
+    // After the toggle and the entry's text, not on the paragraph of the toggles: that element must stay the
+    // same whether or not the entry has actions, so that a focused toggle keeps its focus.
+    expect(toggle.parentElement).not.toContainElement(button);
+    expect(button.closest('[data-slot="change-list-actions"]')).not.toBeNull();
     expect(toggle.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const detail = screen.getByText("plan.pdf");
     expect(detail.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -616,6 +618,55 @@ describe("ChangeList entry extras together", () => {
     expect(screen.getByRole("button", { name: "Show earlier text" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("button", { name: "Edit…" })).toHaveFocus();
+  });
+
+  // The same entry (same id) is drawn again with actions added, then removed, while a toggle has the focus: the
+  // toggle must stay the same element, focused, with its fold still open. A row that changed its element type
+  // when the actions came or went would be mounted anew, and the focus would fall to the page.
+  const withToggle = {
+    summary: "with 1 field",
+    firstValues: [{ label: "Title", value: "Plan" }],
+    earlierText: "The first wording",
+  };
+  const edit = <button type="button">Edit…</button>;
+
+  it.each([
+    ["first-values", "Show first values", "Hide first values", "Title"],
+    ["earlier-text", "Show earlier text", "Hide earlier text", "The first wording"],
+  ])(
+    "keep the %s toggle focused and open when the actions appear and go",
+    async (_name, show, hide, shownText) => {
+      const user = userEvent.setup();
+      const { rerender } = render(<ChangeList days={oneDay(withToggle)} />);
+      const toggle = screen.getByRole("button", { name: show });
+      await user.click(toggle);
+      expect(toggle).toHaveFocus();
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+      rerender(<ChangeList days={oneDay({ ...withToggle, actions: edit })} />);
+      expect(screen.getByRole("button", { name: "Edit…" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: hide })).toBe(toggle);
+      expect(toggle).toHaveFocus();
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByText(shownText)).toBeVisible();
+
+      rerender(<ChangeList days={oneDay(withToggle)} />);
+      expect(screen.queryByRole("button", { name: "Edit…" })).toBeNull();
+      expect(screen.getByRole("button", { name: hide })).toBe(toggle);
+      expect(toggle).toHaveFocus();
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByText(shownText)).toBeVisible();
+    },
+  );
+
+  it("keep the row of toggles a paragraph whether or not the actions are there", () => {
+    const { rerender } = render(<ChangeList days={oneDay(withToggle)} />);
+    const row = () => screen.getByRole("button", { name: "Show first values" }).parentElement as HTMLElement;
+    const paragraph = row();
+    expect(paragraph.tagName).toBe("P");
+    rerender(<ChangeList days={oneDay({ ...withToggle, actions: edit })} />);
+    expect(row()).toBe(paragraph);
+    expect(row().tagName).toBe("P");
   });
 
   it("keep the focus on a button and an open fold open when a badge appears on a rerender", async () => {

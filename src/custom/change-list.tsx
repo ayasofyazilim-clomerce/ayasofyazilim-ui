@@ -154,9 +154,6 @@ function EntryBody({
   const hasFold = firstValues.length > 0;
   const hasEarlier = hasNode(entry.earlierText);
   const hasActions = hasNode(entry.actions);
-  // The row under the text is a paragraph, as it always was. The app's own
-  // buttons may hold more than inline text, so a row that carries them is a div.
-  const Row = hasActions ? "div" : "p";
 
   return (
     <TimelineContent className="flex flex-col gap-1">
@@ -175,11 +172,13 @@ function EntryBody({
           {entry.detail}
         </p>
       ) : null}
-      {entry.summary || hasFold || hasEarlier || hasActions ? (
-        <Row
+      {entry.summary || hasFold || hasEarlier ? (
+        // A paragraph, as it always was, whether or not the entry has actions: this element must keep its type, or
+        // React mounts it anew when the actions come or go and a focused toggle loses its focus.
+        <p
           className={cn(
             "m-0 flex flex-wrap items-center gap-x-2",
-            (hasEarlier || hasActions) && "gap-y-1",
+            hasEarlier && "gap-y-1",
           )}
         >
           {entry.summary ? <span>{entry.summary}</span> : null}
@@ -221,8 +220,7 @@ function EntryBody({
               </Button>
             </>
           ) : null}
-          {hasActions ? entry.actions : null}
-        </Row>
+        </p>
       ) : null}
       {hasFold ? (
         <dl
@@ -248,6 +246,16 @@ function EntryBody({
           id={earlierId}
         >
           {entry.earlierText}
+        </div>
+      ) : null}
+      {hasActions ? (
+        // The last row of the entry, after the folds' content, a div: the app's buttons may hold more than inline
+        // text.
+        <div
+          className="flex flex-wrap items-center gap-2"
+          data-slot="change-list-actions"
+        >
+          {entry.actions}
         </div>
       ) : null}
     </TimelineContent>
