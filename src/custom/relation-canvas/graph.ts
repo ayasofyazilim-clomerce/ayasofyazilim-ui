@@ -7,11 +7,7 @@
 
 /** How urgent a card is. The word next to it always says the same. */
 export type RelationCanvasTone =
-  | "destructive"
-  | "warning"
-  | "info"
-  | "success"
-  | "muted";
+  "destructive" | "warning" | "info" | "success" | "muted";
 
 export type RelationCanvasFact = { label: string; value: string };
 
@@ -106,7 +102,9 @@ export function allCards(graph: RelationCanvasGraph): RelationCanvasCard[] {
 }
 
 /** How many cards of each group need attention. */
-export function attentionCounts(graph: RelationCanvasGraph): Record<string, number> {
+export function attentionCounts(
+  graph: RelationCanvasGraph,
+): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const card of graph.frames.flatMap((frame) => frame.cards)) {
     if (needsAttention(card)) {
@@ -124,13 +122,13 @@ export function attentionCounts(graph: RelationCanvasGraph): Record<string, numb
  */
 export function filterGraph(
   graph: RelationCanvasGraph,
-  { hiddenGroups, attention }: RelationCanvasFilter
+  { hiddenGroups, attention }: RelationCanvasFilter,
 ): RelationCanvasGraph {
   const on = graph.frames
     .flatMap((frame) => frame.cards)
     .filter((card) => !hiddenGroups.has(card.group));
   const kept = new Set(
-    on.filter((card) => !attention || needsAttention(card)).map((c) => c.id)
+    on.filter((card) => !attention || needsAttention(card)).map((c) => c.id),
   );
   if (attention) {
     const visible = new Set(on.map((card) => card.id));
@@ -162,7 +160,10 @@ export function filterGraph(
  * that hangs off nothing else. The root's own neighbours are frames, so they
  * are not listed here.
  */
-export function neighbourCards(graph: RelationCanvasGraph, id: string): string[] {
+export function neighbourCards(
+  graph: RelationCanvasGraph,
+  id: string,
+): string[] {
   const found: string[] = [];
   for (const link of graph.links) {
     if (link.to === id) found.push(link.from);
@@ -171,7 +172,7 @@ export function neighbourCards(graph: RelationCanvasGraph, id: string): string[]
   if (graph.root && id !== graph.root.id) {
     const incoming = graph.links.some((link) => link.to === id);
     const known = graph.frames.some((frame) =>
-      frame.cards.some((card) => card.id === id)
+      frame.cards.some((card) => card.id === id),
     );
     if (known && !incoming) found.unshift(graph.root.id);
   }
@@ -182,7 +183,10 @@ export function neighbourCards(graph: RelationCanvasGraph, id: string): string[]
  * What lights up with a card: everything it hangs off, up to the root, and
  * everything that hangs off it. Null for the root: all of it is related.
  */
-export function relatedCards(graph: RelationCanvasGraph, id: string): Set<string> | null {
+export function relatedCards(
+  graph: RelationCanvasGraph,
+  id: string,
+): Set<string> | null {
   if (id === graph.root?.id) return null;
   const follow = (start: string, next: (at: string) => string[]) => {
     const seen = new Set([start]);
@@ -197,10 +201,10 @@ export function relatedCards(graph: RelationCanvasGraph, id: string): Set<string
     return seen;
   };
   const up = follow(id, (at) =>
-    graph.links.filter((link) => link.to === at).map((link) => link.from)
+    graph.links.filter((link) => link.to === at).map((link) => link.from),
   );
   const down = follow(id, (at) =>
-    graph.links.filter((link) => link.from === at).map((link) => link.to)
+    graph.links.filter((link) => link.from === at).map((link) => link.to),
   );
   const ids = new Set([...up, ...down]);
   if (graph.root) ids.add(graph.root.id);
@@ -247,14 +251,20 @@ export type RelationCanvasLayout = {
 };
 
 /** The cards a frame shows. One card over the cap shows: "1 more" takes its place. */
-function shownCards(frame: RelationCanvasFrame, expanded: boolean): RelationCanvasCard[] {
+function shownCards(
+  frame: RelationCanvasFrame,
+  expanded: boolean,
+): RelationCanvasCard[] {
   return expanded || frame.cards.length <= FRAME_CAP + 1
     ? frame.cards
     : frame.cards.slice(0, FRAME_CAP);
 }
 
 /** One frame with its cards inside, at 0,0. */
-function placeFrame(frame: RelationCanvasFrame, expanded: boolean): PlacedFrame {
+function placeFrame(
+  frame: RelationCanvasFrame,
+  expanded: boolean,
+): PlacedFrame {
   const shown = shownCards(frame, expanded);
   const long = frame.cards.length > FRAME_CAP + 1;
   const cells = Math.max(shown.length + (long ? 1 : 0), 1);
@@ -281,13 +291,13 @@ function placeFrame(frame: RelationCanvasFrame, expanded: boolean): PlacedFrame 
 /** The frames on both sides of the root, each side centred on it. */
 function placeAroundRoot(
   root: RelationCanvasCard,
-  frames: PlacedFrame[]
+  frames: PlacedFrame[],
 ): RelationCanvasLayout {
   const placed: PlacedFrame[] = [];
   for (const side of ["left", "right"] as const) {
     const own = frames.filter((item) => item.frame.side === side);
     const lanes = [...new Set(own.map((item) => item.frame.lane))].map((lane) =>
-      own.filter((item) => item.frame.lane === lane)
+      own.filter((item) => item.frame.lane === lane),
     );
     const laneHeight = (lane: PlacedFrame[]) =>
       Math.max(...lane.map((item) => item.height));
@@ -296,7 +306,7 @@ function placeAroundRoot(
       Math.max(0, lanes.length - 1) * LANE_GAP;
     const nearest = Math.max(
       0,
-      ...own.filter((item) => item.frame.depth === 1).map((item) => item.width)
+      ...own.filter((item) => item.frame.depth === 1).map((item) => item.width),
     );
     let y = -total / 2;
     for (const lane of lanes) {
@@ -324,7 +334,7 @@ function placeInGrid(frames: PlacedFrame[]): RelationCanvasLayout {
   const width = Math.max(...frames.map((item) => item.width));
   const rowsOf = (columns: number) =>
     Array.from({ length: Math.ceil(frames.length / columns) }, (_, row) =>
-      frames.slice(row * columns, (row + 1) * columns)
+      frames.slice(row * columns, (row + 1) * columns),
     );
   const heightOf = (row: PlacedFrame[]) =>
     Math.max(...row.map((item) => item.height));
@@ -356,10 +366,10 @@ function placeInGrid(frames: PlacedFrame[]): RelationCanvasLayout {
 /** Where everything sits. The same graph always gives the same picture. */
 export function layoutGraph(
   graph: RelationCanvasGraph,
-  expanded: ReadonlySet<string> = new Set()
+  expanded: ReadonlySet<string> = new Set(),
 ): RelationCanvasLayout {
   const frames = graph.frames.map((frame) =>
-    placeFrame(frame, expanded.has(frame.id))
+    placeFrame(frame, expanded.has(frame.id)),
   );
   return graph.root ? placeAroundRoot(graph.root, frames) : placeInGrid(frames);
 }

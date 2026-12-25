@@ -2,19 +2,23 @@ import { act, screen } from "@testing-library/react";
 import type { FeedbackActionResult } from "../../lib/feedback-item";
 
 /** A callback whose answers the test gives, one call at a time. */
-export function pendingCallback<A extends unknown[], R = FeedbackActionResult>() {
+export function pendingCallback<
+  A extends unknown[],
+  R = FeedbackActionResult,
+>() {
   let settle: { resolve: (value: R) => void; reject: (error: Error) => void };
   const callback = jest.fn<Promise<R>, A>(
     () =>
       new Promise((resolve, reject) => {
         settle = { resolve, reject };
-      })
+      }),
   );
   return {
     callback,
     answer: (value: R) => act(async () => settle.resolve(value)),
     /** No answer comes back. */
-    lose: () => act(async () => settle.reject(new TypeError("Failed to fetch"))),
+    lose: () =>
+      act(async () => settle.reject(new TypeError("Failed to fetch"))),
   };
 }
 

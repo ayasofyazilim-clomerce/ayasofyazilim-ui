@@ -12,9 +12,7 @@ type MockMediaList = {
 function matchesWidth(query: string, width: number) {
   const min = /min-width:\s*([\d.]+)px/.exec(query);
   const max = /max-width:\s*([\d.]+)px/.exec(query);
-  return (
-    (!min || width >= Number(min[1])) && (!max || width <= Number(max[1]))
-  );
+  return (!min || width >= Number(min[1])) && (!max || width <= Number(max[1]));
 }
 
 function setInnerWidth(width: number) {
@@ -71,7 +69,7 @@ export function mockViewport(width: number) {
           if (matches === list.matches) return;
           list.matches = matches;
           list.listeners.forEach((listener) =>
-            listener({ matches, media: list.media } as MediaQueryListEvent)
+            listener({ matches, media: list.media } as MediaQueryListEvent),
           );
         });
       });

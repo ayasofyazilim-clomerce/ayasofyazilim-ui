@@ -26,7 +26,7 @@ export function recordingContext() {
         state[String(property)] = value;
         return true;
       },
-    }
+    },
   ) as unknown as CanvasRenderingContext2D;
   return {
     context,

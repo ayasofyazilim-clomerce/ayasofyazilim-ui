@@ -108,7 +108,7 @@ const RESOURCE_KEYS = [
 
 /** Every MasterDataGridResources key, each value equal to its key. */
 export const testResources = Object.fromEntries(
-  RESOURCE_KEYS.map((key) => [key, key])
+  RESOURCE_KEYS.map((key) => [key, key]),
 ) as MasterDataGridResources;
 
 /**
@@ -145,7 +145,7 @@ export function setupGridMocks() {
 
 export function renderGrid<T>(
   data: T[],
-  config: Partial<MasterDataGridConfig<T>> = {}
+  config: Partial<MasterDataGridConfig<T>> = {},
 ): RenderResult {
   const full = {
     localization: { locale: "en-US", timeZone: "UTC", lang: "en" },

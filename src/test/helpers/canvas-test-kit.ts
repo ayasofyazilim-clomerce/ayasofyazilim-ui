@@ -50,7 +50,7 @@ export function installCanvasStub() {
   return {
     sizeElements(selector: string, shown: { width: number; height: number }) {
       HTMLElement.prototype.getBoundingClientRect = function (
-        this: HTMLElement
+        this: HTMLElement,
       ) {
         return this.matches(selector)
           ? ({

@@ -111,6 +111,31 @@ A card's `tone` is `destructive`, `warning`, `info`, `success` or `muted`, and `
 A frame shows 12 cards and then "Show more". A selected card behind it opens its frame, whether a person or the app
 selected it. Ids must be unique on the canvas.
 
+## On a narrow canvas
+
+A canvas narrower than 640 px (its own width, not the window's) opens at 90 %, where a card can be read, instead of
+fitting everything. When everything fits at 90 % or more, it shows everything.
+
+It opens on the first of these: the selected card, the first red card that needs attention, the first amber one, the
+root, the first card, the first frame.
+
+| What happens | 640 px and wider | Narrower |
+| --- | --- | --- |
+| Opens | Everything | As above |
+| "Fit everything on the screen" | Everything | Everything |
+| A group chip or "Needs attention" | Everything | As it opens |
+| "Show more" / "Show fewer" | Everything | The pressed place stays where it is |
+| A frame chosen in the root's details | The whole frame | Its title at the top, 90 % |
+| A new width, such as a turned phone | Nothing moves | As it opens, unless the person has moved the view |
+| New data | Everything, when its frames change | As it opens, when its frames change and the person has not moved the view |
+
+A width that crosses 640 px counts as narrower. The person has moved the view after dragging, pinching, zooming, "Fit
+everything on the screen", or a move that followed their choice of a card or a frame. A new height alone, such as a
+phone browser's address bar, moves nothing. A selected card is placed above the details panel.
+
+After "Fit everything on the screen", choosing a card keeps that small zoom. A phone held sideways shows everything
+when the canvas is 640 px or wider.
+
 ## The view in the address
 
 Without `view`, the canvas keeps its own state. To let a link open the same view, keep it in the address:
@@ -151,8 +176,8 @@ no state, so a route's `loading.tsx` can render it on the server. `layout="frame
 
 ## Accessibility
 
-- Cards, frame titles and buttons are in the tab order as they are read. A card that gets the keyboard's focus moves into
-  view. Escape closes the details and puts the focus back on the card.
+- Cards, frame titles and buttons are in the tab order as they are read. A card, frame title or "Show more" that gets the keyboard's focus moves
+  into view. Escape closes the details and puts the focus back on the card.
 - Choosing a connection in the details moves the focus to the next card's title, so Escape still closes them.
 - A colour always has its words next to it.
 - The lines are hidden from screen readers; the details panel lists a card's connections. React Flow's own texts for
@@ -165,7 +190,8 @@ What React Flow decides:
   text that takes no focus is easy to miss. A frame's error or empty text is therefore the description of the frame's
   title when it links somewhere (`href`), and the root's details list each frame with that text as its status.
 - Above 200 cards and frames, the ones outside the view are not drawn, to keep the canvas fast. The keyboard then
-  reaches what is in view; pan or fit to reach the rest.
+  reaches what is in view; pan or fit to reach the rest. A narrow canvas opens zoomed in, so more of them are
+  outside it.
 - It shows a "React Flow" link in the bottom right corner, with an English label no prop can change. React Flow asks
   that it be hidden only with a React Flow Pro subscription, so the canvas leaves it.
 

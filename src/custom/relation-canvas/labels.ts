@@ -78,7 +78,9 @@ export type ResolvedLabels = Omit<Required<RelationCanvasLabels>, "tones"> & {
 };
 
 /** An app's labels over the defaults; a text passed as undefined keeps its default. */
-export function resolveLabels(labels: RelationCanvasLabels = {}): ResolvedLabels {
+export function resolveLabels(
+  labels: RelationCanvasLabels = {},
+): ResolvedLabels {
   const { tones, ...rest } = labels;
   return {
     ...DEFAULT_LABELS,
