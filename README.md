@@ -186,6 +186,7 @@ The stylesheet adds three keys to Tailwind's spacing scale, so every spacing and
 - [ResponsiveSheet](docs/components/responsive-sheet.md)
 - [DayStrip](docs/components/day-strip.md)
 - [MonthCalendar](docs/components/month-calendar.md)
+- [RiskMatrix](docs/components/risk-matrix.md) (items on a grid of two scales, such as severity by likelihood)
 - [Timeline](docs/components/timeline.md)
 - [ChangeList](docs/components/change-list.md)
 - [WhatsNew](docs/components/whats-new.md) (what changed in each version for an app's users, with optional read state)
