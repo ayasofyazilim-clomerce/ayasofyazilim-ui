@@ -257,6 +257,32 @@ describe("RiskMatrix", () => {
     expect(reveal).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
   });
 
+  it("does not move an item that gets the focus by mouse", () => {
+    const reveal = jest.mocked(Element.prototype.scrollIntoView);
+    render(<Matrix items={itemsOf(["1"], { href: "/r/1" })} />);
+    const item = screen.getByRole("link");
+    // jsdom can't tell a mouse from a keyboard; in a browser this is false for a mouse.
+    const matches = jest.spyOn(item, "matches").mockReturnValue(false);
+    reveal.mockClear();
+    act(() => item.focus());
+    expect(item).toHaveFocus();
+    expect(matches).toHaveBeenCalledWith(":focus-visible");
+    expect(reveal).not.toHaveBeenCalled();
+  });
+
+  it("opens at the high end, keeps items clear of the labels and shows cells in forced colours", () => {
+    const { container } = render(<Matrix />);
+    // jsdom has no layout: these classes are what does it in a browser.
+    expect(slot("scroller")[0]).toHaveClass(
+      "[direction:rtl]",
+      "[scroll-padding-inline-end:calc(var(--risk-labels)+4px)]"
+    );
+    for (const cell of container.querySelectorAll("tbody td")) {
+      expect(cell).toHaveClass("forced-colors:outline");
+    }
+    expect(screen.getByRole("columnheader", { name: "Rare" })).toHaveAttribute("title", "Rare");
+  });
+
   it.each([
     [[], null, null],
     [["12"], "flex", null],
