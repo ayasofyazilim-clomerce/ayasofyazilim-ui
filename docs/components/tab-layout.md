@@ -25,6 +25,7 @@ import { TabLayout } from "@ayasofyazilim-clomerce/ui/custom/tab-layout";
 | `orientation` | `"horizontal"` (default) or `"vertical"`                                                    |
 | `variant`     | `"default"` or `"simple"`                                                                   |
 | `classNames`  | per orientation: `tabs`, `tabList`, `tabTrigger`, `tabContent`                              |
+| `keepParams`  | names of parameters every tab takes over from the address, see below                        |
 
 It reads the URL with `useSearchParams`, so Next.js needs a `Suspense` boundary above it on a prerendered page.
 
@@ -52,8 +53,39 @@ again, even when nothing has changed. More in [Select on page](feedback-select-t
 
 ## The active tab
 
-It is the tab whose `href` is the path plus the query string, else the path, else the closest parent of the path, else
-the first tab.
+It is picked by path first, then by parameters:
+
+1. Of the tabs whose path is the page's path or a parent of it, those with the deepest path. A `/` tab matches only `/`.
+2. Of those, the tab with the most parameters that are all in the address.
+3. When none of those fits, the first tab with that path. When no path matches, the first tab.
+
+| Tabs                               | Address              | Active         |
+| ---------------------------------- | -------------------- | -------------- |
+| `/items`, `/items/new`             | `/items/new`         | `/items/new`   |
+| `/items`, `/items/new`             | `/items/7`           | `/items`       |
+| `/a`, `/a?view=map`                | `/a?view=map&page=2` | `/a?view=map`  |
+| `/a?view=list`, `/a?view=map`      | `/a`                 | `/a?view=list` |
+| `/home`, `/a?filter=1`             | `/a?filter=2`        | `/a?filter=1`  |
+
+Parameters that no tab names decide nothing. A slash at the end and a `#` part are ignored. An `href` of only a query
+(`?view=map`) is not supported.
+
+## Keeping parameters of the address
+
+```tsx
+<TabLayout keepParams={["project"]} tabList={[{ label: "Items", href: "/items" }, { label: "Files", href: "/files" }]}>
+```
+
+On `/items?project=5&page=2`, Files leads to `/files?project=5`. A parameter that is not in the address is left out, and a
+tab's own parameter wins. A name that another tab with the same path uses is not added: with `/items` and
+`/items?status=open`, keeping `status` would leave no way to `/items`.
+
+The active tab leads to the whole address while its own page is open, so clicking it keeps every filter. It then no longer
+resets the page or the sorting. From a page below it (`/items/7`) it leads back to `/items` with the kept parameters.
+An empty list turns on only this. The address's `#` part is not kept.
+
+Links out of the app (`https://…`, `mailto:…`) get no parameters. With `keepParams` set, a tab's query can be written
+differently with the same values: `?x=a,b` becomes `?x=a%2Cb`.
 
 ## A row wider than its container
 

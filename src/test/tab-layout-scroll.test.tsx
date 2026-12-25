@@ -1,6 +1,6 @@
 import React from "react";
 import { render } from "@testing-library/react";
-import { TabLayout } from "../custom/tab-layout";
+import { defaultClassNames, TabLayout } from "../custom/tab-layout";
 
 /**
  * A horizontal tab row wider than its container must scroll, and its first
@@ -55,6 +55,18 @@ describe("TabLayout horizontal tab row", () => {
         ])
       );
       expect(classes).not.toContain("justify-center");
+    }
+  );
+
+  // Without a position the list does not clip an absolutely positioned child,
+  // such as a badge's sr-only words, and that child widens the page.
+  it.each(["horizontal", "vertical"] as const)(
+    "clips positioned children of a %s list",
+    (orientation) => {
+      expect(tabListClasses({ orientation })).toContain("relative");
+      expect(defaultClassNames[orientation].tabList.split(" ")).toContain(
+        "relative"
+      );
     }
   );
 
