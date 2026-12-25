@@ -188,6 +188,35 @@ describe("globals.css filled chrome", () => {
     expect(surface).toContain("background-color: var(--chrome);");
   });
 
+  it("draws a status badge as before where no surface sets its tokens", async () => {
+    for (const status of ["destructive", "warning", "success", "info"]) {
+      const names = ["", "-strong", "-line", "-line-strong"].map(
+        (part) => `--color-badge-${status}${part}`,
+      );
+      const source = readFileSync(GLOBALS, "utf8");
+      // The tints Badge drew: fill 10%, 20% in dark and on hover, border 30%, 40% in dark.
+      [10, 20, 30, 40].forEach((share, index) => {
+        expect(source).toContain(
+          `${names[index]}: var(--badge-${status}, color-mix(in oklab, var(--${status}) ${share}%, transparent));`,
+        );
+      });
+      expect(source).toContain(
+        `--color-badge-${status}-text: var(--badge-${status}-text, var(--${status}));`,
+      );
+      const css = await build(APP, [
+        `bg-badge-${status}`,
+        `dark:bg-badge-${status}-strong`,
+        `border-badge-${status}-line`,
+        `text-badge-${status}-text`,
+      ]);
+      expect(css).toMatch(
+        new RegExp(`\\.bg-badge-${status} \\{\\s*background-color: var\\(--badge-${status}, `),
+      );
+      expect(css).toContain(`color: var(--badge-${status}-text, var(--${status}));`);
+      expect(css).toContain(`border-color: var(--badge-${status}, `);
+    }
+  });
+
   it("outweighs the sidebar wrapper's own inset background, on the root and under an app's wrapper", async () => {
     const own = "has-data-[variant=inset]:bg-sidebar";
     const fill = "has-data-[variant=inset]:bg-[var(--chrome-rail,var(--chrome))]";

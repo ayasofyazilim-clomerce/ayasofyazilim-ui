@@ -50,9 +50,10 @@ describe("status colours follow the theme tokens", () => {
   ] as const)("Badge %s uses the %s token", (variant, token, palette) => {
     const { getByText } = render(<Badge variant={variant}>x</Badge>);
     const c = cls(getByText("x"));
-    expect(c).toContain(`bg-${token}/10`);
-    expect(c).toContain(`text-${token}`);
-    expect(c).toContain(`border-${token}/30`);
+    // globals.css draws these from the token (globals-css-compile.test.ts).
+    expect(c).toContain(`bg-badge-${token}`);
+    expect(c).toContain(`text-badge-${token}-text`);
+    expect(c).toContain(`border-badge-${token}-line`);
     expect(c).not.toMatch(palette);
   });
 

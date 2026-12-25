@@ -14,12 +14,12 @@ const badgeVariants = cva(
         secondary:
           "border-transparent bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
         destructive:
-          "border-destructive/30 bg-destructive/10 text-destructive dark:bg-destructive/20 dark:border-destructive/40 [a&]:hover:bg-destructive/20 focus-visible:ring-destructive/20",
+          "border-badge-destructive-line bg-badge-destructive text-badge-destructive-text dark:bg-badge-destructive-strong dark:border-badge-destructive-line-strong [a&]:hover:bg-badge-destructive-strong focus-visible:ring-destructive/20",
         warning:
-          "border-warning/30 bg-warning/10 text-warning dark:bg-warning/20 dark:border-warning/40 [a&]:hover:bg-warning/20 focus-visible:ring-warning/20",
-        info: "border-info/30 bg-info/10 text-info dark:bg-info/20 dark:border-info/40 [a&]:hover:bg-info/20 focus-visible:ring-info/20",
+          "border-badge-warning-line bg-badge-warning text-badge-warning-text dark:bg-badge-warning-strong dark:border-badge-warning-line-strong [a&]:hover:bg-badge-warning-strong focus-visible:ring-warning/20",
+        info: "border-badge-info-line bg-badge-info text-badge-info-text dark:bg-badge-info-strong dark:border-badge-info-line-strong [a&]:hover:bg-badge-info-strong focus-visible:ring-info/20",
         success:
-          "border-success/30 bg-success/10 text-success dark:bg-success/20 dark:border-success/40 [a&]:hover:bg-success/20 focus-visible:ring-success/20",
+          "border-badge-success-line bg-badge-success text-badge-success-text dark:bg-badge-success-strong dark:border-badge-success-line-strong [a&]:hover:bg-badge-success-strong focus-visible:ring-success/20",
         gray: "border-border bg-muted text-muted-foreground dark:bg-muted/60 [a&]:hover:bg-muted/80",
         purple:
           "border-purple-300 dark:border-purple-900 bg-purple-100 text-purple-500 [a&]:hover:bg-purple-900/90 focus-visible:ring-purple-100/20 dark:focus-visible:ring-purple-900/40 dark:bg-purple-900/60",

@@ -484,6 +484,12 @@ const jar = await cookies();
   `sidebarCollapse`. The sidebar takes `--chrome-rail`, else `--chrome`, and mixes its hovers, the current entry and its
   muted text from that same fill, so they keep 4.5:1 on every theme palette. With `sidebarVariant="floating"` the canvas
   shows around the panel; with `"inset"` the sidebar's fill frames the page.
+- **Status badges in the tree's filled sidebar are solid.** `Badge` in `destructive`, `warning`, `success` or `info` is a
+  pale tint elsewhere, which does not read on a fill. In the filled sidebar and its sheet it takes the full status colour
+  with a text of 4.5:1 or more, light and dark, so an entry's `badge` needs no style of its own; a class on the badge
+  still wins. An app that changes `--destructive`, `--warning`, `--success` or `--info` sets the matching
+  `--destructive-solid-text` (and so on) where that text no longer reads on it. The header and the rail layout keep the
+  tints. A surface of the app's own can do the same: set `--badge-warning` and `--badge-warning-text` on it.
 - **Phones.** The header stays filled. The tree layout's sheet is filled too when the prop is set: it opens in a portal,
   so its contents carry the attribute themselves, and a brand that reads `in-data-[app-shell-chrome=filled]:…` adapts
   there. The rail layout's sheet keeps the page's colours. With the attribute on an element of the app's own instead of

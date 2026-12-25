@@ -111,6 +111,15 @@ describe.each(["light", "dark"] as const)(
       expect(
         wcagContrast(colour("--muted-foreground"), colour("--background"))
       ).toBeGreaterThanOrEqual(4.5);
+      // A status badge is solid here, whatever row it sits on.
+      for (const status of ["destructive", "warning", "success", "info"]) {
+        expect(
+          wcagContrast(
+            colour(`--badge-${status}-text`),
+            colour(`--badge-${status}`)
+          )
+        ).toBeGreaterThanOrEqual(4.5);
+      }
     });
   }
 );
