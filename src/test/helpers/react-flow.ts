@@ -1,8 +1,21 @@
+/** jsdom lays nothing out: the size React Flow measures its canvas as. */
+let canvas = { width: 0, height: 0 };
+
+/** Sets the canvas's size, and tells a canvas already on the page. */
+export function setCanvasSize(width: number, height: number) {
+  canvas = { width, height };
+  window.dispatchEvent(new Event("resize"));
+}
+
+const isCanvas = (element: HTMLElement) =>
+  element.classList.contains("react-flow__renderer");
+
 /**
  * What React Flow needs from a browser and jsdom doesn't have, after
  * https://reactflow.dev/learn/advanced-use/testing. Call it in `beforeAll`.
  */
 export function mockReactFlow() {
+  setCanvasSize(1200, 800);
   class ResizeObserverStub implements ResizeObserver {
     constructor(private readonly callback: ResizeObserverCallback) {}
     observe(target: Element) {
@@ -23,6 +36,13 @@ export function mockReactFlow() {
   }
 
   global.ResizeObserver = ResizeObserverStub;
+  // React Flow takes no size from a canvas that is not shown.
+  Object.defineProperty(global.HTMLElement.prototype, "checkVisibility", {
+    configurable: true,
+    value(this: HTMLElement) {
+      return !isCanvas(this) || canvas.width > 0;
+    },
+  });
   Object.defineProperty(global, "DOMMatrixReadOnly", {
     configurable: true,
     value: DOMMatrixReadOnlyStub,
@@ -31,13 +51,17 @@ export function mockReactFlow() {
     offsetHeight: {
       configurable: true,
       get(this: HTMLElement) {
-        return parseFloat(this.style.height) || 1;
+        return isCanvas(this)
+          ? canvas.height
+          : parseFloat(this.style.height) || 1;
       },
     },
     offsetWidth: {
       configurable: true,
       get(this: HTMLElement) {
-        return parseFloat(this.style.width) || 1;
+        return isCanvas(this)
+          ? canvas.width
+          : parseFloat(this.style.width) || 1;
       },
     },
   });

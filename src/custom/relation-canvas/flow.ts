@@ -2,7 +2,7 @@
  * Internal to `RelationCanvas`: from a graph and its layout to React Flow's
  * nodes and edges, and to what the details panel lists.
  */
-import type { Edge } from "@xyflow/react";
+import { type Edge, getViewportForBounds, type Viewport } from "@xyflow/react";
 import {
   allCards,
   CARD_HEIGHT,
@@ -18,6 +18,9 @@ import type { CanvasNode } from "./nodes";
 import type { CanvasConnection } from "./panel";
 
 export const FRAME_NODE = "frame:";
+
+export const MIN_ZOOM = 0.15;
+export const MAX_ZOOM = 1.75;
 const TOGGLE_NODE = "toggle:";
 
 /**
@@ -44,6 +47,40 @@ export function hiddenIn(
       item.cards.findIndex((card) => card.id === id) >= FRAME_CAP,
   );
   return frame?.id ?? null;
+}
+
+/** Room kept free around what is shown, in pixels of the canvas. */
+export type CanvasPadding = Record<"top" | "bottom" | "left" | "right", number>;
+
+/** @internal The view that shows the root and every frame. */
+export function fitAll(
+  layout: RelationCanvasLayout,
+  size: { width: number; height: number },
+  padding: CanvasPadding,
+): Viewport {
+  const boxes = [
+    ...(layout.root
+      ? [{ ...layout.root, width: ROOT_WIDTH, height: ROOT_HEIGHT }]
+      : []),
+    ...layout.frames,
+  ];
+  if (boxes.length === 0) return { x: 0, y: 0, zoom: 1 };
+  const x = Math.min(...boxes.map((box) => box.x));
+  const y = Math.min(...boxes.map((box) => box.y));
+  const bounds = {
+    x,
+    y,
+    width: Math.max(...boxes.map((box) => box.x + box.width)) - x,
+    height: Math.max(...boxes.map((box) => box.y + box.height)) - y,
+  };
+  return getViewportForBounds(
+    bounds,
+    size.width,
+    size.height,
+    MIN_ZOOM,
+    1,
+    padding,
+  );
 }
 
 /** Where a card is on the canvas. */

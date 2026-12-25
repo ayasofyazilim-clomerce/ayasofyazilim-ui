@@ -20,7 +20,16 @@ import {
 } from "lucide-react";
 import { Button } from "@ayasofyazilim-clomerce/ui/components/button";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
-import { boxOf, connectionsOf, FRAME_NODE, hiddenIn, toFlow } from "./flow";
+import {
+  boxOf,
+  connectionsOf,
+  fitAll,
+  FRAME_NODE,
+  hiddenIn,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  toFlow,
+} from "./flow";
 import {
   allCards,
   attentionCounts,
@@ -212,12 +221,14 @@ function Canvas({
   const panelSpace = (open: boolean) =>
     open && window.innerWidth >= MD ? PANEL_SPACE : 0;
 
-  function fit(open = Boolean(selected)) {
-    void flow.fitView({
-      duration: duration(),
-      maxZoom: 1,
-      padding: fitPadding(panelSpace(open)),
-    });
+  const width = useViewportStore((state) => state.width);
+  const height = useViewportStore((state) => state.height);
+
+  function fit(open = Boolean(selected), animate = true) {
+    void flow.setViewport(
+      fitAll(layout, { width, height }, fitPadding(panelSpace(open))),
+      { duration: animate ? duration() : 0 },
+    );
   }
 
   /** Moves the canvas only when the card is not fully in view. */
@@ -285,6 +296,13 @@ function Canvas({
     onSelected.current = reveal;
     onLayout.current = fit;
   });
+  // The opening view waits for the canvas to have a size: one mounted hidden,
+  // in a tab or a dialog, has none yet.
+  React.useEffect(() => {
+    if (ready || !flow.viewportInitialized || !width || !height) return;
+    onLayout.current(false, false);
+    setReady(true);
+  }, [ready, flow.viewportInitialized, width, height]);
   React.useEffect(() => {
     if (ready && selectedId) onSelected.current(selectedId, true);
   }, [ready, selectedId]);
@@ -343,17 +361,14 @@ function Canvas({
           edges={edges}
           edgesFocusable={false}
           elementsSelectable={false}
-          fitView
-          fitViewOptions={{ maxZoom: 1, padding: fitPadding(0) }}
-          maxZoom={1.75}
-          minZoom={0.15}
+          maxZoom={MAX_ZOOM}
+          minZoom={MIN_ZOOM}
           multiSelectionKeyCode={null}
           nodes={nodes}
           nodesConnectable={false}
           nodesDraggable={false}
           nodesFocusable={false}
           nodeTypes={NODE_TYPES}
-          onInit={() => setReady(true)}
           onPaneClick={() => {
             if (focus) changeView({ selected: null });
           }}
