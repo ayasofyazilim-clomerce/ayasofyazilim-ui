@@ -205,9 +205,8 @@ function ItemList<T extends RiskMatrixItem>({
   );
 }
 
-/** The ids of a cell's texts: names and descriptions point at them, so no sentence has to be translated. */
+/** Ids that names and descriptions point at. `place` is both titles with their values. */
 type CellIds = {
-  /** Both titles with their values. */
   place: string;
   level: string;
   count: string;
@@ -421,16 +420,14 @@ function RiskMatrix<T extends RiskMatrixItem = RiskMatrixItem>({
       >
         {y.label}
       </th>
-      {xs.map((x, xi) => {
-        const place = grid[yi]?.[xi];
-        if (!place) return null;
+      {grid[yi]?.map((place, xi) => {
         const level =
           (place.level === undefined ? undefined : levels[place.level]) ??
           noLevel;
         const key = `${yi}-${xi}`;
         return (
           <td
-            key={x.id}
+            key={xi}
             headers={`${id}-y${yi} ${id}-x${xi}`}
             {...fillOf(place.level, levels.length)}
           >
@@ -439,7 +436,7 @@ function RiskMatrix<T extends RiskMatrixItem = RiskMatrixItem>({
                 <>
                   {yAxis.title} <b className="font-medium">{y.label}</b>
                   {" · "}
-                  {xAxis.title} <b className="font-medium">{x.label}</b>
+                  {xAxis.title} <b className="font-medium">{xs[xi]?.label}</b>
                   {" · "}
                   {level.label}
                 </>

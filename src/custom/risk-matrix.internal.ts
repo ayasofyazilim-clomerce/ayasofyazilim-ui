@@ -10,13 +10,8 @@ export type RiskMatrixPlace<T> = { level: number | undefined; items: T[] };
 
 /** The first value of each id: a second one would show the same items twice. */
 const unique = (values: RiskMatrixValue[]) =>
-  Array.from(
-    values
-      .reduce(
-        (byId, value) => (byId.has(value.id) ? byId : byId.set(value.id, value)),
-        new Map<string, RiskMatrixValue>()
-      )
-      .values()
+  values.filter(
+    ({ id }, index) => values.findIndex((value) => value.id === id) === index
   );
 
 /**
