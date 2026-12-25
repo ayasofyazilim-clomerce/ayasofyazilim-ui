@@ -1,5 +1,11 @@
 import * as React from "react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { getViewportForBounds } from "@xyflow/react";
 import { RelationCanvas } from "@ayasofyazilim-clomerce/ui/custom/relation-canvas";
@@ -10,7 +16,11 @@ import {
   type RelationCanvasFrame,
   type RelationCanvasGraph,
 } from "@ayasofyazilim-clomerce/ui/custom/relation-canvas/graph";
-import { mockReactFlow, setCanvasSize } from "./helpers/react-flow";
+import {
+  mockReactFlow,
+  setCanvasSize,
+  setPanelHeight,
+} from "./helpers/react-flow";
 
 beforeAll(() => {
   mockReactFlow();
@@ -21,7 +31,10 @@ beforeAll(() => {
   })) as unknown as typeof window.matchMedia;
 });
 
-beforeEach(() => setCanvasSize(1200, 800));
+beforeEach(() => {
+  setCanvasSize(1200, 800);
+  setPanelHeight(1);
+});
 
 /** A root with one frame of 3 by 3 cards to its right: 1450 by 268 px. */
 const graph: RelationCanvasGraph = {
@@ -327,6 +340,7 @@ describe("RelationCanvas on a narrow canvas", () => {
     await waitFor(() => expect(at("toggle:f").y).toBeCloseTo(toggle.y));
     expect(viewport(container).zoom).toBe(0.9);
   });
+
   it("moves to a frame's title and a Show more button the keyboard reaches", async () => {
     const data = board([
       frame("f", cards(20), { href: "/f" }),
@@ -377,5 +391,208 @@ describe("RelationCanvas on a narrow canvas", () => {
     await waitFor(() =>
       expect(middle(container, data, "toggle:f").y).toBeCloseTo(toggle.y),
     );
+  });
+});
+
+/** Lets a move that has a duration finish. */
+const settle = () => act(() => new Promise((done) => setTimeout(done, 400)));
+
+/** Half a card at 90 %. */
+const HALF = { width: 115.2, height: 28.8 };
+
+describe("RelationCanvas's view with a card selected", () => {
+  const data = board([frame("f", cards(9), { columns: 4 })]);
+  const view = (selected: string | null) => ({
+    selected,
+    attention: false,
+    hiddenGroups: [],
+  });
+
+  it("stays clear of the panel when the phone is turned", async () => {
+    const { container } = await open(
+      data,
+      { width: 390, height: 844 },
+      {
+        view: view("c6"),
+      },
+    );
+    await resize(844, 390);
+    await settle();
+    const { zoom } = viewport(container);
+    // The panel takes 376 px on the right of a canvas this wide.
+    expect(middle(container, data, "c6").x + 128 * zoom).toBeLessThanOrEqual(
+      844 - 376,
+    );
+  });
+
+  it("stays above a bottom panel when a small phone is turned", async () => {
+    // Below `md` the panel stays along the bottom, however wide the canvas.
+    const window768 = window.innerWidth;
+    window.innerWidth = 640;
+    setPanelHeight(192);
+    try {
+      const { container } = await open(
+        data,
+        { width: 320, height: 640 },
+        { view: view("c6") },
+      );
+      await resize(640, 320);
+      await settle();
+      const { zoom } = viewport(container);
+      expect(middle(container, data, "c6").y + 32 * zoom).toBeLessThanOrEqual(
+        320 - 216,
+      );
+    } finally {
+      window.innerWidth = window768;
+    }
+  });
+
+  it("opens above a panel along the bottom", async () => {
+    setPanelHeight(300);
+    const { container } = await open(data, undefined, { view: view("c6") });
+    await settle();
+    expect(middle(container, data, "c6").y + HALF.height).toBeLessThanOrEqual(
+      600 - 324,
+    );
+  });
+
+  it("brings a card chosen later above the panel", async () => {
+    setPanelHeight(300);
+    const { container, rerender } = await open(data, undefined, {
+      view: view(null),
+    });
+    rerender(<RelationCanvas graph={data} view={view("c8")} />);
+    await settle();
+    expect(middle(container, data, "c8").y + HALF.height).toBeLessThanOrEqual(
+      600 - 324,
+    );
+  });
+
+  it("opens a wide canvas without room for the panel", async () => {
+    const { container } = await open(
+      graph,
+      { width: 1200, height: 800 },
+      { view: view("r") },
+    );
+    await settle();
+    expect(transform(container)).toBe(everything(1200, 800));
+  });
+});
+
+describe("RelationCanvas after the person has moved the view", () => {
+  const data = board([frame("f", cards(9), { columns: 4, href: "/f" })]);
+  const more = board([
+    frame("f", cards(9), { columns: 4, href: "/f" }),
+    frame("g", [card("red", "destructive")]),
+  ]);
+
+  /** Turns the phone, and says whether the view stayed. */
+  async function stays(container: HTMLElement) {
+    await settle();
+    const before = transform(container);
+    await resize(600, 390);
+    await settle();
+    return transform(container) === before;
+  }
+
+  const zoomIn = (user: UserEvent) =>
+    press(user, screen.getByRole("button", { name: "Zoom in" }));
+
+  it("takes new frames into the view until then", async () => {
+    const { container, rerender } = await open(data);
+    rerender(<RelationCanvas graph={more} />);
+    await settle();
+    expect(middle(container, more, "red").x).toBeCloseTo(195);
+  });
+
+  it("keeps the view over new frames after a zoom button", async () => {
+    const user = userEvent.setup();
+    const { container, rerender } = await open(data);
+    await zoomIn(user);
+    await settle();
+    const before = transform(container);
+    rerender(<RelationCanvas graph={more} />);
+    await settle();
+    expect(transform(container)).toBe(before);
+  });
+
+  it("keeps it on a turn after a zoom button", async () => {
+    const user = userEvent.setup();
+    const { container } = await open(data);
+    await zoomIn(user);
+    expect(await stays(container)).toBe(true);
+  });
+
+  it("keeps it on a turn after the wheel or a drag", async () => {
+    const { container } = await open(data);
+    fireEvent.wheel(container.querySelector(".react-flow__pane")!, {
+      deltaY: -100,
+    });
+    expect(await stays(container)).toBe(true);
+  });
+
+  it("keeps it on a turn after a focus moved it", async () => {
+    const { container } = await open(data);
+    act(() => screen.getByRole("link", { name: "f" }).focus());
+    expect(await stays(container)).toBe(true);
+  });
+
+  it("keeps it on a turn after a frame was chosen", async () => {
+    const user = userEvent.setup();
+    const { container } = await open(data, undefined, {
+      defaultView: { selected: "root" },
+    });
+    await press(user, screen.getByRole("button", { name: /^f\b/ }));
+    expect(await stays(container)).toBe(true);
+  });
+
+  it("keeps it on a turn after a selection moved it", async () => {
+    const { container, rerender } = await open(data);
+    rerender(
+      <RelationCanvas
+        graph={data}
+        view={{ selected: "c8", attention: false, hiddenGroups: [] }}
+      />,
+    );
+    expect(await stays(container)).toBe(true);
+  });
+
+  it("follows again once a filter has arranged the view", async () => {
+    const user = userEvent.setup();
+    const { container } = await open(data);
+    await zoomIn(user);
+    await settle();
+    await press(user, screen.getByRole("button", { name: "Group B" }));
+    expect(await stays(container)).toBe(false);
+  });
+
+  it("moves nothing from one wide width to another", async () => {
+    const { container } = await open(data, { width: 1200, height: 800 });
+    const before = transform(container);
+    await resize(1000, 800);
+    await settle();
+    expect(transform(container)).toBe(before);
+  });
+
+  it("keeps the view when every group is switched off", async () => {
+    const bare = board([frame("f", cards(9))], null);
+    const { container, rerender } = await open(bare);
+    const before = transform(container);
+    rerender(
+      <RelationCanvas
+        graph={bare}
+        view={{ selected: null, attention: false, hiddenGroups: ["a"] }}
+      />,
+    );
+    await settle();
+    expect(transform(container)).toBe(before);
+  });
+
+  it("marks a canvas as narrow below 640 px", async () => {
+    const narrow = await open(data, { width: 639, height: 600 });
+    expect(narrow.container.firstChild).toHaveAttribute("data-narrow");
+    narrow.unmount();
+    const wide = await open(data, { width: 640, height: 600 });
+    expect(wide.container.firstChild).not.toHaveAttribute("data-narrow");
   });
 });

@@ -7,6 +7,13 @@ export function setCanvasSize(width: number, height: number) {
   window.dispatchEvent(new Event("resize"));
 }
 
+let panelHeight = 1;
+
+/** The details panel's measured height; jsdom has none of its own. */
+export function setPanelHeight(height: number) {
+  panelHeight = height;
+}
+
 const isCanvas = (element: HTMLElement) =>
   element.classList.contains("react-flow__renderer");
 
@@ -51,6 +58,7 @@ export function mockReactFlow() {
     offsetHeight: {
       configurable: true,
       get(this: HTMLElement) {
+        if (this.dataset.slot === "relation-canvas-panel") return panelHeight;
         return isCanvas(this)
           ? canvas.height
           : parseFloat(this.style.height) || 1;

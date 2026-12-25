@@ -176,8 +176,9 @@ no state, so a route's `loading.tsx` can render it on the server. `layout="frame
 
 ## Accessibility
 
-- Cards, frame titles and buttons are in the tab order as they are read. A card, frame title or "Show more" that gets the keyboard's focus moves
-  into view. Escape closes the details and puts the focus back on the card.
+- Cards, frame titles and buttons are in the tab order as they are read. A card, frame
+  title or "Show more" that gets the keyboard's focus moves into view. Escape closes the details and puts the focus
+  back on the card.
 - Choosing a connection in the details moves the focus to the next card's title, so Escape still closes them.
 - A colour always has its words next to it.
 - The lines are hidden from screen readers; the details panel lists a card's connections. React Flow's own texts for

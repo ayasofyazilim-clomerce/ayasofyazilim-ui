@@ -63,14 +63,14 @@ export function fitAll(
   layout: RelationCanvasLayout,
   size: { width: number; height: number },
   padding: CanvasPadding,
-): Viewport {
+): Viewport | null {
   const boxes = [
     ...(layout.root
       ? [{ ...layout.root, width: ROOT_WIDTH, height: ROOT_HEIGHT }]
       : []),
     ...layout.frames,
   ];
-  if (boxes.length === 0) return { x: 0, y: 0, zoom: 1 };
+  if (boxes.length === 0) return null;
   const x = Math.min(...boxes.map((box) => box.x));
   const y = Math.min(...boxes.map((box) => box.y));
   const bounds = {
@@ -180,9 +180,11 @@ export function openingView(
   selected: string | undefined,
   size: { width: number; height: number },
   padding: CanvasPadding,
-): Viewport {
+): Viewport | null {
   const all = fitAll(layout, size, padding);
-  if (size.width >= NARROW_CANVAS || all.zoom >= READABLE_ZOOM) return all;
+  if (!all || size.width >= NARROW_CANVAS || all.zoom >= READABLE_ZOOM) {
+    return all;
+  }
   const anchor = anchorOf(shown, layout, selected);
   const box = anchor ? boxOf(layout, anchor) : null;
   if (!box) return all;

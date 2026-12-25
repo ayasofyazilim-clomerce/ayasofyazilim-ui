@@ -229,10 +229,13 @@ function Canvas({
   // Set once the person has moved the view, until the canvas sets it again.
   const moved = React.useRef(false);
 
-  /** The room to keep free around what is shown. */
-  function room(open: boolean) {
+  /**
+   * The room to keep free around what is shown. `under`: also keep clear of the
+   * panel along the bottom.
+   */
+  function room(open: boolean, under = narrow) {
     const padding = fitPadding(panelSpace(open));
-    if (open && narrow) {
+    if (open && under) {
       const panel = area.current?.querySelector<HTMLElement>(
         '[data-slot="relation-canvas-panel"]',
       );
@@ -244,7 +247,9 @@ function Canvas({
     return padding;
   }
 
-  function move(viewport: Viewport, animate = true) {
+  function move(viewport: Viewport | null, animate = true) {
+    // An empty canvas has nothing to move to.
+    if (!viewport) return;
     void flow.setViewport(viewport, { duration: animate ? duration() : 0 });
   }
 
@@ -253,17 +258,22 @@ function Canvas({
   }
 
   /** The view the canvas gives by itself: see `openingView`. */
-  function arrange(animate = true) {
+  function arrange(animate = true, turned = false) {
     moved.current = false;
     // A wide canvas opens without room for the panel: a selected card that the
-    // panel would hide is then brought out by `reveal`.
+    // panel would hide is then brought out by `reveal`. After a new width
+    // `reveal` doesn't run, so the room is kept here (`turned`), beside the
+    // canvas or, in a window below `md`, along its bottom.
     move(
       openingView(
         shown,
         layout,
         selected?.id,
         { width, height },
-        room(narrow && Boolean(selected)),
+        room(
+          (turned || narrow) && Boolean(selected),
+          narrow || window.innerWidth < MD,
+        ),
       ),
       animate,
     );
@@ -406,7 +416,7 @@ function Canvas({
     lastWidth.current = width;
     if (!before || before === width || moved.current) return;
     if (before < NARROW_CANVAS || width < NARROW_CANVAS) {
-      latest.current.arrange(false);
+      latest.current.arrange(false, true);
     }
   }, [ready, width]);
 
