@@ -14,16 +14,11 @@ function zip(files: Record<string, string | Uint8Array>): ArrayBuffer {
     common.writeUInt32LE(data.length, 14);
     common.writeUInt32LE(data.length, 18);
     common.writeUInt16LE(name.length, 22);
-    const local = Buffer.concat([
-      Buffer.from("PK\x03\x04"),
-      common,
-      name,
-      data,
-    ]);
+    const local = Buffer.concat([Buffer.from("PK\x03\x04"), common, name, data]);
     const rest = Buffer.alloc(14);
     rest.writeUInt32LE(offset, 10);
     central.push(
-      Buffer.concat([Buffer.from("PK\x01\x02\x14\x00"), common, rest, name]),
+      Buffer.concat([Buffer.from("PK\x01\x02\x14\x00"), common, rest, name])
     );
     locals.push(local);
     offset += local.length;
@@ -43,7 +38,8 @@ function zip(files: Record<string, string | Uint8Array>): ArrayBuffer {
   return new Uint8Array(all).buffer;
 }
 
-export const OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006";
+export const OFFICE =
+  "http://schemas.openxmlformats.org/officeDocument/2006";
 const PACKAGE = "http://schemas.openxmlformats.org/package/2006";
 /** For the root element of a part. */
 export const NAMESPACES = `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="${OFFICE}/relationships" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"`;
@@ -58,12 +54,12 @@ export const relations = (list: string) =>
 export function docx(
   body: string,
   bodyRelations = "",
-  files: Record<string, string | Uint8Array> = {},
+  files: Record<string, string | Uint8Array> = {}
 ): ArrayBuffer {
   return zip({
     "[Content_Types].xml": `<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="html" ContentType="text/html"/><Default Extension="png" ContentType="image/png"/></Types>`,
     "_rels/.rels": relations(
-      relation("r1", "officeDocument", "word/document.xml"),
+      relation("r1", "officeDocument", "word/document.xml")
     ),
     "word/document.xml": `<w:document ${NAMESPACES}><w:body>${body}</w:body></w:document>`,
     "word/_rels/document.xml.rels": relations(bodyRelations),
