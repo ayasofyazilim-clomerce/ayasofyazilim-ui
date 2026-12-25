@@ -214,36 +214,43 @@
 }
 
 /*
- * A surface in the chrome colours: AppShell's chrome="filled" header and
- * sidebar. It points the tokens its contents read at the chrome, so text,
- * icons, borders, inputs, hovers and focus rings read on the fill, and a
- * primary or secondary element (the current entry, a count badge) takes the
- * highlight. Menus and dialogs open in portals and keep the page's tokens.
+ * The tokens of a surface in the chrome colours (AppShell's chrome="filled"),
+ * mixed from the fill in `--chrome-base`, which the utilities below set. They
+ * point what the contents read at the chrome, so text, icons, borders,
+ * inputs, hovers and focus rings read on the fill, and a primary or secondary
+ * element (the current entry, a count badge) takes the highlight. Menus and
+ * dialogs open in portals and keep the page's tokens.
  */
-@utility chrome-surface {
-  background-color: var(--chrome);
-  color: var(--chrome-foreground);
-  --background: var(--chrome);
+@utility chrome-tokens {
+  --background: var(--chrome-base);
   --foreground: var(--chrome-foreground);
-  --muted: color-mix(in oklab, var(--chrome-foreground) 12%, var(--chrome));
-  --muted-foreground: color-mix(in oklab, var(--chrome-foreground) 78%, var(--chrome));
-  --accent: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome));
+  --muted: color-mix(in oklab, var(--chrome-foreground) 12%, var(--chrome-base));
+  --muted-foreground: color-mix(in oklab, var(--chrome-foreground) 78%, var(--chrome-base));
+  --accent: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome-base));
   --accent-foreground: var(--chrome-foreground);
-  --border: color-mix(in oklab, var(--chrome-foreground) 24%, var(--chrome));
-  --input: color-mix(in oklab, var(--chrome-foreground) 32%, var(--chrome));
+  --border: color-mix(in oklab, var(--chrome-foreground) 24%, var(--chrome-base));
+  --input: color-mix(in oklab, var(--chrome-foreground) 32%, var(--chrome-base));
   --ring: var(--chrome-foreground);
   --primary: var(--chrome-highlight);
   --primary-foreground: var(--chrome-highlight-foreground);
   --secondary: var(--chrome-highlight);
   --secondary-foreground: var(--chrome-highlight-foreground);
-  --sidebar: var(--chrome);
+  --sidebar: var(--chrome-base);
   --sidebar-foreground: var(--chrome-foreground);
   --sidebar-primary: var(--chrome-highlight);
   --sidebar-primary-foreground: var(--chrome-highlight-foreground);
-  --sidebar-accent: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome));
+  --sidebar-accent: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome-base));
   --sidebar-accent-foreground: var(--chrome-foreground);
-  --sidebar-border: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome));
+  --sidebar-border: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome-base));
   --sidebar-ring: var(--chrome-foreground);
+}
+
+/* A surface on `--chrome`: the filled header. */
+@utility chrome-surface {
+  --chrome-base: var(--chrome);
+  @apply chrome-tokens;
+  background-color: var(--chrome);
+  color: var(--chrome-foreground);
 }
 
 /*
@@ -255,6 +262,22 @@
   @apply chrome-surface;
   background-color: var(--chrome-rail, var(--chrome));
   --sidebar: var(--chrome-rail, var(--chrome));
+}
+
+/*
+ * The tree layout's filled sidebar. Everything in it is mixed from the fill it
+ * sits on (`--chrome-rail` when the theme sets one, else `--chrome`), so a
+ * hovered or current entry reads as well as the rest; its muted text is a
+ * little stronger, for a hint on a hovered row. It draws no background: the
+ * sidebar's own panel does (`bg-sidebar`), which keeps the room around a
+ * floating one clear.
+ */
+@utility chrome-sidebar {
+  --chrome-base: var(--chrome-rail, var(--chrome));
+  @apply chrome-tokens;
+  --muted-foreground: color-mix(in oklab, var(--chrome-foreground) 88%, var(--chrome-base));
+  color: var(--chrome-foreground);
+  scrollbar-color: color-mix(in oklab, var(--chrome-foreground) 50%, var(--chrome-base)) transparent;
 }
 
 /*

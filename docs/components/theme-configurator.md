@@ -289,8 +289,8 @@ AppShell, Filled chrome). The colours come from the theme, so a new theme or cus
   the page itself in dark mode.
 
 The config does not switch the shell on its own: the app passes `chrome="filled"` to `AppShell` (or sets
-`data-app-shell-chrome="filled"` on an element around it) when `config.chromeColor === "primary"`. Filled chrome
-exists only in the rail layout; in the tree layout the tokens do nothing.
+`data-app-shell-chrome="filled"` on an element around it) when `config.chromeColor === "primary"`. It fills the header
+and, in the rail layout, the rail; in the tree layout, the whole sidebar.
 
 The saved shape: `chromeColor` exists only as `"primary"` (`parseThemeConfig` drops anything else), and
 `chromeHighlight` only with it, as a valid hex (`#rgb` is widened, upper case lowered). A config without them renders

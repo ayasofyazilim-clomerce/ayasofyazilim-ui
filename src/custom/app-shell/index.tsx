@@ -242,10 +242,19 @@ const ShellSidebarContext = React.createContext<ShellSidebarOptions>({
  */
 function ShellSidebar({
   columnClassName,
+  filledSheet = false,
   className,
+  children,
   ...props
 }: Omit<React.ComponentProps<typeof Sidebar>, "collapsible" | "side"> & {
   columnClassName: string;
+  /**
+   * Fills the phone's sheet with the chrome. It opens in a portal, outside the
+   * shell's root, so it carries the attribute itself: the app's own brand can
+   * read it there too. Only on a phone, as `Sidebar` looks for `SidebarRail`
+   * among its direct children.
+   */
+  filledSheet?: boolean;
 }) {
   const { collapse, side } = React.useContext(ShellSidebarContext);
   const { isMobile } = useSidebar(APP_SHELL_SIDEBAR_NAME);
@@ -253,13 +262,26 @@ function ShellSidebar({
   let collapsible: React.ComponentProps<typeof Sidebar>["collapsible"] =
     collapse;
   if (collapse === "none") collapsible = column ? "none" : "offcanvas";
+  const fillsSheet = filledSheet && isMobile;
   return (
     <Sidebar
       {...props}
       side={side}
       collapsible={collapsible}
-      className={cn(className, column && columnClassName)}
-    />
+      className={cn(
+        className,
+        column && columnClassName,
+        fillsSheet && "chrome-sidebar"
+      )}
+    >
+      {fillsSheet ? (
+        <div data-app-shell-chrome="filled" className="contents">
+          {children}
+        </div>
+      ) : (
+        children
+      )}
+    </Sidebar>
   );
 }
 
@@ -2338,19 +2360,36 @@ function RailSidebarBody({
 }
 
 /*
- * The rail layout's filled chrome, under an element with
+ * The filled chrome, under an element with
  * data-app-shell-chrome="filled": the shell's root when `chrome="filled"`,
- * or an element the app wraps the shell in. The header and the rail take the
- * chrome colours, a highlight line runs under the header, and the pages sit
- * on the canvas colour. A phone's rail is a sheet in a portal, outside that
- * element, so it keeps the page's colours. The tree layout has none.
+ * or an element the app wraps the shell in. The header and the rail (in the
+ * tree layout: the sidebar) take the chrome colours, a highlight line runs
+ * under the header, and the pages sit on the canvas colour. A phone's sheet is
+ * in a portal, outside that element: the rail layout's keeps the page's
+ * colours, the tree's is filled by `ShellSidebar`.
  */
 const FILLED = {
   surface: "in-data-[app-shell-chrome=filled]:chrome-surface",
   rail: "in-data-[app-shell-chrome=filled]:chrome-rail",
+  sidebar: "in-data-[app-shell-chrome=filled]:chrome-sidebar",
   // The header's own bottom border, so it stays 4rem tall (border-box): `--chrome-line` when set, else the highlight.
   line: "in-data-[app-shell-chrome=filled]:border-b-2 in-data-[app-shell-chrome=filled]:border-b-chrome-line",
   canvas: "in-data-[app-shell-chrome=filled]:bg-chrome-canvas",
+} as const;
+
+/*
+ * The tree layout's root shows around a floating sidebar and around an inset
+ * page. Filled, that is the canvas next to a floating sidebar and the
+ * sidebar's fill around an inset page. Two selectors each: `in-data-*` never
+ * matches the element that carries the attribute, the root itself. The
+ * `has-data-*` part outweighs `SidebarProvider`'s own inset background.
+ */
+const FILLED_ROOT = {
+  sidebar: undefined,
+  floating:
+    "data-[app-shell-chrome=filled]:has-data-[variant=floating]:bg-chrome-canvas in-data-[app-shell-chrome=filled]:has-data-[variant=floating]:bg-chrome-canvas",
+  inset:
+    "data-[app-shell-chrome=filled]:has-data-[variant=inset]:bg-[var(--chrome-rail,var(--chrome))] in-data-[app-shell-chrome=filled]:has-data-[variant=inset]:bg-[var(--chrome-rail,var(--chrome))]",
 } as const;
 
 /**
@@ -2830,14 +2869,20 @@ export function AppShell({
         defaultOpen={defaultOpen}
         onOpenChange={handleOpenChange}
         collapseBelow={collapseBelow}
-        className={cn(side === "right" && "flex-row-reverse", className)}
+        className={cn(
+          side === "right" && "flex-row-reverse",
+          FILLED_ROOT[variant],
+          className
+        )}
+        data-app-shell-chrome={chromeAttribute}
       >
         <ShellSidebar
           name={APP_SHELL_SIDEBAR_NAME}
           variant={variant}
           mobileTitle={text.mobileTitle}
           mobileDescription={text.navigation}
-          className={classNames?.sidebar}
+          className={cn(FILLED.sidebar, classNames?.sidebar)}
+          filledSheet={chrome === "filled"}
           columnClassName={cn(
             "max-md:hidden md:sticky md:top-0 md:h-svh shrink-0 self-start",
             COLUMN_BORDER[side]
@@ -2876,6 +2921,8 @@ export function AppShell({
             data-slot="app-shell-header"
             className={cn(
               "bg-background sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b px-4",
+              FILLED.surface,
+              FILLED.line,
               classNames?.header
             )}
           >
@@ -2928,7 +2975,9 @@ export function AppShell({
               {searchButton}
             </div>
           </header>
-          <SidebarInset className={classNames?.main}>{children}</SidebarInset>
+          <SidebarInset className={cn(FILLED.canvas, classNames?.main)}>
+            {children}
+          </SidebarInset>
         </div>
         {commandMenu}
       </SidebarProvider>

@@ -162,6 +162,50 @@ describe("globals.css compiled in an app", () => {
   });
 });
 
+describe("globals.css filled chrome", () => {
+  /** The body of the utility `name`, with the blocks nested in it. */
+  const rule = (css: string, name: string) => {
+    const body = new RegExp(`^  \\.${name} \\{\\n([\\s\\S]*?)^  \\}`, "m").exec(css);
+    expect(body).not.toBeNull();
+    return body![1]!;
+  };
+
+  it("gives the tree's sidebar its own base, text colour and scrollbar, and no background", async () => {
+    const css = await build(APP, ["chrome-surface", "chrome-sidebar"]);
+
+    const sidebar = rule(css, "chrome-sidebar");
+    expect(sidebar).toContain("--chrome-base: var(--chrome-rail, var(--chrome));");
+    expect(sidebar).toMatch(/^\s*color: var\(--chrome-foreground\);/m);
+    expect(sidebar).toMatch(/scrollbar-color: /);
+    expect(sidebar).not.toContain("background-color");
+    // Its own muted text comes after the shared one, so it is the one that holds.
+    expect(
+      [...sidebar.matchAll(/--muted-foreground: [^;]*?(\d+)%/g)].at(-1)?.[1],
+    ).toBe("88");
+
+    const surface = rule(css, "chrome-surface");
+    expect(surface).toContain("--chrome-base: var(--chrome);");
+    expect(surface).toContain("background-color: var(--chrome);");
+  });
+
+  it("outweighs the sidebar wrapper's own inset background, on the root and under an app's wrapper", async () => {
+    const own = "has-data-[variant=inset]:bg-sidebar";
+    const fill = "has-data-[variant=inset]:bg-[var(--chrome-rail,var(--chrome))]";
+    const onRoot = `data-[app-shell-chrome=filled]:${fill}`;
+    const underWrapper = `in-data-[app-shell-chrome=filled]:${fill}`;
+    const css = await build(APP, [own, onRoot, underWrapper]);
+
+    const at = (name: string) =>
+      position(css, `.${name.replace(/[^\w-]/g, (sign) => `\\${sign}`)}`);
+    // The root's selector has one attribute more. The wrapper's has the same
+    // weight (`:where()` adds none), so it must come later.
+    expect(css.slice(at(onRoot))).toMatch(
+      /^[^{]*\[data-app-shell-chrome="?filled"?\]/,
+    );
+    expect(at(underWrapper)).toBeGreaterThan(at(own));
+  });
+});
+
 describe("globals.css layout spacing tokens", () => {
   it("gives gap-gutter, space-y-gutter and the card insets their values", async () => {
     const css = await build(APP);

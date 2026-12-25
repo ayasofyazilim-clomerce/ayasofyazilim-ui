@@ -109,8 +109,8 @@ export interface ThemeConfig {
   menuAppearance: MenuAppearance;
   menuAccent: MenuAccent;
   /**
-   * "primary" fills AppShell's header and rail with the light primary colour, in both modes (`chromeVars`). The app
-   * turns the filled chrome on from it (`chrome="filled"`, rail layout only). Present only as "primary".
+   * "primary" fills AppShell's header and rail (the tree layout's sidebar) with the light primary colour, in both modes
+   * (`chromeVars`). The app turns the filled chrome on from it (`chrome="filled"`). Present only as "primary".
    */
   chromeColor?: ChromeColor;
   /** "#rrggbb": the filled chrome's highlight (the line under the header, the current entry). Only with "primary". */

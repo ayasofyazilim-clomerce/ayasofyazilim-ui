@@ -126,14 +126,16 @@ describe("globals.css chrome tokens", () => {
     expect(darkBlock()).not.toContain("--chrome-line:");
   });
 
-  it("points a chrome surface's tokens at the chrome, and primary at the highlight", () => {
-    expect(surface()).toContain("background-color: var(--chrome);");
-    expect(surface()).toContain("--background: var(--chrome);");
-    expect(surface()).toContain("--foreground: var(--chrome-foreground);");
-    expect(surface()).toContain("--ring: var(--chrome-foreground);");
-    expect(surface()).toContain("--primary: var(--chrome-highlight);");
-    expect(surface()).toContain("--secondary: var(--chrome-highlight);");
-    expect(surface()).toContain("--sidebar: var(--chrome);");
+  it("points the chrome tokens at the fill they are mixed from, and primary at the highlight", () => {
+    const tokens = block(/^@utility chrome-tokens\s*\{([\s\S]*?)^\}/m);
+    expect(tokens).toContain("--background: var(--chrome-base);");
+    expect(tokens).toContain("--foreground: var(--chrome-foreground);");
+    expect(tokens).toContain("--ring: var(--chrome-foreground);");
+    expect(tokens).toContain("--primary: var(--chrome-highlight);");
+    expect(tokens).toContain("--secondary: var(--chrome-highlight);");
+    expect(tokens).toContain("--sidebar: var(--chrome-base);");
+    // Mixed from the base only, so a surface on another fill changes them all.
+    expect(tokens).not.toContain("var(--chrome)");
     for (const token of [
       "--muted-foreground",
       "--accent",
@@ -142,8 +144,26 @@ describe("globals.css chrome tokens", () => {
       "--sidebar-accent",
       "--sidebar-border",
     ]) {
-      expect(surface()).toMatch(new RegExp(`${token}: color-mix\\(`));
+      expect(tokens).toMatch(new RegExp(`${token}: color-mix\\(`));
     }
+  });
+
+  it("fills a chrome surface from --chrome", () => {
+    expect(surface()).toContain("--chrome-base: var(--chrome);");
+    expect(surface()).toContain("@apply chrome-tokens;");
+    expect(surface()).toContain("background-color: var(--chrome);");
+    expect(surface()).toContain("  color: var(--chrome-foreground);");
+  });
+
+  it("mixes the tree's sidebar from the fill it sits on, with its own text colour and no background", () => {
+    const sidebar = block(/^@utility chrome-sidebar\s*\{([\s\S]*?)^\}/m);
+    expect(sidebar).toContain(
+      "--chrome-base: var(--chrome-rail, var(--chrome));",
+    );
+    expect(sidebar).toContain("@apply chrome-tokens;");
+    // Rows and the brand inherit it; the sidebar's own text class is outside.
+    expect(sidebar).toContain("  color: var(--chrome-foreground);");
+    expect(sidebar).not.toContain("background");
   });
 
   it("fills the rail from --chrome-rail, falling back to --chrome", () => {

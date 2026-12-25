@@ -479,8 +479,15 @@ const jar = await cookies();
   rail, and the portals (menus, dialogs) are unchanged. A panel of the app's own on the canvas, such as a summary strip
   or a side list, takes `bg-card` and a border like a card.
 - **The attribute.** `chrome="filled"` sets `data-app-shell-chrome="filled"` on the shell's root. An element the app wraps the shell in can carry that attribute instead, with the same effect, when the code that renders `AppShell` is not the app's own. The app's header content can adapt to it with `in-data-[app-shell-chrome=filled]:…`, for example to swap a logo for its light version.
-- **Phones** keep the page's colours in the sheet, which opens in a portal outside the attribute. The header stays filled.
-- **The tree layout** has no filled chrome: there `chrome` does nothing.
+- **The tree layout** fills its header the same way, and its whole sidebar through the `chrome-sidebar` utility: the
+  brand, the filter field, the entries, their actions and the user menu, open or as icons, on either side, in every
+  `sidebarCollapse`. The sidebar takes `--chrome-rail`, else `--chrome`, and mixes its hovers, the current entry and its
+  muted text from that same fill, so they keep 4.5:1 on every theme palette. With `sidebarVariant="floating"` the canvas
+  shows around the panel; with `"inset"` the sidebar's fill frames the page.
+- **Phones.** The header stays filled. The tree layout's sheet is filled too when the prop is set: it opens in a portal,
+  so its contents carry the attribute themselves, and a brand that reads `in-data-[app-shell-chrome=filled]:…` adapts
+  there. The rail layout's sheet keeps the page's colours. With the attribute on an element of the app's own instead of
+  the prop, the tree's sheet is filled only if that element is `body` or `html`.
 - **From a theme config.** `chromeColor: "primary"` in a `ThemeConfig` (ThemeConfigurator's Header and rail) makes
   `themeConfigToCss` write these tokens from the theme's primary colour, with an optional `chromeHighlight`. The app
   still turns the fill on: `chrome={config.chromeColor === "primary" ? "filled" : "default"}`. See
