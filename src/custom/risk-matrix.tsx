@@ -568,8 +568,8 @@ function RiskMatrix<T extends RiskMatrixItem = RiskMatrixItem>({
             className="flex flex-wrap gap-x-4 gap-y-1 text-xs"
             data-slot="risk-matrix-legend"
           >
-            {legend.map(({ mark, text, className: markClass, style }) => (
-              <li key={mark + text} className="flex items-center gap-1.5">
+            {legend.map(({ mark, text, className: markClass, style }, index) => (
+              <li key={index} className="flex items-center gap-1.5">
                 <span
                   aria-hidden
                   className={cn(

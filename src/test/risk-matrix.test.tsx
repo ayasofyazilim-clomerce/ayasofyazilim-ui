@@ -430,6 +430,19 @@ describe("RiskMatrix", () => {
     expect(screen.getByRole("list", { name: "Not in the matrix" })).toBeInTheDocument();
     expect(legend().slice(-2)).toEqual(["–No level", "nNumber of items"]);
   });
+
+  it("draws levels that are the same twice without a key warning", () => {
+    const error = jest.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <Matrix
+        cells={[]}
+        levels={[...levels, ...levels, { id: "none", label: "No level", mark: "–" }]}
+      />
+    );
+    expect(legend()).toHaveLength(8);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
 });
 
 describe.each([":root", ".dark"])("the fill of a level in %s", (mode) => {
