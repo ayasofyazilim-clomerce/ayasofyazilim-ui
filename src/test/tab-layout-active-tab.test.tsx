@@ -85,6 +85,30 @@ describe("TabLayout active tab", () => {
     expect(activeTabs(nested, "/elsewhere")).toEqual(["Parent"]);
   });
 
+  it.each([
+    ["another value of its parameter", ["/x", "/a?p=1"], "/a", "p=2", "/a?p=1"],
+    ["parameters no tab names", ["/a", "/a?view=map"], "/a", "view=map&page=2", "/a?view=map"],
+    ["none of the parameters", ["/a?view=list", "/a?view=map"], "/a", "", "/a?view=list"],
+    ["a page below a tab with a query", ["/x", "/a?view=map"], "/a/b", "", "/a?view=map"],
+    ["a page two levels below", ["/x", "/a", "/a/b"], "/a/b/c/d", "p=1", "/a/b"],
+    ["the most parameters that fit", ["/a?p=1", "/a?p=1&q=2"], "/a", "q=2&p=1", "/a?p=1&q=2"],
+    ["one of a repeated parameter", ["/a", "/a?p=2"], "/a", "p=1&p=2", "/a?p=2"],
+    ["the same value written otherwise", ["/a", "/a?p=a%20b"], "/a", "p=a+b", "/a?p=a%20b"],
+    ["an empty value", ["/a", "/a?p="], "/a", "p=", "/a?p="],
+    ["a hash in the tab", ["/x", "/a?p=1#part"], "/a", "p=1", "/a?p=1#part"],
+    ["the deepest path before parameters", ["/a?p=1", "/a/b"], "/a/b", "p=1", "/a/b"],
+    ["a slash at the end of the address", ["/x", "/a"], "/a/", "", "/a"],
+    ["a slash at the end of the tab", ["/x", "/a/"], "/a", "", "/a/"],
+    ["a page below a tab that ends in a slash", ["/x", "/a/"], "/a/b", "", "/a/"],
+    ["whole segments only", ["/x", "/a"], "/ab", "", "/x"],
+    ["the root only on itself", ["/x", "/"], "/a", "", "/x"],
+    ["the root", ["/x", "/"], "/", "p=1", "/"],
+    ["no tab that is only a query", ["/x", "?view=map"], "/a", "view=map", "/x"],
+  ])("matches %s", (_, hrefs, pathname, query, expected) => {
+    const tabs = hrefs.map((href) => ({ href, label: href }));
+    expect(activeTabs(tabs, pathname, query)).toEqual([expected]);
+  });
+
   // Issue #1182: the active tab was marked only with data-state.
   it("marks the active tab with aria-selected", () => {
     mockPathname = "/a/b";

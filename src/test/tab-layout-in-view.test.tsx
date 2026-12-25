@@ -10,10 +10,11 @@ import { TabLayout } from "../custom/tab-layout";
  */
 
 let mockPathname = "/t1";
+let mockQuery = "";
 
 jest.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
-  useSearchParams: () => new URLSearchParams(""),
+  useSearchParams: () => new URLSearchParams(mockQuery),
 }));
 
 jest.mock("next/link", () => ({
@@ -127,6 +128,7 @@ afterAll(() => {
 
 beforeEach(() => {
   mockPathname = "/t1";
+  mockQuery = "";
   rowWidth = 300;
   tabWidth = 100;
   border = 0;
@@ -316,6 +318,25 @@ describe("TabLayout keeps the active tab in view", () => {
     expect(row.scrollLeft).toBe(0);
     go("/t6");
     expect(row.scrollLeft).toBeGreaterThan(0);
+  });
+
+  it("stays there when a kept parameter of the address changes", () => {
+    const row = () => (
+      <TabLayout keepParams={["p"]} tabList={[...tabs]}>
+        <div />
+      </TabLayout>
+    );
+    const { getByRole, rerender } = render(row());
+    const list = getByRole("tablist");
+    scroll(list, 250);
+    mockQuery = "p=1";
+    rerender(row());
+    expect(getByRole("link", { name: "Tab 2" })).toHaveAttribute(
+      "href",
+      "/t2?p=1"
+    );
+    resize(list);
+    expect(list.scrollLeft).toBe(250);
   });
 
   it("keeps following sizes after its own scroll", () => {
