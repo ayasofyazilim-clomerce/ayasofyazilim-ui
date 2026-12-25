@@ -449,12 +449,12 @@ the content of a single cell, nor anything around the table. So:
 Estimates: **about 420 lines of source (380 to 450) and 450 lines of tests (400 to 500).** No keyboard code; the only
 focus code is the opening of the count's list, closing it when its count goes, and bringing a focused item into view.
 
-**As built, over the estimate:** 700 lines of source (`risk-matrix.tsx` 620, `risk-matrix.internal.ts` 80) and 694 of
+**As built, over the estimate:** 700 lines of source (`risk-matrix.tsx` 620, `risk-matrix.internal.ts` 80) and 719 of
 tests. The pieces are the same and nothing was added to the features. Why it is longer:
 
 - The estimate was too low for the markup. The repository's line width of about 80 columns puts most props and arguments
   on lines of their own. Without the 39 blank and 59 comment lines the source is still about 600 lines.
-- The reviews added code (undefined labels, closing a list whose count goes) and about 110 lines of tests.
+- The reviews added code (undefined labels, closing a list whose count goes) and about 135 lines of tests.
 
 | Piece | Lines | Options checked |
 | --- | --- | --- |

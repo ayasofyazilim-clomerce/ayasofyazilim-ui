@@ -215,7 +215,8 @@ cell, or to the matrix when the items are plain text.
 The focus goes to the page's body when the element that has it goes away:
 
 - live data removes the focused item, or leaves a cell with one item while its count has the focus;
-- the matrix gets narrower and the focused item gives way to a count.
+- the matrix gets narrower and the focused item gives way to a count;
+- the matrix gets wider and a count that has the focus, with its list closed, gives way to its items.
 
 ## Common mistakes
 

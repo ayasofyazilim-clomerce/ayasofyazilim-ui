@@ -297,7 +297,7 @@ function Count<T extends RiskMatrixItem>({
           // to them, and Radix closes a list that the focus has left.
           ref={(list) => {
             const count = document.getElementById(ids.count);
-            if (!list || !count) return;
+            if (!list || !count || typeof ResizeObserver === "undefined") return;
             const observer = new ResizeObserver(([entry]) => {
               if (entry?.contentRect.width !== 0) return;
               const next = isPlain
@@ -453,7 +453,7 @@ function RiskMatrix<T extends RiskMatrixItem = RiskMatrixItem>({
         const key = `${yi}-${xi}`;
         return (
           <td
-            key={xi}
+            key={xs[xi]?.id}
             headers={`${id}-y${yi} ${id}-x${xi}`}
             {...fillOf(place.level, levels.length)}
           >

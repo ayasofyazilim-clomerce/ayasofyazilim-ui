@@ -470,12 +470,29 @@ describe("RiskMatrix", () => {
     error.mockRestore();
   });
 
+  it("keeps an open list with its cell when the axis gets a value before it", async () => {
+    const items = itemsOf(upTo(2), { href: "/r" });
+    const { rerender } = render(<Matrix items={items} />);
+    await userEvent.click(theCount());
+    const name = () => slot("list")[0]?.textContent;
+    const before = name();
+    expect(before).toContain("Likely");
+    rerender(
+      <Matrix
+        items={[...items, ...itemsOf(["8", "9"], { href: "/r", x: "rare" })]}
+        xAxis={axis("Likelihood", "Never", "Rare", "Likely")}
+      />
+    );
+    expect(name()).toBe(before);
+  });
+
   describe("when the cell gets room for its items while the list is open", () => {
     const original = window.ResizeObserver;
+    // Radix watches the count as well, to place the list.
+    const observed = new Map<ResizeObserverCallback, Set<Element>>();
     let resize: (target: Element, width: number) => void;
     beforeEach(() => {
-      // Radix watches the count as well, to place the list.
-      const observed = new Map<ResizeObserverCallback, Set<Element>>();
+      observed.clear();
       window.ResizeObserver = class {
         constructor(private callback: ResizeObserverCallback) {
           observed.set(callback, new Set());
@@ -515,6 +532,14 @@ describe("RiskMatrix", () => {
       expect(target()).toHaveFocus();
       await waitFor(() => expect(slot("list")).toHaveLength(0));
       expect(target()).toHaveFocus();
+      expect(observed.size).toBe(0);
+    });
+
+    it("opens the list also without a ResizeObserver", async () => {
+      Reflect.deleteProperty(window, "ResizeObserver");
+      render(<Matrix items={itemsOf(upTo(2), { href: "/r" })} />);
+      await userEvent.click(theCount());
+      expect(slot("list")).toHaveLength(1);
     });
   });
 });
