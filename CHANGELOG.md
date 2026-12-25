@@ -2,7 +2,7 @@
 
 ## 0.23.0 (2026-12-26)
 
-A minor release. **If you use `MasterDataGrid`, pass a `getRowId` that returns the record's own id: rows then keep the focus, an open menu and an open dialog when the list refreshes. Never return the index from it, and read Changed before you update.** New: `RiskMatrix`, and `keepParams` on `TabLayout`, which carries parameters of the address from tab to tab. `TabLayout` also picks the active tab by path first, so another tab can light up when tabs have a query. No import path, required prop, dependency or peer range is removed or changed.
+A minor release. **If you use `MasterDataGrid`, pass a `getRowId` that returns the record's own id: rows then keep the focus, an open menu and an open dialog when the list refreshes. Never return the index from it, and read Changed before you update.** New: `RiskMatrix`, and `keepParams` on `TabLayout`, which carries parameters of the address from tab to tab. `TabLayout` also picks the active tab by path first, so another tab can light up when tabs have a query. A `RelationCanvas` on a phone opens at a size that can be read. No import path, required prop, dependency or peer range is removed or changed.
 
 ### Added
 
@@ -17,11 +17,14 @@ A minor release. **If you use `MasterDataGrid`, pass a `getRowId` that returns t
 - `MasterDataGrid`: a renderer (`cell`, `header`, `footer`, `customRenderers`, a row action's `render`) should return a component instead of calling hooks itself. With `getRowId`, and always in headers and footers, one that calls hooks is mounted again only when its source differs; swapping it for one with the same source but other hooks throws. One that copies `value` into state must update it when `value` changes. (#1367)
 - `MasterDataGrid`, with and without `getRowId`: state from hooks called directly in a row action's `render` is lost when the row menu closes. (#1367)
 - `TabLayout`: the active tab is picked by the deepest path, then by the parameters that fit. Tabs whose `href` has a query, a `#` part or a slash at the end can light up where another tab did before: on `/a?filter=2`, a tab `/a?filter=1` is now found. A list with only plain paths behaves as before. (#1369)
+- `RelationCanvas`: a canvas narrower than 640 px opens at a readable zoom on the selected card, what needs attention or the root, instead of fitting everything; "Fit everything on the screen" still does. It opens again for a new width, such as a turned phone, until the person moves the view. "Show more" and "Show fewer" keep their place, and the details panel is along the bottom. (#1371)
 
 ### Fixed
 
 - `MasterDataGrid`: the focus, an open menu and typed text in a row's dialog or a column's filter are no longer lost when the app writes its config inline or refreshes a server page. In the rows this needs `getRowId`. (#1367)
 - `TabLayout`: an absolutely positioned child of a tab, such as a badge's `sr-only` words, no longer widens the page. The lists are now `relative`: an offset such as `top-2` in your own list classes takes effect, and a child meant to stick out is clipped. (#1369)
+- `RelationCanvas`: a canvas that is hidden when it mounts, in a tab or a dialog, now fits its content once shown. (#1371)
+- `RelationCanvas`: frame titles and "Show more" move into view on keyboard focus, on every width. (#1371)
 
 ## 0.22.0 (2026-12-25)
 
