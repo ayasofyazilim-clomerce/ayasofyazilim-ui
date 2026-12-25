@@ -293,6 +293,21 @@ function Count<T extends RiskMatrixItem>({
           )}
           items={items}
           onSelect={onSelect}
+          // In a wider cell the items take the count's place. The focus goes
+          // to them, and Radix closes a list that the focus has left.
+          ref={(list) => {
+            const count = document.getElementById(ids.count);
+            if (!list || !count) return;
+            const observer = new ResizeObserver(([entry]) => {
+              if (entry?.contentRect.width !== 0) return;
+              const next = isPlain
+                ? count.closest<HTMLElement>('[role="group"]')
+                : count.parentElement?.querySelector<HTMLElement>("a[href], button");
+              next?.focus({ preventScroll: true });
+            });
+            observer.observe(count);
+            return () => observer.disconnect();
+          }}
           tabIndex={isPlain ? 0 : undefined}
         />
       </PopoverContent>

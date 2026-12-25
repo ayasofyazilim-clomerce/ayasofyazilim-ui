@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import React from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { formatHex, interpolate, wcagContrast } from "culori";
@@ -442,6 +442,54 @@ describe("RiskMatrix", () => {
     expect(legend()).toHaveLength(8);
     expect(error).not.toHaveBeenCalled();
     error.mockRestore();
+  });
+
+  describe("when the cell gets room for its items while the list is open", () => {
+    const original = window.ResizeObserver;
+    let resize: (target: Element, width: number) => void;
+    beforeEach(() => {
+      // Radix watches the count as well, to place the list.
+      const observed = new Map<ResizeObserverCallback, Set<Element>>();
+      window.ResizeObserver = class {
+        constructor(private callback: ResizeObserverCallback) {
+          observed.set(callback, new Set());
+        }
+        observe(target: Element) {
+          observed.get(this.callback)?.add(target);
+        }
+        unobserve() {}
+        disconnect() {
+          observed.delete(this.callback);
+        }
+      };
+      const observer = { observe() {}, unobserve() {}, disconnect() {} };
+      resize = (target, width) =>
+        act(() => {
+          const entry = { target, contentRect: { width } } as ResizeObserverEntry;
+          for (const [callback, targets] of [...observed]) {
+            if (targets.has(target)) callback([entry], observer);
+          }
+        });
+    });
+    afterEach(() => {
+      window.ResizeObserver = original;
+    });
+
+    it.each([
+      ["links", { href: "/r" }, () => slot("item", slot("items")[0])[0]],
+      ["plain texts", {}, () => slot("scroller")[0]],
+    ])("closes the list of %s and keeps the focus in the matrix", async (_, rest, target) => {
+      render(<Matrix items={itemsOf(upTo(2), rest)} />);
+      const count = theCount();
+      await userEvent.click(count);
+      await waitFor(() => expect(slot("list")[0]).toContainElement(document.activeElement as HTMLElement));
+      resize(count, 22);
+      expect(slot("list")).toHaveLength(1);
+      resize(count, 0);
+      expect(target()).toHaveFocus();
+      await waitFor(() => expect(slot("list")).toHaveLength(0));
+      expect(target()).toHaveFocus();
+    });
   });
 });
 
