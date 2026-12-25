@@ -393,6 +393,7 @@ describe("RiskMatrix", () => {
         labels={{
           items: (count) => `${count} kayıt`,
           count: "Kayıt sayısı",
+          countMark: "s",
           noLevel: "Düzey yok",
           outside: "Matriste olmayanlar",
         }}
@@ -405,9 +406,29 @@ describe("RiskMatrix", () => {
       "MMedium",
       "HHigh",
       "–Düzey yok",
-      "nKayıt sayısı",
+      "sKayıt sayısı",
     ]);
+    expect(within(slot("legend")[0] as HTMLElement).getByText("s")).toHaveAttribute("aria-hidden");
     expect(document.body.textContent).not.toMatch(/item|No level|Not in the/i);
+  });
+
+  it("falls back to its own text for a label that is undefined", () => {
+    render(
+      <Matrix
+        cells={[]}
+        items={[...itemsOf(upTo(4)), ...itemsOf(["9"], { y: undefined })]}
+        labels={{
+          items: undefined,
+          count: undefined,
+          countMark: undefined,
+          noLevel: undefined,
+          outside: undefined,
+        }}
+      />
+    );
+    expect(theCount()).toHaveAccessibleDescription("No level");
+    expect(screen.getByRole("list", { name: "Not in the matrix" })).toBeInTheDocument();
+    expect(legend().slice(-2)).toEqual(["–No level", "nNumber of items"]);
   });
 });
 

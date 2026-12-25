@@ -57,6 +57,8 @@ export type RiskMatrixLabels = {
   items?: (count: number) => string;
   /** The legend's text beside the sample count. Default: "Number of items" */
   count?: string;
+  /** The sample count in the legend; screen readers skip it. Default: "n" */
+  countMark?: string;
   /** A cell without a level. Default: "No level" */
   noLevel?: string;
   /** Heading of the items that have no cell. Default: "Not in the matrix" */
@@ -84,9 +86,18 @@ export type RiskMatrixProps<T extends RiskMatrixItem = RiskMatrixItem> = {
 const DEFAULT_LABELS: Required<RiskMatrixLabels> = {
   items: (count) => (count === 1 ? "1 item" : `${count} items`),
   count: "Number of items",
+  countMark: "n",
   noLevel: "No level",
   outside: "Not in the matrix",
 };
+
+/** The labels given, so that an undefined one keeps its default. */
+function defined<T extends object>(value: T | undefined): Partial<T> {
+  if (!value) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(([, entry]) => entry !== undefined)
+  ) as Partial<T>;
+}
 
 const NO_LEVEL_MARK = "–";
 
@@ -375,7 +386,7 @@ function RiskMatrix<T extends RiskMatrixItem = RiskMatrixItem>({
   "aria-labelledby": ariaLabelledby,
 }: RiskMatrixProps<T>) {
   const id = React.useId();
-  const labels = { ...DEFAULT_LABELS, ...labelsProp };
+  const labels = { ...DEFAULT_LABELS, ...defined(labelsProp) };
   const { ys, xs, grid, outside } = layOut({
     yValues: yAxis.values,
     xValues: xAxis.values,
@@ -401,7 +412,7 @@ function RiskMatrix<T extends RiskMatrixItem = RiskMatrixItem>({
   // A cell shows its count at some width: whether it does now, only CSS knows.
   if (places.some((place) => !["none", "one"].includes(itemFit(place.items)))) {
     legend.push({
-      mark: "n",
+      mark: labels.countMark,
       text: labels.count,
       className: "border-foreground bg-foreground text-background rounded-full border leading-[1.375rem]",
       style: undefined,
