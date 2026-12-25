@@ -947,6 +947,21 @@ describe("AppShell tree layout: filled chrome", () => {
     }
   });
 
+  it("keeps a closed off-screen sidebar's edge strip usable", () => {
+    // `Sidebar` keeps a rail out of its inert part only as a direct child, so
+    // the sheet's wrapper must not be there on a desktop.
+    renderShell({
+      chrome: "filled",
+      navLayout: "tree",
+      sidebarCollapse: "offcanvas",
+      defaultOpen: false,
+    });
+    const strip = document.querySelector('[data-slot="sidebar-rail"]');
+    expect(sidebar().querySelector("[inert]")).not.toBeNull();
+    expect(strip).not.toBeNull();
+    expect(strip!.closest("[inert]")).toBeNull();
+  });
+
   it.each(["floating", "inset"] as const)(
     "colours the root around a %s sidebar, for the prop and for a wrapper",
     (sidebarVariant) => {

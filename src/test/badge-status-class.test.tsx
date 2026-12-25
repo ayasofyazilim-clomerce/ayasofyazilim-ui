@@ -15,6 +15,9 @@ describe.each(["destructive", "warning", "success", "info"] as const)(
         `bg-badge-${variant}`,
         `border-badge-${variant}-line`,
         `text-badge-${variant}-text`,
+        `dark:bg-badge-${variant}-strong`,
+        `dark:border-badge-${variant}-line-strong`,
+        `[a&]:hover:bg-badge-${variant}-strong`,
         // The size's own text class is not mistaken for a colour.
         "text-xs"
       );
