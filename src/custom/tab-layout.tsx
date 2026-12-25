@@ -23,14 +23,16 @@ export const defaultClassNames = {
   vertical: {
     tabs: "flex h-full overflow-clip md:overflow-hidden block gap-2",
     tabList:
-      "flex flex-col h-full justify-start max-w-sm overflow-hidden border-b-2 pb-2 mb-2 md:mb-0 mb:border-b-0",
+      "relative flex flex-col h-full justify-start max-w-sm overflow-hidden border-b-2 pb-2 mb-2 md:mb-0 mb:border-b-0",
     tabTrigger: "justify-start md:max-w-lg overflow-hidden w-full",
     tabContent: "mx-2 my-0 w-full h-full overflow-auto flex-1",
   },
   horizontal: {
     tabs: "flex h-full overflow-hidden flex-col",
+    // `relative`: a list clips its positioned children (a badge's `sr-only`
+    // words) only when it has a position itself.
     tabList:
-      "w-max max-w-full justify-start overflow-x-auto overflow-y-hidden min-h-max",
+      "relative w-max max-w-full justify-start overflow-x-auto overflow-y-hidden min-h-max",
     tabTrigger: "min-w-max",
     tabContent: "h-full my-2 overflow-auto",
   },
@@ -62,9 +64,9 @@ const tabListVariants = cva("", {
     },
     orientation: {
       horizontal:
-        "w-max max-w-full justify-start overflow-x-auto overflow-y-hidden min-h-max",
+        "relative w-max max-w-full justify-start overflow-x-auto overflow-y-hidden min-h-max",
       vertical:
-        "flex flex-col md:h-full justify-start md:max-w-[220px] w-full md:overflow-hidden md:pr-3 md:border-r border-muted",
+        "relative flex flex-col md:h-full justify-start md:max-w-[220px] w-full md:overflow-hidden md:pr-3 md:border-r border-muted",
     },
   },
   defaultVariants: {
@@ -113,38 +115,97 @@ const tabContentVariants = cva("", {
   },
 });
 
+/** Without a slash at the end, so that `/a/` and `/a` are the same path. */
+const comparable = (path: string) =>
+  path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+
+/** An `href` in its parts: `/a?p=1#part`. */
+function partsOf(href: string) {
+  const [address = "", ...hash] = href.split("#");
+  const [path = "", ...query] = address.split("?");
+  return {
+    path,
+    params: new URLSearchParams(query.join("?")),
+    hash: hash.length ? `#${hash.join("#")}` : "",
+  };
+}
+
 /**
  * Picks the tab to highlight for the current URL.
  *
- * 1. A tab whose `href` is the path plus the query string, when there is one.
- * 2. A tab whose `href` is exactly the path.
- * 3. The tab with the longest `href` that is a parent of the path, walking up
- *    one segment at a time.
+ * 1. Of the tabs whose path is the page's or a parent of it, those with the
+ *    deepest path. `/` is a parent of nothing.
+ * 2. Of those, the tab with the most parameters that are all in the address.
+ * 3. When none fits, the first tab with that path.
  *
- * Exact matches always win, so with tabs `/a` and `/a/b` the `/a/b` tab is the
- * active one on `/a/b`, and `/a` is active on `/a/c`.
+ * With tabs `/a` and `/a/b` the `/a/b` tab is the active one on `/a/b`, and
+ * `/a` is active on `/a/c`. Parameters that no tab names decide nothing.
  */
 function findActiveTab(
   tabList: { href: string }[],
   path: string,
-  query = ""
+  current: URLSearchParams
 ): string | undefined {
-  const hasHref = (href: string) => tabList.some((tab) => tab.href === href);
+  const page = comparable(path);
+  let best = { href: undefined as string | undefined, depth: 0, fit: -1 };
+  for (const { href } of tabList) {
+    const { path: tabPath, params } = partsOf(href);
+    const parent = comparable(tabPath);
+    const isParent = parent !== "/" && page.startsWith(`${parent}/`);
+    if (!parent || (page !== parent && !isParent)) continue;
 
-  if (query && hasHref(`${path}?${query}`)) {
-    return `${path}?${query}`;
-  }
-  if (hasHref(path)) {
-    return path;
-  }
-  const segments = path.split("/");
-  for (let end = segments.length - 1; end > 0; end -= 1) {
-    const parent = segments.slice(0, end).join("/");
-    if (parent && hasHref(parent)) {
-      return parent;
+    const own = Array.from(params);
+    const fit = own.every(([name, value]) =>
+      current.getAll(name).includes(value)
+    )
+      ? own.length
+      : -1;
+    const depth = parent.length;
+    if (depth > best.depth || (depth === best.depth && fit > best.fit)) {
+      best = { href, depth, fit };
     }
   }
-  return undefined;
+  return best.href;
+}
+
+/**
+ * Where a tab leads when parameters of the address are kept: its own `href`
+ * with the kept ones added. The active tab, on its own page, leads to the whole
+ * address, so that clicking it changes nothing.
+ */
+function hrefKeeping(
+  keepParams: string[],
+  href: string,
+  tabList: { href: string }[],
+  active: string,
+  page: string,
+  current: URLSearchParams
+) {
+  const { path, params: own, hash } = partsOf(href);
+  const isHere =
+    href === active &&
+    comparable(path) === comparable(page) &&
+    Array.from(own).every(
+      ([name, value]) =>
+        !current.has(name) || current.getAll(name).includes(value)
+    );
+  // A name that tells tabs of one path apart: added to the others, it would
+  // make them the same tab.
+  const isTold = (name: string) =>
+    tabList.some((tab) => {
+      const other = partsOf(tab.href);
+      return (
+        comparable(other.path) === comparable(path) && other.params.has(name)
+      );
+    });
+
+  const params = new URLSearchParams(isHere ? current : own);
+  for (const [name, value] of Array.from(isHere ? own : current)) {
+    if (isHere ? !current.has(name) : keepParams.includes(name) && !isTold(name))
+      params.append(name, value);
+  }
+  const query = params.toString();
+  return `${path}${query && "?"}${query}${hash}`;
 }
 
 /** Pixels left beside a tab the row scrolls to, so its neighbour shows. */
@@ -284,6 +345,7 @@ export function TabLayout({
   orientation = "horizontal",
   classNames,
   variant = "default",
+  keepParams,
 }: {
   tabList: {
     label: string;
@@ -312,6 +374,15 @@ export function TabLayout({
   orientation?: "horizontal" | "vertical";
   classNames?: DeepPartial<typeof defaultClassNames>;
   variant?: VariantProps<typeof tabsVariants>["variant"];
+  /**
+   * Names of parameters that every tab's link takes over from the current
+   * address, such as `["filter"]`. A tab's own parameter wins, and a name that
+   * another tab with the same path uses is not added. Also turns on that the
+   * active tab, on its own page, links to the whole address: clicking it then
+   * keeps every filter and no longer resets the page or the sorting. Without
+   * it, each link is exactly the tab's `href`.
+   */
+  keepParams?: string[];
 }) {
   const tabsClassNames = tabsVariants({ orientation, variant });
   const tabListClassNames = tabListVariants({ orientation, variant });
@@ -319,8 +390,9 @@ export function TabLayout({
   const tabContentClassNames = tabContentVariants({ orientation, variant });
   const path = usePathname();
 
-  const query = useSearchParams().toString();
-  const active = findActiveTab(tabList, path, query) || tabList[0]?.href || "";
+  // The hook's own object can't be written to, but reads the same.
+  const params = new URLSearchParams(useSearchParams());
+  const active = findActiveTab(tabList, path, params) || tabList[0]?.href || "";
   const listRef = useRef<HTMLDivElement>(null);
   useActiveTabInView(
     listRef,
@@ -361,7 +433,18 @@ export function TabLayout({
               </span>
             ) : (
               <Link
-                href={tab.href}
+                href={
+                  keepParams
+                    ? hrefKeeping(
+                        keepParams,
+                        tab.href,
+                        tabList,
+                        active,
+                        path,
+                        params
+                      )
+                    : tab.href
+                }
                 className="w-full overflow-hidden text-ellipsis data-[state=active]:sticky data-[state=active]:left-0 data-[state=active]:right-0"
               >
                 {tab.icon && <tab.icon className="block md:hidden" />}
