@@ -111,7 +111,87 @@ import { ChangeList } from "@ayasofyazilim-clomerce/ui/custom/change-list";
 />;
 ```
 
-The props are plain data and the only client state is the fold toggle, so the list can be rendered from a server page.
+The props are plain data, except an entry's `badge`, `actions` and `earlierText` when they are nodes, and the only client
+state is the fold toggles. The list can be rendered from a server page; a node on an entry must then be something a
+server page may pass on: `actions` that open a dialog are a client component element, not a function or a handler.
+
+### Badge, actions and earlier text
+
+An entry can carry a label, its own buttons, and the wording it had before, without a second list or another component.
+All three are optional, and an entry that has none of them renders exactly as it did without them.
+
+```tsx
+import { Badge } from "@ayasofyazilim-clomerce/ui/components/badge";
+import { ChangeList } from "@ayasofyazilim-clomerce/ui/custom/change-list";
+
+<ChangeList
+  aria-label="Changes"
+  texts={{ showEarlierText: "Show what it said" }}
+  entries={[
+    {
+      id: "a",
+      who: "sam",
+      action: "added a note",
+      dateTime: "2026-12-16T14:12:00Z",
+      badge: <Badge variant="outline">Superseded</Badge>,
+      earlierText: "Checked once\nlooks fine",
+      actions: (
+        <EditNoteButton noteId="a">
+          Edit…<span className="sr-only"> sam, added a note, 14:12</span>
+        </EditNoteButton>
+      ),
+    },
+  ]}
+  timeZone="UTC"
+/>;
+```
+
+The entry reads, top to bottom: who and action, the badge, the time; then the text; then one row with the summary, the
+fold toggles and the buttons.
+
+- **`badge`** sits after the action text, in the header, and wraps with it. It is rendered as given: use `<Badge
+  variant="outline">` and keep the words short (a badge of 46 characters ran 8 px over its line at 320 px). Say what it
+  means in `action` too, or in the badge's own text, not by colour alone.
+- **`actions`** go under the entry's text, on the row of the fold toggles: after them, or alone on a row of their own.
+  They are rendered as given, with no wrapper role. **Give each button a name of its own.** The same "Edit…" repeats on
+  every entry, and a reader that lists the page's buttons hears it again and again. Put who and when into the name with
+  a screen-reader-only part: `Edit…<span className="sr-only"> sam, added a note, 14:12</span>`. A date alone is not
+  enough, because one day has several entries.
+- **`earlierText`** is the wording the entry had before, with a fold of its own: a toggle that reads `showEarlierText`
+  ("Show earlier text") closed and `hideEarlierText` ("Hide earlier text") open, and a region the toggle controls. It
+  opens and closes independently of the entry's `firstValues` fold. A string keeps its line breaks and wraps like
+  `detail`. A node is rendered as given, in a `div`, so it may hold block elements such as a `dl` of labelled values.
+  Set the toggle words once in `texts`, for the whole list ("Show what it said").
+- **Empty values.** `false`, `null`, `undefined` and `""` count as empty for all three: no badge, no buttons, no fold.
+  That lets an app write `badge: entry.superseded && <Badge>…</Badge>`.
+
+#### Focus after a dialog
+
+The list does not own the dialog your button opens. `Dialog`, `AlertDialog` and `Sheet` return focus to the button that
+opened them, also when they are opened from state with no trigger; see [Dialog focus](dialog-focus.md). What that means
+for an entry:
+
+- **The button stays** after the dialog closes (the entry is not replaced): do nothing. Focus is back on it.
+- **The button goes** (a save that replaces the entry, also a few seconds later after a refetch): focus would fall to
+  the page. After the list has updated, move it to something your app owns: the new entry's button if there is one, a
+  heading, the list's container.
+- **Cancel** returns focus to the button. Do not move it.
+
+The list adds no `tabIndex` and no id to an entry to make that easy: entries that use none of the new fields stay exactly
+as they were, and an attribute would disappear in the same update that removes the button.
+
+#### Keeping an open fold and a focused button
+
+An entry's open folds and the focus on its button live in the DOM that `id` keys. If a dialog's state lives in the same
+component that builds the entries, every keystroke rebuilds them. Memoise the entries (`useMemo`, keyed by the data they
+come from), so a rerender passes the list the same entries and nothing the user has opened closes. A badge that appears
+on an entry after a save keeps the entry's open folds and the focus on its button, as long as its `id` stays.
+
+#### Narrow screens and right-to-left
+
+The header wraps at 320 px: who and action, the badge, and the time, which sits at the end of its line. The time's
+margin is logical (`ms-auto`), so it sits at the end in right-to-left too. Only the header is claimed to follow the
+writing direction: the indicators of the underlying `Timeline` are a separate matter.
 
 ### Grouping on the server, or with other formats
 
@@ -203,6 +283,9 @@ An entry (`ChangeListEntry`):
 | `detail` | `string` | One line under the fields, such as a file's name and size. |
 | `summary` | `string` | Next to the fold toggle, such as "with 9 fields filled". |
 | `firstValues` | `{ label, value }[]` | The values a new record started with. They are folded behind a toggle, with no old value. |
+| `badge` | `ReactNode` | A short label after the action text, in the header. Rendered as given. See [Badge, actions and earlier text](#badge-actions-and-earlier-text). |
+| `actions` | `ReactNode` | The entry's own buttons, under its text on the row of the fold toggles. Give each button a name of its own. From a server page, a client component element. |
+| `earlierText` | `ReactNode` | The wording the entry had before, with its own fold. A string keeps its line breaks; a node may hold block elements. |
 
 An entry in `entries` (`ChangeListDatedEntry`) has the same fields, with two differences:
 
@@ -221,6 +304,8 @@ Every text is optional; the defaults are English.
 | `emptyValue` | `empty` |
 | `showFirstValues` | `Show first values` |
 | `hideFirstValues` | `Hide first values` |
+| `showEarlierText` | `Show earlier text` |
+| `hideEarlierText` | `Hide earlier text` |
 | `previousValue` | `Previous value` (read out before an old value) |
 | `newValue` | `New value` (read out before a new value) |
 
@@ -229,8 +314,11 @@ Every text is optional; the defaults are English.
 - Each day is a heading with a `time` element; the days' entries are a `role="list"`.
 - The old value is a `del` and the new one an `ins`, each preceded by a visually hidden label, so the change is told in
   words and not by the strike-through alone. The arrow between them is decorative.
-- The fold is a button with `aria-expanded` and `aria-controls`; its region is always in the DOM and `hidden` while
-  closed.
+- The folds (the first values and the earlier text) are buttons with `aria-expanded` and `aria-controls`; each region is
+  always in the DOM and `hidden` while closed.
+- An entry's buttons are not grouped or named by the list. Each one needs a name of its own that says whose entry it is;
+  see [Badge, actions and earlier text](#badge-actions-and-earlier-text).
+- Tab reaches an entry's fold toggles and then its buttons, in reading order. The header has nothing to focus.
 
 ## Common mistakes
 
@@ -247,3 +335,7 @@ Every text is optional; the defaults are English.
 - Passing a date with `Z` and no time (`2026-12-16Z`). It is accepted, as midnight UTC, so a reader behind UTC sees it
   under the day before. Send a full time.
 - Passing both `days` and `entries`. `days` wins, so the entries are not shown.
+- The same "Edit…" on every entry, with no name of its own. Add a screen-reader-only part with who and when.
+- A long badge. Keep it to a word or two; a long one runs past the end of the line at 320 px.
+- Building the entries again on every render while a dialog's state lives in the same component. Memoise them.
+- Passing a function or an event handler in `actions` from a server page. Pass a client component element instead.
