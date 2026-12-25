@@ -1,11 +1,11 @@
 "use no memo";
 import type { Row, Table as TanStackTable } from "@tanstack/react-table";
-import { flexRender } from "@tanstack/react-table";
 import { ChevronDown, ChevronRight, MinusCircle } from "lucide-react";
 import React from "react";
 import { Button } from "../../../../components/button";
 import { TableBody, TableCell, TableRow } from "../../../../components/table";
 import { cn } from "../../../../lib/utils";
+import { renderContent } from "./column-content.internal";
 import { GridRow, MemoGridRow, type GridRowProps } from "./grid-row";
 import { SelectRowsCheckbox } from "./select-rows-checkbox";
 import type {
@@ -181,13 +181,13 @@ export function TableBodyRenderer<TData>({
                                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                                       )}
                                     </Button>
-                                    {flexRender(
+                                    {renderContent(
                                       cell.column.columnDef.cell,
                                       cell.getContext()
                                     )}
                                   </div>
                                 ) : (
-                                  flexRender(
+                                  renderContent(
                                     cell.column.columnDef.cell,
                                     cell.getContext()
                                   )

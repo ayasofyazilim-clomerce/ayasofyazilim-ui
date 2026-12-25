@@ -1,8 +1,8 @@
 "use no memo";
 import type { Table as TanStackTable } from "@tanstack/react-table";
-import { flexRender } from "@tanstack/react-table";
 import { TableCell, TableFooter, TableRow } from "../../../../components/table";
 import { cn } from "../../../../lib/utils";
+import { renderContent } from "./column-content.internal";
 import {
   getPinningHeaderClassNames,
   getPinningHeaderStyles,
@@ -38,7 +38,7 @@ export function GridFooter<TData>({ table }: GridFooterProps<TData>) {
             >
               {header.isPlaceholder
                 ? null
-                : flexRender(
+                : renderContent(
                     header.column.columnDef.footer,
                     header.getContext()
                   )}

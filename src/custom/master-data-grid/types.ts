@@ -360,8 +360,8 @@ export interface SelectionConfig<TData = unknown> {
   /**
    * Opt-in: the accessible name of a row's checkbox, such as "Select Invoice 42", so a screen
    * reader tells the rows apart. Without it every row's checkbox reads the `column.selectRow`
-   * resource. Keep it stable (memoize it): like `getRowId`, a new function rebuilds the columns,
-   * which remounts every cell.
+   * resource. Keep it stable (memoize it): a new function rebuilds the columns, which draws
+   * every row again, also memoized ones. Without `getRowId` it also remounts every cell.
    */
   rowLabel?: (row: TData) => string;
   /** `false` hides the header's select-all checkbox. Default `true`. */

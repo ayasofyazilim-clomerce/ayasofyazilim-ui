@@ -54,14 +54,16 @@ export function useEditing<TData>({
   const editingRowsRef = useRef<Record<string, Record<string, unknown>>>({});
   editingRowsRef.current = editingRows;
   // The rows, read when a save runs rather than captured: `saveEditingRow` is a column dependency,
-  // so depending on `data` would rebuild the columns on every data change (a sort, a reload) and
-  // remount the select and action cells under the keyboard's focus.
+  // so depending on `data` would rebuild the columns on every data change (a sort, a reload):
+  // every row is drawn again, also memoized ones, and without `getRowId` every cell remounts under
+  // the keyboard's focus.
   const dataRef = useRef(data);
   // The `data` of the last commit; `dataRef` can hold a save's rows instead.
   const propRef = useRef(data);
   // The app's callbacks, read when they run for the same reason: an app that
   // writes its config inline passes new ones on every render, and the columns
-  // must not rebuild (and remount every cell) because of it.
+  // must not rebuild because of it (which draws every row again, and without
+  // `getRowId` remounts every cell).
   const callbacksRef = useRef({ editing, onDataChange, getRowId });
   useLayoutEffect(() => {
     dataRef.current = data;

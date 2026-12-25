@@ -2,7 +2,7 @@
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import type { ButtonVariant } from "@ayasofyazilim-clomerce/ui/components/button";
 import { GenericObjectType } from "@rjsf/utils";
-import type { ColumnDef } from "@tanstack/react-table";
+import { flexRender, type ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal, Pencil, Save, X } from "lucide-react";
 import { useComposedRefs } from "radix-ui/internal";
 import {
@@ -53,6 +53,10 @@ import {
 } from "../utils/column-generator";
 import { getTranslations } from "../utils/translation-utils";
 import type { UseEditingReturn } from "./use-editing";
+import {
+  renderContent,
+  sourceKey,
+} from "../components/table/column-content.internal";
 import { SelectRowsCheckbox } from "../components/table/select-rows-checkbox";
 import { selectablePageRows } from "../utils/row-selection";
 import { activeSubRows } from "../utils/tree-rows";
@@ -138,15 +142,19 @@ type RenderedItemMode = "child" | "wrapped" | "bare";
  * group of them included, gets a plain element around it that is no stop
  * ("bare"): it carries `disabled`, which cannot be set on items found inside.
  */
-function RenderedMenuItem({
-  children,
+function RenderedMenuItem<TData>({
+  render,
+  row,
   disabled,
   className,
 }: {
-  children: React.ReactNode;
+  render: (row: TData) => React.ReactNode;
+  row: TData;
   disabled?: boolean;
   className?: string;
 }) {
+  // Called here, so the hooks it may use are this item's own.
+  const children = render(row);
   const itemRef = useRef<HTMLDivElement>(null);
   const shownRef = useRef<HTMLElement | null>(null);
   const bareRef = useRef<HTMLDivElement>(null);
@@ -601,14 +609,16 @@ export function useColumns<TData>({
   const rowLabel = config.selection?.rowLabel;
   // Only these editing fields change what the columns are. The callbacks are
   // read from configRef when a cell renders, and getRowId through a ref, so an
-  // app that writes them inline doesn't rebuild the columns, which would
-  // remount every cell under the keyboard's focus.
+  // app that writes them inline doesn't rebuild the columns. A rebuild draws
+  // every row again, also memoized ones, and without getRowId it remounts every
+  // cell under the keyboard's focus.
   const editingEnabled = Boolean(config.editing?.enabled);
   const editMode = editingEnabled ? config.editing?.mode : undefined;
   const booleanEditor = config.editing?.booleanEditor;
   // Assigned while rendering, like configRef: the cells read it as they render.
   const getRowIdRef = useRef(getRowId);
   getRowIdRef.current = getRowId;
+  const hasRowId = Boolean(getRowId);
   return useMemo<ColumnDef<TData>[]>(() => {
     const rowIdOf = (row: TData, index: number) =>
       getRowIdRef.current?.(row, index) ?? String(index);
@@ -706,11 +716,6 @@ export function useColumns<TData>({
       return {
         ...col,
         cell: (props: CellProps<TData>) => {
-          const content =
-            typeof originalCell === "function"
-              ? originalCell(props)
-              : originalCell;
-
           return (
             <div
               onClick={(e) => {
@@ -719,7 +724,7 @@ export function useColumns<TData>({
               }}
               className="cursor-pointer hover:bg-muted/50 h-full flex items-center px-2 expander"
             >
-              {content}
+              {renderContent(originalCell, props)}
             </div>
           );
         },
@@ -816,7 +821,7 @@ export function useColumns<TData>({
               if ("type" in action && action.type === "dialog") {
                 return (
                   <InlineDialogActionItem
-                    key={action.id}
+                    key={`${action.id}-${sourceKey(action.children)}-${action.preventClose ?? false}`}
                     action={action}
                     row={row.original}
                     disabled={disabled}
@@ -824,7 +829,11 @@ export function useColumns<TData>({
                 );
               }
               if ("render" in action && action.render) {
-                return <div key={action.id}>{action.render(row.original)}</div>;
+                return (
+                  <div key={action.id}>
+                    {renderContent(action.render, row.original)}
+                  </div>
+                );
               }
               if ("label" in action && "onClick" in action) {
                 const label =
@@ -878,7 +887,7 @@ export function useColumns<TData>({
                   if ("type" in action && action.type === "dialog") {
                     return (
                       <DropdownDialogMenuItem
-                        key={action.id}
+                        key={`${action.id}-${sourceKey(action.children)}-${action.preventClose ?? false}`}
                         action={action}
                         row={row.original}
                         disabled={disabled}
@@ -888,12 +897,12 @@ export function useColumns<TData>({
                   if ("render" in action && action.render) {
                     return (
                       <RenderedMenuItem
-                        key={action.id}
+                        key={`${action.id}-${sourceKey(action.render)}`}
+                        render={action.render}
+                        row={row.original}
                         disabled={disabled}
                         className={action.className}
-                      >
-                        {action.render(row.original)}
-                      </RenderedMenuItem>
+                      />
                     );
                   }
                   if ("label" in action && "onClick" in action) {
@@ -997,11 +1006,24 @@ export function useColumns<TData>({
       ? orderColumns(mergedWithExpansion, order)
       : mergedWithExpansion;
 
-    return [...leadingColumns, ...dataColumns, ...trailingColumns];
+    const columns = [...leadingColumns, ...dataColumns, ...trailingColumns];
+    if (hasRowId) return columns;
+    // Without `getRowId` a refresh can put another record in a row's place. An
+    // open menu or a focused button that stayed would then act on that record,
+    // so the cells mount again with every rebuild, as flexRender does it.
+    return columns.map((column) => {
+      const { cell } = column;
+      if (!cell) return column;
+      return {
+        ...column,
+        cell: (props: CellProps<TData>) => flexRender(cell, props),
+      };
+    });
   }, [
     schema,
     customColumns,
     enableColumnVisibility,
+    hasRowId,
     // Fields of `config` read while building (directly or inside cell/header
     // closures). `config` itself is a fresh object every render, so depending
     // on it would rebuild the columns every time.
