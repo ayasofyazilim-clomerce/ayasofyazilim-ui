@@ -84,6 +84,9 @@ The active tab leads to the whole address while its own page is open, so clickin
 resets the page or the sorting. From a page below it (`/items/7`) it leads back to `/items` with the kept parameters.
 An empty list turns on only this. The address's `#` part is not kept.
 
+Links out of the app (`https://…`, `mailto:…`) get no parameters. With `keepParams` set, a tab's query can be written
+differently with the same values: `?x=a,b` becomes `?x=a%2Cb`.
+
 ## A row wider than its container
 
 A horizontal row scrolls, and keeps the active tab in view:

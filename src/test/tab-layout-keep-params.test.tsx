@@ -58,6 +58,11 @@ describe("TabLayout keepParams", () => {
     ["adds the active tab's own parameter when it is missing", "/a?q=2", ["/a?v=1", "/a?v=2"], [], ["/a?q=2&v=1", "/a?v=2"]],
     ["leads back from another value of its own parameter", "/a?v=3&q=2&p=1", ["/a?v=1"], ["p"], ["/a?v=1&p=1"]],
     ["leads back to the tab from a page below it", "/a/7?p=1&q=2", ["/a", "/b"], ["p"], ["/a?p=1", "/b?p=1"]],
+    ["takes a slash at the end of the address for the same page", "/a/?p=1&q=2", ["/a"], ["p"], ["/a?p=1&q=2"]],
+    ["takes a slash at the end of a tab for the same path", "/x?s=1", ["/a", "/a/?s=2"], ["s"], ["/a", "/a/?s=2"]],
+    ["reads a question mark inside a value", "/x?p=1", ["/a?next=/b?c"], ["p"], ["/a?next=%2Fb%3Fc&p=1"]],
+    ["keeps a hash with another one in it", "/x?p=1", ["/a#b#c"], ["p"], ["/a?p=1#b#c"]],
+    ["gives nothing to links out of the app", "/x?p=1", ["https://example.com/a?v=1", "//example.com/a", "mailto:a@example.com"], ["p"], ["https://example.com/a?v=1", "//example.com/a", "mailto:a@example.com"]],
     ["leaves the first tab its own path when no tab matches", "/x?p=1&q=2", ["/a", "/b"], ["p"], ["/a?p=1", "/b?p=1"]],
   ])("%s", (_, address, hrefs, keepParams, expected) => {
     expect(linksOn(address, hrefs, keepParams)).toEqual(expected);

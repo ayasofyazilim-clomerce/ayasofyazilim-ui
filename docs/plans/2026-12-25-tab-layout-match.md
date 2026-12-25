@@ -63,5 +63,5 @@ app's own page content is placed against. An app's `sticky` or `static` still wi
 when tabs or the address have a query; **Fixed** the row.
 
 ## Risk
-An app whose tabs have queries may see another tab lit than before; the table is in the PR body and docs. Size: about 80 lines of source
-and 180 of tests.
+An app whose tabs have queries may see another tab lit than before; the table is in the PR body and docs. Size: about 110 lines of source
+and 190 of tests. The path rule is `matchActiveHref` and `pathOf` of the app shell, not a second one.

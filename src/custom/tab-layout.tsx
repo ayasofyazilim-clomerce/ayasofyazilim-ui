@@ -1,6 +1,10 @@
 "use client";
 
 import { Skeleton } from "@ayasofyazilim-clomerce/ui/components/skeleton";
+import {
+  matchActiveHref,
+  pathOf,
+} from "@ayasofyazilim-clomerce/ui/custom/app-shell/match-active-href";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { cva, VariantProps } from "class-variance-authority";
 import Link from "next/link";
@@ -115,10 +119,6 @@ const tabContentVariants = cva("", {
   },
 });
 
-/** Without a slash at the end, so that `/a/` and `/a` are the same path. */
-const comparable = (path: string) =>
-  path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
-
 /** An `href` in its parts: `/a?p=1#part`. */
 function partsOf(href: string) {
   const [address = "", ...hash] = href.split("#");
@@ -146,24 +146,19 @@ function findActiveTab(
   path: string,
   current: URLSearchParams
 ): string | undefined {
-  const page = comparable(path);
-  let best = { href: undefined as string | undefined, depth: 0, fit: -1 };
+  const deepest = matchActiveHref(
+    tabList.map((tab) => tab.href),
+    path
+  );
+  if (deepest === null) return undefined;
+  let best = { href: deepest, fit: -1 };
   for (const { href } of tabList) {
-    const { path: tabPath, params } = partsOf(href);
-    const parent = comparable(tabPath);
-    const isParent = parent !== "/" && page.startsWith(`${parent}/`);
-    if (!parent || (page !== parent && !isParent)) continue;
-
-    const own = Array.from(params);
-    const fit = own.every(([name, value]) =>
+    if (pathOf(href) !== pathOf(deepest)) continue;
+    const own = Array.from(partsOf(href).params);
+    const fits = own.every(([name, value]) =>
       current.getAll(name).includes(value)
-    )
-      ? own.length
-      : -1;
-    const depth = parent.length;
-    if (depth > best.depth || (depth === best.depth && fit > best.fit)) {
-      best = { href, depth, fit };
-    }
+    );
+    if (fits && own.length > best.fit) best = { href, fit: own.length };
   }
   return best.href;
 }
@@ -171,7 +166,8 @@ function findActiveTab(
 /**
  * Where a tab leads when parameters of the address are kept: its own `href`
  * with the kept ones added. The active tab, on its own page, leads to the whole
- * address, so that clicking it changes nothing.
+ * address, so that clicking it loses nothing. A link out of the app stays as it
+ * is: the address is not for another site.
  */
 function hrefKeeping(
   keepParams: string[],
@@ -181,10 +177,11 @@ function hrefKeeping(
   page: string,
   current: URLSearchParams
 ) {
+  if (!/^\/(?!\/)/.test(href)) return href;
   const { path, params: own, hash } = partsOf(href);
   const isHere =
     href === active &&
-    comparable(path) === comparable(page) &&
+    pathOf(path) === pathOf(page) &&
     Array.from(own).every(
       ([name, value]) =>
         !current.has(name) || current.getAll(name).includes(value)
@@ -192,12 +189,10 @@ function hrefKeeping(
   // A name that tells tabs of one path apart: added to the others, it would
   // make them the same tab.
   const isTold = (name: string) =>
-    tabList.some((tab) => {
-      const other = partsOf(tab.href);
-      return (
-        comparable(other.path) === comparable(path) && other.params.has(name)
-      );
-    });
+    tabList.some(
+      (tab) =>
+        pathOf(tab.href) === pathOf(path) && partsOf(tab.href).params.has(name)
+    );
 
   const params = new URLSearchParams(isHere ? current : own);
   for (const [name, value] of Array.from(isHere ? own : current)) {
