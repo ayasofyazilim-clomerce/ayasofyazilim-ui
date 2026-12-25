@@ -286,7 +286,7 @@ An entry (`ChangeListEntry`):
 | `summary` | `string` | Next to the fold toggle, such as "with 9 fields filled". |
 | `firstValues` | `{ label, value }[]` | The values a new record started with. They are folded behind a toggle, with no old value. |
 | `badge` | `ReactNode` | A short label after the action text, in the header. Rendered as given. See [Badge, actions and earlier text](#badge-actions-and-earlier-text). |
-| `actions` | `ReactNode` | The entry's own buttons, under its text on the row of the fold toggles. Give each button a name of its own. From a server page, a client component element. |
+| `actions` | `ReactNode` | The entry's own buttons, on a row of their own under its text and folds. Give each button a name of its own. From a server page, a client component element. |
 | `earlierText` | `ReactNode` | The wording the entry had before, with its own fold. A string keeps its line breaks; a node may hold block elements. |
 
 An entry in `entries` (`ChangeListDatedEntry`) has the same fields, with two differences:

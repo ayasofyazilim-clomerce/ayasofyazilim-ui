@@ -11,7 +11,9 @@ for the new fold; an entry without the new fields renders exactly as it does tod
 Acceptance:
 
 - `badge`: a short label after the action text ("Superseded", "Correction"), not a colour alone. Rendered as given.
-- `actions`: a node for the entry's own buttons, **under the entry's text, on the line with the fold toggles**.
+- `actions`: a node for the entry's own buttons, **on a row of their own under the entry's text and folds**. (First
+  planned on the line with the fold toggles; changed because a row that switched between `p` and `div` when actions
+  came or went lost the keyboard focus of a toggle that had it.)
 - `earlierText`: a node (`ReactNode`) with its own fold (its own open state and region id). A plain string looks like
   `detail`: same classes, line breaks kept. A node may hold block elements (a `dl` of labelled values, say), so its
   container is a `div`, not a `p`. The toggle words are two list-wide texts, `showEarlierText` ("Show earlier text")
@@ -62,8 +64,10 @@ interface ChangeListTexts {
   today.
 - **Header**: `[who action] [badge] … [time]`. The badge sits inside the who/action span (it wraps with the words).
   The time keeps its place, `ml-auto` becomes `ms-auto`. Nothing else in the header changes.
-- **Actions** go under the entry's text, in the row that holds the fold toggles (one flex row that wraps). With no
-  toggle and no text, the actions row stands alone. The node is rendered as given: no wrapper role, no `group`.
+- **Actions** go on a row of their own, the last row of the entry, under its text, its fold toggles and their content
+  (one flex row that wraps). The row of the toggles keeps one element (a `p`) whether or not actions are there: it first
+  shared that row and changed between `p` and `div`, which dropped the focus from a focused toggle. The node is
+  rendered as given: no wrapper role, no `group`.
 - **Accessible names:** the docs tell the app to give each repeated button its own name, with a date and a who:
   `Edit…<span className="sr-only"> sam, added a note, 14:12</span>`. A date alone is not unique when a day has several
   entries.
@@ -94,7 +98,8 @@ interface ChangeListTexts {
   without `firstValues` and `detail`); after the change it is identical except `ml-auto` becomes `ms-auto`.
 - `badge`: shown after the action text; `false`, `null`, `undefined` and `""` show nothing; a node with a
   screen-reader-only part keeps it.
-- `actions`: shown under the text in the toggles row; two entries with the same button each keep their own; `false`,
+- `actions`: shown on a row of their own under the text and folds; adding or removing them keeps a toggle's focus and
+  open fold; two entries with the same button each keep their own; `false`,
   `null`, `undefined` and `""` show nothing; no `role="group"` around them.
 - `earlierText`: toggle reads `showEarlierText` closed and `hideEarlierText` open; line breaks kept; `""` and
   `undefined`, `null` and `false` show no toggle; a node (a `dl` of labelled values) renders inside the fold as given;

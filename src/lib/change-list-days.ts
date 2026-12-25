@@ -51,7 +51,7 @@ export interface ChangeListEntry {
    */
   badge?: ReactNode;
   /**
-   * The entry's own buttons, under its text on the row of the fold toggles. Rendered as given, with no wrapper role:
+   * The entry's own buttons, on a row of their own under its text and folds. Rendered as given, with no wrapper role:
    * give each button a name of its own, since the same button repeats on every entry. From a server page this must be
    * a client component element. `false`, `null`, `undefined` and `""` show nothing.
    */
