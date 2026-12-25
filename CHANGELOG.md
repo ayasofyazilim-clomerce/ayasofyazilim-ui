@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.23.0 (2026-12-26)
+
+A minor release. **If you use `MasterDataGrid`, pass a `getRowId` that returns the record's own id: rows then keep the focus, an open menu and an open dialog when the list refreshes. Never return the index from it, and read Changed before you update.** New: `RiskMatrix`, and `keepParams` on `TabLayout`, which carries parameters of the address from tab to tab. `TabLayout` also picks the active tab by path first, so another tab can light up when tabs have a query. No import path, required prop, dependency or peer range is removed or changed.
+
+### Added
+
+- `RiskMatrix` (`custom/risk-matrix`): items on a grid of two scales, such as severity by likelihood, with 1 to 10 values each and a level per cell. A cell without room for its items shows their count, which opens a list. Items are links, call `onSelect` or are plain text. See `docs/components/risk-matrix.md`. (#1368)
+- `TabLayout`: `keepParams`, the names of parameters that every tab's link takes over from the address. With it, the active tab links to the whole address on its own page, so clicking it keeps every filter and no longer resets the page or the sorting. Only links that start with a single `/` get parameters. (#1369)
+
+### Changed
+
+- `MasterDataGrid`: cells and headers stay mounted when `rowActions`, `customRenderers`, `columns`, `localization`, `t` or another column option is a new object with the same content. **For the rows this needs a `getRowId` that returns the record's own id.** Without it the rows behave as before. (#1367)
+- `MasterDataGrid`: with `getRowId`, an open row menu or row dialog stays open when the list refreshes, and follows its record. Call `close()` in a dialog action's `children` when its work is done. (#1367)
+- `MasterDataGrid`: do not return the index from `getRowId`: an open menu, dialog or focused button can then act on another record after a refresh. Leave `getRowId` out if the records have no id. In development a warning finds the plain index, but not one with a prefix such as `row-0`. (#1367)
+- `MasterDataGrid`: a renderer (`cell`, `header`, `footer`, `customRenderers`, a row action's `render`) should return a component instead of calling hooks itself. One that calls hooks is mounted again only when its source differs, and one that copies `value` into state must update it when `value` changes. (#1367)
+- `MasterDataGrid`, with and without `getRowId`: state from hooks called directly in a row action's `render` is lost when the row menu closes. (#1367)
+- `TabLayout`: the active tab is picked by the deepest path, then by the parameters that fit. Tabs whose `href` has a query, a `#` part or a slash at the end can light up where another tab did before: on `/a?filter=2`, a tab `/a?filter=1` is now found. Tabs with a plain path light up as before. (#1369)
+
+### Fixed
+
+- `MasterDataGrid`: the focus, an open menu and typed text in a row's dialog or a column's filter are no longer lost when the app writes its config inline or refreshes a server page. In the rows this needs `getRowId`. (#1367)
+- `TabLayout`: an absolutely positioned child of a tab, such as a badge's `sr-only` words, no longer widens the page. The lists are now `relative`: an offset such as `top-2` in your own list classes takes effect, and a child meant to stick out is clipped. (#1369)
+
 ## 0.22.0 (2026-12-25)
 
 A minor release. **If you use `DocumentViewer`, read Changed before you update. The viewer is now our own, and Office files no longer go to Microsoft's online viewer: `.docx` is shown in the browser, and one at another origin needs that server's permission (CORS); `.xlsx`, `.pptx` and the old formats show a download link.** New: the screens for sent feedback (`FeedbackList`, `FeedbackItemView`) with their rules, and a guide to connect them. Three security fixes: a Word file can no longer change the page around its preview or make the browser contact an address, a `SchemaForm` submitted before the page's JavaScript runs no longer puts its fields in the address, and old packages with known faults are gone. The dependency `react-doc-viewer` is removed. No import path is removed and no peer range changes, but the names that `custom/document-viewer` re-exported from `react-doc-viewer` are gone.
