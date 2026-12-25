@@ -10,17 +10,26 @@ import {
   ReactFlowProvider,
   useReactFlow,
   useViewportStore,
+  getViewportForBounds,
+  type Viewport,
 } from "@xyflow/react";
-import {
-  LoaderCircle,
-  Maximize,
-  Minus,
-  Plus,
-  RefreshCw,
-} from "lucide-react";
+import { LoaderCircle, Maximize, Minus, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@ayasofyazilim-clomerce/ui/components/button";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
-import { boxOf, connectionsOf, FRAME_NODE, hiddenIn, toFlow } from "./flow";
+import {
+  atTop,
+  boxOf,
+  connectionsOf,
+  fitAll,
+  FRAME_NODE,
+  hiddenIn,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  NARROW_CANVAS,
+  openingView,
+  TOGGLE_NODE,
+  toFlow,
+} from "./flow";
 import {
   allCards,
   attentionCounts,
@@ -84,7 +93,10 @@ export type RelationCanvasProps = {
   className?: string;
 };
 
-/** The details panel's width with its margins, from `md` up. */
+/**
+ * The details panel's width with its margins. It is at the side when the window
+ * is `md` or wider and the canvas is not narrow, else along the bottom.
+ */
 const PANEL_SPACE = 376;
 const MD = 768;
 
@@ -209,33 +221,86 @@ function Canvas({
 
   const duration = () =>
     window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : MOVE_MS;
+  const width = useViewportStore((state) => state.width);
+  const height = useViewportStore((state) => state.height);
+  const narrow = width > 0 && width < NARROW_CANVAS;
   const panelSpace = (open: boolean) =>
-    open && window.innerWidth >= MD ? PANEL_SPACE : 0;
+    open && !narrow && window.innerWidth >= MD ? PANEL_SPACE : 0;
+  // Set once the person has moved the view, until the canvas sets it again.
+  const moved = React.useRef(false);
+
+  /**
+   * The room to keep free around what is shown. `under`: also keep clear of the
+   * panel along the bottom.
+   */
+  function room(open: boolean, under = narrow) {
+    const padding = fitPadding(panelSpace(open));
+    if (open && under) {
+      const panel = area.current?.querySelector<HTMLElement>(
+        '[data-slot="relation-canvas-panel"]',
+      );
+      // The panel lies over the bottom, 12 px from the edge.
+      if (panel) {
+        padding.bottom = Math.max(padding.bottom, panel.offsetHeight + 24);
+      }
+    }
+    return padding;
+  }
+
+  function move(viewport: Viewport | null, animate = true) {
+    // An empty canvas has nothing to move to.
+    if (!viewport) return;
+    void flow.setViewport(viewport, { duration: animate ? duration() : 0 });
+  }
 
   function fit(open = Boolean(selected)) {
-    void flow.fitView({
-      duration: duration(),
-      maxZoom: 1,
-      padding: fitPadding(panelSpace(open)),
-    });
+    move(fitAll(layout, { width, height }, room(open)));
+  }
+
+  /** The view the canvas gives by itself: see `openingView`. */
+  function arrange(animate = true, turned = false) {
+    moved.current = false;
+    // A wide canvas opens without room for the panel: a selected card that the
+    // panel would hide is then brought out by `reveal`. After a new width
+    // `reveal` doesn't run, so the room is kept here (`turned`), beside the
+    // canvas or, in a window below `md`, along its bottom.
+    move(
+      openingView(
+        shown,
+        layout,
+        selected?.id,
+        { width, height },
+        room(
+          (turned || narrow) && Boolean(selected),
+          narrow || window.innerWidth < MD,
+        ),
+      ),
+      animate,
+    );
   }
 
   /** Moves the canvas only when the card is not fully in view. */
   function reveal(id: string, open = Boolean(selected)) {
     const box = boxOf(layout, id);
-    const size = area.current?.getBoundingClientRect();
-    if (!box || !size) return;
+    if (!box || !width) return;
     const { x, y, zoom } = flow.getViewport();
     const left = box.x * zoom + x;
     const top = box.y * zoom + y;
-    const free = size.width - panelSpace(open);
+    const free = width - panelSpace(open);
     const margin = 16;
+    const under = narrow ? room(open).bottom : margin + 56;
     const visible =
       left >= margin &&
       top >= margin + 48 &&
       left + box.width * zoom <= free - margin &&
-      top + box.height * zoom <= size.height - margin - 56;
+      top + box.height * zoom <= height - under;
     if (visible) return;
+    moved.current = true;
+    if (narrow) {
+      // Above the panel, not under it.
+      move(getViewportForBounds(box, width, height, zoom, zoom, room(open)));
+      return;
+    }
     void flow.setCenter(
       box.x + box.width / 2 + panelSpace(open) / 2 / zoom,
       box.y + box.height / 2,
@@ -248,6 +313,12 @@ function Canvas({
   }
 
   function showFrame(id: string) {
+    moved.current = true;
+    const box = boxOf(layout, `${FRAME_NODE}${id}`);
+    if (narrow && box) {
+      move(atTop(box, room(true)));
+      return;
+    }
     void flow.fitView({
       nodes: [{ id: `${FRAME_NODE}${id}` }],
       duration: duration(),
@@ -265,7 +336,15 @@ function Canvas({
       ?.focus({ preventScroll: true });
   }
 
+  // What was pressed, and where it was: a narrow canvas keeps it there while
+  // the frames move around it. "Show more" holds the frame's title, "Show
+  // fewer" holds its own button, as the title may be far above.
+  const held = React.useRef<{ id: string; x: number; y: number } | null>(null);
+
   function toggleFrame(id: string) {
+    const key = `${open.has(id) ? TOGGLE_NODE : FRAME_NODE}${id}`;
+    const box = narrow ? boxOf(layout, key) : null;
+    held.current = box ? { id: key, x: box.x, y: box.y } : null;
     if (open.has(id)) {
       setExpanded((current) => without(current, id));
       setOpened((current) => ({
@@ -277,29 +356,69 @@ function Canvas({
     }
   }
 
+  React.useLayoutEffect(() => {
+    const before = held.current;
+    if (!before) return;
+    held.current = null;
+    const after = boxOf(layout, before.id);
+    if (!after) return;
+    const { x, y, zoom } = flow.getViewport();
+    void flow.setViewport({
+      x: x + (before.x - after.x) * zoom,
+      y: y + (before.y - after.y) * zoom,
+      zoom,
+    });
+  }, [layout, flow]);
+
   // A card picked from the panel, or by the app, may be out of view.
   const selectedId = selected?.id;
-  const onSelected = React.useRef(reveal);
-  const onLayout = React.useRef(fit);
+  const latest = React.useRef({ reveal, arrange, fit });
   React.useEffect(() => {
-    onSelected.current = reveal;
-    onLayout.current = fit;
+    latest.current = { reveal, arrange, fit };
   });
+  // The opening view waits for the canvas to have a size: one mounted hidden,
+  // in a tab or a dialog, has none yet.
   React.useEffect(() => {
-    if (ready && selectedId) onSelected.current(selectedId, true);
+    if (ready || !flow.viewportInitialized || !width || !height) return;
+    latest.current.arrange(false);
+    setReady(true);
+  }, [ready, flow.viewportInitialized, width, height]);
+  React.useEffect(() => {
+    if (ready && selectedId) latest.current.reveal(selectedId, true);
   }, [ready, selectedId]);
 
-  // Other frames or cards on the canvas, or a frame a person opened or closed:
-  // show all of it again. A frame opened for the selected card does not count:
-  // the canvas moves to that card instead.
+  // Other frames or cards on the canvas, or a frame a person opened or closed.
+  // A wide canvas shows all of it again. A narrow one goes back to its opening
+  // view after a filter, and after new data only while the person has not moved
+  // it; a frame opened or closed is held in place above. A frame opened for the
+  // selected card does not count: the canvas moves to that card instead.
+  const filterKey = `${hiddenKey}|${attention}`;
+  const expandKey = [...expanded].sort().join();
   const frameIds = shown.frames.map((frame) => frame.id).join();
-  const shape = `${hiddenKey}|${frameIds}|${attention}|${[...expanded].sort().join()}`;
-  const lastShape = React.useRef(shape);
+  const last = React.useRef({ filterKey, expandKey, frameIds });
   React.useEffect(() => {
-    if (lastShape.current === shape) return;
-    lastShape.current = shape;
-    onLayout.current();
-  }, [shape]);
+    const before = last.current;
+    const filtered = before.filterKey !== filterKey;
+    const toggled = before.expandKey !== expandKey;
+    if (!filtered && !toggled && before.frameIds === frameIds) return;
+    last.current = { filterKey, expandKey, frameIds };
+    if (!narrow) latest.current.fit();
+    else if (filtered || (!toggled && !moved.current)) latest.current.arrange();
+  }, [filterKey, expandKey, frameIds, narrow]);
+
+  // A new width, such as a phone turned around: again the opening view, unless
+  // the person has moved it. A new height alone, such as a phone browser's
+  // address bar, moves nothing.
+  const lastWidth = React.useRef(0);
+  React.useEffect(() => {
+    if (!ready || !width) return;
+    const before = lastWidth.current;
+    lastWidth.current = width;
+    if (!before || before === width || moved.current) return;
+    if (before < NARROW_CANVAS || width < NARROW_CANVAS) {
+      latest.current.arrange(false, true);
+    }
+  }, [ready, width]);
 
   function onKeyDown(event: React.KeyboardEvent) {
     if (event.key === "Escape" && selected) {
@@ -326,7 +445,11 @@ function Canvas({
   return (
     <div
       aria-label={labels.canvas}
-      className={cn("relative size-full min-h-0 overflow-hidden", className)}
+      className={cn(
+        "group/canvas relative size-full min-h-0 overflow-hidden",
+        className,
+      )}
+      data-narrow={narrow || undefined}
       data-slot="relation-canvas"
       onKeyDown={onKeyDown}
       ref={area}
@@ -343,17 +466,18 @@ function Canvas({
           edges={edges}
           edgesFocusable={false}
           elementsSelectable={false}
-          fitView
-          fitViewOptions={{ maxZoom: 1, padding: fitPadding(0) }}
-          maxZoom={1.75}
-          minZoom={0.15}
+          maxZoom={MAX_ZOOM}
+          minZoom={MIN_ZOOM}
           multiSelectionKeyCode={null}
           nodes={nodes}
           nodesConnectable={false}
           nodesDraggable={false}
           nodesFocusable={false}
           nodeTypes={NODE_TYPES}
-          onInit={() => setReady(true)}
+          onMoveStart={(event) => {
+            // Without an event, the canvas moved itself.
+            if (event) moved.current = true;
+          }}
           onPaneClick={() => {
             if (focus) changeView({ selected: null });
           }}
@@ -372,7 +496,9 @@ function Canvas({
         aria-label={labels.groups}
         className={cn(
           "absolute top-3 left-3 z-5 flex flex-wrap gap-1.5",
-          selected ? "right-3 md:right-97" : "right-3",
+          selected
+            ? "right-3 md:group-not-data-narrow/canvas:right-97"
+            : "right-3",
         )}
         role="group"
       >
@@ -432,7 +558,13 @@ function Canvas({
         beside={Boolean(selected)}
         end={toolbarEnd}
         labels={labels}
-        onFit={() => fit()}
+        onFit={() => {
+          moved.current = true;
+          fit();
+        }}
+        onZoom={() => {
+          moved.current = true;
+        }}
         onRefresh={onRefresh}
         onShow={(next) => changeView({ attention: next })}
         refreshing={refreshing}
@@ -478,6 +610,7 @@ function Toolbar({
   refreshing,
   end,
   onFit,
+  onZoom,
   onRefresh,
   onShow,
 }: {
@@ -488,6 +621,7 @@ function Toolbar({
   refreshing: boolean;
   end: React.ReactNode;
   onFit: () => void;
+  onZoom: () => void;
   onRefresh: (() => void) | undefined;
   onShow: (attention: boolean) => void;
 }) {
@@ -498,14 +632,17 @@ function Toolbar({
     <div
       className={cn(
         "bg-card absolute bottom-3 left-3 z-5 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] items-center gap-1 overflow-x-auto rounded-xl border p-1 shadow-md",
-        beside ? "right-3 md:right-97" : "right-3",
+        beside ? "right-3 md:group-not-data-narrow/canvas:right-97" : "right-3",
       )}
       data-slot="relation-canvas-toolbar"
     >
       <Button
         aria-label={labels.zoomOut}
         className={icon}
-        onClick={() => void flow.zoomOut({ duration: 150 })}
+        onClick={() => {
+          onZoom();
+          void flow.zoomOut({ duration: 150 });
+        }}
         size="icon"
         title={labels.zoomOut}
         variant="ghost"
@@ -522,7 +659,10 @@ function Toolbar({
       <Button
         aria-label={labels.zoomIn}
         className={icon}
-        onClick={() => void flow.zoomIn({ duration: 150 })}
+        onClick={() => {
+          onZoom();
+          void flow.zoomIn({ duration: 150 });
+        }}
         size="icon"
         title={labels.zoomIn}
         variant="ghost"

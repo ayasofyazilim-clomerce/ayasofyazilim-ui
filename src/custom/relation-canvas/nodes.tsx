@@ -22,6 +22,7 @@ import {
   type RelationCanvasCard,
   type RelationCanvasFrame,
 } from "./graph";
+import { FRAME_NODE, TOGGLE_NODE } from "./flow";
 import { CanvasIcon, ToneDot } from "./parts";
 
 export type CanvasActions = {
@@ -175,7 +176,7 @@ function CardView({ data }: NodeProps<CardNode>) {
 }
 
 function FrameView({ data }: NodeProps<FrameNode>) {
-  const { emptyFrame } = useCanvasActions();
+  const { emptyFrame, reveal } = useCanvasActions();
   const { frame, dimmed } = data;
   const noteId = React.useId();
   const note = frame.cards.length === 0;
@@ -210,6 +211,11 @@ function FrameView({ data }: NodeProps<FrameNode>) {
               aria-describedby={note ? noteId : undefined}
               className="focus-visible:ring-ring pointer-events-auto flex min-w-0 items-center gap-1 rounded-sm outline-none hover:underline focus-visible:ring-2"
               href={frame.href}
+              onFocus={(event) => {
+                if (event.currentTarget.matches(":focus-visible")) {
+                  reveal(`${FRAME_NODE}${frame.id}`);
+                }
+              }}
             >
               {title}
               <ArrowUpRight
@@ -254,7 +260,7 @@ function FrameView({ data }: NodeProps<FrameNode>) {
 }
 
 function ToggleView({ data }: NodeProps<ToggleNode>) {
-  const { toggleFrame, showMore, showFewer } = useCanvasActions();
+  const { toggleFrame, reveal, showMore, showFewer } = useCanvasActions();
   return (
     <button
       className={cn(
@@ -263,6 +269,11 @@ function ToggleView({ data }: NodeProps<ToggleNode>) {
       )}
       data-slot="relation-canvas-toggle"
       onClick={() => toggleFrame(data.frameId)}
+      onFocus={(event) => {
+        if (event.currentTarget.matches(":focus-visible")) {
+          reveal(`${TOGGLE_NODE}${data.frameId}`);
+        }
+      }}
       type="button"
     >
       {data.hidden > 0 ? showMore(data.hidden) : showFewer}

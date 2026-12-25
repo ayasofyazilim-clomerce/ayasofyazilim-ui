@@ -63,7 +63,7 @@ export function CanvasPanel({
   return (
     <aside
       aria-label={labels.details}
-      className="bg-card text-card-foreground absolute inset-x-3 bottom-3 z-10 flex max-h-[60%] flex-col rounded-xl border shadow-lg md:inset-x-auto md:top-3 md:right-3 md:max-h-none md:w-88"
+      className="bg-card text-card-foreground absolute inset-x-3 bottom-3 z-10 flex max-h-[60%] flex-col rounded-xl border shadow-lg md:group-not-data-narrow/canvas:inset-x-auto md:group-not-data-narrow/canvas:top-3 md:group-not-data-narrow/canvas:right-3 md:group-not-data-narrow/canvas:max-h-none md:group-not-data-narrow/canvas:w-88"
       data-slot="relation-canvas-panel"
       ref={panel}
     >
