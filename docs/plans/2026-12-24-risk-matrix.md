@@ -186,6 +186,8 @@ export type RiskMatrixLabels = {
   items?: (count: number) => string;
   /** The legend's text beside the sample count. Default: "Number of items" */
   count?: string;
+  /** The sample count in the legend; screen readers skip it. Default: "n" */
+  countMark?: string;
   /** A cell without a level. Default: "No level" */
   noLevel?: string;
   /** Heading of the items that have no cell. Default: "Not in the matrix" */
@@ -222,6 +224,7 @@ export type RiskMatrixProps<T extends RiskMatrixItem = RiskMatrixItem> = {
 | A cell without a level, or with an unknown level id | Neutral fill, the mark "–", and "No level" for screen readers. The legend then explains the "–" |
 | `levels` is empty | Every cell is such a cell. Items work as usual |
 | A cell listed twice | The last one wins |
+| A level id twice | Both are in the legend and count for the colours; cells take the last one |
 | A value id twice on one axis | The first one counts; later ones are not drawn. Otherwise the same items would show in two places |
 | An item without `x` or `y`, or with an unknown id | Listed under the matrix as "Not in the matrix", still selectable |
 | An axis without values | No table; all items are in that list |
@@ -329,6 +332,7 @@ Where the focus goes:
 | Tab past the end | loops in the list | Radix (`FocusScope`, `loop`) |
 | Escape, or the count again | the count | Radix (`react-popover` `dist/index.mjs:204-212`) |
 | Click elsewhere | where the click puts it | Radix |
+| The cell gets room for its items | the first item in the cell, or the matrix for plain texts; the list closes because the focus left it | our `ResizeObserver` on the count, while the list is open |
 | An item opens a drawer on the page | the drawer; the list closes because the focus left it | Radix |
 | That drawer closes | the count, because the item in the list is gone | `useFocusReturn` in our `Sheet` and `Dialog` |
 | A drawer opened from an item in a cell closes | that item | the same |
@@ -443,9 +447,14 @@ the content of a single cell, nor anything around the table. So:
 ## 5. Custom code (needs approval)
 
 Estimates: **about 420 lines of source (380 to 450) and 450 lines of tests (400 to 500).** No keyboard code; the only
-focus code is the opening of the count's list and bringing a focused item into view.
+focus code is the opening of the count's list, closing it when its count goes, and bringing a focused item into view.
 
-**As built:** the same pieces, but 682 lines of source and 586 of tests (blank lines and comments included).
+**As built, over the estimate:** 700 lines of source (`risk-matrix.tsx` 620, `risk-matrix.internal.ts` 80) and 694 of
+tests. The pieces are the same and nothing was added to the features. Why it is longer:
+
+- The estimate was too low for the markup. The repository's line width of about 80 columns puts most props and arguments
+  on lines of their own. Without the 39 blank and 59 comment lines the source is still about 600 lines.
+- The reviews added code (undefined labels, closing a list whose count goes) and about 110 lines of tests.
 
 | Piece | Lines | Options checked |
 | --- | --- | --- |
@@ -493,6 +502,7 @@ Changelog line for the PR body (`CHANGELOG.md` is written in the release PR):
 | A count is read as an item number | Shape, fill, legend and accessible name differ |
 | Numbers in one cell and a count in the next look uneven | Follows from "numbers wherever they fit"; the legend explains it |
 | A cell switches to the count while one of its items has the focus | The focus is lost. Accepted; it needs a resize in that moment |
+| Live data removes the focused item, or leaves one item in a cell whose count has the focus | The focus is lost. Accepted and in the docs |
 | An app theme changes the status tokens | The test covers `globals.css` only; the 30 % fill leaves a wide margin |
 | `sticky` cells in a table draw wrongly | Separate borders (`border-separate`), an opaque fill, browser check |
 

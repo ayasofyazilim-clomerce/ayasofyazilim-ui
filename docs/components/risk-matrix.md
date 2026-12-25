@@ -119,6 +119,7 @@ The titles, values and levels are yours already. These are the component's own:
   labels={{
     items: (count) => `${count} kayıt`,
     count: "Kayıt sayısı",
+    countMark: "n",
     noLevel: "Düzey yok",
     outside: "Matriste olmayanlar",
   }}
@@ -135,9 +136,19 @@ The titles, values and levels are yours already. These are the component's own:
 | `cells` | `RiskMatrixCell[]` | (required) | The level of each cell: `x`, `y` and `level` are ids. |
 | `items` | `RiskMatrixItem[]` | (required) | In a cell they keep this order. |
 | `onSelect` | `(item) => void` | | Called on a click on an item. A link still opens; an item without `href` becomes a button. |
-| `labels` | `RiskMatrixLabels` | English | `items(count)`, `count`, `noLevel`, `outside`. |
+| `labels` | `RiskMatrixLabels` | English | See the next table. |
 | `aria-label` or `aria-labelledby` | `string` | (one is required) | The matrix's name. |
 | `className` | `string` | | On the root. |
+
+`RiskMatrixLabels`, each optional; one that is `undefined` keeps its default:
+
+| Field | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `items` | `(count: number) => string` | `"1 item"`, `"4 items"` | The start of a count's name; the cell follows. |
+| `count` | `string` | `"Number of items"` | The legend's text beside the sample count. |
+| `countMark` | `string` | `"n"` | What stands in the sample count. Screen readers skip it. |
+| `noLevel` | `string` | `"No level"` | A cell without a level. Its mark is always "–". |
+| `outside` | `string` | `"Not in the matrix"` | Heading of the items that have no cell. |
 
 `RiskMatrixItem`:
 
@@ -159,6 +170,7 @@ It is a client component that also renders on the server. A server page can pass
 | A cell without a level, or with an unknown one | A neutral cell with "–", read as "No level"; the legend explains it |
 | A cell listed twice | The last one wins |
 | A value id twice on one axis | The first one counts |
+| A level id twice | Both are in the legend and count for the colours; cells take the last one |
 | An item without `x` or `y`, or with an unknown one | Listed under the matrix as "Not in the matrix", still a link or a button |
 | An axis without values | No matrix; every item is in that list |
 | More than 10 values on an axis | Drawn, but not a supported size |
@@ -194,6 +206,16 @@ What that means for the width of the whole matrix:
 | 10 | 345 px | 605 px | 865 px |
 
 In a narrower place the matrix scrolls sideways. It opens at the high end, and the vertical labels stay in view.
+
+When a cell gets room for its items while its list is open, the list closes. The focus goes to the first item in the
+cell, or to the matrix when the items are plain text.
+
+## Limits
+
+The focus goes to the page's body when the element that has it goes away:
+
+- live data removes the focused item, or leaves a cell with one item while its count has the focus;
+- the matrix gets narrower and the focused item gives way to a count.
 
 ## Common mistakes
 
