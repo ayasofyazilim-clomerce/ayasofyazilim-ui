@@ -2,12 +2,13 @@
  * Internal to `RelationCanvas`: from a graph and its layout to React Flow's
  * nodes and edges, and to what the details panel lists.
  */
-import type { Edge } from "@xyflow/react";
+import { type Edge, getViewportForBounds, type Viewport } from "@xyflow/react";
 import {
   allCards,
   CARD_HEIGHT,
   CARD_WIDTH,
   FRAME_CAP,
+  FRAME_HEADER,
   neighbourCards,
   type RelationCanvasGraph,
   type RelationCanvasLayout,
@@ -18,7 +19,15 @@ import type { CanvasNode } from "./nodes";
 import type { CanvasConnection } from "./panel";
 
 export const FRAME_NODE = "frame:";
-const TOGGLE_NODE = "toggle:";
+
+export const MIN_ZOOM = 0.15;
+export const MAX_ZOOM = 1.75;
+
+/** A canvas narrower than this opens on one card, not on everything. */
+export const NARROW_CANVAS = 640;
+/** The zoom a narrow canvas opens at: a card is 230 px, its text 12.6 px. */
+export const READABLE_ZOOM = 0.9;
+export const TOGGLE_NODE = "toggle:";
 
 /**
  * React Flow describes a node in English, with keys that do nothing on a
@@ -46,8 +55,63 @@ export function hiddenIn(
   return frame?.id ?? null;
 }
 
-/** Where a card is on the canvas. */
+/** Room kept free around what is shown, in pixels of the canvas. */
+export type CanvasPadding = Record<"top" | "bottom" | "left" | "right", number>;
+
+/** @internal The view that shows the root and every frame. */
+export function fitAll(
+  layout: RelationCanvasLayout,
+  size: { width: number; height: number },
+  padding: CanvasPadding,
+): Viewport | null {
+  const boxes = [
+    ...(layout.root
+      ? [{ ...layout.root, width: ROOT_WIDTH, height: ROOT_HEIGHT }]
+      : []),
+    ...layout.frames,
+  ];
+  if (boxes.length === 0) return null;
+  const x = Math.min(...boxes.map((box) => box.x));
+  const y = Math.min(...boxes.map((box) => box.y));
+  const bounds = {
+    x,
+    y,
+    width: Math.max(...boxes.map((box) => box.x + box.width)) - x,
+    height: Math.max(...boxes.map((box) => box.y + box.height)) - y,
+  };
+  return getViewportForBounds(
+    bounds,
+    size.width,
+    size.height,
+    MIN_ZOOM,
+    1,
+    padding,
+  );
+}
+
+/**
+ * Where a card is on the canvas; with `frame:` or `toggle:` before a frame's
+ * id, its title or its "Show more".
+ */
 export function boxOf(layout: RelationCanvasLayout, id: string) {
+  for (const item of layout.frames) {
+    if (id === `${FRAME_NODE}${item.frame.id}`) {
+      return {
+        x: item.x,
+        y: item.y,
+        width: Math.min(item.width, CARD_WIDTH),
+        height: FRAME_HEADER,
+      };
+    }
+    if (item.toggle && id === `${TOGGLE_NODE}${item.frame.id}`) {
+      return {
+        x: item.x + item.toggle.x,
+        y: item.y + item.toggle.y,
+        width: CARD_WIDTH,
+        height: CARD_HEIGHT,
+      };
+    }
+  }
   if (layout.root?.card.id === id) {
     return {
       x: layout.root.x,
@@ -68,6 +132,71 @@ export function boxOf(layout: RelationCanvasLayout, id: string) {
     }
   }
   return null;
+}
+
+/**
+ * What a narrow canvas opens on: the selected card, the first that needs
+ * attention (red before amber), the root, the first card, the first frame.
+ */
+function anchorOf(
+  shown: RelationCanvasGraph,
+  layout: RelationCanvasLayout,
+  selected: string | undefined,
+): string | undefined {
+  const cards = shown.frames.flatMap((frame) => frame.cards);
+  const drawn = (id: string | undefined) =>
+    id !== undefined && boxOf(layout, id) !== null;
+  const toned = (tone: string) =>
+    cards.find((card) => card.tone === tone && drawn(card.id))?.id;
+  return (
+    (drawn(selected) ? selected : undefined) ??
+    toned("destructive") ??
+    toned("warning") ??
+    shown.root?.id ??
+    cards.find((card) => drawn(card.id))?.id ??
+    (shown.frames[0] && `${FRAME_NODE}${shown.frames[0].id}`)
+  );
+}
+
+/** @internal A frame's title at the top left of the free room. */
+export function atTop(
+  box: { x: number; y: number },
+  padding: CanvasPadding,
+): Viewport {
+  return {
+    x: padding.left - box.x * READABLE_ZOOM,
+    y: padding.top - box.y * READABLE_ZOOM,
+    zoom: READABLE_ZOOM,
+  };
+}
+
+/**
+ * @internal The view a canvas of this size opens with: everything, unless the
+ * canvas is narrow and everything would be too small to read.
+ */
+export function openingView(
+  shown: RelationCanvasGraph,
+  layout: RelationCanvasLayout,
+  selected: string | undefined,
+  size: { width: number; height: number },
+  padding: CanvasPadding,
+): Viewport | null {
+  const all = fitAll(layout, size, padding);
+  if (!all || size.width >= NARROW_CANVAS || all.zoom >= READABLE_ZOOM) {
+    return all;
+  }
+  const anchor = anchorOf(shown, layout, selected);
+  const box = anchor ? boxOf(layout, anchor) : null;
+  if (!box) return all;
+  if (anchor?.startsWith(FRAME_NODE)) return atTop(box, padding);
+  return getViewportForBounds(
+    box,
+    size.width,
+    size.height,
+    READABLE_ZOOM,
+    READABLE_ZOOM,
+    padding,
+  );
 }
 
 /** The panel's "Connected to": cards, or the frames around the root. */
