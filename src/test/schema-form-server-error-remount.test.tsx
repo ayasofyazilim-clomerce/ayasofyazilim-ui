@@ -86,3 +86,71 @@ describe.each([
     expect(month(id)).toHaveTextContent("10");
   });
 });
+
+describe("around that fix", () => {
+  it.each([false, true, "onBlur"] as const)(
+    "tells the app without the error that the edit cleared (liveValidate: %s)",
+    async (liveValidate) => {
+      const user = userEvent.setup();
+      const onChange = jest.fn();
+      render(
+        <SchemaForm<Data>
+          schema={schema}
+          formData={seed}
+          liveValidate={liveValidate}
+          serverErrors={rejected("due")}
+          onChange={onChange}
+        />
+      );
+      await waitFor(() => expect(month("due")).toBeTruthy());
+      await act(async () => {});
+      onChange.mockClear();
+
+      await user.click(month("due"));
+      await user.keyboard("1");
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange.mock.calls[0][0]).toMatchObject({
+        formData: { due: "2026-01-31" },
+        errors: [],
+        errorSchema: {},
+      });
+    }
+  );
+
+  it("shows the date the app makes of the new one", async () => {
+    const user = userEvent.setup();
+    function Moving() {
+      const [data, setData] = useState<Data>(seed);
+      return (
+        <SchemaForm<Data>
+          schema={schema}
+          formData={data}
+          serverErrors={rejected("due")}
+          onChange={() => setData({ ...seed, due: "2026-06-15" })}
+        />
+      );
+    }
+    render(<Moving />);
+    await waitFor(() => expect(month("due")).toBeTruthy());
+    await act(async () => {});
+
+    await user.click(month("due"));
+    await user.keyboard("1");
+
+    await waitFor(() => expect(month("due")).toHaveTextContent("06"));
+  });
+
+  it("still takes a value the app sets", async () => {
+    const { rerender } = render(seeded(rejected("due")));
+    await waitFor(() => expect(month("due")).toBeTruthy());
+    rerender(
+      <SchemaForm<Data>
+        schema={schema}
+        formData={{ ...seed, due: "2026-03-05" }}
+        serverErrors={rejected("due")}
+      />
+    );
+    await waitFor(() => expect(month("due")).toHaveTextContent("03"));
+  });
+});
