@@ -578,6 +578,44 @@ describe("the texts", () => {
     await submit();
     expect(error("31/02/2026 > 28/02/2026")).toBeInTheDocument();
   });
+
+  it.each([false, true])(
+    "that throw keep the browser from posting the form (noValidate: %s)",
+    async (noValidate) => {
+      const { type, submit, onSubmit } = await setup({
+        noValidate,
+        dateEntryLabels: {
+          incomplete: () => {
+            throw new Error("no such text");
+          },
+        },
+      });
+      await type("day", "{Backspace}{Backspace}");
+
+      const thrown: string[] = [];
+      const posts: boolean[] = [];
+      const onThrow = (event: ErrorEvent) => {
+        event.preventDefault();
+        thrown.push(event.message);
+      };
+      const onPost = (event: Event) => {
+        posts.push(!event.defaultPrevented);
+        event.preventDefault();
+      };
+      window.addEventListener("error", onThrow);
+      window.addEventListener("submit", onPost);
+      try {
+        await submit();
+      } finally {
+        window.removeEventListener("error", onThrow);
+        window.removeEventListener("submit", onPost);
+      }
+
+      expect(thrown).toEqual([expect.stringContaining("no such text")]);
+      expect(posts).toEqual([false]);
+      expect(onSubmit).not.toHaveBeenCalled();
+    }
+  );
 });
 
 it("a new value from the app replaces a half-typed date and its error", async () => {

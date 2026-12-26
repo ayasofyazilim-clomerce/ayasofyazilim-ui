@@ -281,9 +281,11 @@ export function DateEntryForm({ onSubmit, ...props }: ComponentProps<"form">) {
     const { labels, noValidate } = optionsRef.current;
     // The submit of a form in a dialog inside this one comes by here too.
     const isOwn = event.target === event.currentTarget;
+    // RJSF does this first too. A caller's label may throw before RJSF gets the
+    // event, and the browser would post the form.
+    if (isOwn) event.preventDefault();
     if (isOwn && store.submit(event.currentTarget, labels) && noValidate) {
       // RJSF ignores all errors then, and would submit.
-      event.preventDefault();
       store.showErrors();
       return;
     }
