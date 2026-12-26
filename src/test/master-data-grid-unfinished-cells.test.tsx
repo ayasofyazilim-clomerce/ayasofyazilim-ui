@@ -837,3 +837,37 @@ describe("a cell used on its own", () => {
     }
   );
 });
+
+describe.each(["cell", "row"] as const)("a number typed in %s mode", (mode) => {
+  it.each([
+    ["1.05", 1.05],
+    ["-0.5", -0.5],
+    ["0.007", 0.007],
+    ["10.50", 10.5],
+    ["1e3", 1000],
+  ])("%s is saved as %s", async (keys, saved) => {
+    const { user, field, save, changes } = await setup(mode);
+    await user.type(field("Extra"), keys);
+    expect(field("Extra").value).toBe(keys);
+    // As a number is written, once the focus is elsewhere.
+    await user.click(field("Name"));
+    expect(field("Extra").value).toBe(String(saved));
+    await save();
+    expect(changes()).toEqual([{ extra: saved }]);
+  });
+
+  it("is not cut to a whole number in an integer cell", async () => {
+    const { user, field, save, onRowSave, changes } = await setup(mode);
+    await user.clear(field("Count"));
+    await user.type(field("Count"), "1.5");
+    await save();
+    expect(field("Count").value).toBe("1.5");
+    expect(field("Count")).toHaveAttribute("aria-invalid", "true");
+    expect(message("Must be an integer")).toBeInTheDocument();
+    expect(onRowSave).not.toHaveBeenCalled();
+    await user.clear(field("Count"));
+    await user.type(field("Count"), "15");
+    await save();
+    expect(changes()).toEqual([{ count: 15 }]);
+  });
+});

@@ -197,6 +197,9 @@ export function CellRenderer<TData = unknown>({
     dateMessage,
     editing,
   });
+  // What a number cell is typed as, until the focus leaves it: "1.0" and "-0"
+  // on the way to 1.05 and -0.5 are not how the number itself is written.
+  const [numberText, setNumberText] = useState("");
   const setBox = useCallback(
     (box: HTMLElement | null) => {
       editor.box = box;
@@ -341,23 +344,30 @@ export function CellRenderer<TData = unknown>({
       const handleNumberChange = ({
         currentTarget: { value: text, validity },
       }: React.SyntheticEvent<HTMLInputElement>) => {
-        const val =
-          schemaProperty.type === "integer" ? parseInt(text) : parseFloat(text);
-        editor.change(isNaN(val) ? text : val, validity.badInput);
+        setNumberText(text);
+        editor.change(text === "" ? text : Number(text), validity.badInput);
       };
+      const shownNumber = String(localValue ?? "");
+      const isTyped =
+        numberText !== "" &&
+        shownNumber !== "" &&
+        Number(numberText) === Number(shownNumber);
 
       return (
         <EditorBox
           {...boxProps}
           className="w-full h-full flex items-center"
-          onBlur={editor.flush}
+          onBlur={() => {
+            editor.flush();
+            setNumberText("");
+          }}
         >
           <Input
             key={inputKey}
             {...fieldAria}
             type="number"
             aria-label={fieldLabel}
-            value={String(localValue ?? "")}
+            value={isTyped ? numberText : shownNumber}
             disabled={disabled}
             onChange={handleNumberChange}
             // A lone "-" reads as an empty text, so in an empty cell nothing
