@@ -1,5 +1,6 @@
 import type { IChangeEvent } from "@rjsf/core";
 import type { SchemaFormCoreProps } from "@ayasofyazilim-clomerce/schema-form-core";
+import type { DateEntry } from "../date-picker";
 
 // The platform-free types live in @ayasofyazilim-clomerce/schema-form-core.
 export type {
@@ -52,6 +53,26 @@ export type SchemaFormServerErrorLabels = {
   checkFields?: CountLabel;
 };
 
+/**
+ * A string takes `{typed}`, what the user typed, and `{date}`, what the box
+ * shows now; a function gets the entry.
+ */
+type DateEntryLabel = string | ((entry: DateEntry) => string);
+
+/** Errors of a date field that a submit finds. */
+export type SchemaFormDateEntryLabels = {
+  /** A part is missing. Default: "Enter the whole date, or clear it." */
+  incomplete?: DateEntryLabel;
+  /** No such day. Default: "{typed} is not a date. Enter another day." */
+  impossible?: DateEntryLabel;
+  /**
+   * No such day, and the picker made it another when the user left the field.
+   * Default: "{typed} is not a date, so it was changed to {date}. Check it and
+   * save again."
+   */
+  adjusted?: DateEntryLabel;
+};
+
 /** The web SchemaForm's props: the core's plus web-only options. */
 export type SchemaFormProps<T = unknown> = SchemaFormCoreProps<T> & {
   /** Render arrays of objects as a table (web only). */
@@ -78,5 +99,11 @@ export type SchemaFormProps<T = unknown> = SchemaFormCoreProps<T> & {
   serverErrors?: readonly SchemaFormServerError[] | null;
   /** Texts of the line above the form. One passed as `undefined` keeps its default. */
   serverErrorLabels?: SchemaFormServerErrorLabels;
+  /**
+   * Texts for a date that is half typed or does not exist. A submit is blocked
+   * then, once for a date the picker changed. `ui:options.labels` takes the
+   * same keys for one field.
+   */
+  dateEntryLabels?: SchemaFormDateEntryLabels;
 };
 export type RJSFChangeEvent<T = unknown> = IChangeEvent<T>;

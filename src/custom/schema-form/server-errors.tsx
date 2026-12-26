@@ -27,6 +27,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { DateFieldPathContext, useDateEntries } from "./date-entries.internal";
 import type {
   SchemaFormServerError,
   SchemaFormServerErrorLabels,
@@ -419,20 +420,26 @@ export function TrackedFieldErrorTemplate(props: FieldErrorProps) {
  */
 export function TrackedSchemaField(props: FieldProps) {
   const { store, SchemaField } = useTracking();
+  const dates = useDateEntries();
   const { onChange } = props;
   const handleChange = useCallback<FieldProps["onChange"]>(
     (value, path, newErrorSchema, id) => {
       store.editField(path, value);
-      onChange(
-        value,
-        path,
-        newErrorSchema && store.withoutServerErrors(path, newErrorSchema),
-        id
-      );
+      dates?.update();
+      let errorSchema = newErrorSchema;
+      if (errorSchema) {
+        errorSchema = store.withoutServerErrors(path, errorSchema);
+        errorSchema = dates?.withoutDateErrors(path, errorSchema) ?? errorSchema;
+      }
+      onChange(value, path, errorSchema, id);
     },
-    [store, onChange]
+    [store, dates, onChange]
   );
-  return <SchemaField {...props} onChange={handleChange} />;
+  return (
+    <DateFieldPathContext value={JSON.stringify(props.fieldPathId.path)}>
+      <SchemaField {...props} onChange={handleChange} />
+    </DateFieldPathContext>
+  );
 }
 
 /**

@@ -1,6 +1,8 @@
 import { LazyDatePicker as DatePicker } from "@ayasofyazilim-clomerce/ui/custom/date-picker/lazy";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { WidgetProps } from "@rjsf/utils";
+import { useDateEntryField } from "../date-entries.internal";
+import type { SchemaFormDateEntryLabels } from "../types";
 import { useExternalValueKey } from "./use-external-value-key";
 import { WidgetAria } from "./widget-aria.internal";
 
@@ -34,6 +36,10 @@ function toDate(value: unknown): Date | undefined {
  * `ui:options.labels.date` names the picker (the field's label by default)
  * and `ui:options.labels.time` the time field ("Time" by default);
  * `labels.from` / `labels.to` word the range tooltip ("From" / "To").
+ *
+ * In a SchemaForm, a date that is half typed or does not exist blocks the
+ * submit; `labels.incomplete`, `labels.impossible` and `labels.adjusted` word
+ * the errors of this field.
  */
 function SchemaDatePicker({
   props,
@@ -56,13 +62,20 @@ function SchemaDatePicker({
   } = props;
   const locale = registry.formContext?.locale;
   const labels = options.labels as
-    { date?: string; time?: string; from?: string; to?: string } | undefined;
+    | ({ date?: string; time?: string; from?: string; to?: string } & SchemaFormDateEntryLabels)
+    | undefined;
 
   const { key, markEmitted } = useExternalValueKey(value);
   const emit = (next: unknown) => {
     markEmitted(next);
     onChange(next);
   };
+  const reportEntry = useDateEntryField({
+    id,
+    isLocked: Boolean(disabled || readonly),
+    labels,
+    pickerKey: key,
+  });
 
   return (
     <WidgetAria id={id} rawErrors={rawErrors}>
@@ -88,7 +101,13 @@ function SchemaDatePicker({
             rawErrors.length > 0 && "border-destructive"
           ),
         }}
-        onClear={() => emit(options.emptyValue)}
+        onEntryChange={reportEntry}
+        onClear={() => {
+          // The picker says so only after this, and the form's change event
+          // would still carry the error.
+          reportEntry?.({ status: "empty", text: "" });
+          emit(options.emptyValue);
+        }}
         {...(schema.format === "date"
           ? { onCalendarDateChange: emit }
           : {
