@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { type Ref, useSyncExternalStore } from "react";
 import {
   DateFieldProps,
   DateField as DateFieldRac,
@@ -16,6 +16,7 @@ import {
 } from "react-aria-components";
 import { useFieldAria } from "../../lib/field-aria.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
+import { DateInputReader } from "./entry.internal";
 
 const DateField = <T extends DateValueRac>({
   className,
@@ -75,6 +76,7 @@ const dateInputStyle =
 interface DateInputProps extends DateInputPropsRac {
   className?: string;
   unstyled?: boolean;
+  ref?: Ref<HTMLDivElement>;
 }
 
 const subscribeToNothing = () => () => {};
@@ -106,7 +108,16 @@ const DateInput = ({
       )}
       {...props}
     >
-      {(segment) => (isHydrated ? <DateSegment segment={segment} /> : <></>)}
+      {(segment) =>
+        isHydrated ? (
+          <>
+            <DateInputReader segment={segment} />
+            <DateSegment segment={segment} />
+          </>
+        ) : (
+          <></>
+        )
+      }
     </DateInputRac>
   );
 };

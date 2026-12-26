@@ -8,8 +8,19 @@ import {
   type RegistryFieldsType,
   type TemplatesType as RJSFTemplatesType,
 } from "@rjsf/utils";
-import { useCallback, useMemo } from "react";
+import {
+  type ElementType,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import { useSchemaForm } from "./core";
+import {
+  DateEntriesProvider,
+  DateEntryForm,
+  useDateEntryStore,
+} from "./date-entries.internal";
 import {
   ArrayFieldItemTemplate,
   ArrayFieldTemplate,
@@ -43,6 +54,7 @@ import {
 } from "./widgets";
 
 export { FieldLabel } from "./custom";
+export { DEFAULT_DATE_ENTRY_LABELS } from "./date-entries.internal";
 export { DEFAULT_SERVER_ERROR_LABELS } from "./server-errors";
 export type {
   ArrayFieldItemTemplateProps,
@@ -59,6 +71,7 @@ export type {
   RJSFChangeEvent,
   RJSFSchema,
   SchemaFormCoreProps,
+  SchemaFormDateEntryLabels,
   SchemaFormErrorMessages,
   SchemaFormProps,
   SchemaFormServerError,
@@ -168,22 +181,25 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
     fields,
     serverErrors,
     serverErrorLabels,
+    dateEntryLabels,
     onChange,
     ...coreProps
   } = props;
   const store = useServerErrorStore();
+  const dates = useDateEntryStore();
   const handleChange = useCallback<NonNullable<typeof onChange>>(
     (event, id) => {
       store.reportChange(event);
+      if (!Object.keys(event.errorSchema ?? {}).length) dates.handOver();
       onChange?.(event, id);
     },
-    [store, onChange]
+    [store, dates, onChange]
   );
   const formProps = useSchemaForm<T>({
     ...coreProps,
     onChange: handleChange,
   });
-  const { onSubmit } = formProps;
+  const { onSubmit, onError, focusOnFirstError } = formProps;
   const handleSubmit = useCallback<NonNullable<typeof onSubmit>>(
     (data, event) => {
       store.submit();
@@ -191,20 +207,38 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
     },
     [store, onSubmit]
   );
-  const view = useServerErrors(store, serverErrors, formProps.formData);
-  const { extraErrors, extraErrorsBlockSubmit } = formProps;
-  // RJSF compares `extraErrors` by reference, so both parts keep theirs.
-  const serverErrorProps = useMemo<Partial<FormProps<T>> | undefined>(
-    () =>
-      view?.errorSchema && {
-        extraErrors: (extraErrors
-          ? mergeObjects(extraErrors, view.errorSchema, "preventDuplicates")
-          : view.errorSchema) as ErrorSchema<T>,
-        // The flag is about the caller's own errors; server errors never block.
-        extraErrorsBlockSubmit: extraErrors ? extraErrorsBlockSubmit : false,
-      },
-    [view?.errorSchema, extraErrors, extraErrorsBlockSubmit]
+  const handleError = useCallback<NonNullable<typeof onError>>(
+    (errors) => {
+      const canFocus = typeof focusOnFirstError !== "function";
+      dates.showErrors({ errors, canFocus });
+      if (onError) onError(errors);
+      // What RJSF does without an `onError`.
+      else console.error("Form validation failed", errors);
+    },
+    [dates, onError, focusOnFirstError]
   );
+  const view = useServerErrors(store, serverErrors, formProps.formData);
+  // With live validation, RJSF checks data it is given without our errors.
+  useLayoutEffect(() => dates.handOver(), [dates, formProps.formData]);
+  const dateErrors = useSyncExternalStore(
+    dates.subscribe,
+    dates.getErrorSchema,
+    () => undefined
+  );
+  const { extraErrors, extraErrorsBlockSubmit } = formProps;
+  // RJSF compares `extraErrors` by reference, so all parts keep theirs.
+  const extraErrorProps = useMemo<Partial<FormProps<T>> | undefined>(() => {
+    const own = [view?.errorSchema, dateErrors].filter((errors) => !!errors);
+    if (own.length === 0) return undefined;
+    return {
+      extraErrors: (extraErrors ? [extraErrors, ...own] : own).reduce(
+        (all, errors) => mergeObjects(all, errors, "preventDuplicates")
+      ) as ErrorSchema<T>,
+      // The flag is about the caller's own errors; server errors never block.
+      extraErrorsBlockSubmit:
+        Boolean(dateErrors) || (extraErrors ? extraErrorsBlockSubmit : false),
+    };
+  }, [view?.errorSchema, dateErrors, extraErrors, extraErrorsBlockSubmit]);
 
   // Always build a fresh registry. These used to be lodash.merge'd INTO the
   // module-level defaults, so one form's widgets - and the table-mode array
@@ -245,22 +279,31 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
           labels={serverErrorLabels}
         />
       ) : null}
-      <Form
-        {...formProps}
-        {...serverErrorProps}
-        onSubmit={handleSubmit}
-        formContext={{
-          ...formProps.formContext,
-          useTableForArrayFields,
-        }}
-        widgets={memoizedWidgets}
-        fields={memoizedFields}
-        templates={memoizedTemplates}
-        noHtml5Validate={formProps.noHtml5Validate ?? true}
-        // Before hydration the browser submits the form itself, and its default,
-        // GET, would put every field, passwords too, in the address.
-        method={formProps.method ?? "post"}
-      />
+      <DateEntriesProvider
+        store={dates}
+        tagName={formProps.tagName as ElementType | undefined}
+        labels={dateEntryLabels}
+        noValidate={formProps.noValidate}
+      >
+        <Form
+          {...formProps}
+          {...extraErrorProps}
+          tagName={DateEntryForm}
+          onSubmit={handleSubmit}
+          onError={handleError}
+          formContext={{
+            ...formProps.formContext,
+            useTableForArrayFields,
+          }}
+          widgets={memoizedWidgets}
+          fields={memoizedFields}
+          templates={memoizedTemplates}
+          noHtml5Validate={formProps.noHtml5Validate ?? true}
+          // Before hydration the browser submits the form itself, and its default,
+          // GET, would put every field, passwords too, in the address.
+          method={formProps.method ?? "post"}
+        />
+      </DateEntriesProvider>
     </ServerErrorsProvider>
   );
 }
