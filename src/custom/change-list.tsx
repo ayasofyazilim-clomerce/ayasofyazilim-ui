@@ -30,6 +30,10 @@ export interface ChangeListTexts {
   emptyValue: string;
   showFirstValues: string;
   hideFirstValues: string;
+  /** The toggle of an entry's `earlierText`, closed. */
+  showEarlierText: string;
+  /** The toggle of an entry's `earlierText`, open. */
+  hideEarlierText: string;
   /** Read out before an old value, for screen readers. */
   previousValue: string;
   /** Read out before a new value, for screen readers. */
@@ -41,12 +45,23 @@ const DEFAULT_TEXTS: ChangeListTexts = {
   emptyValue: "empty",
   showFirstValues: "Show first values",
   hideFirstValues: "Hide first values",
+  showEarlierText: "Show earlier text",
+  hideEarlierText: "Hide earlier text",
   previousValue: "Previous value",
   newValue: "New value",
 };
 
 /** A value that wraps and keeps the line breaks of a multi-line field. */
 const VALUE = "min-w-0 break-words whitespace-pre-line";
+
+/**
+ * Whether an optional node of an entry has anything to show: `false`, `true`, `null`, `undefined`, `""` and an empty
+ * list draw nothing, so they count as empty. Zero is a number the app meant.
+ */
+function hasNode(node: React.ReactNode): boolean {
+  if (typeof node === "string") return node !== "";
+  return React.Children.toArray(node).length > 0;
+}
 
 function Value({
   value,
@@ -132,9 +147,13 @@ function EntryBody({
 }) {
   const [open, setOpen] = React.useState(false);
   const regionId = React.useId();
+  const [earlierOpen, setEarlierOpen] = React.useState(false);
+  const earlierId = React.useId();
   const fields = entry.fields ?? [];
   const firstValues = entry.firstValues ?? [];
   const hasFold = firstValues.length > 0;
+  const hasEarlier = hasNode(entry.earlierText);
+  const hasActions = hasNode(entry.actions);
 
   return (
     <TimelineContent className="flex flex-col gap-1">
@@ -153,8 +172,15 @@ function EntryBody({
           {entry.detail}
         </p>
       ) : null}
-      {entry.summary || hasFold ? (
-        <p className="m-0 flex flex-wrap items-center gap-x-2">
+      {entry.summary || hasFold || hasEarlier ? (
+        // A paragraph, as it always was, whether or not the entry has actions: this element must keep its type, or
+        // React mounts it anew when the actions come or go and a focused toggle loses its focus.
+        <p
+          className={cn(
+            "m-0 flex flex-wrap items-center gap-x-2",
+            hasEarlier && "gap-y-1",
+          )}
+        >
           {entry.summary ? <span>{entry.summary}</span> : null}
           {hasFold ? (
             <>
@@ -175,6 +201,25 @@ function EntryBody({
               </Button>
             </>
           ) : null}
+          {hasEarlier ? (
+            <>
+              {entry.summary || hasFold ? (
+                <span aria-hidden="true">·</span>
+              ) : null}
+              <Button
+                aria-controls={earlierId}
+                aria-expanded={earlierOpen}
+                className="h-auto p-0"
+                data-slot="change-list-earlier-fold"
+                onClick={() => setEarlierOpen((value) => !value)}
+                size="sm"
+                type="button"
+                variant="link"
+              >
+                {earlierOpen ? texts.hideEarlierText : texts.showEarlierText}
+              </Button>
+            </>
+          ) : null}
         </p>
       ) : null}
       {hasFold ? (
@@ -191,6 +236,27 @@ function EntryBody({
             />
           ))}
         </dl>
+      ) : null}
+      {hasEarlier ? (
+        // A div, not a paragraph: a node may hold block elements.
+        <div
+          className={cn("text-foreground m-0", VALUE)}
+          data-slot="change-list-earlier-text"
+          hidden={!earlierOpen}
+          id={earlierId}
+        >
+          {entry.earlierText}
+        </div>
+      ) : null}
+      {hasActions ? (
+        // The last row of the entry, after the folds' content, a div: the app's buttons may hold more than inline
+        // text.
+        <div
+          className="flex flex-wrap items-center gap-2"
+          data-slot="change-list-actions"
+        >
+          {entry.actions}
+        </div>
       ) : null}
     </TimelineContent>
   );
@@ -282,8 +348,14 @@ function ChangeList({
                         {entry.who}
                       </span>{" "}
                       {entry.action}
+                      {hasNode(entry.badge) ? (
+                        <>
+                          {" "}
+                          <span data-slot="change-list-badge">{entry.badge}</span>
+                        </>
+                      ) : null}
                     </span>
-                    <TimelineDate asChild className="mb-0 ml-auto">
+                    <TimelineDate asChild className="mb-0 ms-auto">
                       <time dateTime={entry.dateTime}>{entry.time}</time>
                     </TimelineDate>
                   </TimelineHeader>

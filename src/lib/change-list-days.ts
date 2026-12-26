@@ -2,10 +2,11 @@
  * The data of a `ChangeList` (`custom/change-list`), and `groupChangesByDay`, which puts a flat list of entries under a
  * heading per calendar day in the reader's time zone. No React and no "use client", so a server page can group the
  * entries and pass the days on. `Intl` does the time zones and the words; `@internationalized/date` (already a
- * dependency, with no React) reads the moments. The other import is a type, so nothing of the client module it names is
- * loaded.
+ * dependency, with no React) reads the moments. The other imports are types (React's node type for an entry's extras,
+ * and the timeline's tone), so nothing of React or of the client module they name is loaded.
  */
 import { parseAbsolute } from "@internationalized/date";
+import type { ReactNode } from "react";
 import type { TimelineTone } from "@ayasofyazilim-clomerce/ui/custom/timeline";
 
 /** One field an entry changed: its old and new value, already written for the reader. */
@@ -44,6 +45,23 @@ export interface ChangeListEntry {
   summary?: string;
   /** The first values of a new record. They are folded behind a toggle. */
   firstValues?: ChangeListFirstValue[];
+  /**
+   * A short label after the action text, such as "Superseded" or "Correction". Rendered as given: keep it short, and
+   * do not rely on its colour alone. `false`, `null`, `undefined` and `""` show nothing.
+   */
+  badge?: ReactNode;
+  /**
+   * The entry's own buttons, on a row of their own under its text and folds. Rendered as given, with no wrapper role:
+   * give each button a name of its own, since the same button repeats on every entry. From a server page this must be
+   * a client component element. `false`, `null`, `undefined` and `""` show nothing.
+   */
+  actions?: ReactNode;
+  /**
+   * The wording this entry had before. A string keeps its line breaks; a node may hold block elements. It has its own
+   * fold, opened by `showEarlierText` and closed by `hideEarlierText`. `false`, `null`, `undefined` and `""` show no
+   * fold.
+   */
+  earlierText?: ReactNode;
 }
 
 /** The entries of one day, under a heading. */

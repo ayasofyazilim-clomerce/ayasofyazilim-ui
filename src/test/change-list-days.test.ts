@@ -3,6 +3,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ReactNode } from "react";
 import {
   groupChangesByDay,
   type ChangeListDatedEntry,
@@ -256,6 +257,19 @@ describe("groupChangesByDay", () => {
       time: "14:12",
       dateTime: "2026-12-16T14:12:00.000Z",
     });
+  });
+
+  it("keeps the badge, the actions and the earlier text of an entry, the same node", () => {
+    // Nodes are opaque here: a server page builds elements and passes them through, and grouping must not touch them.
+    const badge = { kind: "badge node" } as unknown as ReactNode;
+    const actions = { kind: "actions node" } as unknown as ReactNode;
+    const earlierText = { kind: "earlier node" } as unknown as ReactNode;
+    const source = entry("a", "2026-12-16T14:12:00Z", { badge, actions, earlierText });
+    const days = groupChangesByDay([source], { timeZone: "UTC", locale: "en-GB" });
+    const grouped = days[0]?.entries[0];
+    expect(grouped?.badge).toBe(badge);
+    expect(grouped?.actions).toBe(actions);
+    expect(grouped?.earlierText).toBe(earlierText);
   });
 
   it("gives no days for no entries", () => {
