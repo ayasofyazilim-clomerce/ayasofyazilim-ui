@@ -1,7 +1,7 @@
 // Import the helper FIRST: its jest.mock calls must register before the grid loads.
 import { setupGridMocks } from "./helpers/grid-test-setup";
 import { Activity, StrictMode, useState } from "react";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MasterDataGrid } from "../custom/master-data-grid";
 import type {
@@ -505,6 +505,27 @@ it("holds the row back without `onRowSave` too", async () => {
   await save();
   expect(button("Save")).toBeNull();
   expect(field("Name")).toHaveValue("Item a!");
+});
+
+it("is not saved with a lone minus in a number cell that was empty", async () => {
+  const { user, field, save, onRowSave, changes } = await setup("cell");
+  await user.type(field("Name"), "!");
+  // What a browser does: the text shows, but the value stays empty.
+  const extra = field("Extra");
+  let badInput = true;
+  jest
+    .spyOn(extra, "validity", "get")
+    .mockImplementation(() => ({ badInput }) as ValidityState);
+  fireEvent.input(extra);
+  await save();
+  expect(onRowSave).not.toHaveBeenCalled();
+  expect(extra).toHaveAttribute("aria-invalid", "true");
+
+  badInput = false;
+  fireEvent.input(extra);
+  expect(extra).not.toHaveAttribute("aria-invalid");
+  await save();
+  expect(changes()).toEqual([{ name: "Item a!" }]);
 });
 
 it("saves a choice of numbers as a number", async () => {

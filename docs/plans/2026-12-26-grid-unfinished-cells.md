@@ -88,6 +88,16 @@ Four new keys in `MasterDataGridResources`, with English defaults and `{typed}` 
 `validation.dateTimeIncomplete`, `validation.dateImpossible`, `validation.dateAdjusted`. All keys of that type are required on
 purpose, so code that builds the whole object has to add them.
 
+### As built
+
+- A number cell also stops the save when it shows a text the browser does not read as a number (a lone `-`, `1e`). The browser gives
+  such a text as empty, so in a cell loaded empty nothing changes for React; `onInput` and `validity.badInput` tell.
+- Each part of a date is described by the error, not only the first, which React Aria does: a blocked Save can focus another part.
+  This holds in `SchemaForm` too.
+- With `errorDisplayMode: "both"` the tooltip is below the line of text, as before.
+- Drawing 50 rows by 20 editors in Chromium (production build, five runs each): 318 to 404 ms, `main` 358 to 405 ms. Drawing them
+  again: 50 to 53 ms, `main` 44 to 51 ms.
+
 ## Changelog
 
 - Changed: a row with a red or unfinished cell is not saved: Save shows the problem on the cell.

@@ -57,11 +57,15 @@ class CellEditor implements RowEditor {
 
   isOpen = () => this.isUnsent;
 
-  /** The user changed the value. */
-  change(next: unknown) {
+  /**
+   * The user changed the value. `isUnread`: the control shows a text that it
+   * does not give, and `next` is what it gives instead.
+   */
+  change(next: unknown, isUnread = false) {
     const { editing, validate } = this.options;
     // A cell that shows what was loaded is not wrong, whatever that was.
-    const isLoaded = editing && asText(next) === asText(editing.loaded);
+    const isLoaded =
+      !isUnread && editing && asText(next) === asText(editing.loaded);
     this.value = isLoaded ? editing.loaded : next;
     this.error = isLoaded ? null : validate(next);
     this.view.setValue(this.value);

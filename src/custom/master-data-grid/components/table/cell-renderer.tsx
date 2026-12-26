@@ -81,11 +81,20 @@ function EditorBox({
   // The pointer or the focus is in the box.
   const [isActive, setIsActive] = useState(false);
   const isInline = mode !== "tooltip";
-  const hasTooltip = error !== null && mode !== "inline";
+  const tooltip = error !== null && mode !== "inline" && (
+    <Tooltip open={isActive} onOpenChange={setIsActive}>
+      <TooltipTrigger asChild>
+        <span aria-hidden className="pointer-events-none absolute inset-0" />
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="max-w-xs">
+        {error}
+      </TooltipContent>
+    </Tooltip>
+  );
   const box = (
     <div
       ref={ref}
-      className={cn(className, hasTooltip && "relative")}
+      className={cn(className, tooltip && !isInline && "relative")}
       onPointerEnter={() => setIsActive(true)}
       onPointerLeave={({ currentTarget }) =>
         setIsActive(currentTarget.contains(document.activeElement))
@@ -102,24 +111,12 @@ function EditorBox({
           {error}
         </span>
       )}
-      {hasTooltip && (
-        <Tooltip open={isActive} onOpenChange={setIsActive}>
-          <TooltipTrigger asChild>
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-0"
-            />
-          </TooltipTrigger>
-          <TooltipContent side="bottom" className="max-w-xs">
-            {error}
-          </TooltipContent>
-        </Tooltip>
-      )}
+      {!isInline && tooltip}
     </div>
   );
   if (!isInline) return box;
   return (
-    <div className="flex flex-col w-full h-full">
+    <div className={cn("flex flex-col w-full h-full", tooltip && "relative")}>
       {box}
       {error !== null && (
         <span
@@ -129,6 +126,7 @@ function EditorBox({
           {error}
         </span>
       )}
+      {tooltip}
     </div>
   );
 }
@@ -333,12 +331,12 @@ export function CellRenderer<TData = unknown>({
       schemaProperty?.type === "number" ||
       schemaProperty?.type === "integer"
     ) {
-      const handleNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const handleNumberChange = ({
+        currentTarget: { value: text, validity },
+      }: React.SyntheticEvent<HTMLInputElement>) => {
         const val =
-          schemaProperty.type === "integer"
-            ? parseInt(e.target.value)
-            : parseFloat(e.target.value);
-        editor.change(isNaN(val) ? e.target.value : val);
+          schemaProperty.type === "integer" ? parseInt(text) : parseFloat(text);
+        editor.change(isNaN(val) ? text : val, validity.badInput);
       };
 
       return (
@@ -354,6 +352,11 @@ export function CellRenderer<TData = unknown>({
             value={String(localValue ?? "")}
             disabled={disabled}
             onChange={handleNumberChange}
+            // A lone "-" reads as an empty text, so in an empty cell nothing
+            // has changed for React.
+            onInput={(e) => {
+              if (e.currentTarget.value === "") handleNumberChange(e);
+            }}
             className={inputClassName}
           />
         </EditorBox>
