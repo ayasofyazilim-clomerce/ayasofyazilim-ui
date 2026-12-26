@@ -1,11 +1,17 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { ReactNode } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import {
   ChangeList,
   groupChangesByDay,
   type ChangeListDatedEntry,
   type ChangeListDay,
+  type ChangeListEntry,
 } from "@ayasofyazilim-clomerce/ui/custom/change-list";
 import { groupChangesByDay as groupChangesByDayOnServer } from "@ayasofyazilim-clomerce/ui/lib/change-list-days";
+import { BASELINE_LISTS } from "./change-list-baseline-lists";
 
 /** An item that must exist: the tests index lists the render has just made. */
 function at<T>(items: readonly T[], index: number): T {
@@ -340,5 +346,344 @@ describe("ChangeList", () => {
     expect(cls).toContain("not-last:pb-4");
     // Both would leave the gap to CSS order: the override must replace Timeline's.
     expect(cls).not.toContain("not-last:pb-12");
+  });
+});
+
+/** The text of a list's markup with the generated ids taken out: they differ with every render. */
+function markupOf(container: HTMLElement) {
+  return container.innerHTML.replace(/(id|aria-controls)="[^"]*"/g, '$1="ID"');
+}
+
+const note = { who: "sam", action: "added a note", time: "14:12" };
+
+/** One day with the given entries, each `note` plus its own extras. */
+function oneDay(...extras: Partial<ChangeListEntry>[]): ChangeListDay[] {
+  return [
+    {
+      id: "d",
+      heading: "Day",
+      entries: extras.map((extra, index) => ({ id: `e${index}`, ...note, ...extra })),
+    },
+  ];
+}
+
+/** Opaque stand-ins for "nothing" that an app may pass for an optional node. */
+const EMPTY_NODES: [string, ReactNode][] = [
+  ["false", false],
+  ["null", null],
+  ["undefined", undefined],
+  ["an empty string", ""],
+];
+
+describe("ChangeList entries that use none of the entry extras", () => {
+  // The markup of the component as it was before `badge`, `actions` and `earlierText` existed, captured from that
+  // code. An entry without them must render exactly so; the one change is the header time's logical margin.
+  const baseline = JSON.parse(
+    readFileSync(join(__dirname, "change-list-baseline.json"), "utf8"),
+  ) as Record<string, string>;
+
+  it.each(Object.keys(BASELINE_LISTS))("render the same markup as before: %s", (name) => {
+    const days = BASELINE_LISTS[name];
+    if (!days) throw new Error(`No baseline list ${name}`);
+    const { container } = render(<ChangeList days={days} />);
+    expect(markupOf(container).replaceAll("mb-0 ms-auto", "mb-0 ml-auto")).toBe(baseline[name]);
+  });
+
+  it("puts the header's time at the end with a logical margin, so it follows the writing direction", () => {
+    render(<ChangeList days={oneDay({})} />);
+    const time = screen.getByText("14:12");
+    expect(time).toHaveClass("ms-auto");
+    expect(time).not.toHaveClass("ml-auto");
+  });
+});
+
+describe("ChangeList badge", () => {
+  it("shows after the action text and before the time, in the header", () => {
+    render(<ChangeList days={oneDay({ badge: <span data-testid="badge">Superseded</span> })} />);
+    const badge = screen.getByTestId("badge");
+    const header = screen
+      .getByRole("listitem")
+      .querySelector('[data-slot="timeline-header"]') as HTMLElement;
+    expect(header).toContainElement(badge);
+    expect(header.textContent).toMatch(/^sam added a note\s+Superseded\s*14:12$/);
+    const time = header.querySelector("time") as HTMLElement;
+    expect(badge.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each(EMPTY_NODES)("shows nothing for %s", (_name, badge) => {
+    const { container } = render(<ChangeList days={oneDay({ badge })} />);
+    expect(container.querySelector('[data-slot="change-list-badge"]')).toBeNull();
+    // No stray space after the action text either.
+    const header = container.querySelector('[data-slot="timeline-header"]') as HTMLElement;
+    expect(header.firstElementChild?.textContent).toBe("sam added a note");
+  });
+
+  it("renders the node as given, keeping a screen-reader-only part", () => {
+    render(
+      <ChangeList
+        days={oneDay({
+          badge: (
+            <span data-testid="badge">
+              <span aria-hidden="true">!</span>
+              <span className="sr-only">Superseded</span>
+            </span>
+          ),
+        })}
+      />,
+    );
+    expect(screen.getByText("Superseded")).toHaveClass("sr-only");
+    expect(screen.getByText("!")).toHaveAttribute("aria-hidden", "true");
+  });
+});
+
+describe("ChangeList actions", () => {
+  const edit = (who: string, at: string) => (
+    <button type="button">
+      Edit…<span className="sr-only"> {who}, added a note, {at}</span>
+    </button>
+  );
+
+  it("sit under the text and the fold toggles, on a row of their own, not in the header", () => {
+    render(
+      <ChangeList
+        days={oneDay({
+          detail: "plan.pdf",
+          summary: "with 1 field",
+          firstValues: [{ label: "Title", value: "Plan" }],
+          actions: edit("sam", "14:12"),
+        })}
+      />,
+    );
+    const button = screen.getByRole("button", { name: /^Edit…/ });
+    const toggle = screen.getByRole("button", { name: "Show first values" });
+    const header = screen
+      .getByRole("listitem")
+      .querySelector('[data-slot="timeline-header"]') as HTMLElement;
+    expect(header).not.toContainElement(button);
+    // After the toggle and the entry's text, not on the paragraph of the toggles: that element must stay the
+    // same whether or not the entry has actions, so that a focused toggle keeps its focus.
+    expect(toggle.parentElement).not.toContainElement(button);
+    expect(button.closest('[data-slot="change-list-actions"]')).not.toBeNull();
+    expect(toggle.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const detail = screen.getByText("plan.pdf");
+    expect(detail.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("have a row of their own when the entry has no summary and no fold", () => {
+    render(<ChangeList days={oneDay({ actions: edit("sam", "14:12") })} />);
+    const button = screen.getByRole("button", { name: /^Edit…/ });
+    expect(button.parentElement?.tagName).toBe("DIV");
+    expect(screen.getByRole("listitem").querySelector('[data-slot="timeline-header"]')).not.toContainElement(button);
+  });
+
+  it("are not wrapped in a group: the app names each button", () => {
+    render(<ChangeList days={oneDay({ actions: edit("sam", "14:12") })} />);
+    expect(screen.queryByRole("group")).toBeNull();
+  });
+
+  it("keep their own names when several entries carry the same button", () => {
+    render(
+      <ChangeList
+        days={oneDay(
+          { actions: edit("sam", "14:12") },
+          { actions: edit("sam", "09:31"), time: "09:31" },
+        )}
+      />,
+    );
+    const names = screen.getAllByRole("button").map((button) => button.textContent);
+    expect(names).toEqual(["Edit… sam, added a note, 14:12", "Edit… sam, added a note, 09:31"]);
+    expect(
+      screen.getByRole("button", { name: "Edit… sam, added a note, 09:31" }),
+    ).toBeInTheDocument();
+  });
+
+  it.each(EMPTY_NODES)("show nothing for %s", (_name, actions) => {
+    const { container } = render(<ChangeList days={oneDay({ actions })} />);
+    expect(container.querySelector('[data-slot="timeline-content"]')?.children).toHaveLength(0);
+  });
+});
+
+describe("ChangeList earlier text", () => {
+  it("folds behind its own toggle, with the list-wide words", () => {
+    render(<ChangeList days={oneDay({ earlierText: "The first wording" })} />);
+    const toggle = screen.getByRole("button", { name: "Show earlier text" });
+    const region = document.getElementById(toggle.getAttribute("aria-controls") as string) as HTMLElement;
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(region).toHaveAttribute("hidden");
+    expect(region).toHaveTextContent("The first wording");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveTextContent("Hide earlier text");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(region).not.toHaveAttribute("hidden");
+    expect(screen.getByText("The first wording")).toBeVisible();
+    fireEvent.click(toggle);
+    expect(region).toHaveAttribute("hidden");
+  });
+
+  it("keeps the line breaks of a string and wraps long text, as a detail line does", () => {
+    render(<ChangeList days={oneDay({ earlierText: "line one\nline two" })} />);
+    const text = screen.getByText(/line one/);
+    expect(text.textContent).toBe("line one\nline two");
+    expect(text).toHaveClass("whitespace-pre-line");
+    expect(text).toHaveClass("break-words");
+    expect(text).toHaveAttribute("data-slot", "change-list-earlier-text");
+  });
+
+  it("renders a node as given, in a div that may hold block elements", () => {
+    render(
+      <ChangeList
+        days={oneDay({
+          earlierText: (
+            <dl data-testid="earlier-values">
+              <dt>Title</dt>
+              <dd>Old title</dd>
+            </dl>
+          ),
+        })}
+      />,
+    );
+    const values = screen.getByTestId("earlier-values");
+    expect(values.parentElement?.tagName).toBe("DIV");
+    expect(values.closest("p")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show earlier text" }));
+    expect(screen.getByText("Old title")).toBeVisible();
+  });
+
+  it.each(EMPTY_NODES)("has no fold for %s", (_name, earlierText) => {
+    render(<ChangeList days={oneDay({ earlierText })} />);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("takes both toggle words from the texts", () => {
+    render(
+      <ChangeList
+        days={oneDay({ earlierText: "Eski metin" })}
+        texts={{ showEarlierText: "Eski metni göster", hideEarlierText: "Eski metni gizle" }}
+      />,
+    );
+    const toggle = screen.getByRole("button", { name: "Eski metni göster" });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveTextContent("Eski metni gizle");
+  });
+
+  it("opens and closes independently of the entry's first values", () => {
+    render(
+      <ChangeList
+        days={oneDay({
+          earlierText: "The first wording",
+          firstValues: [{ label: "Title", value: "Plan" }],
+        })}
+      />,
+    );
+    const values = screen.getByRole("button", { name: "Show first values" });
+    const earlier = screen.getByRole("button", { name: "Show earlier text" });
+    expect(values.getAttribute("aria-controls")).not.toBe(earlier.getAttribute("aria-controls"));
+
+    fireEvent.click(earlier);
+    expect(screen.getByText("The first wording")).toBeVisible();
+    expect(screen.getByText("Plan")).not.toBeVisible();
+
+    fireEvent.click(values);
+    expect(screen.getByText("Plan")).toBeVisible();
+    fireEvent.click(earlier);
+    expect(screen.getByText("The first wording")).not.toBeVisible();
+    expect(screen.getByText("Plan")).toBeVisible();
+  });
+
+  it("opens one entry's text without opening another's", () => {
+    render(
+      <ChangeList days={oneDay({ earlierText: "first entry text" }, { earlierText: "second entry text" })} />,
+    );
+    fireEvent.click(at(screen.getAllByRole("button"), 0));
+    expect(screen.getByText("first entry text")).toBeVisible();
+    expect(screen.getByText("second entry text")).not.toBeVisible();
+  });
+});
+
+describe("ChangeList entry extras together", () => {
+  const entry = (extra: Partial<ChangeListEntry> = {}): Partial<ChangeListEntry> => ({
+    summary: "with 1 field",
+    firstValues: [{ label: "Title", value: "Plan" }],
+    earlierText: "The first wording",
+    actions: <button type="button">Edit…</button>,
+    ...extra,
+  });
+
+  it("are reached by Tab in reading order: the toggles, then the buttons", async () => {
+    const user = userEvent.setup();
+    render(<ChangeList days={oneDay(entry())} />);
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Show first values" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Show earlier text" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Edit…" })).toHaveFocus();
+  });
+
+  // The same entry (same id) is drawn again with actions added, then removed, while a toggle has the focus: the
+  // toggle must stay the same element, focused, with its fold still open. A row that changed its element type
+  // when the actions came or went would be mounted anew, and the focus would fall to the page.
+  const withToggle = {
+    summary: "with 1 field",
+    firstValues: [{ label: "Title", value: "Plan" }],
+    earlierText: "The first wording",
+  };
+  const edit = <button type="button">Edit…</button>;
+
+  it.each([
+    ["first-values", "Show first values", "Hide first values", "Title"],
+    ["earlier-text", "Show earlier text", "Hide earlier text", "The first wording"],
+  ])(
+    "keep the %s toggle focused and open when the actions appear and go",
+    async (_name, show, hide, shownText) => {
+      const user = userEvent.setup();
+      const { rerender } = render(<ChangeList days={oneDay(withToggle)} />);
+      const toggle = screen.getByRole("button", { name: show });
+      await user.click(toggle);
+      expect(toggle).toHaveFocus();
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+      rerender(<ChangeList days={oneDay({ ...withToggle, actions: edit })} />);
+      expect(screen.getByRole("button", { name: "Edit…" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: hide })).toBe(toggle);
+      expect(toggle).toHaveFocus();
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByText(shownText)).toBeVisible();
+
+      rerender(<ChangeList days={oneDay(withToggle)} />);
+      expect(screen.queryByRole("button", { name: "Edit…" })).toBeNull();
+      expect(screen.getByRole("button", { name: hide })).toBe(toggle);
+      expect(toggle).toHaveFocus();
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByText(shownText)).toBeVisible();
+    },
+  );
+
+  it("keep the row of toggles a paragraph whether or not the actions are there", () => {
+    const { rerender } = render(<ChangeList days={oneDay(withToggle)} />);
+    const row = () => screen.getByRole("button", { name: "Show first values" }).parentElement as HTMLElement;
+    const paragraph = row();
+    expect(paragraph.tagName).toBe("P");
+    rerender(<ChangeList days={oneDay({ ...withToggle, actions: edit })} />);
+    expect(row()).toBe(paragraph);
+    expect(row().tagName).toBe("P");
+  });
+
+  it("keep the focus on a button and an open fold open when a badge appears on a rerender", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ChangeList days={oneDay(entry())} />);
+    const button = screen.getByRole("button", { name: "Edit…" });
+    const toggle = screen.getByRole("button", { name: "Show earlier text" });
+    await user.click(toggle);
+    button.focus();
+    expect(button).toHaveFocus();
+
+    rerender(<ChangeList days={oneDay(entry({ badge: <span>Superseded</span> }))} />);
+    expect(screen.getByText("Superseded")).toBeInTheDocument();
+    // The same button element, still focused, and the fold still open.
+    expect(screen.getByRole("button", { name: "Edit…" })).toBe(button);
+    expect(button).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Hide earlier text" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("The first wording")).toBeVisible();
   });
 });
