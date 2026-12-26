@@ -138,18 +138,22 @@ export class DateEntryStore {
   /** Whether the submit has to wait. Shows why, and what the user has seen is settled. */
   submit(form: HTMLFormElement, labels: SchemaFormDateEntryLabels | undefined) {
     const now = performance.now();
-    let isBlocked = false;
-    for (const field of this.fields) {
+    // All texts first: a caller's label may throw, and a date whose error never
+    // showed must not count as asked about.
+    const results = [...this.fields].flatMap((field) => {
       const { entry, isLocked } = field;
-      if (!entry || isLocked || isDateDone(entry)) continue;
-      field.question = questionAfterSave(entry, field.question, this.blockedAt);
-      if (!isDateOpen(entry, field.question)) {
-        field.shown = undefined;
-        continue;
-      }
-      field.shown = toMessage(entry, field, labels);
-      isBlocked = true;
+      if (!entry || isLocked || isDateDone(entry)) return [];
+      const question = questionAfterSave(entry, field.question, this.blockedAt);
+      const shown = isDateOpen(entry, question)
+        ? toMessage(entry, field, labels)
+        : undefined;
+      return [{ field, question, shown }];
+    });
+    for (const { field, question, shown } of results) {
+      field.question = question;
+      field.shown = shown;
     }
+    const isBlocked = results.some(({ shown }) => shown !== undefined);
     if (isBlocked) this.blockedAt = now;
     this.toFocus = isBlocked ? form : undefined;
     this.update();
