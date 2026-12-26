@@ -49,14 +49,23 @@ const TimeField = <T extends TimeValueRac>({
 );
 
 const DateSegment = ({ className, ...props }: DateSegmentProps) => {
-  const { "aria-invalid": invalid } = useFieldAria();
+  const { "aria-invalid": invalid, "aria-describedby": describedBy } =
+    useFieldAria();
   return (
     <DateSegmentRac
       // `isInvalid` on the picker would also colour the segments and the calendar
       // and block a native submit; this only tells a screen reader.
       render={
         invalid && props.segment.type !== "literal"
-          ? (domProps) => <span {...domProps} aria-invalid />
+          ? (domProps) => (
+              <span
+                {...domProps}
+                aria-invalid
+                // React Aria describes the first part only, and the focus can
+                // go to another one.
+                aria-describedby={domProps["aria-describedby"] ?? describedBy}
+              />
+            )
           : undefined
       }
       className={composeRenderProps(className, (className) =>
