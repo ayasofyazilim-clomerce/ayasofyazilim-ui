@@ -626,6 +626,42 @@ it.each([false, true, "onBlur"] as const)(
   }
 );
 
+describe.each([
+  ["empty", ""],
+  ["blank", "  "],
+  ["a function that returns nothing", (() => undefined) as never],
+])("a text that is %s", (_, label) => {
+  const labels = { incomplete: label, impossible: label, adjusted: label };
+
+  it("still blocks a half-typed date, with the default text", async () => {
+    const { type, submit, onSubmit } = await setup({ dateEntryLabels: labels });
+    await type("day", "{Backspace}{Backspace}");
+    await submit();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(error(INCOMPLETE)).toBeInTheDocument();
+  });
+
+  it("still asks about a changed day, with the default text", async () => {
+    const { type, submit, onSubmit } = await setup({ dateEntryLabels: labels });
+    await type("day", "31");
+    await type("month", "02");
+    await submit();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(error(ADJUSTED)).toBeInTheDocument();
+  });
+
+  it("gives way to the form's text when it is the field's", async () => {
+    const { type, submit, onSubmit } = await setup({
+      dateEntryLabels: { incomplete: "Eksik." },
+      uiSchema: { due: { "ui:options": { labels } } },
+    });
+    await type("day", "{Backspace}{Backspace}");
+    await submit();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(error("Eksik.")).toBeInTheDocument();
+  });
+});
+
 describe("a date with a time", () => {
   const at: Props = {
     schema: {

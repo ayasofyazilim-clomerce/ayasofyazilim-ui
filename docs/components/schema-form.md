@@ -174,7 +174,8 @@ not submit it:
 ```
 
 `{typed}` is what the user typed and `{date}` what the box shows now. Without `incompleteDateTime`, your `incomplete` is
-used. `ui:options.labels` takes the same keys for one field.
+used. `ui:options.labels` takes the same keys for one field. An empty text counts as none: the next one is used, at last
+the English default.
 
 **`DatePicker` on its own** (`custom/date-picker`) tells the app through `onEntryChange`. `onChange` and
 `onCalendarDateChange` stay silent while the box holds no date:

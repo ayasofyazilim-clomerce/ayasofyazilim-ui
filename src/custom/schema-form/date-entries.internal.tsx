@@ -64,6 +64,7 @@ function isDone(entry: DateEntry | undefined) {
   return !entry || entry.status === "empty" || entry.status === "complete";
 }
 
+/** The first text that says something: a blank one would block without a word. */
 function toMessage(
   entry: DateEntry,
   { hasTime, labels }: DateField,
@@ -72,17 +73,20 @@ function toMessage(
   const status = entry.status as "incomplete" | "impossible" | "adjusted";
   const key =
     hasTime && status === "incomplete" ? "incompleteDateTime" : status;
-  const label =
-    labels?.[key] ??
-    labels?.[status] ??
-    formLabels?.[key] ??
-    formLabels?.[status] ??
-    DEFAULT_DATE_ENTRY_LABELS[key];
-  return typeof label === "function"
-    ? label(entry)
-    : label
-        .replaceAll("{typed}", () => entry.typedText ?? entry.text)
-        .replaceAll("{date}", () => entry.text);
+  const fill = (text: string) =>
+    text
+      .replaceAll("{typed}", () => entry.typedText ?? entry.text)
+      .replaceAll("{date}", () => entry.text);
+  for (const label of [
+    labels?.[key],
+    labels?.[status],
+    formLabels?.[key],
+    formLabels?.[status],
+  ]) {
+    const text = typeof label === "function" ? label(entry) : fill(label ?? "");
+    if (text?.trim()) return text;
+  }
+  return fill(DEFAULT_DATE_ENTRY_LABELS[key] as string);
 }
 
 /**
@@ -130,7 +134,7 @@ export class DateEntryStore {
     // `incomplete` may be about the time only.
     if (entry.status !== "adjusted" && entry.status !== "incomplete")
       field.question = undefined;
-    if (!field.shown || !isDone(entry)) return;
+    if (field.shown === undefined || !isDone(entry)) return;
     field.shown = undefined;
     // The new value usually follows, and `update` with it. Not when it is the
     // value the form has already (the same month typed again).
@@ -222,7 +226,7 @@ export class DateEntryStore {
   private shownFields() {
     return [...this.fields].filter(
       (field): field is DateField & { shown: NonNullable<DateField["shown"]> } =>
-        Boolean(field.shown) && !field.isLocked
+        field.shown !== undefined && !field.isLocked
     );
   }
 
