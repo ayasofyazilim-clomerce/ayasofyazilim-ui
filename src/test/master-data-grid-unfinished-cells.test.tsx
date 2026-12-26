@@ -4,6 +4,7 @@ import { Activity, StrictMode, useState } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MasterDataGrid } from "../custom/master-data-grid";
+import { CellRenderer } from "../custom/master-data-grid/components/table";
 import type {
   CellEditConfig,
   MasterDataGridConfig,
@@ -581,4 +582,208 @@ it("falls back to the default for a blank text, and fills in the app's", async (
   await type("month", "02");
   await save();
   expect(message("02/31/2026 > 02/28/2026")).toBeInTheDocument();
+});
+
+it("shows an empty number again on Cancel after a lone minus", async () => {
+  const { user, field, cancel, save, changes } = await setup("cell");
+  await user.type(field("Name"), "!");
+  const extra = field("Extra");
+  // The browser keeps the "-" in the box: only a new input is really empty.
+  jest
+    .spyOn(extra, "validity", "get")
+    .mockReturnValue({ badInput: true } as ValidityState);
+  fireEvent.input(extra);
+  await settle();
+  await cancel();
+  expect(field("Extra")).not.toBe(extra);
+  await user.type(field("Name"), "?");
+  await save();
+  expect(changes()).toEqual([{ name: "Item a?" }]);
+});
+
+it("is unchanged again when new data takes the place of its only problem", async () => {
+  const { user, field, button, onDirtyChange } = await setup("cell", {
+    rows: [item("a", { count: 5 })],
+  });
+  await user.type(field("Count"), "{Backspace}");
+  await settle();
+  expect(button("Save")).toBeInTheDocument();
+  act(() => show({ rows: [item("a", { count: 40 })] }));
+  await settle();
+  expect(field("Count")).toHaveValue(40);
+  expect(button("Save")).toBeNull();
+  expect(onDirtyChange).toHaveBeenLastCalledWith([]);
+});
+
+it("stays changed when new data solves one of two problems", async () => {
+  const { user, field, type, button, save, onRowSave } = await setup("cell", {
+    rows: [item("a", { count: 5 })],
+  });
+  await user.type(field("Count"), "{Backspace}");
+  await type("month", "{Backspace}{Backspace}");
+  await settle();
+  act(() => show({ rows: [item("a", { count: 40 })] }));
+  await settle();
+  expect(button("Save")).toBeInTheDocument();
+  await save();
+  expect(onRowSave).not.toHaveBeenCalled();
+  expect(message(INCOMPLETE)).toBeInTheDocument();
+});
+
+it("takes the choice of null for null", async () => {
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.scrollIntoView ??= () => {};
+  const { user, rowOf, save, changes } = await setup("cell", {
+    schema: {
+      type: "object",
+      properties: { rank: { enum: [1, 2, null], title: "Rank" } },
+    } as MasterDataGridConfig<Item>["schema"],
+  });
+  await user.click(within(rowOf()).getByRole("combobox"));
+  await user.click(await screen.findByRole("option", { name: "null" }));
+  await save();
+  expect(changes()).toEqual([{ rank: null }]);
+});
+
+it("saves the day the picker changed when its cell goes before a save", async () => {
+  const { user, type, save, full, changes } = await setup("cell");
+  await type("month", "02");
+  await user.click(document.body);
+  await settle();
+  act(() =>
+    show({
+      config: { ...full, schemaColumns: { mode: "exclude", columns: ["due"] } },
+    })
+  );
+  await settle();
+  await save();
+  expect(changes()).toEqual([{ due: "2026-02-28" }]);
+});
+
+it.each([true, false])(
+  "lets a date be typed into an empty cell without `getRowId` (the app draws on `onDirtyChange`: %s)",
+  async (isDrawing) => {
+    const user = userEvent.setup();
+    const onRowSave = jest.fn();
+    const rows = [item("a", { due: null })];
+    function App() {
+      const [, setDirty] = useState<string[]>([]);
+      return (
+        <MasterDataGrid<Item>
+          data={rows}
+          config={
+            {
+              schema,
+              localization: { locale: "en-US", timeZone: "UTC", lang: "en" },
+              // New on each render, so the columns are too.
+              rowActions: [],
+              editing: {
+                enabled: true,
+                mode: "cell",
+                onRowSave,
+                onDirtyChange: isDrawing ? setDirty : undefined,
+              },
+            } as unknown as MasterDataGridConfig<Item>
+          }
+        />
+      );
+    }
+    render(<App />);
+    await settle();
+    await user.click(
+      document.querySelector<HTMLElement>(
+        '[role="group"][aria-label="Due"] [data-type="month"]'
+      )!
+    );
+    for (const keys of ["01", "15", "2027"]) {
+      await user.keyboard(keys);
+      await settle();
+    }
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await settle();
+    expect(onRowSave.mock.calls.map(([, changes]) => changes)).toEqual([
+      { due: "2027-01-15" },
+    ]);
+  }
+);
+
+it("holds a sub-row back, and not its parent", async () => {
+  const parent = { ...item("p"), children: [item("c")] };
+  const { user, field, type, save, onRowSave, changes } = await setup("cell", {
+    rows: [parent, item("c")],
+    subRows: {
+      getSubRows: (row: Item) => (row as typeof parent).children,
+      defaultExpanded: true,
+    },
+  } as never);
+  act(() => show({ rows: [parent] }));
+  await settle();
+  await type("day", CLEAR, "Due", "c");
+  await save("c");
+  expect(onRowSave).not.toHaveBeenCalled();
+  expect(message(INCOMPLETE)).toBeInTheDocument();
+  await user.type(field("Name", "p"), "!");
+  await save("p");
+  expect(changes()).toEqual([{ name: "Item p!" }]);
+});
+
+describe("a cell used on its own", () => {
+  const props = {
+    row: {} as never,
+    column: {} as never,
+    isEditing: true,
+    editable: true,
+  };
+  const due = {
+    ...props,
+    value: "2026-12-31",
+    columnId: "due",
+    schemaProperty: { type: "string", format: "date", title: "Due" },
+  } as const;
+  const count = {
+    ...props,
+    value: 5,
+    columnId: "count",
+    schemaProperty: { type: "integer", title: "Count" },
+  } as const;
+  const part = (type: string) =>
+    document.querySelector<HTMLElement>(`[data-type="${type}"]`)!;
+
+  it("reports the day the picker changed, as nobody will ask about it", async () => {
+    const user = userEvent.setup();
+    const onUpdate = jest.fn();
+    render(<CellRenderer {...due} onUpdate={onUpdate} />);
+    await settle();
+    await user.click(part("month"));
+    await user.keyboard("02");
+    await user.click(document.body);
+    await settle();
+    expect(onUpdate).toHaveBeenLastCalledWith("2026-02-28");
+    expect(document.querySelector("[aria-invalid]")).toBeNull();
+  });
+
+  it.each(["leaves the page", "can't be edited any more"])(
+    "sends nothing when it has a problem and %s",
+    async (what) => {
+      const user = userEvent.setup();
+      const onUpdate = jest.fn();
+      const cells = (isEditable: boolean) => (
+        <>
+          <CellRenderer {...due} editable={isEditable} onUpdate={onUpdate} />
+          <CellRenderer {...count} editable={isEditable} onUpdate={onUpdate} />
+        </>
+      );
+      const { rerender, unmount } = render(cells(true));
+      await settle();
+      await user.click(part("year"));
+      await user.keyboard("{Backspace}{Backspace}{Backspace}{Backspace}");
+      await user.type(screen.getByRole("spinbutton", { name: "Count" }), "{Backspace}");
+      await settle();
+      onUpdate.mockClear();
+      if (what === "leaves the page") unmount();
+      else rerender(cells(false));
+      await settle();
+      expect(onUpdate).not.toHaveBeenCalled();
+    }
+  );
 });

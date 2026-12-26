@@ -25,6 +25,8 @@ type CellView = {
   setError: (error: string | null) => void;
   /** The date picker reads its value only when it mounts. */
   mountPicker: () => void;
+  /** An input keeps a text it can't read when it gets an empty value. */
+  mountInput: () => void;
 };
 
 /** What a cell's editor holds, and what of it the row gets. */
@@ -36,6 +38,7 @@ class CellEditor implements RowEditor {
   /** The last value sent up. Another one that comes down is from outside. */
   sent: unknown;
   private error: string | null = null;
+  private isUnread = false;
   private entry: DateEntry | undefined;
   private question: DateQuestion;
   private blockedAt = -Infinity;
@@ -66,6 +69,7 @@ class CellEditor implements RowEditor {
     // A cell that shows what was loaded is not wrong, whatever that was.
     const isLoaded =
       !isUnread && editing && asText(next) === asText(editing.loaded);
+    this.isUnread = isUnread;
     this.value = isLoaded ? editing.loaded : next;
     this.error = isLoaded ? null : validate(next);
     this.view.setValue(this.value);
@@ -74,6 +78,8 @@ class CellEditor implements RowEditor {
 
   /** What the box of a date holds changed. `change` may come before or after. */
   changeEntry = (entry: DateEntry) => {
+    // Without a row there is no Save that could ask about it.
+    if (!this.options.editing) return;
     this.entry = entry;
     this.question = questionAfter(entry, this.question);
     // The value may be the one from before: then no `change` follows.
@@ -91,9 +97,14 @@ class CellEditor implements RowEditor {
   }
 
   private open() {
-    if (this.isUnsent) return;
+    const { editing } = this.options;
     this.isUnsent = true;
-    this.options.editing?.row.open(this.options.editing.rowId);
+    editing?.row.open(editing.rowId, this.isOnlyQuestion());
+  }
+
+  /** The value is fine, and the cell shows it: only nobody has asked yet. */
+  private isOnlyQuestion() {
+    return this.error === null && this.entry?.status === "adjusted";
   }
 
   private sendSoon() {
@@ -156,14 +167,19 @@ class CellEditor implements RowEditor {
     this.stopTimer();
     // Its box differs from the value it was given.
     if (this.entry) this.view.mountPicker();
+    if (this.isUnread) this.view.mountInput();
+    this.isUnread = false;
     this.entry = undefined;
     this.question = undefined;
     this.error = null;
-    this.isUnsent = false;
     this.value = value;
     this.sent = value;
     this.view.setValue(value);
     this.view.setError(null);
+    if (!this.isUnsent) return;
+    this.isUnsent = false;
+    const { editing } = this.options;
+    editing?.row.close(editing.rowId);
   }
 
   getBox = () => this.box;
@@ -184,11 +200,10 @@ class CellEditor implements RowEditor {
     return () => {
       leave?.();
       this.stopTimer();
-      if (!this.isUnsent) return;
+      const { editing } = this.options;
+      if (!this.isUnsent || !editing) return;
       // Nobody sees the problem any more: what was sent before it goes too.
-      this.isUnsent = false;
-      this.sent = this.options.editing?.loaded;
-      this.options.onUpdate?.(this.sent);
+      this.send(this.isOnlyQuestion() ? this.value : editing.loaded);
     };
   }
 }
@@ -212,12 +227,14 @@ export function useCellEditor({
   const [shown, setValue] = useState(value);
   const [error, setError] = useState<string | null>(initialError || null);
   const [pickerKey, setPickerKey] = useState(0);
+  const [inputKey, setInputKey] = useState(0);
   const [editor] = useState(
     () =>
       new CellEditor(value, {
         setValue,
         setError,
         mountPicker: () => setPickerKey((key) => key + 1),
+        mountInput: () => setInputKey((key) => key + 1),
       })
   );
   // Before the effect below, whose clean-up needs the options of its own render.
@@ -262,5 +279,5 @@ export function useCellEditor({
     }
   }, [editor, value, editable, isEditing]);
 
-  return { editor, shown, error, pickerKey };
+  return { editor, shown, error, pickerKey, inputKey };
 }

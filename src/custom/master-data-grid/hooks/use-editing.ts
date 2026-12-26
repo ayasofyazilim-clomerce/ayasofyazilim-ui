@@ -49,8 +49,10 @@ export interface RowEditor {
 export interface RowEditors {
   /** Returns the call for when the editor leaves the page. */
   add: (rowId: string, editor: RowEditor) => () => void;
-  /** An editor of the row has a problem. */
-  open: (rowId: string) => void;
+  /** An editor of the row holds something back; `isWhole`: a value the cell shows. */
+  open: (rowId: string, isWhole: boolean) => void;
+  /** An editor of the row does no longer. */
+  close: (rowId: string) => void;
 }
 
 /** Where a cell's editor belongs, and the value its row was loaded with. */
@@ -137,13 +139,26 @@ export function useEditing<TData>({
           if (editors.size === 0) all.delete(rowId);
         };
       },
-      open: (rowId) => {
+      open: (rowId, isWhole) => {
+        const { editing, getRowId } = callbacksRef.current;
         // An open row in row mode has its entry already.
-        if (callbacksRef.current.editing?.mode !== "cell") return;
+        if (editing?.mode !== "cell" || latestRowsRef.current[rowId]) return;
+        // Without `getRowId` an app that renders on `onDirtyChange` can mount
+        // all cells anew: at the first key, nobody could type a date.
+        if (!getRowId && !isWhole) return;
         setEditingRows((prev) => (prev[rowId] ? prev : { ...prev, [rowId]: {} }));
       },
+      close: (rowId) => {
+        if (callbacksRef.current.editing?.mode !== "cell") return;
+        if (editorsOf(rowId).some((editor) => editor.isOpen())) return;
+        setEditingRows((prev) =>
+          prev[rowId] && Object.keys(prev[rowId]).length === 0
+            ? withoutKey(prev, rowId)
+            : prev
+        );
+      },
     }),
-    [setEditingRows]
+    [setEditingRows, editorsOf]
   );
 
   const isRowSaving = useCallback(

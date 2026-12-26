@@ -98,6 +98,16 @@ purpose, so code that builds the whole object has to add them.
 - Drawing 50 rows by 20 editors in Chromium (production build, five runs each): 318 to 404 ms, `main` 358 to 405 ms. Drawing them
   again: 50 to 53 ms, `main` 44 to 51 ms.
 
+After the review of the first build:
+
+- Without `getRowId` a row with only a problem is not marked as changed. The mark makes an app that keeps `onDirtyChange` in state
+  draw again, which can mount all cells anew, so nobody could type a date into an empty cell.
+- A corrected day whose cell leaves the page before a save is kept: it is a whole date and the cell showed it.
+- A `CellRenderer` used on its own, without the new `editing` prop, has no Save that could ask: it reports a corrected day as
+  before, and nothing when it leaves with a problem.
+- Cancel mounts a number input anew that shows an unreadable text, since setting an empty value leaves the text there.
+- The mark goes when new data takes the place of the row's only problem.
+
 ## Changelog
 
 - Changed: a row with a red or unfinished cell is not saved: Save shows the problem on the cell.
@@ -109,7 +119,7 @@ purpose, so code that builds the whole object has to add them.
 ## Not in this PR
 
 - Emptying a date cell to save "no date". Today the last whole date comes back, which can be one the user only passed through. The
-  cell shows it. In the docs under Known limits, with the optional number that can't be emptied.
+  cell shows it. In the docs under Known limits, with the optional numbers and checked texts that can't be emptied.
 - `DateRangePicker`, the grid's date filters, the tanstack-table editor, `customRenderers`.
 - `DateEntryForm.handleSubmit` calling `preventDefault()` late: its own small PR.
 

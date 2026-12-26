@@ -86,7 +86,12 @@ function EditorBox({
       <TooltipTrigger asChild>
         <span aria-hidden className="pointer-events-none absolute inset-0" />
       </TooltipTrigger>
-      <TooltipContent side="bottom" className="max-w-xs">
+      <TooltipContent
+        side="bottom"
+        className="max-w-xs"
+        // A click in the cell is no reason to hide its error.
+        onPointerDownOutside={(e) => e.preventDefault()}
+      >
         {error}
       </TooltipContent>
     </Tooltip>
@@ -181,6 +186,7 @@ export function CellRenderer<TData = unknown>({
     shown: localValue,
     error: validationError,
     pickerKey,
+    inputKey,
   } = useCellEditor({
     value,
     initialError: error,
@@ -297,11 +303,12 @@ export function CellRenderer<TData = unknown>({
           <Select
             value={String(localValue)}
             // The options may be numbers; the control gives their text.
-            onValueChange={(picked) =>
-              editor.change(
-                options.find((option) => String(option) === picked) ?? picked
-              )
-            }
+            onValueChange={(picked) => {
+              const index = options.findIndex(
+                (option) => String(option) === picked
+              );
+              editor.change(index < 0 ? picked : options[index]);
+            }}
             disabled={disabled}
           >
             <SelectTrigger
@@ -346,6 +353,7 @@ export function CellRenderer<TData = unknown>({
           onBlur={editor.flush}
         >
           <Input
+            key={inputKey}
             {...fieldAria}
             type="number"
             aria-label={fieldLabel}

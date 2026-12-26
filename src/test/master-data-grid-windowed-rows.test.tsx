@@ -577,3 +577,32 @@ describe("windowed rows: other modes", () => {
     expect(document.querySelector("[data-index]")).toBeNull();
   });
 });
+
+describe("windowed rows: an invalid cell", () => {
+  it("takes its problem along when its row is scrolled away", () => {
+    renderWindowed({
+      schema: {
+        type: "object",
+        properties: { name: { type: "string", title: "Name", minLength: 5 } },
+      } as MasterDataGridConfig<Item>["schema"],
+      editing: { enabled: true, mode: "cell" },
+    });
+    const field = () =>
+      dataRows()
+        .find((tr) => tr.dataset.index === "0")!
+        .querySelector("input")!;
+    fireEvent.change(field(), { target: { value: "Row" } });
+    act(() => {
+      jest.advanceTimersByTime(200);
+    });
+    expect(field()).toHaveAttribute("aria-invalid", "true");
+    expect(field().closest("tr")).toHaveAttribute("data-dirty", "true");
+
+    scrollTo(offsetOf(100));
+    expect(drawnIndexes()).not.toContain(0);
+    scrollTo(0);
+    expect(field()).toHaveValue("Row 0");
+    expect(field()).not.toHaveAttribute("aria-invalid");
+    expect(field().closest("tr")).not.toHaveAttribute("data-dirty");
+  });
+});
