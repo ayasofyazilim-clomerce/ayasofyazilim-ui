@@ -875,10 +875,127 @@ describe("AppShell rail layout: filled chrome", () => {
     expect(sheet.closest("[data-app-shell-chrome]")).toBeNull();
     expect(header().closest('[data-app-shell-chrome="filled"]')).not.toBeNull();
   });
+});
 
-  it("leaves the tree layout as it is", () => {
-    renderShell({ chrome: "filled", navLayout: "tree" });
+describe("AppShell tree layout: filled chrome", () => {
+  const FILLED = '[data-app-shell-chrome="filled"]';
+  const IN_FILLED = "in-data-[app-shell-chrome=filled]:";
+  const root = () =>
+    document.querySelector('[data-slot="sidebar-wrapper"]') as HTMLElement;
+  const sidebar = () =>
+    document.querySelector('[data-slot="sidebar-container"]') as HTMLElement;
+  const main = () =>
+    document.querySelector('[data-slot="sidebar-inset"]') as HTMLElement;
+  const openSheet = async () => {
+    await act(async () => {
+      await userEvent.click(
+        screen.getByRole("button", { name: "Toggle Sidebar" })
+      );
+    });
+    return screen.getByRole("dialog", { name: "Navigation" });
+  };
+
+  it("is off by default, on a phone too", async () => {
+    mockIsMobile = true;
+    renderShell({ navLayout: "tree" });
+    const sheet = await openSheet();
     expect(document.querySelector("[data-app-shell-chrome]")).toBeNull();
-    expect(header().className).not.toContain("chrome");
+    expect(sheet).not.toHaveClass("chrome-sidebar");
+  });
+
+  it("fills the header, the sidebar and the page when chrome is filled", () => {
+    renderShell({ chrome: "filled", navLayout: "tree" });
+    expect(root()).toHaveAttribute("data-app-shell-chrome", "filled");
+    expect(header()).toHaveClass(`${IN_FILLED}chrome-surface`);
+    expect(header()).toHaveClass(`${IN_FILLED}border-b-chrome-line`);
+    expect(sidebar()).toHaveClass(`${IN_FILLED}chrome-sidebar`);
+    expect(main()).toHaveClass(`${IN_FILLED}bg-chrome-canvas`);
+  });
+
+  it("takes the attribute from an element the app wraps the shell in", () => {
+    render(
+      <div data-app-shell-chrome="filled">{shell({ navLayout: "tree" })}</div>
+    );
+    expect(root()).not.toHaveAttribute("data-app-shell-chrome");
+    expect(sidebar().closest(FILLED)).not.toBeNull();
+    expect(sidebar()).toHaveClass(`${IN_FILLED}chrome-sidebar`);
+  });
+
+  it("fills a phone's sheet, and gives its contents the attribute", async () => {
+    mockIsMobile = true;
+    renderShell({ chrome: "filled", navLayout: "tree" });
+    const sheet = await openSheet();
+    expect(sheet).toHaveClass("chrome-sidebar");
+    const brand = within(sheet).getByText("Brand");
+    const carrier = brand.closest(FILLED) as HTMLElement;
+    expect(sheet).toContainElement(carrier);
+    expect(carrier).not.toBe(root());
+    // No box of its own: the sheet's column keeps its header, list and footer.
+    expect(carrier).toHaveClass("contents");
+  });
+
+  it("leaves a phone's sheet to an attribute the app sets on an ancestor", async () => {
+    mockIsMobile = true;
+    document.body.setAttribute("data-app-shell-chrome", "filled");
+    try {
+      renderShell({ navLayout: "tree" });
+      const sheet = await openSheet();
+      expect(sheet).toHaveClass(`${IN_FILLED}chrome-sidebar`);
+      expect(sheet.closest(FILLED)).toBe(document.body);
+    } finally {
+      document.body.removeAttribute("data-app-shell-chrome");
+    }
+  });
+
+  it("keeps a closed off-screen sidebar's edge strip usable", () => {
+    // `Sidebar` keeps a rail out of its inert part only as a direct child, so
+    // the sheet's wrapper must not be there on a desktop.
+    renderShell({
+      chrome: "filled",
+      navLayout: "tree",
+      sidebarCollapse: "offcanvas",
+      defaultOpen: false,
+    });
+    const strip = document.querySelector('[data-slot="sidebar-rail"]');
+    expect(sidebar().querySelector("[inert]")).not.toBeNull();
+    expect(strip).not.toBeNull();
+    expect(strip!.closest("[inert]")).toBeNull();
+  });
+
+  it.each(["floating", "inset"] as const)(
+    "colours the root around a %s sidebar, for the prop and for a wrapper",
+    (sidebarVariant) => {
+      const fill =
+        sidebarVariant === "floating"
+          ? "bg-chrome-canvas"
+          : "bg-[var(--chrome-rail,var(--chrome))]";
+      renderShell({ chrome: "filled", navLayout: "tree", sidebarVariant });
+      for (const on of [
+        "data-[app-shell-chrome=filled]:",
+        "in-data-[app-shell-chrome=filled]:",
+      ]) {
+        expect(root()).toHaveClass(
+          `${on}has-data-[variant=${sidebarVariant}]:${fill}`
+        );
+      }
+    }
+  );
+
+  it("fills a right sidebar and a column", () => {
+    const { unmount } = renderShell({
+      chrome: "filled",
+      navLayout: "tree",
+      sidebarSide: "right",
+    });
+    expect(sidebar()).toHaveClass(`${IN_FILLED}chrome-sidebar`);
+    unmount();
+    renderShell({
+      chrome: "filled",
+      navLayout: "tree",
+      sidebarCollapse: "none",
+    });
+    expect(document.querySelector('[data-slot="sidebar"]')).toHaveClass(
+      `${IN_FILLED}chrome-sidebar`
+    );
   });
 });

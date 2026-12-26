@@ -88,6 +88,11 @@
      surface they sit on; a surface that is not the page colour (AppShell's filled canvas) sets it to
      the colour fields should have there. */
   --field: transparent;
+  /* The text of a solid status badge, on the status colour itself (the badges in a filled sidebar). */
+  --destructive-solid-text: oklch(0.985 0 0);
+  --warning-solid-text: oklch(0.145 0 0);
+  --success-solid-text: oklch(0.145 0 0);
+  --info-solid-text: oklch(0.145 0 0);
 }
 
 .dark {
@@ -135,6 +140,8 @@
   --chrome-highlight: oklch(0.922 0 0);
   --chrome-highlight-foreground: oklch(0.205 0 0);
   --chrome-canvas: oklch(0.145 0 0);
+  /* Dark mode's destructive is lighter, so its text is dark; the other three keep theirs. */
+  --destructive-solid-text: oklch(0.145 0 0);
 }
 
 @theme inline {
@@ -191,6 +198,29 @@
   --color-field: var(--field);
   /* The line under a filled header: its own token when set, else the highlight. */
   --color-chrome-line: var(--chrome-line, var(--chrome-highlight));
+  /* Badge's status variants: a tint of the status colour under text in that colour, stronger in dark mode. Where a
+     surface sets `--badge-<status>` (the filled sidebar), the fill, the border and a linked badge's hover are that
+     colour instead, and the text is `--badge-<status>-text`. */
+  --color-badge-destructive: var(--badge-destructive, color-mix(in oklab, var(--destructive) 10%, transparent));
+  --color-badge-destructive-strong: var(--badge-destructive, color-mix(in oklab, var(--destructive) 20%, transparent));
+  --color-badge-destructive-line: var(--badge-destructive, color-mix(in oklab, var(--destructive) 30%, transparent));
+  --color-badge-destructive-line-strong: var(--badge-destructive, color-mix(in oklab, var(--destructive) 40%, transparent));
+  --color-badge-destructive-text: var(--badge-destructive-text, var(--destructive));
+  --color-badge-warning: var(--badge-warning, color-mix(in oklab, var(--warning) 10%, transparent));
+  --color-badge-warning-strong: var(--badge-warning, color-mix(in oklab, var(--warning) 20%, transparent));
+  --color-badge-warning-line: var(--badge-warning, color-mix(in oklab, var(--warning) 30%, transparent));
+  --color-badge-warning-line-strong: var(--badge-warning, color-mix(in oklab, var(--warning) 40%, transparent));
+  --color-badge-warning-text: var(--badge-warning-text, var(--warning));
+  --color-badge-success: var(--badge-success, color-mix(in oklab, var(--success) 10%, transparent));
+  --color-badge-success-strong: var(--badge-success, color-mix(in oklab, var(--success) 20%, transparent));
+  --color-badge-success-line: var(--badge-success, color-mix(in oklab, var(--success) 30%, transparent));
+  --color-badge-success-line-strong: var(--badge-success, color-mix(in oklab, var(--success) 40%, transparent));
+  --color-badge-success-text: var(--badge-success-text, var(--success));
+  --color-badge-info: var(--badge-info, color-mix(in oklab, var(--info) 10%, transparent));
+  --color-badge-info-strong: var(--badge-info, color-mix(in oklab, var(--info) 20%, transparent));
+  --color-badge-info-line: var(--badge-info, color-mix(in oklab, var(--info) 30%, transparent));
+  --color-badge-info-line-strong: var(--badge-info, color-mix(in oklab, var(--info) 40%, transparent));
+  --color-badge-info-text: var(--badge-info-text, var(--info));
 }
 
 /*
@@ -214,36 +244,43 @@
 }
 
 /*
- * A surface in the chrome colours: AppShell's chrome="filled" header and
- * sidebar. It points the tokens its contents read at the chrome, so text,
- * icons, borders, inputs, hovers and focus rings read on the fill, and a
- * primary or secondary element (the current entry, a count badge) takes the
- * highlight. Menus and dialogs open in portals and keep the page's tokens.
+ * The tokens of a surface in the chrome colours (AppShell's chrome="filled"),
+ * mixed from the fill in `--chrome-base`, which the utilities below set. They
+ * point what the contents read at the chrome, so text, icons, borders,
+ * inputs, hovers and focus rings read on the fill, and a primary or secondary
+ * element (the current entry, a count badge) takes the highlight. Menus and
+ * dialogs open in portals and keep the page's tokens.
  */
-@utility chrome-surface {
-  background-color: var(--chrome);
-  color: var(--chrome-foreground);
-  --background: var(--chrome);
+@utility chrome-tokens {
+  --background: var(--chrome-base);
   --foreground: var(--chrome-foreground);
-  --muted: color-mix(in oklab, var(--chrome-foreground) 12%, var(--chrome));
-  --muted-foreground: color-mix(in oklab, var(--chrome-foreground) 78%, var(--chrome));
-  --accent: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome));
+  --muted: color-mix(in oklab, var(--chrome-foreground) 12%, var(--chrome-base));
+  --muted-foreground: color-mix(in oklab, var(--chrome-foreground) 78%, var(--chrome-base));
+  --accent: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome-base));
   --accent-foreground: var(--chrome-foreground);
-  --border: color-mix(in oklab, var(--chrome-foreground) 24%, var(--chrome));
-  --input: color-mix(in oklab, var(--chrome-foreground) 32%, var(--chrome));
+  --border: color-mix(in oklab, var(--chrome-foreground) 24%, var(--chrome-base));
+  --input: color-mix(in oklab, var(--chrome-foreground) 32%, var(--chrome-base));
   --ring: var(--chrome-foreground);
   --primary: var(--chrome-highlight);
   --primary-foreground: var(--chrome-highlight-foreground);
   --secondary: var(--chrome-highlight);
   --secondary-foreground: var(--chrome-highlight-foreground);
-  --sidebar: var(--chrome);
+  --sidebar: var(--chrome-base);
   --sidebar-foreground: var(--chrome-foreground);
   --sidebar-primary: var(--chrome-highlight);
   --sidebar-primary-foreground: var(--chrome-highlight-foreground);
-  --sidebar-accent: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome));
+  --sidebar-accent: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome-base));
   --sidebar-accent-foreground: var(--chrome-foreground);
-  --sidebar-border: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome));
+  --sidebar-border: color-mix(in oklab, var(--chrome-foreground) 16%, var(--chrome-base));
   --sidebar-ring: var(--chrome-foreground);
+}
+
+/* A surface on `--chrome`: the filled header. */
+@utility chrome-surface {
+  --chrome-base: var(--chrome);
+  @apply chrome-tokens;
+  background-color: var(--chrome);
+  color: var(--chrome-foreground);
 }
 
 /*
@@ -255,6 +292,31 @@
   @apply chrome-surface;
   background-color: var(--chrome-rail, var(--chrome));
   --sidebar: var(--chrome-rail, var(--chrome));
+}
+
+/*
+ * The tree layout's filled sidebar. Everything in it is mixed from the fill it
+ * sits on (`--chrome-rail` when the theme sets one, else `--chrome`), so a
+ * hovered or current entry reads as well as the rest; its muted text is a
+ * little stronger, for a hint on a hovered row. It draws no background: the
+ * sidebar's own panel does (`bg-sidebar`), which keeps the room around a
+ * floating one clear.
+ */
+@utility chrome-sidebar {
+  --chrome-base: var(--chrome-rail, var(--chrome));
+  @apply chrome-tokens;
+  --muted-foreground: color-mix(in oklab, var(--chrome-foreground) 88%, var(--chrome-base));
+  color: var(--chrome-foreground);
+  scrollbar-color: color-mix(in oklab, var(--chrome-foreground) 50%, var(--chrome-base)) transparent;
+  /* A soft status badge does not read on a fill of any colour: solid ones do. */
+  --badge-destructive: var(--destructive);
+  --badge-destructive-text: var(--destructive-solid-text);
+  --badge-warning: var(--warning);
+  --badge-warning-text: var(--warning-solid-text);
+  --badge-success: var(--success);
+  --badge-success-text: var(--success-solid-text);
+  --badge-info: var(--info);
+  --badge-info-text: var(--info-solid-text);
 }
 
 /*

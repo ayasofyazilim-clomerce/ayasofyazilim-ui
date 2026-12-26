@@ -16,7 +16,7 @@ exports[`markup without the new props ErrorComponent 1`] = `
 <div data-slot="empty-content" class="gap-2.5 text-sm flex w-full max-w-sm min-w-0 flex-col items-center text-balance">
 <ul aria-label="Missing permissions" class="flex flex-wrap justify-center gap-2">
 <li>
-<span data-slot="badge" class="inline-flex items-center justify-center rounded-full border font-medium w-fit whitespace-nowrap shrink-0 [&amp;>svg]:size-3 gap-1 [&amp;>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive transition-[color,box-shadow] overflow-hidden border-destructive/30 bg-destructive/10 text-destructive dark:bg-destructive/20 dark:border-destructive/40 [a&amp;]:hover:bg-destructive/20 focus-visible:ring-destructive/20 px-1 py-0.1 text-[10px]">Orders.Read</span>
+<span data-slot="badge" class="inline-flex items-center justify-center rounded-full border font-medium w-fit whitespace-nowrap shrink-0 [&amp;>svg]:size-3 gap-1 [&amp;>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive transition-[color,box-shadow] overflow-hidden border-badge-destructive-line bg-badge-destructive text-badge-destructive-text dark:bg-badge-destructive-strong dark:border-badge-destructive-line-strong [a&amp;]:hover:bg-badge-destructive-strong focus-visible:ring-destructive/20 px-1 py-0.1 text-[10px]">Orders.Read</span>
 </li>
 </ul>
 <div class="flex flex-wrap justify-center gap-2">

@@ -122,7 +122,7 @@ export function Frame({
 | `defaultRailPinned`   | `boolean`                                     | `false`           | With `contentMin` and the icon rail: whether the rail starts pinned open in its narrow range. Read the cookie on the server with `parseRailPin`, so the first paint has the pin. Only the first render reads it. See [Peek and pin](#peek-and-pin). |
 | `onRailPinChange`     | `(pinned: boolean) => void`                   | none              | Called after the rail is pinned or unpinned. The shell has already written the cookie from script, which Safari keeps for 7 days: an app that wants it longer sets it from the server here. See [Peek and pin](#peek-and-pin). |
 | `currentEntryBadge`   | `boolean`                                     | `true`            | With `navLayout="rail"`: the current entry's name as a badge in the header, after `headerStart`. `false` leaves it out, for an app whose rail already marks the current entry; the page list sheet still names it. |
-| `chrome`              | `"default" \| "filled"`                       | `"default"`       | With `navLayout="rail"`: `"filled"` paints the header and the rail in the theme's chrome colours. See [Filled chrome](#filled-chrome).                                                                                                                      |
+| `chrome`              | `"default" \| "filled"`                       | `"default"`       | `"filled"` paints the header and the rail (in the tree layout, the whole sidebar) in the theme's chrome colours. See [Filled chrome](#filled-chrome).                                                                                                                      |
 | `isActive`            | `(href: string, pathname: string) => boolean` | `matchActiveHref` | Decides the highlighted item. Without it, the item whose `href` is the longest whole-segment prefix of the path is highlighted.                                                                                                                               |
 | `navPrefetch`         | `"viewport" \| "intent"`                      | `"viewport"`      | When sidebar links (items, folders and action links) prefetch their page. `"viewport"` is Next's default: every link in view. `"intent"` prefetches only on hover, keyboard focus or touch, so a dynamic app does not render each sidebar page on every load. |
 | `onNavigate`          | `(href: string) => void`                      | `router.push`     | Called with the `href` of a nav item chosen in ⌘K, in place of `router.push(href)`. To guard every link of the shell against unsaved work, use `NavigationGuardProvider` instead (see below). Commands and links do not call it.                                                                                 |
@@ -448,7 +448,7 @@ const jar = await cookies();
 
 ### Filled chrome
 
-`chrome="filled"` fills the header and the rail with a brand colour, for an app whose frame should carry its brand. The page list and the pages stay light:
+`chrome="filled"` fills the header and the rail (in the tree layout, the whole sidebar) with a brand colour, for an app whose frame should carry its brand. The page list and the pages stay light:
 
 ```tsx
 <AppShell nav={nav} navLayout="rail" chrome="filled" …>
@@ -462,7 +462,7 @@ const jar = await cookies();
   | `--chrome-highlight` / `--chrome-highlight-foreground` | the 2px line under the header, the current entry's chip, and any primary or secondary element in the header or the rail (a count badge, a primary button) |
   | `--chrome-line` | optional: the 2px line under the header, when it differs from the highlight; without it the line takes `--chrome-highlight` |
   | `--chrome-canvas` | the page area behind the content |
-  | `--chrome-rail` | optional: the rail's fill, when it differs from the header's; without it the rail takes `--chrome` |
+  | `--chrome-rail` | optional: the fill of the rail and of the tree layout's sidebar, when it differs from the header's; without it they take `--chrome` |
 
   Keep `--chrome-foreground` on `--chrome`, and `--chrome-highlight-foreground` on `--chrome-highlight`, at 4.5:1 or more in both themes.
 - **The header's and the rail's contents follow** through the `chrome-surface` utility (`chrome-rail` on the rail, the same on `--chrome-rail`): inside it `--background`, `--foreground`, `--muted-foreground`, `--accent`, `--border`, `--input`, `--ring` and the `--sidebar-*` tokens are mixed from the chrome colours, and `--primary` and `--secondary` become the highlight. So the search button, the breadcrumb, the rail's active entry (a lighter square) and the app's own `headerStart`, `headerActions` and `userMenu` read on the fill without changes. Menus, popovers and dialogs open in portals and keep the page's colours. An element of the app's own can use `chrome-surface` too.
@@ -479,8 +479,21 @@ const jar = await cookies();
   rail, and the portals (menus, dialogs) are unchanged. A panel of the app's own on the canvas, such as a summary strip
   or a side list, takes `bg-card` and a border like a card.
 - **The attribute.** `chrome="filled"` sets `data-app-shell-chrome="filled"` on the shell's root. An element the app wraps the shell in can carry that attribute instead, with the same effect, when the code that renders `AppShell` is not the app's own. The app's header content can adapt to it with `in-data-[app-shell-chrome=filled]:…`, for example to swap a logo for its light version.
-- **Phones** keep the page's colours in the sheet, which opens in a portal outside the attribute. The header stays filled.
-- **The tree layout** has no filled chrome: there `chrome` does nothing.
+- **The tree layout** fills its header the same way, and its whole sidebar through the `chrome-sidebar` utility: the
+  brand, the filter field, the entries, their actions and the user menu, open or as icons, on either side, in every
+  `sidebarCollapse`. The sidebar takes `--chrome-rail`, else `--chrome`, and mixes its hovers, the current entry and its
+  muted text from that same fill, so they keep 4.5:1 on every theme palette. With `sidebarVariant="floating"` the canvas
+  shows around the panel; with `"inset"` the sidebar's fill frames the page.
+- **Status badges in the tree's filled sidebar are solid.** `Badge` in `destructive`, `warning`, `success` or `info` is a
+  pale tint elsewhere, which does not read on a fill. In the filled sidebar and its sheet it takes the full status colour
+  with a text of 4.5:1 or more, light and dark, so an entry's `badge` needs no style of its own; a class on the badge
+  still wins. An app that changes `--destructive`, `--warning`, `--success` or `--info` sets the matching
+  `--destructive-solid-text` (and so on) where that text no longer reads on it. The header and the rail layout keep the
+  tints, which can be hard to read there: use `default` or `secondary` (the highlight) or a class of your own. A surface of the app's own can do the same: set `--badge-warning` and `--badge-warning-text` on it.
+- **Phones.** The header stays filled. The tree layout's sheet is filled too when the prop is set: it opens in a portal,
+  so its contents carry the attribute themselves, and a brand that reads `in-data-[app-shell-chrome=filled]:…` adapts
+  there. The rail layout's sheet keeps the page's colours. With the attribute on an element of the app's own instead of
+  the prop, the tree's sheet is filled only if that element is `body` or `html`.
 - **From a theme config.** `chromeColor: "primary"` in a `ThemeConfig` (ThemeConfigurator's Header and rail) makes
   `themeConfigToCss` write these tokens from the theme's primary colour, with an optional `chromeHighlight`. The app
   still turns the fill on: `chrome={config.chromeColor === "primary" ? "filled" : "default"}`. See

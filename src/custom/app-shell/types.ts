@@ -300,13 +300,14 @@ export type AppShellProps = {
    */
   navLayout?: "tree" | "rail";
   /**
-   * The rail layout only. `"filled"` paints the header and the rail in the
-   * theme's `--chrome` colours, with a `--chrome-highlight`
+   * `"filled"` paints the header and the rail, or the tree layout's whole
+   * sidebar, in the theme's `--chrome` colours, with a `--chrome-highlight`
    * line under the header, and puts the pages on `--chrome-canvas`. Their
    * contents read the chrome through the `chrome-surface` utility
    * (globals.css): a primary or secondary element there, such as the current
    * entry's chip or a count badge, takes the highlight. The page list and the
-   * phone sheet keep the page's colours.
+   * rail layout's phone sheet keep the page's colours; the tree layout's phone
+   * sheet is filled.
    *
    * It sets `data-app-shell-chrome="filled"` on the shell's root. An element
    * the app wraps the shell in can carry that attribute instead, with the
