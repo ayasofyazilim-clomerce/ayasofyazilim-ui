@@ -22,6 +22,15 @@ import {
   useState,
 } from "react";
 import type { DateEntry } from "../date-picker";
+import {
+  datePartToFocus,
+  type DateQuestion,
+  fillDateText,
+  isDateDone,
+  isDateOpen,
+  questionAfter,
+  questionAfterSave,
+} from "../date-picker/entry-check.internal";
 import type { SchemaFormDateEntryLabels } from "./types";
 import {
   messageKey,
@@ -37,9 +46,6 @@ export const DEFAULT_DATE_ENTRY_LABELS: Required<SchemaFormDateEntryLabels> = {
     "{typed} is not a date, so it was changed to {date}. Check it and save again.",
 };
 
-/** A second click of a double click is not an answer to what the first one showed. */
-const SAME_ACTION_MS = 500;
-
 /** One date widget on screen. */
 type DateField = {
   /** The id of the picker's group. */
@@ -53,16 +59,8 @@ type DateField = {
   entry: DateEntry | undefined;
   /** The error on the field. */
   shown: string | undefined;
-  /**
-   * How far the question about an `adjusted` day is. It is over with the next
-   * date: the picker always reports `impossible` before another correction.
-   */
-  question: "asked" | "answered" | undefined;
+  question: DateQuestion;
 };
-
-function isDone(entry: DateEntry | undefined) {
-  return !entry || entry.status === "empty" || entry.status === "complete";
-}
 
 /** The first text that says something: a blank one would block without a word. */
 function toMessage(
@@ -73,20 +71,18 @@ function toMessage(
   const status = entry.status as "incomplete" | "impossible" | "adjusted";
   const key =
     hasTime && status === "incomplete" ? "incompleteDateTime" : status;
-  const fill = (text: string) =>
-    text
-      .replaceAll("{typed}", () => entry.typedText ?? entry.text)
-      .replaceAll("{date}", () => entry.text);
   for (const label of [
     labels?.[key],
     labels?.[status],
     formLabels?.[key],
     formLabels?.[status],
   ]) {
-    const text = typeof label === "function" ? label(entry) : fill(label ?? "");
+    const text = typeof label === "function"
+        ? label(entry)
+        : fillDateText(label ?? "", entry);
     if (text?.trim()) return text;
   }
-  return fill(DEFAULT_DATE_ENTRY_LABELS[key] as string);
+  return fillDateText(DEFAULT_DATE_ENTRY_LABELS[key] as string, entry);
 }
 
 /**
@@ -131,10 +127,8 @@ export class DateEntryStore {
 
   report(field: DateField, entry: DateEntry) {
     field.entry = entry;
-    // `incomplete` may be about the time only.
-    if (entry.status !== "adjusted" && entry.status !== "incomplete")
-      field.question = undefined;
-    if (field.shown === undefined || !isDone(entry)) return;
+    field.question = questionAfter(entry, field.question);
+    if (field.shown === undefined || !isDateDone(entry)) return;
     field.shown = undefined;
     // The new value usually follows, and `update` with it. Not when it is the
     // value the form has already (the same month typed again).
@@ -144,18 +138,14 @@ export class DateEntryStore {
   /** Whether the submit has to wait. Shows why, and what the user has seen is settled. */
   submit(form: HTMLFormElement, labels: SchemaFormDateEntryLabels | undefined) {
     const now = performance.now();
-    const isSameAction = now - this.blockedAt < SAME_ACTION_MS;
     let isBlocked = false;
     for (const field of this.fields) {
-      const { entry, question, isLocked } = field;
-      if (!entry || isLocked || isDone(entry)) continue;
-      if (entry.status === "adjusted") {
-        if (question === "answered" || (question && !isSameAction)) {
-          field.question = "answered";
-          field.shown = undefined;
-          continue;
-        }
-        field.question = "asked";
+      const { entry, isLocked } = field;
+      if (!entry || isLocked || isDateDone(entry)) continue;
+      field.question = questionAfterSave(entry, field.question, this.blockedAt);
+      if (!isDateOpen(entry, field.question)) {
+        field.shown = undefined;
+        continue;
       }
       field.shown = toMessage(entry, field, labels);
       isBlocked = true;
@@ -189,10 +179,7 @@ export class DateEntryStore {
     if (!errors.every(isDateError)) return;
     const ids = new Set(shown.map(({ id }) => id));
     const box = [...form.querySelectorAll("[id]")].find(({ id }) => ids.has(id));
-    const part =
-      box?.querySelector<HTMLElement>("[data-type][data-placeholder]") ??
-      box?.querySelector<HTMLElement>('[data-type]:not([data-type="literal"])');
-    part?.focus();
+    datePartToFocus(box)?.focus();
   }
 
   /**
@@ -355,7 +342,7 @@ export function useDateEntryField({
   );
   useLayoutEffect(() => {
     // The user can't finish it any more, and the form sends its own date: show that.
-    if (isLocked && !isDone(field.entry) && field.entry?.status !== "adjusted")
+    if (isLocked && !isDateDone(field.entry) && field.entry?.status !== "adjusted")
       showFormDate();
   }, [field, isLocked]);
   // An array button moved the row, or the field was locked.

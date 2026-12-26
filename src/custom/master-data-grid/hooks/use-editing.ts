@@ -1,4 +1,10 @@
-import { useCallback, useLayoutEffect, useReducer, useRef } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+} from "react";
 import { flushSync } from "react-dom";
 
 export interface UseEditingProps<TData> {
@@ -27,6 +33,33 @@ export interface CellUpdateOptions {
   original: unknown;
 }
 
+/** An editor on the page, as its row's Save and Cancel see it. */
+export interface RowEditor {
+  /** Whether it has a problem, or has solved one and not sent its value yet. */
+  isOpen: () => boolean;
+  /** Before a save: sends what waits, or shows its problem and returns `false`. */
+  check: () => boolean;
+  /** Back to the loaded value. */
+  reset: () => void;
+  getBox: () => HTMLElement | null;
+  focus: () => void;
+}
+
+/** What the editors tell their rows. */
+export interface RowEditors {
+  /** Returns the call for when the editor leaves the page. */
+  add: (rowId: string, editor: RowEditor) => () => void;
+  /** An editor of the row has a problem. */
+  open: (rowId: string) => void;
+}
+
+/** Where a cell's editor belongs, and the value its row was loaded with. */
+export interface CellEditing {
+  row: RowEditors;
+  rowId: string;
+  loaded: unknown;
+}
+
 export interface UseEditingReturn<TData> {
   editingRowsRef: React.RefObject<Record<string, Record<string, unknown>>>;
   /** Whether the row's save is running; its editors are locked until it ends. */
@@ -35,6 +68,7 @@ export interface UseEditingReturn<TData> {
   cancelEditingRow: (rowId: string, row: TData) => void;
   /** Resolves `true` when the changes were saved, `false` when they were kept. */
   saveEditingRow: (rowId: string, row: TData) => Promise<boolean>;
+  rowEditors: RowEditors;
   updateCellValue: (
     rowId: string,
     columnId: string,
@@ -87,6 +121,31 @@ export function useEditing<TData>({
     [setRowsState]
   );
 
+  const editorsRef = useRef(new Map<string, Set<RowEditor>>());
+  const editorsOf = useCallback(
+    (rowId: string) => [...(editorsRef.current.get(rowId) ?? [])],
+    []
+  );
+  const rowEditors = useMemo<RowEditors>(
+    () => ({
+      add: (rowId, editor) => {
+        const all = editorsRef.current;
+        const editors = all.get(rowId) ?? new Set();
+        all.set(rowId, editors.add(editor));
+        return () => {
+          editors.delete(editor);
+          if (editors.size === 0) all.delete(rowId);
+        };
+      },
+      open: (rowId) => {
+        // An open row in row mode has its entry already.
+        if (callbacksRef.current.editing?.mode !== "cell") return;
+        setEditingRows((prev) => (prev[rowId] ? prev : { ...prev, [rowId]: {} }));
+      },
+    }),
+    [setEditingRows]
+  );
+
   const isRowSaving = useCallback(
     (rowId: string) => savingRowsRef.current.has(rowId),
     []
@@ -106,19 +165,30 @@ export function useEditing<TData>({
   const cancelEditingRow = useCallback(
     (rowId: string, row: TData) => {
       if (savingRowsRef.current.has(rowId)) return;
+      for (const editor of editorsOf(rowId)) editor.reset();
       setEditingRows((prev) => withoutKey(prev, rowId));
       callbacksRef.current.editing?.onRowCancel?.(row);
     },
-    [setEditingRows]
+    [setEditingRows, editorsOf]
   );
 
   const saveEditingRow = useCallback(
     async (rowId: string, row: TData) => {
       if (savingRowsRef.current.has(rowId)) return false;
+      const blocking = editorsOf(rowId).filter((editor) => !editor.check());
+      if (blocking.length > 0) {
+        blocking.sort(byPlaceOnPage)[0]?.focus();
+        return false;
+      }
       const changes = latestRowsRef.current[rowId] || {};
       const typedChanges = changes as Partial<TData>;
       const hasChanges = Object.keys(changes).length > 0;
       const { editing: current } = callbacksRef.current;
+      if (current?.mode === "cell" && !hasChanges) {
+        // Only a problem had opened the row, and it is solved.
+        setEditingRows((prev) => withoutKey(prev, rowId));
+        return true;
+      }
       // The row as loaded; an app may write into the object during the save.
       const loaded = { ...row };
       const isTopLevel = dataRef.current.includes(row);
@@ -198,7 +268,7 @@ export function useEditing<TData>({
       setEditingRows((prev) => withoutKey(prev, rowId));
       return true;
     },
-    [setEditingRows]
+    [setEditingRows, editorsOf]
   );
 
   const cellMode = editing?.mode === "cell";
@@ -209,22 +279,25 @@ export function useEditing<TData>({
       value: unknown,
       options?: CellUpdateOptions
     ) => {
+      const isOpen = editorsOf(rowId).some((editor) => editor.isOpen());
       setEditingRows((prev) => {
         const current = prev[rowId];
         if (options && Object.is(value, options.original)) {
           // Back to the loaded value: drop the change. In cell mode a row with
-          // no change left is clean again; in row mode it stays open.
-          if (!current || !(columnId in current)) return prev;
+          // no change and no problem left is clean again; in row mode it stays
+          // open.
+          if (!current) return prev;
           const remaining = withoutKey(current, columnId);
-          if (cellMode && Object.keys(remaining).length === 0) {
+          if (cellMode && !isOpen && Object.keys(remaining).length === 0) {
             return withoutKey(prev, rowId);
           }
+          if (!(columnId in current)) return prev;
           return { ...prev, [rowId]: remaining };
         }
         return { ...prev, [rowId]: { ...current, [columnId]: value } };
       });
     },
-    [setEditingRows, cellMode]
+    [setEditingRows, editorsOf, cellMode]
   );
 
   return {
@@ -233,8 +306,17 @@ export function useEditing<TData>({
     startEditingRow,
     cancelEditingRow,
     saveEditingRow,
+    rowEditors,
     updateCellValue,
   };
+}
+
+function byPlaceOnPage(a: RowEditor, b: RowEditor) {
+  const [boxA, boxB] = [a.getBox(), b.getBox()];
+  if (!boxA || !boxB) return 0;
+  return boxA.compareDocumentPosition(boxB) & Node.DOCUMENT_POSITION_FOLLOWING
+    ? -1
+    : 1;
 }
 
 function sameFields(a: object, b: object) {

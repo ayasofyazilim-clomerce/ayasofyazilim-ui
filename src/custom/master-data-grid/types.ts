@@ -16,6 +16,7 @@ import type {
 import type { LucideIcon } from "lucide-react";
 import type { Localization } from "@ayasofyazilim-clomerce/ui/lib/format-date";
 import { ButtonVariant } from "@ayasofyazilim-clomerce/ui/components/button";
+import type { CellEditing } from "./hooks/use-editing";
 
 export type { Localization };
 
@@ -89,14 +90,15 @@ export interface CellEditConfig<TData = unknown> {
    * `"cell"`: every editable cell shows its editor at once, with no Edit button. Changes collect
    * per row. A changed row shows Save and Cancel, and carries `data-dirty` and a tint. Changing a
    * value back to the one the row was loaded with clears it, and a row with no change left is
-   * clean again.
+   * clean again. A row with an unfinished date or an invalid value counts as changed.
    */
   mode?: "cell" | "row";
   errorDisplayMode?: "tooltip" | "inline" | "both";
   /**
    * Saves a row's changes: only the changed keys. Return `false`, or reject, to keep the changes,
    * for example when the save failed; show the error yourself. Save is disabled while it runs.
-   * To reload the rows here, await the reload and leave out `onDataChange`.
+   * To reload the rows here, await the reload and leave out `onDataChange`. Not called while a cell
+   * of the row holds an unfinished date or an invalid value: Save then shows that on the cell.
    */
   onRowSave?: (
     row: TData,
@@ -122,7 +124,8 @@ export interface CellEditConfig<TData = unknown> {
   cellLabel?: (columnLabel: string, row: TData) => string;
   /**
    * With `mode: "cell"`: called with the ids of the changed rows, sorted, whenever that set
-   * changes, for example to warn before leaving the page.
+   * changes, for example to warn before leaving the page. A row with only an unfinished date or an
+   * invalid value is one of them.
    */
   onDirtyChange?: (rowIds: string[]) => void;
 }
@@ -785,6 +788,8 @@ export interface CellRendererProps<TData = unknown> {
   schemaProperty?: JSONSchemaProperty;
   onUpdate?: (value: unknown) => void;
   isEditing: boolean;
+  /** The grid gives it, so that the row's Save and Cancel reach this editor. */
+  editing?: CellEditing;
   editable?: boolean;
   /** An editor that is shown but locked, while its row's save runs. */
   disabled?: boolean;
@@ -865,6 +870,12 @@ export interface MasterDataGridResources extends Record<string, string> {
   "toolbar.reset": string;
   "toolbar.search": string;
   "toolbar.selected": string;
+  /** A day the picker changed, on Save. `{typed}`: what the user typed, `{date}`: what the cell shows. */
+  "validation.dateAdjusted": string;
+  /** No such day. `{typed}`: what the user typed. */
+  "validation.dateImpossible": string;
+  "validation.dateIncomplete": string;
+  "validation.dateTimeIncomplete": string;
   "validation.invalidBoolean": string;
   "validation.invalidEmail": string;
   "validation.invalidEnum": string;

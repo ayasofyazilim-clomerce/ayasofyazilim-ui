@@ -578,6 +578,7 @@ export interface UseColumnsProps<TData> {
   enableColumnVisibility: boolean;
   editingRowsRef: RefObject<Record<string, Record<string, unknown>>>;
   isRowSaving: UseEditingReturn<TData>["isRowSaving"];
+  rowEditors?: UseEditingReturn<TData>["rowEditors"];
   updateCellValue: UseEditingReturn<TData>["updateCellValue"];
   getRowId?: (row: TData, index: number) => string;
   t?: MasterDataGridResources;
@@ -594,6 +595,7 @@ export function useColumns<TData>({
   enableColumnVisibility,
   editingRowsRef,
   isRowSaving,
+  rowEditors,
   updateCellValue,
   getRowId,
   t,
@@ -638,6 +640,7 @@ export function useColumns<TData>({
             return configRef.current.editing?.isColumnEditable;
           },
           isRowSaving,
+          rowEditors,
           booleanEditor,
           get cellLabel() {
             return configRef.current.editing?.cellLabel;
@@ -1050,6 +1053,7 @@ export function useColumns<TData>({
     configRef,
     editingRowsRef,
     isRowSaving,
+    rowEditors,
     updateCellValue,
     t,
     startEditingRow,

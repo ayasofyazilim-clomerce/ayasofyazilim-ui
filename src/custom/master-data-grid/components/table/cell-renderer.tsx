@@ -1,5 +1,5 @@
 import { Switch } from "@ayasofyazilim-clomerce/ui/components/switch";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useId, useMemo, useRef, useState } from "react";
 import { Badge } from "../../../../components/badge";
 import { Checkbox } from "../../../../components/checkbox";
 import { Input } from "../../../../components/input";
@@ -16,8 +16,13 @@ import {
   TooltipTrigger,
 } from "../../../../components/tooltip";
 import { cn } from "../../../../lib/utils";
+import { type FieldAria, FieldAriaContext } from "../../../../lib/field-aria.internal";
+import type { DateEntry } from "../../../date-picker";
+import { fillDateText } from "../../../date-picker/entry-check.internal";
 import { LazyDatePicker as DatePicker } from "../../../date-picker/lazy";
 import DateTooltip from "../../../date-tooltip";
+import { DEFAULT_MASTER_DATA_GRID_RESOURCES } from "../../default-resources";
+import { useCellEditor } from "../../hooks/use-cell-editor.internal";
 import type { CellRendererProps } from "../../types";
 import {
   getColumnName,
@@ -27,7 +32,6 @@ import { createCellValidator } from "../../utils/cell-validation";
 import { dateFilterDay } from "../../utils/server-filter-utils";
 import { EmptyCell } from "../helpers/empty-cell";
 
-const DEBOUNCE_DELAY = 150;
 const MAX_STRING_LENGTH = 100;
 const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -43,56 +47,89 @@ const BADGE_VARIANT_MAP: Record<
   error: "destructive",
 };
 
-interface ErrorWrapperProps {
+const DATE_MESSAGES = {
+  incomplete: "validation.dateIncomplete",
+  impossible: "validation.dateImpossible",
+  adjusted: "validation.dateAdjusted",
+} as const;
+
+interface EditorBoxProps {
+  ref: (box: HTMLElement | null) => void;
   error: string | null;
+  /** The id of the error's text, for the control's `aria-describedby`. */
+  errorId: string;
   mode: "tooltip" | "inline" | "both";
-  children: React.ReactNode;
+  className: string;
+  onBlur?: () => void;
+  children: ReactNode;
 }
 
-function ErrorWrapper({ error, mode, children }: ErrorWrapperProps) {
-  if (!error) return <>{children}</>;
-
-  const showTooltip = mode === "tooltip" || mode === "both";
-  const showInline = mode === "inline" || mode === "both";
-
-  const inlineError = showInline && (
-    <span className="text-[10px] text-destructive px-2 py-0.5 leading-tight animate-in fade-in slide-in-from-top-1">
-      {error}
-    </span>
-  );
-
-  if (showTooltip && !showInline) {
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>{children}</TooltipTrigger>
-        <TooltipContent side="bottom" className="max-w-xs">
+/**
+ * The box around an editor, with its error. The editor keeps its place in the
+ * tree when an error comes or goes: mounted anew, it would lose the focus, and
+ * a date what is typed so far.
+ */
+function EditorBox({
+  ref,
+  error,
+  errorId,
+  mode,
+  className,
+  onBlur,
+  children,
+}: EditorBoxProps) {
+  // The pointer or the focus is in the box.
+  const [isActive, setIsActive] = useState(false);
+  const isInline = mode !== "tooltip";
+  const hasTooltip = error !== null && mode !== "inline";
+  const box = (
+    <div
+      ref={ref}
+      className={cn(className, hasTooltip && "relative")}
+      onPointerEnter={() => setIsActive(true)}
+      onPointerLeave={({ currentTarget }) =>
+        setIsActive(currentTarget.contains(document.activeElement))
+      }
+      onFocus={() => setIsActive(true)}
+      onBlur={() => {
+        setIsActive(false);
+        onBlur?.();
+      }}
+    >
+      {children}
+      {error !== null && !isInline && (
+        <span id={errorId} className="sr-only">
           {error}
-        </TooltipContent>
-      </Tooltip>
-    );
-  }
-
-  if (showInline && !showTooltip) {
-    return (
-      <div className="flex flex-col w-full h-full">
-        {children}
-        {inlineError}
-      </div>
-    );
-  }
-
+        </span>
+      )}
+      {hasTooltip && (
+        <Tooltip open={isActive} onOpenChange={setIsActive}>
+          <TooltipTrigger asChild>
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0"
+            />
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="max-w-xs">
+            {error}
+          </TooltipContent>
+        </Tooltip>
+      )}
+    </div>
+  );
+  if (!isInline) return box;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <div className="flex flex-col w-full h-full">
-          {children}
-          {inlineError}
-        </div>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" className="max-w-xs">
-        {error}
-      </TooltipContent>
-    </Tooltip>
+    <div className="flex flex-col w-full h-full">
+      {box}
+      {error !== null && (
+        <span
+          id={errorId}
+          className="text-[10px] text-destructive px-2 py-0.5 leading-tight animate-in fade-in slide-in-from-top-1"
+        >
+          {error}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -104,6 +141,7 @@ export function CellRenderer<TData = unknown>({
   schemaProperty,
   editable = false,
   isEditing,
+  editing,
   disabled = false,
   onUpdate,
   t,
@@ -117,131 +155,63 @@ export function CellRenderer<TData = unknown>({
   booleanEditor = "switch",
   ariaLabel,
 }: CellRendererProps<TData>) {
-  const [localValue, setLocalValue] = useState(value);
-  // The last value this cell sent up. While the cell stays editable, a `value`
-  // that differs from it came from outside (Cancel, a save, new data), so the
-  // editor follows it; the echo of the cell's own change does not reset it.
-  const sentValueRef = useRef<unknown>(value);
-  const seenValueRef = useRef<unknown>(value);
-  const [validationError, setValidationError] = useState<string | null>(
-    error || null
-  );
-  const inputRef = useRef<HTMLInputElement>(null);
-  const updateTimeoutRef = useRef<NodeJS.Timeout>(null);
   const datePickerIdRef = useRef<string>(
     `date-${schemaProperty?.title || "field"}-${Date.now()}`
   );
-  // What the debounce will send, so a blur can send it at once.
-  const pendingValueRef = useRef<unknown>(undefined);
-  // The date picker reads its value only when it mounts, so a value from
-  // outside mounts a new one.
-  const [datePickerKey, setDatePickerKey] = useState(0);
+  const errorId = useId();
+  const isDateTime = schemaProperty?.format === "date-time";
 
   const validate = useMemo(
     () => createCellValidator(schemaProperty, t),
     [schemaProperty, t]
   );
+  const dateMessage = (entry: DateEntry) => {
+    const status = entry.status as keyof typeof DATE_MESSAGES;
+    const key =
+      isDateTime && status === "incomplete"
+        ? "validation.dateTimeIncomplete"
+        : DATE_MESSAGES[status];
+    // A blank text would stop the save without a word.
+    const text = t?.[key]?.trim()
+      ? t[key]
+      : DEFAULT_MASTER_DATA_GRID_RESOURCES[key];
+    return fillDateText(text, entry);
+  };
 
-  useEffect(() => {
-    const sameValue = Object.is(value, seenValueRef.current);
-    seenValueRef.current = value;
-    if (!editable) {
-      setLocalValue(value);
-      sentValueRef.current = value;
-    } else if (
-      !Object.is(value, sentValueRef.current) &&
-      !(isEditing && sameValue)
-    ) {
-      // A value from outside (Cancel, a save, new data) wins over a keystroke
-      // still waiting to be sent. Cancel can drop a change before it was ever
-      // rendered: `value` is then the same, but the row is no longer editing.
-      if (updateTimeoutRef.current) {
-        clearTimeout(updateTimeoutRef.current);
-        updateTimeoutRef.current = null;
-      }
-      setLocalValue(value);
-      sentValueRef.current = value;
-      setDatePickerKey((key) => key + 1);
-    }
-  }, [value, editable, isEditing]);
-
-  useEffect(() => {
-    return () => {
-      if (updateTimeoutRef.current) {
-        clearTimeout(updateTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  const debouncedUpdate = useCallback(
-    (newValue: unknown) => {
-      if (updateTimeoutRef.current) {
-        clearTimeout(updateTimeoutRef.current);
-      }
-      pendingValueRef.current = newValue;
-      updateTimeoutRef.current = setTimeout(() => {
-        updateTimeoutRef.current = null;
-        if (onUpdate) {
-          sentValueRef.current = newValue;
-          onUpdate(newValue);
-        }
-      }, DEBOUNCE_DELAY);
+  const {
+    editor,
+    shown: localValue,
+    error: validationError,
+    pickerKey,
+  } = useCellEditor({
+    value,
+    initialError: error,
+    editable,
+    isEditing,
+    onUpdate,
+    validate,
+    dateMessage,
+    editing,
+  });
+  const setBox = useCallback(
+    (box: HTMLElement | null) => {
+      editor.box = box;
     },
-    [onUpdate]
-  );
-
-  // Leaving the editor sends what is still waiting, so a Save clicked right
-  // after typing (which blurs the editor first) takes the last keystroke.
-  const flushPendingUpdate = useCallback(() => {
-    if (!updateTimeoutRef.current) return;
-    clearTimeout(updateTimeoutRef.current);
-    updateTimeoutRef.current = null;
-    if (onUpdate) {
-      sentValueRef.current = pendingValueRef.current;
-      onUpdate(pendingValueRef.current);
-    }
-  }, [onUpdate]);
-
-  // A toggle is one deliberate change: it goes up at once, so a Save clicked
-  // right after it can't miss it.
-  const handleToggle = useCallback(
-    (checked: boolean) => {
-      setLocalValue(checked);
-      sentValueRef.current = checked;
-      onUpdate?.(checked);
-    },
-    [onUpdate]
+    [editor]
   );
 
   const isBoolean =
     schemaProperty?.type === "boolean" || typeof value === "boolean";
 
-  const handleChange = useCallback(
-    (newValue: unknown) => {
-      setLocalValue(newValue);
-
-      const err = validate(newValue);
-
-      setValidationError(err);
-
-      if (!err) {
-        debouncedUpdate(newValue);
-      }
-    },
-    [validate, debouncedUpdate]
-  );
-
   // A moment from `onChange` (date-time), or the picked day as `yyyy-MM-dd`
   // from `onCalendarDateChange` (date). Without `useTime`, `onChange` gives
   // midnight in the tenant's zone, which is the day before in UTC for a zone
   // ahead of UTC. The picker sends nothing on mount (`emitOnMount={false}`).
-  const handleChangeRef = useRef(handleChange);
-  handleChangeRef.current = handleChange;
-  const handleDateChange = useCallback((date: Date | string) => {
-    handleChangeRef.current(
-      typeof date === "string" ? date : date?.toISOString()
-    );
-  }, []);
+  const handleDateChange = useCallback(
+    (date: Date | string) =>
+      editor.change(typeof date === "string" ? date : date?.toISOString()),
+    [editor]
+  );
 
   const inputClassName = useMemo(
     () =>
@@ -251,6 +221,20 @@ export function CellRenderer<TData = unknown>({
       ),
     [validationError]
   );
+
+  const fieldAria = useMemo<FieldAria>(
+    () =>
+      validationError === null
+        ? {}
+        : { "aria-invalid": true, "aria-describedby": errorId },
+    [validationError, errorId]
+  );
+  const boxProps = {
+    ref: setBox,
+    error: validationError,
+    errorId,
+    mode: errorDisplayMode,
+  };
 
   // Each edit control is named after its column, as the header shows it,
   // unless `editing.cellLabel` names it.
@@ -266,11 +250,7 @@ export function CellRenderer<TData = unknown>({
             value: localValue,
             row,
             column,
-            onUpdate: (val: unknown) => {
-              setLocalValue(val);
-              sentValueRef.current = val;
-              onUpdate?.(val);
-            },
+            onUpdate: (val: unknown) => editor.changeNow(val),
             disabled,
             error: validationError || undefined,
             schemaProperty,
@@ -287,7 +267,7 @@ export function CellRenderer<TData = unknown>({
             aria-label={fieldLabel}
             checked={!!localValue}
             disabled={disabled}
-            onCheckedChange={(checked) => handleToggle(checked === true)}
+            onCheckedChange={(checked) => editor.changeNow(checked === true)}
           />
         </div>
       );
@@ -295,52 +275,57 @@ export function CellRenderer<TData = unknown>({
 
     if (isBoolean) {
       return (
-        <ErrorWrapper error={validationError} mode={errorDisplayMode}>
-          <div className="flex items-center px-2">
-            <Switch
-              aria-label={fieldLabel}
-              checked={!!localValue}
-              disabled={disabled}
-              onCheckedChange={handleToggle}
-              className={validationError ? "border-destructive" : ""}
-            />
-          </div>
-        </ErrorWrapper>
+        <EditorBox {...boxProps} className="flex items-center px-2">
+          <Switch
+            {...fieldAria}
+            aria-label={fieldLabel}
+            checked={!!localValue}
+            disabled={disabled}
+            onCheckedChange={(checked) => editor.changeNow(checked)}
+            className={validationError ? "border-destructive" : ""}
+          />
+        </EditorBox>
       );
     }
 
     if (schemaProperty?.enum && Array.isArray(schemaProperty.enum)) {
+      const options: unknown[] = schemaProperty.enum;
       return (
-        <ErrorWrapper error={validationError} mode={errorDisplayMode}>
-          <div
-            className="w-full h-full flex items-center"
-            onBlur={flushPendingUpdate}
+        <EditorBox
+          {...boxProps}
+          className="w-full h-full flex items-center"
+          onBlur={editor.flush}
+        >
+          <Select
+            value={String(localValue)}
+            // The options may be numbers; the control gives their text.
+            onValueChange={(picked) =>
+              editor.change(
+                options.find((option) => String(option) === picked) ?? picked
+              )
+            }
+            disabled={disabled}
           >
-            <Select
-              value={String(localValue)}
-              onValueChange={handleChange}
-              disabled={disabled}
+            <SelectTrigger
+              {...fieldAria}
+              size="sm"
+              aria-label={fieldLabel}
+              className={cn(
+                "h-[35px]! px-2 w-full shadow-none border-0 rounded-none focus:ring-0 focus:ring-offset-0",
+                validationError && "border border-destructive"
+              )}
             >
-              <SelectTrigger
-                size="sm"
-                aria-label={fieldLabel}
-                className={cn(
-                  "h-[35px]! px-2 w-full shadow-none border-0 rounded-none focus:ring-0 focus:ring-offset-0",
-                  validationError && "border border-destructive"
-                )}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {schemaProperty.enum.map((option) => (
-                  <SelectItem key={String(option)} value={String(option)}>
-                    {String(option)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </ErrorWrapper>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {options.map((option) => (
+                <SelectItem key={String(option)} value={String(option)}>
+                  {String(option)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </EditorBox>
       );
     }
 
@@ -353,26 +338,25 @@ export function CellRenderer<TData = unknown>({
           schemaProperty.type === "integer"
             ? parseInt(e.target.value)
             : parseFloat(e.target.value);
-        handleChange(isNaN(val) ? e.target.value : val);
+        editor.change(isNaN(val) ? e.target.value : val);
       };
 
       return (
-        <ErrorWrapper error={validationError} mode={errorDisplayMode}>
-          <div
-            className="w-full h-full flex items-center"
-            onBlur={flushPendingUpdate}
-          >
-            <Input
-              ref={inputRef}
-              type="number"
-              aria-label={fieldLabel}
-              value={String(localValue ?? "")}
-              disabled={disabled}
-              onChange={handleNumberChange}
-              className={inputClassName}
-            />
-          </div>
-        </ErrorWrapper>
+        <EditorBox
+          {...boxProps}
+          className="w-full h-full flex items-center"
+          onBlur={editor.flush}
+        >
+          <Input
+            {...fieldAria}
+            type="number"
+            aria-label={fieldLabel}
+            value={String(localValue ?? "")}
+            disabled={disabled}
+            onChange={handleNumberChange}
+            className={inputClassName}
+          />
+        </EditorBox>
       );
     }
 
@@ -380,8 +364,6 @@ export function CellRenderer<TData = unknown>({
       schemaProperty?.format === "date" ||
       schemaProperty?.format === "date-time"
     ) {
-      const isDateTime = schemaProperty?.format === "date-time";
-
       // The picker reads `defaultValue` in the browser's zone. A `yyyy-MM-dd`
       // value is a calendar day, so it goes in as the browser's midnight of
       // that day: `new Date("2026-12-10")` is UTC midnight, the day before in
@@ -402,11 +384,14 @@ export function CellRenderer<TData = unknown>({
               : undefined;
 
       return (
-        <ErrorWrapper error={validationError} mode={errorDisplayMode}>
-          {/* A block around the picker hears its blur and anchors the error tooltip. */}
-          <div className="w-full h-full" onBlur={flushPendingUpdate}>
+        <EditorBox
+          {...boxProps}
+          className="w-full h-full"
+          onBlur={editor.flush}
+        >
+          <FieldAriaContext value={fieldAria}>
             <DatePicker
-              key={datePickerKey}
+              key={pickerKey}
               id={datePickerIdRef.current}
               disabled={disabled}
               emitOnMount={false}
@@ -419,6 +404,7 @@ export function CellRenderer<TData = unknown>({
               }
               onChange={isDateTime ? handleDateChange : undefined}
               onCalendarDateChange={isDateTime ? undefined : handleDateChange}
+              onEntryChange={editor.changeEntry}
               classNames={{
                 dateInput: cn(
                   "shadow-none border-0 h-8! rounded-none",
@@ -427,30 +413,29 @@ export function CellRenderer<TData = unknown>({
               }}
               useTime={isDateTime}
             />
-          </div>
-        </ErrorWrapper>
+          </FieldAriaContext>
+        </EditorBox>
       );
     }
 
     const inputType = schemaProperty?.format === "email" ? "email" : "text";
 
     return (
-      <ErrorWrapper error={validationError} mode={errorDisplayMode}>
-        <div
-          className="w-full h-full flex items-center"
-          onBlur={flushPendingUpdate}
-        >
-          <Input
-            ref={inputRef}
-            type={inputType}
-            aria-label={fieldLabel}
-            value={String(localValue ?? "")}
-            disabled={disabled}
-            onChange={(e) => handleChange(e.target.value)}
-            className={inputClassName}
-          />
-        </div>
-      </ErrorWrapper>
+      <EditorBox
+        {...boxProps}
+        className="w-full h-full flex items-center"
+        onBlur={editor.flush}
+      >
+        <Input
+          {...fieldAria}
+          type={inputType}
+          aria-label={fieldLabel}
+          value={String(localValue ?? "")}
+          disabled={disabled}
+          onChange={(e) => editor.change(e.target.value)}
+          className={inputClassName}
+        />
+      </EditorBox>
     );
   }
 
