@@ -127,6 +127,19 @@ onEntryChange?: (entry: DateEntry) => void;
 - The error has the field's normal place, so `aria-describedby` and the red state come from the existing `WidgetAria`.
 - A caller's own `date` widget is not affected.
 
+### As built
+
+- **An error clears at the edit**, in `TrackedSchemaField`, like a server error; the timer is only for a change the form does
+  not report. Since #1374 `useExternalValueKey` waits out the moment in which RJSF has the old `formData`, so the picker is
+  not mounted anew. Cleared later, the app's `onChange` would still carry the error, and a Save button that is off while there
+  are errors would stay off.
+- **The correction is recognised by who leaves the box**, not by a flag for the length of the event: React may render only after
+  the event. A blur that takes the focus out of the date while it is `impossible` marks it, and what the date shows next
+  decides.
+- **A disabled or read-only date does not block:** the user could not correct it.
+- **The half second counts from when the errors appear**, not from the click: on a slow page a double click took longer.
+- `entry.text` is without the invisible direction marks React Aria puts around a time.
+
 ## Order of work
 
 0. **First, a PR of its own:** a server error on a date field mounts the picker anew when the user types in it. The focus is

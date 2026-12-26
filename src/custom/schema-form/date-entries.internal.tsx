@@ -147,6 +147,8 @@ export class DateEntryStore {
     const form = this.toFocus;
     this.toFocus = undefined;
     if (!form) return;
+    // The user sees the errors only now: on a slow page that is what counts.
+    this.blockedAt = performance.now();
     const shown = this.shownFields();
     const isDateError = ({ property, message }: RJSFValidationError) =>
       shown.some(

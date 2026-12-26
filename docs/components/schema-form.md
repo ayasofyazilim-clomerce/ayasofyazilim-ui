@@ -104,6 +104,7 @@ const { path } = sectioned;
 | `errorMessages` | none (the validator's English) | Texts for the validation messages by keyword, for example `{ required: "Bu alan zorunlu", minimum: "En az {limit}" }`. `{param}` takes the error's params as the validator returns them (`{limit}`, `{missingProperty}`, `{format}`, `{pattern}`), `{title}` the field's title; a function gets the error. Keywords not listed keep the validator's text. See [Validation messages](#validation-messages) |
 | `serverErrors` | none | `{ message, members }[]`: what the backend rejected, shown on the fields. See [Server errors](#server-errors) |
 | `serverErrorLabels` | English | Texts of the line above the form: `notSaved`, `checkField`, `checkFields` |
+| `dateEntryLabels` | English | Texts for a date that is half typed or does not exist: `incomplete`, `impossible`, `adjusted`. See [Unfinished dates](#unfinished-dates) |
 
 ## Validation messages
 
@@ -130,6 +131,55 @@ errors, all of them stay: the form never submits data the validator rejected.
 [ajv-i18n](https://ajv.js.org/packages/ajv-i18n) can translate the validator's messages through
 `customizeValidator(options, localizer)` from `@rjsf/validator-ajv8`, passed as `validator`, for the languages it
 ships. `errorMessages` works for any language and needs no extra package.
+
+## Unfinished dates
+
+The date box can show something that is no date. The form's value is then still the date from before, so SchemaForm does
+not submit it:
+
+| The user | The box | On Save |
+| --- | --- | --- |
+| deletes the day | `dd/12/2026` | blocked: "Enter the whole date, or clear it." |
+| types 20 for the year | `31/12/20` | blocked: the same (a year below 1000 counts as half typed) |
+| types 31/02/2026 and presses Save | `28/02/2026`: leaving the box makes it the last day of the month | blocked once: "31/02/2026 is not a date, so it was changed to 28/02/2026. Check it and save again." The next Save sends 28 February |
+
+- The errors appear, and their text changes, only on a submit. They go as soon as the date is whole or the box is empty,
+  and the focus goes to the first of them when nothing else is wrong.
+- They reach `onError` with the validator's errors, and also hold with `noValidate`; `onError` is not called then, as for
+  any error.
+- A second submit within half a second of a blocked one counts as the same click. A test that saves a changed date by
+  submitting twice waits in between, or moves the clock (`performance.now()`).
+- A disabled or read-only date never blocks.
+- **An app that saves without a submit** (it keeps `formData` from `onChange`, or calls `validateForm()` on the ref) does
+  not go through this check. `validateForm()` counts only the date errors a submit has shown.
+- `reset()` leaves a half-typed box as it is when the form's date has not changed; the form then still blocks.
+
+```tsx
+<SchemaForm
+  schema={schema}
+  dateEntryLabels={{
+    incomplete: t.WholeDate, // "Enter the whole date, or clear it."
+    impossible: t.NoSuchDay, // "{typed} is not a date. Enter another day."
+    adjusted: ({ typedText, text }) => t.ChangedDay(typedText, text),
+  }}
+/>
+```
+
+`{typed}` is what the user typed and `{date}` what the box shows now. `ui:options.labels` takes the same keys for one field.
+
+**`DatePicker` on its own** (`custom/date-picker`) tells the app through `onEntryChange`. `onChange` and
+`onCalendarDateChange` stay silent while the box holds no date:
+
+```tsx
+const [entry, setEntry] = useState<DateEntry>();
+const isUnfinished = entry?.status === "incomplete" || entry?.status === "impossible";
+
+<DatePicker id="due" onCalendarDateChange={setDue} onClear={() => setDue(undefined)} onEntryChange={setEntry} />;
+```
+
+`status` is `empty`, `incomplete`, `impossible`, `adjusted` or `complete`; `text` is what the box shows, and `typedText`,
+with `adjusted`, what it showed before. It is not called on mount. A change may call it before or after `onChange`, so
+read both when you save. A picker without `onClear` cannot be emptied: its last date comes back.
 
 ## Server errors
 
@@ -230,7 +280,7 @@ SchemaForm registers these under `ui:widget` names. RJSF picks some of them on i
 | --- | --- |
 | `checkbox`, `switch` | Description shown next to the label. `ui:required` adds the HTML attribute and the asterisk only |
 | `select` | Single (Radix select) or multiple (Selectable). `ui:placeholder`, `enumDisabled`, `ui:enumNames`, `optionValueFormat` (default `"realValue"`: number and boolean enums come back typed). An optional single select with a value has a clear button, named by `ui:options.labels.clear`, else the form's `translateString` for `TranslatableString.ClearLabel` (RJSF's English: "Clear"). A multiple select shows the keys in the form value, in their order; one without an option is a chip with the key itself and is still sent |
-| `date`, `date-time` | `format: "date"` stores the picked calendar day as `YYYY-MM-DD` (no time-zone shift), otherwise an ISO string. `formatMinimum` / `formatMaximum` set the range. `formContext.locale` sets the display locale. `ui:options.labels`: `date` (the picker's name, the field label by default), `time`, `from`, `to` |
+| `date`, `date-time` | `format: "date"` stores the picked calendar day as `YYYY-MM-DD` (no time-zone shift), otherwise an ISO string. `formatMinimum` / `formatMaximum` set the range. `formContext.locale` sets the display locale. `ui:options.labels`: `date` (the picker's name, the field label by default), `time`, `from`, `to`, and `incomplete`, `impossible`, `adjusted` for [unfinished dates](#unfinished-dates) |
 | `email` | Domain suggestions from `ui:baseList` |
 | `password` | `ui:showGenerator`, `ui:passwordLength` (default 10), `ui:autocomplete`. `ui:options.labels`: `show`, `hide`, `generate` |
 | `url` | `ui:options.prefix` (or `ui:placeholder`) for the prefix addon, `ui:options.inputPlaceholder` (default "example.com"), `ui:inputType` |

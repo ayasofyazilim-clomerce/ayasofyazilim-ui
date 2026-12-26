@@ -592,3 +592,33 @@ it("a new value from the app replaces a half-typed date and its error", async ()
   expect(text()).toBe("05/03/2026");
   expect(error(INCOMPLETE)).not.toBeInTheDocument();
 });
+
+it.each([false, true, "onBlur"] as const)(
+  "keeps the error when the app changes another field, or resets (liveValidate: %s)",
+  async (liveValidate) => {
+    const ref = createRef<{ reset: () => void }>();
+    const form = (formData: Data) => (
+      <SchemaForm<Data>
+        ref={ref as unknown as Props["ref"]}
+        schema={schema}
+        formData={formData}
+        formContext={{ locale: "en-GB" }}
+        liveValidate={liveValidate}
+        onError={() => {}}
+      />
+    );
+    const { type, submit, rerender } = await setup({}, () => form(seed));
+    // One Backspace on month 5: the form still holds the date it was given.
+    await type("month", "{Backspace}", "end");
+    await submit();
+    rerender(form({ ...seed, name: "New" }));
+    await settle();
+    expect(text("end")).toBe("31/mm/2026");
+    expect(error(INCOMPLETE)).toBeInTheDocument();
+
+    act(() => ref.current!.reset());
+    await settle();
+    expect(text("end")).toBe("31/mm/2026");
+    expect(error(INCOMPLETE)).toBeInTheDocument();
+  }
+);
