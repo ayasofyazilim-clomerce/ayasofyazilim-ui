@@ -24,7 +24,7 @@ export type DateEntry = {
   status: DateEntryStatus;
   /** What the box shows, as shown: "31/02/2026". */
   text: string;
-  /** With `adjusted`: what the box showed before. */
+  /** With `adjusted`: the same with the day the user typed. */
   typedText?: string;
 };
 
@@ -75,9 +75,8 @@ function readInput(state: DateFieldState): InputEntry {
 class DateEntryTracker {
   onEntryChange: ((entry: DateEntry) => void) | undefined;
   private inputs: Partial<Record<InputName, InputEntry>> = {};
-  private entry: DateEntry | undefined;
-  /** The text before the picker's correction, while the entry is `adjusted`. */
-  private typedText: string | undefined;
+  /** The date as it was before the picker's correction, until the user changes the date. */
+  private typedDate: string | undefined;
   /** The date was left while impossible: what it shows next is a correction. */
   private isLeft = false;
 
@@ -88,16 +87,17 @@ class DateEntryTracker {
     this.inputs = { ...this.inputs, [name]: next };
     if (!before) {
       // The box as it was mounted is no news.
-      this.entry = this.toEntry();
       return;
     }
-    const isCorrected =
-      name === "date" &&
-      this.isLeft &&
-      before.status === "impossible" &&
-      next.status === "complete";
-    this.typedText = isCorrected ? this.entry?.text : undefined;
-    if (name === "date") this.isLeft = false;
+    // Going on with the time says nothing about the day.
+    if (name === "date") {
+      const isCorrected =
+        this.isLeft &&
+        before.status === "impossible" &&
+        next.status === "complete";
+      this.typedDate = isCorrected ? before.text : undefined;
+      this.isLeft = false;
+    }
     this.report();
   };
 
@@ -108,25 +108,26 @@ class DateEntryTracker {
 
   /** A day picked in the calendar is the user's own, also when it is the corrected one. */
   pickDay() {
-    if (this.typedText === undefined) return;
-    this.typedText = undefined;
+    if (this.typedDate === undefined) return;
+    this.typedDate = undefined;
     this.report();
   }
 
   private toEntry(): DateEntry {
     const { date, time } = this.inputs;
-    const text = [date?.text, time?.text].filter(Boolean).join(" ");
+    const withTime = (dateText: string | undefined) =>
+      [dateText, time?.text].filter(Boolean).join(" ");
+    const text = withTime(date?.text);
     const status = date?.status ?? "empty";
     if (status !== "complete") return { status, text };
     if (time && time.status !== "complete") return { status: "incomplete", text };
-    return this.typedText === undefined
+    return this.typedDate === undefined
       ? { status, text }
-      : { status: "adjusted", text, typedText: this.typedText };
+      : { status: "adjusted", text, typedText: withTime(this.typedDate) };
   }
 
   private report() {
-    this.entry = this.toEntry();
-    this.onEntryChange?.(this.entry);
+    this.onEntryChange?.(this.toEntry());
   }
 }
 

@@ -12,10 +12,12 @@ import {
   type ElementType,
   type FormEvent,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
   useLayoutEffect,
-  useMemo,
+  useReducer,
+  useRef,
   useState,
 } from "react";
 import type { DateEntry } from "../date-picker";
@@ -28,6 +30,7 @@ import {
 
 export const DEFAULT_DATE_ENTRY_LABELS: Required<SchemaFormDateEntryLabels> = {
   incomplete: "Enter the whole date, or clear it.",
+  incompleteDateTime: "Enter the whole date and time, or clear the date.",
   impossible: "{typed} is not a date. Enter another day.",
   adjusted:
     "{typed} is not a date, so it was changed to {date}. Check it and save again.",
@@ -42,6 +45,7 @@ type DateField = {
   id: string;
   path: FieldPathList;
   labels: SchemaFormDateEntryLabels | undefined;
+  hasTime: boolean;
   /** Disabled or read-only: the user could not correct it, so it blocks nothing. */
   isLocked: boolean;
   /** What the picker last said; undefined while it holds what the form gave it. */
@@ -56,12 +60,18 @@ function isDone(entry: DateEntry | undefined) {
 
 function toMessage(
   entry: DateEntry,
-  labels: SchemaFormDateEntryLabels | undefined,
+  { hasTime, labels }: DateField,
   formLabels: SchemaFormDateEntryLabels | undefined
 ) {
-  const key = entry.status as keyof SchemaFormDateEntryLabels;
+  const status = entry.status as "incomplete" | "impossible" | "adjusted";
+  const key =
+    hasTime && status === "incomplete" ? "incompleteDateTime" : status;
   const label =
-    labels?.[key] ?? formLabels?.[key] ?? DEFAULT_DATE_ENTRY_LABELS[key];
+    labels?.[key] ??
+    labels?.[status] ??
+    formLabels?.[key] ??
+    formLabels?.[status] ??
+    DEFAULT_DATE_ENTRY_LABELS[key];
   return typeof label === "function"
     ? label(entry)
     : label
@@ -95,10 +105,12 @@ export class DateEntryStore {
   /** For `extraErrors`: the reference changes only with the content. */
   getErrorSchema = () => this.errorSchema;
 
-  /** A picker is on screen, with a date from the form, until the returned call. */
+  /**
+   * A picker is on screen, until the returned call. It may come back with what
+   * it held: React takes a form off the screen and shows it again (`Activity`,
+   * a `Suspense` boundary around it).
+   */
   addField(field: DateField) {
-    field.entry = undefined;
-    field.shown = undefined;
     this.fields.add(field);
     this.update();
     return () => {
@@ -108,8 +120,19 @@ export class DateEntryStore {
   }
 
   report(field: DateField, entry: DateEntry) {
+    const before = field.entry;
     field.entry = entry;
-    if (!isDone(entry) || !field.shown) return;
+    if (!field.shown) return;
+    if (
+      entry.status === "adjusted" &&
+      before?.status === "adjusted" &&
+      field.shown.entry === before
+    ) {
+      // Only the time is another: the user has seen what became of the day.
+      field.shown = { ...field.shown, entry };
+      return;
+    }
+    if (!isDone(entry)) return;
     field.shown = undefined;
     // The new value usually follows, and `update` with it. Not when it is the
     // value the form has already (the same month typed again).
@@ -133,7 +156,7 @@ export class DateEntryStore {
         field.shown = undefined;
         continue;
       }
-      field.shown = { entry, message: toMessage(entry, field.labels, labels) };
+      field.shown = { entry, message: toMessage(entry, field, labels) };
       isBlocked = true;
     }
     if (isBlocked) this.blockedAt = now;
@@ -142,13 +165,20 @@ export class DateEntryStore {
     return isBlocked;
   }
 
-  /** After a blocked submit: to the first of the dates, if nothing else is wrong. */
-  focusFirst(errors: readonly RJSFValidationError[] = []) {
+  /**
+   * The errors of a blocked submit are on the fields. Moves the focus to the
+   * first of the dates, if nothing else is wrong.
+   */
+  showErrors({
+    errors = [],
+    canFocus = true,
+  }: { errors?: readonly RJSFValidationError[]; canFocus?: boolean } = {}) {
     const form = this.toFocus;
     this.toFocus = undefined;
     if (!form) return;
     // The user sees the errors only now: on a slow page that is what counts.
     this.blockedAt = performance.now();
+    if (!canFocus) return;
     const shown = this.shownFields();
     const isDateError = ({ property, message }: RJSFValidationError) =>
       shown.some(
@@ -157,10 +187,11 @@ export class DateEntryStore {
       );
     if (!errors.every(isDateError)) return;
     const ids = new Set(shown.map(({ id }) => id));
-    [...form.querySelectorAll("[id]")]
-      .find(({ id }) => ids.has(id))
-      ?.querySelector<HTMLElement>('[data-type]:not([data-type="literal"])')
-      ?.focus();
+    const box = [...form.querySelectorAll("[id]")].find(({ id }) => ids.has(id));
+    const part =
+      box?.querySelector<HTMLElement>("[data-type][data-placeholder]") ??
+      box?.querySelector<HTMLElement>('[data-type]:not([data-type="literal"])');
+    part?.focus();
   }
 
   /**
@@ -203,12 +234,20 @@ export class DateEntryStore {
   }
 }
 
-type DateEntries = {
-  store: DateEntryStore;
-  /** The element or component of the caller's `tagName`. */
-  Form: ElementType;
+type FormOptions = {
+  /** The caller's: an element's name or a component. */
+  tagName: ElementType | undefined;
   labels: SchemaFormDateEntryLabels | undefined;
   noValidate: boolean | undefined;
+};
+type DateEntries = {
+  store: DateEntryStore;
+  /**
+   * Read, not subscribed to: RJSF decides when its form element renders, and
+   * `tagName` has to follow that. One written inline is a new component each
+   * time, and would mount all fields anew on renders RJSF skips.
+   */
+  optionsRef: RefObject<FormOptions>;
 };
 
 const DateEntriesContext = createContext<DateEntries | null>(null);
@@ -226,25 +265,14 @@ export function useDateEntries() {
 
 export function DateEntriesProvider({
   store,
-  tagName = "form",
+  tagName,
   labels,
   noValidate,
   children,
-}: {
-  store: DateEntryStore;
-  tagName?: ElementType;
-  labels: SchemaFormDateEntryLabels | undefined;
-  noValidate: boolean | undefined;
-  children: ReactNode;
-}) {
-  // A component written inline is another function on every render, and would
-  // remount the whole form: see `ServerErrorsProvider`.
-  const [Form, setForm] = useState<ElementType>(() => tagName);
-  if (!deepEquals(Form, tagName)) setForm(() => tagName);
-  const value = useMemo(
-    () => ({ store, Form, labels, noValidate }),
-    [store, Form, labels, noValidate]
-  );
+}: FormOptions & { store: DateEntryStore; children: ReactNode }) {
+  const optionsRef = useRef<FormOptions>({ tagName, labels, noValidate });
+  optionsRef.current = { tagName, labels, noValidate };
+  const [value] = useState<DateEntries>(() => ({ store, optionsRef }));
   return <DateEntriesContext value={value}>{children}</DateEntriesContext>;
 }
 
@@ -252,14 +280,16 @@ export function DateEntriesProvider({
 export function DateEntryForm({ onSubmit, ...props }: ComponentProps<"form">) {
   const entries = useContext(DateEntriesContext);
   if (!entries) throw new Error("Only SchemaForm renders this component");
-  const { store, Form, labels, noValidate } = entries;
+  const { store, optionsRef } = entries;
+  const Form = optionsRef.current.tagName ?? "form";
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const { labels, noValidate } = optionsRef.current;
     // The submit of a form in a dialog inside this one comes by here too.
     const isOwn = event.target === event.currentTarget;
     if (isOwn && store.submit(event.currentTarget, labels) && noValidate) {
       // RJSF ignores all errors then, and would submit.
       event.preventDefault();
-      store.focusFirst();
+      store.showErrors();
       return;
     }
     onSubmit?.(event as Parameters<typeof onSubmit>[0]);
@@ -268,20 +298,18 @@ export function DateEntryForm({ onSubmit, ...props }: ComponentProps<"form">) {
 }
 
 /**
- * Makes a date widget known to its form. Returns the picker's `onEntryChange`;
- * undefined for a widget outside a SchemaForm.
+ * Makes a date widget known to its form. Returns the picker's `key` and its
+ * `onEntryChange`, which is undefined for a widget outside a SchemaForm.
  */
 export function useDateEntryField({
   id,
   isLocked,
+  hasTime,
   labels,
-  pickerKey,
-}: {
-  id: string;
-  isLocked: boolean;
-  labels: SchemaFormDateEntryLabels | undefined;
-  /** The picker's `key`: a new picker holds the form's date again. */
-  pickerKey: number;
+  valueKey,
+}: Pick<DateField, "id" | "isLocked" | "hasTime" | "labels"> & {
+  /** Changes with a value from outside: a new picker then holds the form's date. */
+  valueKey: number;
 }) {
   const store = useDateEntries();
   const path = useContext(DateFieldPathContext);
@@ -290,25 +318,41 @@ export function useDateEntryField({
     id,
     path: [],
     labels,
+    hasTime,
     isLocked,
     entry: undefined,
     shown: undefined,
   }));
+  const [lockedUnfinished, showFormDate] = useReducer((n: number) => n + 1, 0);
+  const pickerKey = `${valueKey}-${lockedUnfinished}`;
+  const pickerKeyRef = useRef(pickerKey);
   useLayoutEffect(() => {
     field.id = id;
     field.labels = labels;
+    field.hasTime = hasTime;
     field.isLocked = isLocked;
     if (path) field.path = JSON.parse(path) as FieldPathList;
+    if (pickerKeyRef.current !== pickerKey) {
+      pickerKeyRef.current = pickerKey;
+      field.entry = undefined;
+      field.shown = undefined;
+      store?.update();
+    }
   });
   useLayoutEffect(
     () => (isInForm ? store?.addField(field) : undefined),
-    [store, field, pickerKey, isInForm]
+    [store, field, isInForm]
   );
+  useLayoutEffect(() => {
+    // The user can't finish it any more, and the form sends its own date: show that.
+    if (isLocked && !isDone(field.entry) && field.entry?.status !== "adjusted")
+      showFormDate();
+  }, [field, isLocked]);
   // An array button moved the row, or the field was locked.
   useLayoutEffect(() => store?.update(), [store, path, isLocked]);
   const report = useCallback(
     (entry: DateEntry) => store?.report(field, entry),
     [store, field]
   );
-  return store && isInForm ? report : undefined;
+  return { pickerKey, onEntryChange: store && isInForm ? report : undefined };
 }

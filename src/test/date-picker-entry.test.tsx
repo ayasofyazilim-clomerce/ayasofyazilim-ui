@@ -134,8 +134,19 @@ describe("what counts as adjusted", () => {
     await type("month", "02");
     await user.click(segment("hour", 2));
     expect(last()?.status).toBe("adjusted");
-    await user.keyboard("11");
-    expect(last()).toEqual({ status: "complete", text: "28/02/2026 11:30" });
+    // The user goes on with the time and may not have seen what became of the day.
+    await user.keyboard("1145");
+    expect(last()).toEqual({
+      status: "adjusted",
+      text: "28/02/2026 11:45",
+      typedText: "31/02/2026 11:45",
+    });
+    await user.keyboard("{Backspace}{Backspace}");
+    expect(last()?.status).toBe("incomplete");
+    await user.keyboard("50");
+    expect(last()?.status).toBe("adjusted");
+    await type("day", "{ArrowDown}");
+    expect(last()).toEqual({ status: "complete", text: "27/02/2026 11:50" });
   });
 
   it("ends when the user changes a part", async () => {

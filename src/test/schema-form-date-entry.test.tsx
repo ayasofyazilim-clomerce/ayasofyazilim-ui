@@ -1,8 +1,11 @@
 import {
+  Activity,
   type ComponentProps,
   createRef,
   type ReactNode,
   StrictMode,
+  Suspense,
+  use,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
@@ -622,3 +625,185 @@ it.each([false, true, "onBlur"] as const)(
     expect(error(INCOMPLETE)).toBeInTheDocument();
   }
 );
+
+describe("a date with a time", () => {
+  const at: Props = {
+    schema: {
+      type: "object",
+      properties: {
+        name: { type: "string", title: "Name" },
+        at: { type: "string", format: "date-time" },
+      },
+    },
+  };
+  const minuteOf = (data: Data) => new Date(String(data.at)).getMinutes();
+
+  it.each([undefined, { at: new Date(2026, 11, 31, 10, 30).toISOString() }])(
+    "asks about a changed day after the time was typed, too (formData: %j)",
+    async (formData) => {
+      const { type, user, submit, onSubmit } = await setup({ ...at, formData });
+      await type("day", "31022026", "at");
+      await user.click(part("hour", "at"));
+      await user.keyboard("0945");
+      await submit();
+      expect(
+        error(
+          "31/02/2026 09:45 is not a date, so it was changed to 28/02/2026 09:45. Check it and save again."
+        )
+      ).toBeInTheDocument();
+      expect(onSubmit).not.toHaveBeenCalled();
+
+      // The question was about the day: another time does not raise it again.
+      pause();
+      await type("minute", "{ArrowUp}", "at");
+      await submit();
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(minuteOf(onSubmit.mock.calls[0][0])).toBe(46);
+    }
+  );
+
+  it("points at the part of the time that is missing", async () => {
+    const { type, submit, onSubmit } = await setup({
+      ...at,
+      formData: { at: new Date(2026, 11, 31, 10, 30).toISOString() },
+    });
+    await type("minute", "{Backspace}{Backspace}", "at");
+    await submit();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(
+      error("Enter the whole date and time, or clear the date.")
+    ).toBeInTheDocument();
+    expect(part("minute", "at")).toHaveFocus();
+  });
+
+  it("takes the app's text for a date when it has none for a time", async () => {
+    const { type, submit } = await setup({
+      ...at,
+      formData: { at: new Date(2026, 11, 31, 10, 30).toISOString() },
+      dateEntryLabels: { incomplete: "Eksik." },
+    });
+    await type("minute", "{Backspace}{Backspace}", "at");
+    await submit();
+    expect(error("Eksik.")).toBeInTheDocument();
+  });
+});
+
+describe("a form that React hides and shows again", () => {
+  let hide: () => void;
+  let show: () => void;
+  const InActivity = ({ children }: { children: ReactNode }) => {
+    const [isHidden, setHidden] = useState(false);
+    hide = () => setHidden(true);
+    show = () => setHidden(false);
+    return (
+      <Activity mode={isHidden ? "hidden" : "visible"}>{children}</Activity>
+    );
+  };
+  const Wait = ({ on }: { on: Promise<void> | undefined }) => {
+    if (on) use(on);
+    return null;
+  };
+  const InSuspense = ({ children }: { children: ReactNode }) => {
+    const [promise, setPromise] = useState<Promise<void>>();
+    hide = () =>
+      setPromise(
+        new Promise((resolve) => {
+          show = resolve;
+        })
+      );
+    return (
+      <Suspense fallback="Loading">
+        <Wait on={promise} />
+        {children}
+      </Suspense>
+    );
+  };
+
+  describe.each([
+    ["Activity", InActivity],
+    ["Suspense", InSuspense],
+  ])("%s", (_name, Hiding) => {
+    const wrap = (form: ReactNode) => <Hiding>{form}</Hiding>;
+    const hideAndShow = async () => {
+      await act(async () => hide());
+      expect(save()).not.toBeVisible();
+      await act(async () => show());
+      await settle();
+      expect(save()).toBeVisible();
+    };
+
+    it.each([false, true])(
+      "still knows of a half-typed date (error shown: %s)",
+      async (isShown) => {
+        const { type, submit, onSubmit } = await setup({}, wrap);
+        await type("day", "{Backspace}{Backspace}");
+        if (isShown) await submit();
+        await hideAndShow();
+        expect(text()).toBe("dd/12/2026");
+        expect(Boolean(error(INCOMPLETE))).toBe(isShown);
+        await submit();
+        expect(error(INCOMPLETE)).toBeInTheDocument();
+        expect(onSubmit).not.toHaveBeenCalled();
+      }
+    );
+
+    it("still asks about a changed one", async () => {
+      const { type, user, submit, onSubmit } = await setup({}, wrap);
+      await type("month", "02");
+      await user.tab();
+      await user.click(screen.getByLabelText("Name"));
+      await hideAndShow();
+      await submit();
+      expect(error(ADJUSTED)).toBeInTheDocument();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+  });
+});
+
+it("a field locked while half typed shows the date the form sends", async () => {
+  let lock = () => {};
+  const Locking = ({ form }: { form: SchemaFormProps<Data> }) => {
+    const [isLocked, setLocked] = useState(false);
+    lock = () => setLocked(true);
+    return <SchemaForm<Data> {...form} readonly={isLocked} />;
+  };
+  const { type, submit, onSubmit } = await setup({}, (_, form) => (
+    <Locking form={form} />
+  ));
+  await type("month", "{Backspace}", "end");
+  await submit();
+  act(() => lock());
+  await settle();
+  expect(text("end")).toBe("31/05/2026");
+  expect(error(INCOMPLETE)).not.toBeInTheDocument();
+  await submit();
+  expect(onSubmit).toHaveBeenCalledWith(seed);
+});
+
+it("leaves the focus to a caller's focusOnFirstError function", async () => {
+  const { type, submit } = await setup({
+    focusOnFirstError: () => screen.getByLabelText("Name").focus(),
+  });
+  await type("day", "{Backspace}{Backspace}");
+  await submit();
+  expect(screen.getByLabelText("Name")).toHaveFocus();
+});
+
+it("follows a caller's tagName when it changes", async () => {
+  const One = (props: ComponentProps<"form">) => <form {...props} data-is="1" />;
+  const Two = (props: ComponentProps<"form">) => <form {...props} data-is="2" />;
+  const form = (tagName: unknown, disabled: boolean) => (
+    <SchemaForm<Data>
+      schema={schema}
+      formData={seed}
+      disabled={disabled}
+      tagName={tagName as Props["tagName"]}
+    />
+  );
+  const { rerender } = await setup({}, () => form(One, false));
+  expect(document.querySelector("form")).toHaveAttribute("data-is", "1");
+  // RJSF compares functions as equal: it takes the new one with another change.
+  rerender(form(Two, true));
+  await settle();
+  expect(document.querySelector("form")).toHaveAttribute("data-is", "2");
+});

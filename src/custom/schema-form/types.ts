@@ -63,6 +63,11 @@ type DateEntryLabel = string | ((entry: DateEntry) => string);
 export type SchemaFormDateEntryLabels = {
   /** A part is missing. Default: "Enter the whole date, or clear it." */
   incomplete?: DateEntryLabel;
+  /**
+   * The same in a field with a time. Default: "Enter the whole date and time, or
+   * clear the date.", or your `incomplete`.
+   */
+  incompleteDateTime?: DateEntryLabel;
   /** No such day. Default: "{typed} is not a date. Enter another day." */
   impossible?: DateEntryLabel;
   /**

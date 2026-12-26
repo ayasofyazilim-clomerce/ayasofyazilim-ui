@@ -199,7 +199,7 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
     ...coreProps,
     onChange: handleChange,
   });
-  const { onSubmit, onError } = formProps;
+  const { onSubmit, onError, focusOnFirstError } = formProps;
   const handleSubmit = useCallback<NonNullable<typeof onSubmit>>(
     (data, event) => {
       store.submit();
@@ -209,12 +209,13 @@ export function SchemaForm<T = unknown>(props: SchemaFormProps<T>) {
   );
   const handleError = useCallback<NonNullable<typeof onError>>(
     (errors) => {
-      dates.focusFirst(errors);
+      const canFocus = typeof focusOnFirstError !== "function";
+      dates.showErrors({ errors, canFocus });
       if (onError) onError(errors);
       // What RJSF does without an `onError`.
       else console.error("Form validation failed", errors);
     },
-    [dates, onError]
+    [dates, onError, focusOnFirstError]
   );
   const view = useServerErrors(store, serverErrors, formProps.formData);
   // With live validation, RJSF checks data it is given without our errors.

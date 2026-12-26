@@ -136,7 +136,15 @@ onEntryChange?: (entry: DateEntry) => void;
 - **The correction is recognised by who leaves the box**, not by a flag for the length of the event: React may render only after
   the event. A blur that takes the focus out of the date while it is `impossible` marks it, and what the date shows next
   decides.
-- **A disabled or read-only date does not block:** the user could not correct it.
+- **A changed time does not end `adjusted`**, only a changed date does (the plan said "a part"): the user types the date, then
+  the time, then saves, and would never be asked. Once asked, another time does not raise the question again.
+- **A disabled or read-only date does not block:** the user could not correct it. One that is locked while half typed is
+  mounted anew, so the box shows the date the form sends.
+- **An entry survives React hiding the form** (`Activity`, `Suspense`): it is reset by a new picker, not by the effect.
+- **A caller's `tagName`** is read when RJSF renders its form element, as without our component, so a new one is taken when it
+  was before.
+- **The focus** goes to the missing part, else to the first, and is left alone with a caller's `focusOnFirstError` function.
+- **`incompleteDateTime`** is a text of its own for fields with a time.
 - **The half second counts from when the errors appear**, not from the click: on a slow page a double click took longer.
 - `entry.text` is without the invisible direction marks React Aria puts around a time.
 
