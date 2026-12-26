@@ -8,20 +8,22 @@ A minor release. **If you use `MasterDataGrid` with editable cells, update: a nu
 
 - `ChangeList`: an entry can have a `badge`, `actions` (its own buttons) and `earlierText` (its wording before, in a fold). The texts `showEarlierText` and `hideEarlierText` name the fold. (#1372)
 - `AppShell`: status badges are solid in the filled tree sidebar, where the pale tint does not read. New tokens `--destructive-solid-text`, `--warning-solid-text`, `--success-solid-text` and `--info-solid-text`, and optional `--badge-<status>` and `--badge-<status>-text`. (#1373)
-- `SchemaForm`: `dateEntryLabels`, and the same keys in a date field's `ui:options.labels`, word the errors for unfinished dates. (#1375)
+- `SchemaForm`: `dateEntryLabels`, and the same keys in a date field's `ui:options.labels`, word the errors for unfinished dates. `DEFAULT_DATE_ENTRY_LABELS` and the type `SchemaFormDateEntryLabels` are exported from `custom/schema-form`. (#1375)
 - `DatePicker`: `onEntryChange` tells what the box holds when it is no date: empty, half typed, a day that does not exist, or one the picker changed. (#1375)
 
 ### Changed
 
 - `SchemaForm`: a submit with a half-typed date, or a day that does not exist, is blocked with an error on the field; before, the form sent the date from before, or a changed one, without a word. A date the picker changed (31/02 to 28/02) is asked about once, and the next Save sends what the box shows. Pass your translations in `dateEntryLabels`, and don't disable Save while there are errors: after that question there may be nothing to edit. (#1375)
-- `MasterDataGrid`: a row with an unfinished date or an invalid value is not saved: Save shows the problem on the cell and calls neither `onRowSave` nor `onDataChange`. In cell mode, with `getRowId`, such a row counts as changed, also for `onDirtyChange`. Editors from `customRenderers` are not checked. (#1376)
+- `MasterDataGrid`: a row with an unfinished date or an invalid value is not saved: Save shows the problem on the cell and calls neither `onRowSave` nor `onDataChange`. A date the picker changed is asked about once, and the next Save sends what the cell shows. In cell mode, with `getRowId`, such a row counts as changed, also for `onDirtyChange`. Editors from `customRenderers` are not checked. (#1376)
+- `MasterDataGrid`: with `errorDisplayMode` `inline` or `both`, an editor always sits in one more `div`; before, only while it had an error. A snapshot of the markup changes. (#1376)
 - `MasterDataGrid`: a fraction in an `integer` cell is an error instead of being cut off. (#1377)
 - `MasterDataGridResources` has four new required keys: `validation.dateAdjusted`, `validation.dateImpossible`, `validation.dateIncomplete` and `validation.dateTimeIncomplete`. Code that builds the whole object must add them; without a text the English default shows. (#1376)
 - `ChangeListTexts` has two new required keys, `showEarlierText` and `hideEarlierText`. Code that builds the full type must add them; the `texts` prop is partial and unaffected. (#1372)
 - `AppShell`: `chrome="filled"` with `navLayout="tree"` now fills the header, the sidebar and the phone sheet; before, it did nothing there. To keep the old look, don't pass it with the tree layout. (#1373)
 - `Badge`: the `destructive`, `warning`, `success` and `info` variants have new class names (`bg-badge-warning` for `bg-warning/10` and so on) and look the same outside a filled sidebar. A snapshot of the markup changes. (#1373)
 - `ChangeList`: the time in an entry's header sits at the end of the line in right-to-left too. (#1372)
-- Tests: one that saves a changed date by submitting twice has to wait half a second or mock `performance.now()`, and one that expects a refused date or choice in a `SchemaForm` to disappear at once has to wait a tick. (#1374, #1375)
+- `SchemaForm`: a date field that gets disabled or read-only while its date is half typed shows the form's date again. (#1375)
+- Tests: one that saves a changed date by submitting a form, or saving a grid row, twice has to wait half a second or mock `performance.now()`, and one that expects a refused date or choice in a `SchemaForm` to disappear at once has to wait a tick. (#1374, #1375, #1376)
 
 ### Fixed
 
@@ -34,9 +36,9 @@ A minor release. **If you use `MasterDataGrid` with editable cells, update: a nu
 ### Known limits
 
 - `DateRangePicker` and the date filters do not have the check for unfinished dates yet. (#1375)
-- `MasterDataGrid`: a date cell can't be emptied, and neither can an optional number, email, URL, UUID or text with `minLength` that was loaded with a value: the empty cell holds its row back until it is filled or cancelled. (#1376)
+- `MasterDataGrid`: a date cell can't be emptied: the last whole date comes back, which can be one the user only passed through while deleting, and Save sends it. An optional number, email, URL, UUID or text with `minLength` that was loaded with a value can't be emptied either: the empty cell holds its row back until it is filled or cancelled. (#1376)
 - `MasterDataGrid`, in cell mode without `getRowId`: if the app renders again on `onDirtyChange` with an inline `rowActions`, slow typing in a number cell can still save a part of the number. Pass a `getRowId` that returns the record's own id. (#1377)
-- `MasterDataGrid`: leaving a number cell halfway through a decimal (`1.0`) and typing on later (`5`) still gives 15. (#1377)
+- `MasterDataGrid`: leaving a number cell halfway through a decimal (`1.0`) and typing on later (`5`) still gives 15. With the browser in English, Chromium drops a comma: `1,05` is 105. (#1377)
 
 ## 0.23.0 (2026-12-26)
 
