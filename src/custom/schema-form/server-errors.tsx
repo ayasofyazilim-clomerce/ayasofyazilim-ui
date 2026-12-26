@@ -186,7 +186,9 @@ export class ServerErrorStore {
           this.clear(entry);
       }
     }
-    this.update();
+    // The form gets the errors in `reportChange`, together with the edited data.
+    // New errors alone would make RJSF take back the data from before the edit,
+    // and the date picker would be mounted anew under the user.
   }
 
   /** RJSF reported a change. */
@@ -195,7 +197,8 @@ export class ServerErrorStore {
     errorSchema,
   }: Pick<IChangeEvent, "formData" | "errorSchema">) {
     // Without an edit it is the app's doing: `setFieldValue`, `reset`.
-    if (!this.isEditing) this.checkRows(formData);
+    if (this.isEditing) this.update();
+    else this.checkRows(formData);
     this.isEditing = false;
     this.data = formData;
     // No error left on any field: `reset` does that.
