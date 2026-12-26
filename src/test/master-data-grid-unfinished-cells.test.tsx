@@ -445,6 +445,19 @@ describe("a row in cell mode with only a problem", () => {
     expect(onRowSave).not.toHaveBeenCalled();
   });
 
+  it("shows the loaded date again when the grid is reset", async () => {
+    const { user, type, text, button } = await setup("cell");
+    await user.click(screen.getByRole("button", { name: /^Name/ }));
+    const menuItem = screen.queryByRole("menuitem", { name: "Sort ascending" });
+    if (menuItem) await user.click(menuItem);
+    await settle();
+    await type("day", CLEAR);
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await settle();
+    expect(text()).toBe("12/31/2026");
+    expect(button("Save")).toBeNull();
+  });
+
   it("shows the loaded number again on Cancel, without the error", async () => {
     const { user, field, cancel } = await setup("cell");
     await user.type(field("Count"), "{Backspace}{Backspace}");
