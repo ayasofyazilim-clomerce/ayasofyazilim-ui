@@ -477,6 +477,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     startEditingRow,
     cancelEditingRow,
     saveEditingRow,
+    rowEditors,
     updateCellValue,
   } = useEditing({
     data,
@@ -528,6 +529,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     enableColumnVisibility,
     editingRowsRef,
     isRowSaving,
+    rowEditors,
     updateCellValue,
     getRowId,
     t,

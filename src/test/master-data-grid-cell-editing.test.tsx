@@ -866,6 +866,39 @@ describe.each([
       expect(rowOf("Write, Editor")).not.toHaveAttribute("data-dirty");
     }
   );
+
+  it("does not save a row with an invalid cell", async () => {
+    const user = userEvent.setup();
+    const onRowSave = jest.fn();
+    const role = { type: "string", title: "Role", minLength: 5 };
+    render(
+      <Matrix
+        config={matrixConfig(
+          false,
+          { onRowSave, cellLabel: undefined, isColumnEditable: undefined },
+          body as Partial<MasterDataGridConfig<RoleRow>>
+        )}
+        initial={tenRows()}
+        gridSchema={{
+          ...schema,
+          properties: { ...schema.properties, role },
+        }}
+      />
+    );
+    const field = screen.getAllByRole("textbox", { name: "Role" })[2]!;
+    const viewer = field.closest("tr")!;
+    await user.type(field, "{Backspace}{Backspace}");
+    await user.click(await waitFor(() => saveIn(viewer)!));
+    expect(field).toHaveFocus();
+    expect(onRowSave).not.toHaveBeenCalled();
+    await user.type(field, "er");
+    await user.type(field, "s");
+    await user.click(saveIn(viewer)!);
+    expect(onRowSave).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "viewer" }),
+      { role: "Viewers" }
+    );
+  });
 });
 
 describe("MasterDataGrid row editing with isColumnEditable", () => {

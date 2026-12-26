@@ -18,7 +18,7 @@ import {
 import { getFilterOperators, masterFilter } from "./filter-fns";
 import { getColumnName } from "./translation-utils";
 import { GenericObjectType } from "@rjsf/utils";
-import type { CellUpdateOptions } from "../hooks/use-editing";
+import type { CellUpdateOptions, RowEditors } from "../hooks/use-editing";
 
 /** What the generated cells read of the grid's editing (see CellEditConfig). */
 export interface EditingContext<TData> {
@@ -37,6 +37,7 @@ export interface EditingContext<TData> {
   isColumnEditable?: (columnId: string, row: TData) => boolean;
   /** Whether the row's save is running: its editors are shown, but disabled. */
   isRowSaving?: (rowId: string) => boolean;
+  rowEditors?: RowEditors;
   booleanEditor?: "switch" | "checkbox";
   cellLabel?: (columnLabel: string, row: TData) => string;
 }
@@ -222,6 +223,11 @@ function createColumnFromProperty<TData = unknown>(
           editable={editable}
           disabled={editable && !!editingContext?.isRowSaving?.(rowId)}
           isEditing={isEditing}
+          editing={
+            editable && editingContext?.rowEditors
+              ? { row: editingContext.rowEditors, rowId, loaded: getValue() }
+              : undefined
+          }
           onUpdate={
             editable
               ? (value: unknown) =>

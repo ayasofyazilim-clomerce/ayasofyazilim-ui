@@ -100,6 +100,11 @@ export const DEFAULT_MASTER_DATA_GRID_RESOURCES: Readonly<MasterDataGridResource
     "toolbar.search": "Search...",
     "toolbar.searchLabel": "Search",
     "toolbar.selected": "selected",
+    "validation.dateAdjusted":
+      "{typed} is not a date, so it was changed to {date}. Check it and save again.",
+    "validation.dateImpossible": "{typed} is not a date. Enter another day.",
+    "validation.dateIncomplete": "Enter the whole date.",
+    "validation.dateTimeIncomplete": "Enter the whole date and time.",
     "validation.invalidBoolean": "Must be true or false",
     "validation.invalidEmail": "Must be a valid email address",
     "validation.invalidEnum": "Invalid value",
