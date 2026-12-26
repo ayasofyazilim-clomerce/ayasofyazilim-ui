@@ -1,12 +1,13 @@
 # Plan: the date picker says when its box holds no complete, real date
 
-Status: version 2, after a first review (version 1 failed). Waiting for the second review.
+Status: version 3. Versions 1 and 2 failed their reviews; their findings are worked in. Waiting for the third review.
 
 ## Goal
 
 A form never saves a day the user does not see. When the box is empty, half typed or was corrected by the picker, the
 app is told, and `SchemaForm` does not submit without a word. The grid and the other users of the picker follow in PRs of
-their own (see "Order of work"); until then they stay exactly as they are.
+their own (see "Order of work"); until then they stay as they are, except that a
+date with a time and a year from 0 to 99 is no longer moved to 19xx, in the grid's date-time cell too.
 
 ## What happens today (0.23.0)
 
@@ -61,8 +62,9 @@ onEntryChange?: (entry: DateEntry) => void;
   short).
 - **`adjusted`** cannot be told from the state alone: 31/02 and three times ArrowDown gives the same 28 February by the
   user's own hand. The correction only ever comes inside the field's blur event. The picker marks that event (a capture
-  handler on the group sets a flag, removed when the event is over), and a value reported during it, with `impossible`
-  just before, is `adjusted`. It stays until the user changes a part or picks a day in the calendar, also the same day.
+  handler on the group sets a flag, removed when the event is over). A box that goes from `impossible` to complete because
+  of that event is `adjusted`, **whether or not a value is reported**: react-aria reports none when the corrected day is
+  the stored one (28/02 stored, 29/02 typed). It stays until the user changes a part or picks a day in the calendar, also the same day.
 - **Reported when it changes**, never on mount. Value and status belong to the same user action, but their order is not
   promised, and the docs say so: an app that saves reads both when it saves.
 - **`onClear` keeps its rule.** Passing `onEntryChange` changes nothing else: without `onClear` a fully cleared box still
@@ -85,24 +87,39 @@ onEntryChange?: (entry: DateEntry) => void;
 |---|---|
 | `incomplete`, `impossible` | its error is shown and the submit is blocked, every time |
 | `adjusted`, not shown yet | its error is shown and the submit is blocked |
-| `adjusted`, already shown | the user has seen it: the entry becomes `complete` and the submit goes on |
+| `adjusted`, already shown as `adjusted` | the user has seen it: the entry becomes `complete` and the submit goes on |
+| `adjusted`, but shown as `impossible` | counts as not shown yet: blocked once more, now with its own text |
 | `empty`, `complete` | as today (`required` handles an empty one) |
 
 - **Where:** RJSF's `tagName` prop. SchemaForm passes a small form component that asks the store first and then calls
-  RJSF's own `onSubmit`; a caller's `tagName` is rendered inside it. No extra element, so the markup stays the same.
+  RJSF's own `onSubmit`; a caller's `tagName` is rendered inside it. No extra element, so the markup stays the same. The
+  component passes the `ref` on (`form.submit()` needs it), ignores a submit whose `target` is not its own form (a form in
+  a dialog inside it bubbles through React), and keeps its identity when the caller's `tagName` is written inline (the
+  `deepEquals` way of `ServerErrorsProvider`).
+- **A double click on Save** is one action: a submit less than 500 ms after a blocked one does not count as "seen".
 - **How it blocks:** through `extraErrors`, which SchemaForm already merges for server errors, with
   `extraErrorsBlockSubmit` true only while such an error is shown. RJSF validates in a state updater, which runs with the
   props of that same render, so its own errors, a caller's `extraErrors` and `customValidate`, and `onError` all work as
   they do now, in one pass. This makes the error tree itself, so a new array row without a node cannot throw.
-- **With `noValidate`** RJSF ignores all errors. The form component then stops the submit itself while an entry blocks.
-- **How it clears:** the store drops the error as soon as the entry changes to `empty` or `complete`, and RJSF re-reads
-  `extraErrors` by reference. It does not depend on the value changing (the same month typed again), on `formData` being
+- **With `noValidate`** RJSF ignores all errors. The form component then stops the submit itself while an entry blocks, with
+  `preventDefault()`, or the browser would post the form. The error is still shown; `onError` is not called, as always in
+  that mode.
+- **How it clears:** the store takes a new status at once, but the form's errors follow only after the new value has
+  reached the form (a task later). Changed in the same event, RJSF takes the old `formData` back for a moment,
+  `useExternalValueKey` sees an outside change, and the picker is mounted anew: the focus is lost and `adjusted` with it.
+  A submit, on the other hand, updates the errors at once. When the entry is `empty` or `complete` its error goes, and
+  RJSF re-reads `extraErrors` by reference. It does not depend on the value changing (the same month typed again), on `formData` being
   controlled, or on live validation.
-- **No layout shift:** an error appears only after a submit, never on blur.
+- **Array buttons:** RJSF keeps the errors it is handed in an array operation, so `TrackedSchemaField` takes the date errors
+  out first, as it does with server errors (`withoutServerErrors`).
+- **No layout shift:** an error appears, and its text changes, only on a submit, never on blur. A shown "is not a date"
+  stays as it is when the field is left, until the next submit.
 - **Clicking Save right after typing 31/02:** the click blurs the field, the box shows 28/02, the submit is blocked, and
   the field says so. A second click saves 28 February.
-- **Focus** goes to the first part of the first unfinished date, by our own code: RJSF's `focusOnFirstError` looks for an
-  input with the field's id, which the picker has not. Only when RJSF itself has no error on an earlier field to focus.
+- **Focus** goes to the first part of the first unfinished date, only when date errors are the only errors of that submit.
+  (RJSF's `focusOnFirstError` looks for an input with the field's id, which the picker has not.)
+- **One message per field:** while a date error shows, the same field's `required` error is not listed beside it, if RJSF's
+  field template lets us do that without touching `errors` for `onError`; otherwise both show.
 - **A widget that unmounts** leaves the store.
 - **Texts:** a new form-wide prop `dateEntryLabels` and the same keys on `ui:options.labels`, a string or a function of the
   entry. Defaults: "Enter the whole date, or clear it.", "{typed} is not a date. Enter another day." and "{typed} is not a
@@ -119,6 +136,8 @@ onEntryChange?: (entry: DateEntry) => void;
    behaves as it does now, faults included; the changelog says so.
 3. **`DateRangePicker`, the filters, tanstack-table's editor, and `onCommit`.**
 4. **The accessible name** read twice with a visible label: a small PR with its own Changed entry.
+5. **A server error on a date field** has the same remount today: typing in the field after it drops the focus. Its own
+   fix, with its own failing test.
 
 ## Reuse and custom code
 
@@ -133,11 +152,14 @@ onEntryChange?: (entry: DateEntry) => void;
 ## Tests (written first, seen failing on `main`)
 
 - **Picker:** each row of the table above as a status sequence; with and without `useTime`; StrictMode; nothing on mount;
-  31/02 with ArrowDown is `complete`, not `adjusted`; blur is `adjusted` with both texts; a calendar pick after it, also of the
+  31/02 with ArrowDown is `complete`, not `adjusted`; stored 28/02, ArrowUp, blur is `adjusted` without
+  a value; blur is `adjusted` with both texts; a calendar pick after it, also of the
   same day; a Japanese-calendar locale is not `incomplete`; year 20 with `useTime` is year 20; `onClear` unchanged with
   the callback.
 - **SchemaForm:** half-typed day blocked, on an optional field too; `adjusted` blocked once, then sent; two adjusted dates
-  block once together; Save clicked right after typing; the same month typed again clears the error; without `formData`;
+  block once together; `adjusted` after a shown `impossible` blocks once with its own text; a double click does not save;
+  the picker's element and the focus stay when a shown error clears (plain, StrictMode, controlled, no `formData`); a form
+  in a portal inside the form changes nothing; an array button leaves no stale date error; Save clicked right after typing; the same month typed again clears the error; without `formData`;
   `liveValidate`; `noValidate`; `form.submit()`; a new array row, and a row removed above the date; a caller's
   `extraErrors`, `customValidate`, `tagName` and `onError`; server errors together with a date error; an emptied optional
   date is sent; texts replaceable; the unchanged-markup tests stay green.
@@ -145,7 +167,9 @@ onEntryChange?: (entry: DateEntry) => void;
 
 ## Known limits
 
-- `form.validateForm()` called by an app does not count a half-typed date that no submit has shown yet.
+- `form.validateForm()` called by an app does not count a half-typed date that no submit has shown yet, so an app that saves
+  its own `formData` after it must use `onEntryChange` or a submit. After a submit showed `adjusted`, it returns false until
+  the next submit or edit. Both go into the docs and the changelog.
 - `reset()` leaves a half-typed box as it is today when the value did not change; the form then still blocks, and the box
   shows why.
 - Not covered: a screen reader, a real phone, Safari, Firefox; the computer's zone in `useTime` values is as it was.
