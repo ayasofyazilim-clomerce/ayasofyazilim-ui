@@ -16,6 +16,7 @@ import {
   useCallback,
   useContext,
   useLayoutEffect,
+  useMemo,
   useReducer,
   useRef,
   useState,
@@ -50,8 +51,13 @@ type DateField = {
   isLocked: boolean;
   /** What the picker last said; undefined while it holds what the form gave it. */
   entry: DateEntry | undefined;
-  /** The error on the field, and the entry it is about. */
-  shown: { entry: DateEntry; message: string } | undefined;
+  /** The error on the field. */
+  shown: string | undefined;
+  /**
+   * How far the question about an `adjusted` day is. It is over with the next
+   * date: the picker always reports `impossible` before another correction.
+   */
+  question: "asked" | "answered" | undefined;
 };
 
 function isDone(entry: DateEntry | undefined) {
@@ -120,19 +126,11 @@ export class DateEntryStore {
   }
 
   report(field: DateField, entry: DateEntry) {
-    const before = field.entry;
     field.entry = entry;
-    if (!field.shown) return;
-    if (
-      entry.status === "adjusted" &&
-      before?.status === "adjusted" &&
-      field.shown.entry === before
-    ) {
-      // Only the time is another: the user has seen what became of the day.
-      field.shown = { ...field.shown, entry };
-      return;
-    }
-    if (!isDone(entry)) return;
+    // `incomplete` may be about the time only.
+    if (entry.status !== "adjusted" && entry.status !== "incomplete")
+      field.question = undefined;
+    if (!field.shown || !isDone(entry)) return;
     field.shown = undefined;
     // The new value usually follows, and `update` with it. Not when it is the
     // value the form has already (the same month typed again).
@@ -145,18 +143,17 @@ export class DateEntryStore {
     const isSameAction = now - this.blockedAt < SAME_ACTION_MS;
     let isBlocked = false;
     for (const field of this.fields) {
-      const { entry, shown, isLocked } = field;
+      const { entry, question, isLocked } = field;
       if (!entry || isLocked || isDone(entry)) continue;
-      if (
-        entry.status === "adjusted" &&
-        shown?.entry === entry &&
-        !isSameAction
-      ) {
-        field.entry = undefined;
-        field.shown = undefined;
-        continue;
+      if (entry.status === "adjusted") {
+        if (question === "answered" || (question && !isSameAction)) {
+          field.question = "answered";
+          field.shown = undefined;
+          continue;
+        }
+        field.question = "asked";
       }
-      field.shown = { entry, message: toMessage(entry, field, labels) };
+      field.shown = toMessage(entry, field, labels);
       isBlocked = true;
     }
     if (isBlocked) this.blockedAt = now;
@@ -183,7 +180,7 @@ export class DateEntryStore {
     const isDateError = ({ property, message }: RJSFValidationError) =>
       shown.some(
         ({ path, shown }) =>
-          property === `.${path.join(".")}` && message === shown.message
+          property === `.${path.join(".")}` && message === shown
       );
     if (!errors.every(isDateError)) return;
     const ids = new Set(shown.map(({ id }) => id));
@@ -212,7 +209,7 @@ export class DateEntryStore {
   update() {
     const shown = this.shownFields().map(({ path, shown }) => ({
       path,
-      message: shown.message,
+      message: shown,
     }));
     for (const { path, message } of shown)
       this.shownKeys.add(messageKey(path, message));
@@ -248,6 +245,8 @@ type DateEntries = {
    * time, and would mount all fields anew on renders RJSF skips.
    */
   optionsRef: RefObject<FormOptions>;
+  /** Renders the form element for another `tagName`. As in RJSF, all components are equal. */
+  tagKind: string;
 };
 
 const DateEntriesContext = createContext<DateEntries | null>(null);
@@ -272,7 +271,12 @@ export function DateEntriesProvider({
 }: FormOptions & { store: DateEntryStore; children: ReactNode }) {
   const optionsRef = useRef<FormOptions>({ tagName, labels, noValidate });
   optionsRef.current = { tagName, labels, noValidate };
-  const [value] = useState<DateEntries>(() => ({ store, optionsRef }));
+  const tagKind =
+    typeof tagName === "string" || !tagName ? (tagName ?? "form") : "component";
+  const value = useMemo<DateEntries>(
+    () => ({ store, optionsRef, tagKind }),
+    [store, tagKind]
+  );
   return <DateEntriesContext value={value}>{children}</DateEntriesContext>;
 }
 
@@ -322,6 +326,7 @@ export function useDateEntryField({
     isLocked,
     entry: undefined,
     shown: undefined,
+    question: undefined,
   }));
   const [lockedUnfinished, showFormDate] = useReducer((n: number) => n + 1, 0);
   const pickerKey = `${valueKey}-${lockedUnfinished}`;
@@ -336,6 +341,7 @@ export function useDateEntryField({
       pickerKeyRef.current = pickerKey;
       field.entry = undefined;
       field.shown = undefined;
+      field.question = undefined;
       store?.update();
     }
   });

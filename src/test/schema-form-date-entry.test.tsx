@@ -40,7 +40,7 @@ const text = (id = "due") =>
   box(id).querySelector("[data-testid$=_calendar_input_1]")!.textContent;
 const save = () =>
   document.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-const error = (message: string) => screen.queryByText(message);
+const error = (message: string | RegExp) => screen.queryByText(message);
 const settle = () =>
   act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -662,6 +662,47 @@ describe("a date with a time", () => {
     }
   );
 
+  it.each([
+    ["is stopped by another field", { required: ["name"] }],
+    ["is sent, and the form stays open", {}],
+  ])("does not ask again after a yes that %s", async (_name, extra) => {
+    const { type, user, submit, onSubmit } = await setup({
+      schema: { ...at.schema!, ...extra },
+      formData: { at: new Date(2026, 11, 31, 10, 30).toISOString() },
+    });
+    await type("month", "02", "at");
+    await submit();
+    pause();
+    await submit();
+    onSubmit.mockClear();
+
+    await user.type(screen.getByLabelText(/Name/), "a");
+    await type("minute", "{ArrowUp}", "at");
+    await submit();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    // Another day that does not exist is a new question.
+    await type("day", "{ArrowUp}", "at");
+    await submit();
+    expect(error(/^29\/02\/2026 10:31 is not a date/)).toBeInTheDocument();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not ask again after the minutes were missing", async () => {
+    const { type, submit, onSubmit } = await setup({
+      ...at,
+      formData: { at: new Date(2026, 11, 31, 10, 30).toISOString() },
+    });
+    await type("month", "02", "at");
+    await submit();
+    await type("minute", "{Backspace}{Backspace}", "at");
+    await submit();
+    pause();
+    await type("minute", "45", "at");
+    await submit();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it("points at the part of the time that is missing", async () => {
     const { type, submit, onSubmit } = await setup({
       ...at,
@@ -806,4 +847,25 @@ it("follows a caller's tagName when it changes", async () => {
   rerender(form(Two, true));
   await settle();
   expect(document.querySelector("form")).toHaveAttribute("data-is", "2");
+});
+
+it("follows a tagName that changes to or from an element's name", async () => {
+  const Own = (props: ComponentProps<"form">) => <form {...props} data-is="own" />;
+  const form = (tagName: unknown) => (
+    <SchemaForm<Data>
+      id="own-form"
+      schema={schema}
+      formData={seed}
+      tagName={tagName as Props["tagName"]}
+    />
+  );
+  const { rerender } = await setup({}, () => form("form"));
+  const element = () => document.getElementById("own-form");
+  rerender(form("div"));
+  expect(element()?.tagName).toBe("DIV");
+  rerender(form(Own));
+  expect(element()).toHaveAttribute("data-is", "own");
+  rerender(form(undefined));
+  expect(element()?.tagName).toBe("FORM");
+  expect(element()).not.toHaveAttribute("data-is");
 });
