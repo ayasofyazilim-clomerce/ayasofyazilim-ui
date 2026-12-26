@@ -1,6 +1,6 @@
 # MasterDataGrid: no save with an unfinished cell
 
-Status: plan, not reviewed yet. Step 2 of `2026-12-26-date-picker-entry-state.md` ("Order of work").
+Status: version 2, approved with changes. Step 2 of `2026-12-26-date-picker-entry-state.md` ("Order of work").
 
 ## Goal
 
@@ -26,110 +26,105 @@ So it is not only dates: every editor that validates keeps its last valid value 
 
 ## Approach
 
-### 1. An open problem blocks the row's save
+Version 2, after the review of version 1 (approved with changes; its points are worked in below).
 
-`useEditing` holds a set of **cell editors** in a ref: `{ rowId, columnId, problem }`, one per mounted `CellRenderer`
-whose cell can be edited. A problem is a validation error the cell shows, or a `DateEntry` that is not finished.
+Two more wrong saves the review measured: type 31/02 and press **Cancel**: 150 ms later the row is changed again, with
+28 February, because the picker's correction starts a new debounce after the blur; and a Save that does not move the focus
+within 150 ms of a keystroke sends the text without it.
 
-- `saveEditingRow` asks the row's editors first. With a problem it returns `false`: no `onRowSave`, no `onDataChange`, the
-  changes stay, the row stays open. The first cell with a problem gets the focus.
-- Save is not disabled: pressing it is how the user learns why.
-- Only editors on screen count. One that unmounts (paging, a filter, a hidden column, virtual rows) leaves the set.
-- Values that were loaded invalid and not touched do not block: a cell validates only what the user changes, as today.
-- Editors of `customRenderers` are the app's own and are not covered; the docs say so.
+### 1. Every editor registers with its row
 
-### 2. A problem takes back the change the cell already sent
+`useEditing` keeps the mounted editors per row in a ref. An editor can:
 
-While a cell has a problem its key is dropped from the row's changes, as if the value were the loaded one, and a waiting
-debounce is cancelled. Otherwise an editor that unmounts would leave `2026-12-03` behind for the next save. When the
-problem ends the cell sends its value again, also when it is the one from before (the picker reports no change then).
+| Call | By | What it does |
+|---|---|---|
+| `check()` | Save | sends what waits; or shows its problem and says that the save must stop |
+| `reset()` | Cancel, a value from outside | back to the loaded value: the timer, the error, the entry and the question go, and a date gets a new picker |
+| `focus()` | a blocked Save | focuses the control; in a date the first missing part, else the first part |
+| `isOpen()` | the row's clean or changed rule | has a problem, or has solved one and not sent the value yet |
 
-The cell must not take its own taking back for a value from outside, which would mount a new picker and lose the typing:
-it goes by `sentValueRef`, so that is set to the loaded value first (`onUpdate` already knows it as `original`).
+- A **problem** is a validation error, or a `DateEntry` that is not finished. Nothing is sent, and no timer runs, while there
+  is one. When it ends, the value goes up through the usual debounce, so the picker's own change, which can come a moment later,
+  replaces the older value.
+- `saveEditingRow` checks all editors of the row. With a problem it returns `false`: no `onRowSave`, no `onDataChange`, the row
+  stays as it is, and the first problem **on the page** (not in the registry) gets the focus. Save is not disabled:
+  pressing it is how the user learns why.
+- The change an editor sent before its problem stays in the row while the editor is on screen; the block is enough. An editor
+  that leaves with a problem (paging, a filter, a hidden column, virtual rows) takes its change with it.
+- Editors of `customRenderers` are the app's own and are not covered. The docs say so.
+
+### 2. What counts as a validation error
+
+- A cell that shows what was loaded has none, and no change: compared as text, with `null` and `""` equal. Otherwise a cell
+  that was loaded empty, typed in and cleared would hold its row.
+- A choice of numbers (`enum: [1, 2]`) is compared as text today, so every pick is an error and never sent. The pick is mapped back to
+  the schema's option.
 
 ### 3. Cell mode: a row with only a problem is a changed row
 
-Today such a row looks clean and has no Save or Cancel. It gets an entry (`{}`) in the editing rows while a problem is
-open, so both buttons and the tint appear and `onDirtyChange` reports it: the user has typing that is not saved. The
-entry goes when the problem ends with no change left. Saving a row without any change (a corrected day that is the
-loaded one) closes it without `onRowSave` in cell mode; row mode keeps calling it with `{}`, as today.
-
-Cancel, and any other end of the editing, must reset a cell that has a problem although its value never changed: when
-`isEditing` ends and there is a problem, the cell takes the loaded value, drops the error and mounts a new picker.
+It gets an entry (`{}`) in the editing rows, so Save, Cancel and the tint appear and `onDirtyChange` reports it. The entry goes
+when the row has no change and no open editor, in the same update that sends or drops a value, so the buttons don't flicker. Saving a
+row without any change (a corrected day that is the loaded one) closes it without `onRowSave` in cell mode; row mode keeps
+calling it with `{}`.
 
 ### 4. Dates ask like the form
 
-| Entry | Save |
-|---|---|
-| `incomplete`, `impossible` | blocked every time |
-| `adjusted` | blocked once; the next Save, more than 500 ms later, sends what the cell shows |
+`incomplete` and `impossible` block every time. `adjusted` blocks once per cell; the next Save, more than 500 ms later, sends what
+the cell shows. That rule, the filling of the text and the part to focus move from `DateEntryStore` to
+`src/custom/date-picker/entry-check.internal.ts`, which imports only types from the picker, so the grid still loads the picker lazily.
+`SchemaForm` does not change.
 
-The rule and the choice of text are in `DateEntryStore`, tied to RJSF's error schema. The part without RJSF moves to
-`src/custom/date-picker/entry-check.internal.ts` (what is unfinished, asked or answered, the 500 ms, the first text that
-is not blank), and both use it. No behaviour of `SchemaForm` changes; its 73 tests stay as they are.
+The error of a date appears on Save only and goes when the date is finished. Validation errors appear while typing, as today.
 
-The error appears on Save only, so nothing moves under the pointer, and goes when the date is finished. Validation errors
-appear while typing, as today.
+### 5. Showing an error does not mount the editor anew
 
-### 5. Showing an error must not mount the editor anew
-
-`ErrorWrapper` returns another tree with and without an error. That mounts the editor again: a number cell loses the
-focus (a known limit in the docs), and a date cell would lose its half-typed date. The wrapper of an editor that can show
-an error gets one tree for both, with the tooltip closed while there is no error. The markup of a grid that is not edited does
-not change (`master-data-grid-unchanged-markup.test.tsx`). The tooltip is hover and focus only, so the message is also linked
-with `aria-describedby`, with `aria-invalid` on the control: through `FieldAriaContext` for the picker, as in `SchemaForm`.
+Today it does, and the editor loses the focus. The error becomes the last child of the editor's own box, and exists only while there is
+one: a tooltip over the box, opened by the box's hover and focus, and the text for screen readers. (A closed tooltip around every editor
+took 12 times as long to mount in the review's measurement.) The control gets `aria-invalid` and `aria-describedby`.
 
 ### 6. Texts
 
-Four new keys in `MasterDataGridResources`, with English defaults: `validation.dateIncomplete`,
-`validation.dateTimeIncomplete`, `validation.dateImpossible`, `validation.dateAdjusted`, with `{typed}` and `{date}` as in
-`SchemaForm`. The grid's text for `incomplete` does not offer "or clear it": a date cell can't be emptied (see "Not in this
-PR"). All keys of that type are required on purpose, so code that builds the whole object has to add them.
+Four new keys in `MasterDataGridResources`, with English defaults and `{typed}` and `{date}`: `validation.dateIncomplete`,
+`validation.dateTimeIncomplete`, `validation.dateImpossible`, `validation.dateAdjusted`. All keys of that type are required on
+purpose, so code that builds the whole object has to add them.
 
-### 7. A leftover of #1375
+## Changelog
 
-`DateEntryForm.handleSubmit` asks the store before anything has called `preventDefault()`. If an app's label function throws, the
-browser posts the form itself. Call `preventDefault()` first, for the form's own submit; RJSF does it anyway.
-
-## Trade-offs for the reviewer
-
-1. **All validation errors, or dates only?** Proposed: all. The fault and the block are the same, and a red cell that saves
-   its old value is no better than a half-typed date. Cost: rows that saved with a red cell stop saving.
-2. **Taking the change back (2)** or only blocking? Blocking alone covers editors on screen. Taking back is for those that
-   leave the screen, and it costs the re-send and the `sentValueRef` care.
-3. **Marking a row with only a problem as changed (3)**, which `onDirtyChange` then reports, or leaving it clean and without buttons.
-4. **One tree in `ErrorWrapper` (5)**: a closed Radix tooltip per editable text, number, choice, switch and date cell. In cell mode
-   on a large grid that is many. Alternative: the stable tree for date cells only, and the known limit stays for the others.
+- Changed: a row with a red or unfinished cell is not saved: Save shows the problem on the cell.
+- Changed: in cell mode a row with only such a cell counts as changed, also for `onDirtyChange`.
+- Changed: four new required keys in `MasterDataGridResources`.
+- Fixed: a cleared day saved another day; Cancel after a corrected day kept that day for the next save; a choice of numbers could not be
+  changed; a text cell loaded as `null`, typed in and cleared, stayed changed; an editor lost the focus when its error appeared.
 
 ## Not in this PR
 
-- Emptying a date cell to save "no date". Today the last whole date comes back; it still will.
-- `DateRangePicker`, the grid's date filters, the tanstack-table editor.
-- `customRenderers` editors telling the grid about a problem.
+- Emptying a date cell to save "no date". Today the last whole date comes back, which can be one the user only passed through. The
+  cell shows it. In the docs under Known limits, with the optional number that can't be emptied.
+- `DateRangePicker`, the grid's date filters, the tanstack-table editor, `customRenderers`.
+- `DateEntryForm.handleSubmit` calling `preventDefault()` late: its own small PR.
 
 ## Files
 
-`master-data-grid/hooks/use-editing.ts`, `components/table/cell-renderer.tsx`, `utils/column-generator.tsx`, `hooks/use-columns.tsx`,
-`types.ts`, `default-resources.ts`; `date-picker/entry-check.internal.ts` (new); `schema-form/date-entries.internal.tsx`;
-`docs/components/master-data-grid.md` ("Cell editing": Saving, Known limits). No new dependency, no new public module.
+`master-data-grid/hooks/use-editing.ts`, `hooks/use-cell-editor.internal.ts` (new), `components/table/cell-renderer.tsx`,
+`utils/column-generator.tsx`, `hooks/use-columns.tsx`, `types.ts`, `default-resources.ts`; `date-picker/entry-check.internal.ts`
+(new); `schema-form/date-entries.internal.tsx`; `docs/components/master-data-grid.md`. No new dependency, no new public module.
 
 ## Tests
 
-`src/test/master-data-grid-unfinished-cells.test.tsx`, in cell and row mode, each failing without the change:
+`src/test/master-data-grid-unfinished-cells.test.tsx`, in cell and row mode, plain and with memoized rows in StrictMode:
 
-- every row of the table above: nothing is sent, the text shows, the first problem has the focus; once finished, the save sends
-  what the cell shows, also when the same month is typed again;
-- `adjusted`: asked once, sent on the second Save, a quick second click blocked;
-- Cancel with only a problem; Cancel after a change and a problem; the same cell edited again after either;
-- an editor that unmounts with a problem (a hidden column, another page): the row is not blocked and sends no leftover;
-- another row still saves; a row loaded with an invalid value still saves;
-- `onDirtyChange`; `memoizeRows`; StrictMode; no `getRowId`; a sub-row; without `onRowSave`;
-- the editor stays the same node, with the focus, when its error comes and goes;
-- blank and missing texts; `aria-invalid` and the description;
-- a label function that throws does not post the form (7).
+- every row of the table: nothing is sent, the text shows, the first problem has the focus; once finished, the save sends what the
+  cell shows, also when the same day is typed again;
+- `adjusted`: asked once, sent on the second Save, a quick second click blocked, sent again after a failed save;
+- Cancel after a correction, with only a problem, and after a change and a problem;
+- an editor that leaves with a problem; `Activity`; a value from outside while a cell is red;
+- cell A with a problem while cell B is changed back; no moment without Save when a problem ends; two rows blocked at once;
+- a number choice; a cell loaded empty, typed in and cleared; Save without a blur;
+- the editor stays the same node, with the focus, in each `errorDisplayMode`; `aria-invalid` and the description;
+- `onDirtyChange`; blank texts.
 
-Then Chromium with the production bundle: the table, light and dark, 390 px, the tooltip, and the time to draw an editable
-grid of 50 rows by 20 columns before and after (5).
+Then Chromium with a production bundle: the table, light and dark, 390 px, the tooltip, a lone `-` in a number cell, and that the grid's
+chunk does not hold the picker.
 
 ## Risk
 
