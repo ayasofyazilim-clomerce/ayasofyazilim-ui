@@ -318,6 +318,56 @@ describe.each([
     expect(changes()).toEqual([{ name: "Item a!" }]);
   });
 
+  it.each([
+    ["day", "15", "12/15/2026"],
+    ["month", "02", "02/28/2026"],
+  ])(
+    "shows the loaded date after Cancel when the cell had left the page (%s %s)",
+    async (part, keys, changed) => {
+      const { user, field, type, cancel, save, text, button, full, changes } =
+        await setup(mode, options);
+      await type(part, keys);
+      await user.click(document.body);
+      await settle();
+      const schemaColumns = { mode: "exclude", columns: ["due"] } as const;
+      act(() =>
+        show({ config: { ...full, schemaColumns } as unknown as Extra })
+      );
+      await settle();
+      act(() => show({ config: full }));
+      await settle();
+      expect(text()).toBe(changed);
+      await cancel();
+      if (mode === "row") await user.click(button("Edit")!);
+      await settle();
+      expect(text()).toBe("12/31/2026");
+      await user.type(field("Name"), "!");
+      await save();
+      expect(changes()).toEqual([{ name: "Item a!" }]);
+    }
+  );
+
+  it.each([
+    ["month", "02"],
+    ["day", CLEAR],
+  ])("is as loaded after the grid's Reset (%s %s)", async (part, keys) => {
+    const { user, type, text, button, rowOf } = await setup(mode, options);
+    await user.click(screen.getByRole("button", { name: /^Name/ }));
+    const menuItem = screen.queryByRole("menuitem", { name: "Sort ascending" });
+    if (menuItem) await user.click(menuItem);
+    await settle();
+    await type(part, keys);
+    await user.click(document.body);
+    await settle();
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await settle();
+    expect(button("Save")).toBeNull();
+    expect(rowOf()).not.toHaveAttribute("data-dirty");
+    if (mode === "row") await user.click(button("Edit")!);
+    await settle();
+    expect(text()).toBe("12/31/2026");
+  });
+
   it("keeps the half-typed date while React hides the grid", async () => {
     const { type, save, text, onRowSave } = await setup(mode, options);
     await type("day", CLEAR);

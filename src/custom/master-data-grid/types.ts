@@ -90,7 +90,8 @@ export interface CellEditConfig<TData = unknown> {
    * `"cell"`: every editable cell shows its editor at once, with no Edit button. Changes collect
    * per row. A changed row shows Save and Cancel, and carries `data-dirty` and a tint. Changing a
    * value back to the one the row was loaded with clears it, and a row with no change left is
-   * clean again. A row with an unfinished date or an invalid value counts as changed.
+   * clean again. A row with an unfinished date or an invalid value counts as changed, if the grid
+   * has `getRowId`.
    */
   mode?: "cell" | "row";
   errorDisplayMode?: "tooltip" | "inline" | "both";
@@ -125,7 +126,7 @@ export interface CellEditConfig<TData = unknown> {
   /**
    * With `mode: "cell"`: called with the ids of the changed rows, sorted, whenever that set
    * changes, for example to warn before leaving the page. A row with only an unfinished date or an
-   * invalid value is one of them.
+   * invalid value is one of them, if the grid has `getRowId`.
    */
   onDirtyChange?: (rowIds: string[]) => void;
 }

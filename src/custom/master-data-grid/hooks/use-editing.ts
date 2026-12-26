@@ -53,6 +53,8 @@ export interface RowEditors {
   open: (rowId: string, isWhole: boolean) => void;
   /** An editor of the row does no longer. */
   close: (rowId: string) => void;
+  /** Whether the row is open or changed, as drawn last. */
+  has: (rowId: string) => boolean;
 }
 
 /** Where a cell's editor belongs, and the value its row was loaded with. */
@@ -157,6 +159,7 @@ export function useEditing<TData>({
             : prev
         );
       },
+      has: (rowId) => rowId in editingRowsRef.current,
     }),
     [setEditingRows, editorsOf]
   );

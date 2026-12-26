@@ -165,8 +165,9 @@ class CellEditor implements RowEditor {
   /** Shows a value from outside, and forgets all that was about the one before. */
   show(value: unknown) {
     this.stopTimer();
-    // Its box differs from the value it was given.
-    if (this.entry) this.view.mountPicker();
+    // The box can differ from the value it was given, and that value from this
+    // one: a cell that comes back to the page mounts with the row's change.
+    if (this.entry || !Object.is(value, this.value)) this.view.mountPicker();
     if (this.isUnread) this.view.mountInput();
     this.isUnread = false;
     this.entry = undefined;
@@ -202,6 +203,9 @@ class CellEditor implements RowEditor {
       this.stopTimer();
       const { editing } = this.options;
       if (!this.isUnsent || !editing) return;
+      this.isUnsent = false;
+      // The grid's Reset closed the row, and the cell goes because of that.
+      if (!editing.row.has(editing.rowId)) return;
       // Nobody sees the problem any more: what was sent before it goes too.
       this.send(this.isOnlyQuestion() ? this.value : editing.loaded);
     };
@@ -275,7 +279,6 @@ export function useCellEditor({
     const isDropped = seen.isEditing && !isEditing && editor.isOpen();
     if (isFromOutside || isDropped) {
       editor.show(value);
-      setPickerKey((key) => key + 1);
     }
   }, [editor, value, editable, isEditing]);
 

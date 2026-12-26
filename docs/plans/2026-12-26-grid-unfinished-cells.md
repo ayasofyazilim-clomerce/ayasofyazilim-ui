@@ -107,6 +107,8 @@ After the review of the first build:
   before, and nothing when it leaves with a problem.
 - Cancel mounts a number input anew that shows an unreadable text, since setting an empty value leaves the text there.
 - The mark goes when new data takes the place of the row's only problem.
+- Cancel mounts the picker anew whenever the cell shows another value than the loaded one: a cell that had left the page and come back
+  mounts with the changed date. A cell that leaves because the grid's Reset closed its row sends nothing.
 
 ## Changelog
 
