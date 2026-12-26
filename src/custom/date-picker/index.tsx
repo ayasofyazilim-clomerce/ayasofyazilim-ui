@@ -24,6 +24,11 @@ import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Separator } from "@ayasofyazilim-clomerce/ui/components/separator";
 import { Calendar, RangeCalendar } from "./calendar-rac";
 import { DateInput, TimeField } from "./datefield-rac";
+import {
+  type DateEntry,
+  ReadInputContext,
+  useDateEntryTracker,
+} from "./entry.internal";
 import { DateRange } from "./types";
 import { createDate, createTime } from "./utils";
 import {
@@ -31,6 +36,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/popover";
+
+export type { DateEntry, DateEntryStatus } from "./entry.internal";
 
 // const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; DO NOT DELETE
 /**
@@ -46,6 +53,16 @@ function toCalendarDateString(date: {
   day: number;
 }) {
   return `${pad(date.year, 4)}-${pad(date.month, 2)}-${pad(date.day, 2)}`;
+}
+/** Unlike `new Date(year, …)`, which takes the years 0 to 99 for 1900 to 1999. */
+function toLocalDate(
+  day: { year: number; month: number; day: number },
+  time: { hour: number; minute: number; second: number }
+) {
+  const date = new Date(0);
+  date.setFullYear(day.year, day.month - 1, day.day);
+  date.setHours(time.hour, time.minute, time.second, 0);
+  return date;
 }
 const defaultTranslations = {
   "DatePicker.from": "From",
@@ -88,6 +105,7 @@ export function DatePicker({
   onClear,
   emitOnMount = true,
   onCalendarDateChange,
+  onEntryChange,
 }: {
   id: string;
   label?: string;
@@ -119,6 +137,17 @@ export function DatePicker({
    * the tenant's zone) can fall on another day in UTC.
    */
   onCalendarDateChange?: (date: string) => void;
+  /**
+   * Called when what the box shows changes, also when it is no date:
+   * `onChange` and `onCalendarDateChange` stay silent then, so the app would
+   * keep the date from before. `entry.status` is `empty`, `incomplete`,
+   * `impossible` (31 February), `adjusted` (the picker made that 28 February
+   * when the user left the box) or `complete`. Not called on mount.
+   *
+   * A change of the box may call this before or after `onChange`: read both
+   * when you save.
+   */
+  onEntryChange?: (entry: DateEntry) => void;
 }) {
   const translations = withDefaultTranslations(translationsProp);
   // The segments read `aria-invalid` themselves (datefield-rac.tsx).
@@ -151,16 +180,7 @@ export function DatePicker({
     onCalendarDateChangeRef.current?.(toCalendarDateString(dateValue));
     if (onChangeRef.current) {
       if (useTime && timeValue) {
-        onChangeRef.current(
-          new Date(
-            dateValue.year,
-            dateValue.month - 1,
-            dateValue.day,
-            timeValue.hour,
-            timeValue.minute,
-            timeValue.second
-          )
-        );
+        onChangeRef.current(toLocalDate(dateValue, timeValue));
       } else {
         const timeZone = localStorage.getItem("tenantTimeZone") || "UTC";
 
@@ -168,6 +188,9 @@ export function DatePicker({
       }
     }
   }, [dateValue, timeValue, useTime, emitOnMount]);
+
+  const tracker = useDateEntryTracker(onEntryChange);
+  const dateInputRef = useRef<HTMLDivElement>(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const formatDay = (date: Date) =>
@@ -216,6 +239,15 @@ export function DatePicker({
               showIcon ? "pr-9" : "pr-3",
               classNames?.dateInput
             )}
+            // On the way down: React Aria corrects the day on the way up.
+            onBlurCapture={({ target, relatedTarget }) => {
+              const dateInput = dateInputRef.current;
+              if (
+                dateInput?.contains(target) &&
+                !dateInput.contains(relatedTarget)
+              )
+                tracker.leaveDate();
+            }}
           >
             {rangeHint && (
               <Tooltip>
@@ -228,34 +260,37 @@ export function DatePicker({
                 <TooltipContent>{rangeHint}</TooltipContent>
               </Tooltip>
             )}
-            <DateInput
-              unstyled
-              className="peer-focus:ring text-sm"
-              data-testid={`${id}_calendar_input_1`}
-            />
-            {useTime && (
-              <>
-                <Separator orientation="vertical" />
-                <TimeField
-                  aria-describedby={describedBy}
-                  aria-label={translations["DatePicker.time"]}
-                  value={timeValue}
-                  shouldForceLeadingZeros
-                  className="h-max *:m-0 text-nowrap"
-                  onChange={(time) => {
-                    if (time) {
-                      setTimeValue(time);
-                    }
-                  }}
-                >
-                  <DateInput
-                    unstyled
-                    className="peer-focus:ring *:m-0 *:p-0 text-sm"
-                    data-testid={`${id}_calendar_input_2`}
-                  />
-                </TimeField>
-              </>
-            )}
+            <ReadInputContext value={onEntryChange ? tracker.readInput : null}>
+              <DateInput
+                ref={dateInputRef}
+                unstyled
+                className="peer-focus:ring text-sm"
+                data-testid={`${id}_calendar_input_1`}
+              />
+              {useTime && (
+                <>
+                  <Separator orientation="vertical" />
+                  <TimeField
+                    aria-describedby={describedBy}
+                    aria-label={translations["DatePicker.time"]}
+                    value={timeValue}
+                    shouldForceLeadingZeros
+                    className="h-max *:m-0 text-nowrap"
+                    onChange={(time) => {
+                      if (time) {
+                        setTimeValue(time);
+                      }
+                    }}
+                  >
+                    <DateInput
+                      unstyled
+                      className="peer-focus:ring *:m-0 *:p-0 text-sm"
+                      data-testid={`${id}_calendar_input_2`}
+                    />
+                  </TimeField>
+                </>
+              )}
+            </ReadInputContext>
           </Group>
           <Popover open={isOpen} onOpenChange={setIsOpen}>
             <PopoverTrigger asChild>
@@ -273,7 +308,12 @@ export function DatePicker({
               className="z-50 min-w-fit max-w-fit rounded-lg border border-border bg-background text-popover-foreground shadow-lg shadow-black/5 outline-none data-entering:animate-in data-exiting:animate-out data-entering:fade-in-0 data-exiting:fade-out-0 data-entering:zoom-in-95 data-exiting:zoom-out-95 data-[placement=bottom]:slide-in-from-top-2 data-[placement=left]:slide-in-from-right-2 data-[placement=right]:slide-in-from-left-2 data-[placement=top]:slide-in-from-bottom-2"
             >
               {/* <Dialog className="max-h-[inherit] overflow-auto p-2"> */}
-              <Calendar onChange={() => setIsOpen(false)} />
+              <Calendar
+                onChange={() => {
+                  tracker.pickDay();
+                  setIsOpen(false);
+                }}
+              />
               {/* </Dialog> */}
             </PopoverContent>
           </Popover>
