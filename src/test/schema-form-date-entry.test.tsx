@@ -578,6 +578,90 @@ describe("the texts", () => {
     await submit();
     expect(error("31/02/2026 > 28/02/2026")).toBeInTheDocument();
   });
+
+  it.each([false, true])(
+    "that throw keep the browser from posting the form (noValidate: %s)",
+    async (noValidate) => {
+      const { type, submit, onSubmit } = await setup({
+        noValidate,
+        dateEntryLabels: {
+          incomplete: () => {
+            throw new Error("no such text");
+          },
+        },
+      });
+      await type("day", "{Backspace}{Backspace}");
+
+      const thrown: string[] = [];
+      const posts: boolean[] = [];
+      const onThrow = (event: ErrorEvent) => {
+        event.preventDefault();
+        thrown.push(event.message);
+      };
+      const onPost = (event: Event) => {
+        posts.push(!event.defaultPrevented);
+        event.preventDefault();
+      };
+      window.addEventListener("error", onThrow);
+      window.addEventListener("submit", onPost);
+      try {
+        await submit();
+      } finally {
+        window.removeEventListener("error", onThrow);
+        window.removeEventListener("submit", onPost);
+      }
+
+      expect(thrown).toEqual([expect.stringContaining("no such text")]);
+      expect(posts).toEqual([false]);
+      expect(onSubmit).not.toHaveBeenCalled();
+    }
+  );
+
+  it("that throw do not count as shown: a changed date still waits", async () => {
+    let isBroken = true;
+    const { type, submit, onSubmit } = await setup({
+      dateEntryLabels: {
+        adjusted: ({ typedText }) => {
+          // The second date's text, when the first one has its own already.
+          if (isBroken && typedText?.startsWith("31/06"))
+            throw new Error("no such text");
+          return `Changed from ${typedText}`;
+        },
+      },
+    });
+    await type("month", "02");
+    await type("month", "06", "end");
+
+    const thrown: string[] = [];
+    const onThrow = (event: ErrorEvent) => {
+      event.preventDefault();
+      thrown.push(event.message);
+    };
+    window.addEventListener("error", onThrow);
+    try {
+      await submit();
+      pause();
+      await submit();
+      pause();
+    } finally {
+      window.removeEventListener("error", onThrow);
+    }
+    expect(thrown).toHaveLength(2);
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    isBroken = false;
+    await submit();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(error("Changed from 31/02/2026")).toBeInTheDocument();
+    expect(error("Changed from 31/06/2026")).toBeInTheDocument();
+
+    pause();
+    await submit();
+    expect(onSubmit).toHaveBeenCalledWith({
+      due: "2026-02-28",
+      end: "2026-06-30",
+    });
+  });
 });
 
 it("a new value from the app replaces a half-typed date and its error", async () => {
