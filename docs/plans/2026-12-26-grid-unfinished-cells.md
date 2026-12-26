@@ -14,13 +14,13 @@ Measured in jsdom with the whole grid and real key events, in cell and row mode 
 
 | The user | The cells show | Save sends |
 |---|---|---|
-| clears the day | `12/dd/2026` | `due: 2026-12-03` (the first Backspace made 31 a 3) |
-| retypes the month as 10, then clears the day | `10/dd/2026` | `due: 2026-10-03` |
-| types month 1 and clears the year | `01/31/yyyy` | `due: 0002-01-31` |
+| clears the day, four Backspaces (they run on into the month) | `01/dd/2026` | `due: 2026-12-03` (the first Backspace made 31 a 3) |
+| retypes the month as 10, then the same | `01/dd/2026` | `due: 2026-10-03` |
+| types month 1, then clears the year | `01/31/yyyy` | `due: 0002-01-31` |
 | types month 2 | `02/28/2026` after leaving | no date at all: the correction comes 150 ms after the save |
 | clears the minutes | `––:––` | `at` with 3 minutes |
 | clears a number | an empty, red cell | `n: 1`, also without a word |
-| empties the whole date | the last whole date again | that date: what the cell shows |
+| empties the whole date | the last whole date again, `12/03/2026` | that date: what the cell shows |
 
 So it is not only dates: every editor that validates keeps its last valid value in the row and the row saves it.
 
