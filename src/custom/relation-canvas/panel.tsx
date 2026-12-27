@@ -106,8 +106,8 @@ export function CanvasPanel({
       >
         {card.facts && card.facts.length > 0 ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t pt-3 text-sm">
-            {card.facts.map((fact) => (
-              <div className="contents" key={fact.label}>
+            {card.facts.map((fact, index) => (
+              <div className="contents" key={index}>
                 <dt className="text-muted-foreground">{fact.label}</dt>
                 <dd className="min-w-0 text-right break-words">{fact.value}</dd>
               </div>

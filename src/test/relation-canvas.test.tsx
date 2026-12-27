@@ -184,6 +184,35 @@ describe("RelationCanvas", () => {
     expect(isDimmed("Bob")).toBe(false);
   });
 
+  it("shows only the next card's facts after facts that share a label", async () => {
+    const user = userEvent.setup();
+    const twins: RelationCanvasGraph = {
+      ...graph,
+      frames: graph.frames.map((frame) => ({
+        ...frame,
+        cards: frame.cards.map((card) =>
+          card.id === "ada"
+            ? {
+                ...card,
+                facts: [
+                  { label: "Note", value: "First" },
+                  { label: "Note", value: "Second" },
+                  { label: "Note", value: "Third" },
+                ],
+              }
+            : card,
+        ),
+      })),
+    };
+    render(<Sized graph={twins} />);
+    await press(user, cardButton("Ada"));
+    await press(user, cardButton("Bob"));
+
+    const details = screen.getByRole("complementary", { name: "Details" });
+    expect(within(details).getAllByRole("definition")).toHaveLength(1);
+    expect(within(details).queryByText("Second")).not.toBeInTheDocument();
+  });
+
   it("walks from a card to the one it is connected to, keeping the focus", async () => {
     const user = userEvent.setup();
     render(<Sized defaultView={{ selected: "ada" }} />);
