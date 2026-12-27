@@ -102,6 +102,9 @@ const MD = 768;
 
 const MOVE_MS = 300;
 
+/** A chips box's height plus this is where it ends, and 16 px of air. */
+const CHIPS_ROOM = 20;
+
 /** Above this many nodes, the ones outside the view are not drawn. */
 const CULL_ABOVE = 200;
 
@@ -230,11 +233,18 @@ function Canvas({
   const moved = React.useRef(false);
 
   /**
-   * The room to keep free around what is shown. `under`: also keep clear of the
-   * panel along the bottom.
+   * The room to keep free around what is shown, the chips' rows included.
+   * `under`: also keep clear of the panel along the bottom.
    */
   function room(open: boolean, under = narrow) {
     const padding = fitPadding(panelSpace(open));
+    // Read when needed: the rows change with the width and the panel.
+    const chips = area.current?.querySelector<HTMLElement>(
+      '[data-slot="relation-canvas-groups"]',
+    );
+    if (chips) {
+      padding.top = Math.max(padding.top, chips.offsetHeight + CHIPS_ROOM);
+    }
     if (open && under) {
       const panel = area.current?.querySelector<HTMLElement>(
         '[data-slot="relation-canvas-panel"]',
@@ -288,24 +298,17 @@ function Canvas({
     const top = box.y * zoom + y;
     const free = width - panelSpace(open);
     const margin = 16;
-    const under = narrow ? room(open).bottom : margin + 56;
+    const padding = room(open);
+    const under = narrow ? padding.bottom : margin + 56;
     const visible =
       left >= margin &&
-      top >= margin + 48 &&
+      top >= padding.top &&
       left + box.width * zoom <= free - margin &&
       top + box.height * zoom <= height - under;
     if (visible) return;
     moved.current = true;
-    if (narrow) {
-      // Above the panel, not under it.
-      move(getViewportForBounds(box, width, height, zoom, zoom, room(open)));
-      return;
-    }
-    void flow.setCenter(
-      box.x + box.width / 2 + panelSpace(open) / 2 / zoom,
-      box.y + box.height / 2,
-      { zoom, duration: duration() },
-    );
+    // In the middle of the free room: below the chips, clear of the panel.
+    move(getViewportForBounds(box, width, height, zoom, zoom, padding));
   }
 
   function select(id: string) {
@@ -323,7 +326,7 @@ function Canvas({
       nodes: [{ id: `${FRAME_NODE}${id}` }],
       duration: duration(),
       maxZoom: 1,
-      padding: fitPadding(panelSpace(true)),
+      padding: room(true),
     });
   }
 
@@ -442,6 +445,9 @@ function Canvas({
         : labels.nothing
       : null;
 
+  // One row until the canvas is known to be wide, so a phone never wraps.
+  const wrapped = width >= NARROW_CANVAS;
+
   return (
     <div
       aria-label={labels.canvas}
@@ -495,11 +501,25 @@ function Canvas({
       <div
         aria-label={labels.groups}
         className={cn(
-          "absolute top-3 left-3 z-5 flex flex-wrap gap-1.5",
+          // The padding keeps a chip's focus ring inside the scroll box.
+          "absolute top-2 left-2 z-5 flex gap-1.5 p-1 [scrollbar-width:thin]",
+          wrapped
+            ? "max-h-[40%] flex-wrap overflow-y-auto"
+            : // One row that scrolls; the fade says there is more.
+              "scroll-px-6 overflow-x-auto overscroll-x-contain pe-6 [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] rtl:[mask-image:linear-gradient(to_left,black_calc(100%-1.5rem),transparent)]",
           selected
-            ? "right-3 md:group-not-data-narrow/canvas:right-97"
-            : "right-3",
+            ? "right-2 md:group-not-data-narrow/canvas:right-96"
+            : "right-2",
         )}
+        data-slot="relation-canvas-groups"
+        onKeyUp={(event) => {
+          // A browser leaves a focused chip that is partly in view where it is.
+          if (event.key !== "Tab") return;
+          (event.target as HTMLElement).scrollIntoView?.({
+            block: "nearest",
+            inline: "nearest",
+          });
+        }}
         role="group"
       >
         {graph.groups.map((group) => {
@@ -509,7 +529,7 @@ function Canvas({
             <Button
               aria-pressed={on}
               className={cn(
-                "bg-card h-8 gap-1.5 rounded-full px-3",
+                "bg-card h-8 max-w-full gap-1.5 rounded-full px-3",
                 !on && "text-muted-foreground border-dashed opacity-70",
               )}
               key={group.id}
@@ -521,11 +541,15 @@ function Canvas({
                 })
               }
               size="sm"
-              title={count > 0 ? labels.needAttention(count) : undefined}
+              title={
+                count > 0
+                  ? `${group.title} · ${labels.needAttention(count)}`
+                  : group.title
+              }
               variant="outline"
             >
               <CanvasIcon className="size-3.5" name={group.icon} />
-              {group.title}
+              <span className="min-w-0 truncate">{group.title}</span>
               {count > 0 ? (
                 <span className="bg-destructive/10 text-destructive rounded-full px-1.5 text-xs tabular-nums">
                   <span aria-hidden="true">{count}</span>
@@ -738,7 +762,7 @@ function without(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
   return next;
 }
 
-/** Room for the chips above, the toolbar below and the panel on the right. */
+/** Room for one row of chips above, the toolbar below and the panel on the right. */
 function fitPadding(panel: number) {
   return { top: 60, bottom: 64, left: 20, right: 20 + panel };
 }

@@ -111,6 +111,14 @@ A card's `tone` is `destructive`, `warning`, `info`, `success` or `muted`, and `
 A frame shows 12 cards and then "Show more". A selected card behind it opens its frame, whether a person or the app
 selected it. Ids must be unique on the canvas.
 
+## The group chips
+
+On a narrow canvas the chips are one row that scrolls sideways, with a fade where there are more. On a wider one they
+wrap, up to 40 % of the height, then scroll. Fit, the opening view and a move to a card or a frame keep the drawing
+below the rows there are then; a view that is already on screen does not move when rows are added. A long title is cut
+off; hovering shows it whole, which a touch screen does not have. At the smallest zoom a very tall drawing still
+reaches under the chips.
+
 ## On a narrow canvas
 
 A canvas narrower than 640 px (its own width, not the window's) opens at 90 %, where a card can be read, instead of
@@ -183,6 +191,7 @@ no state, so a route's `loading.tsx` can render it on the server. `layout="frame
 - A colour always has its words next to it.
 - The lines are hidden from screen readers; the details panel lists a card's connections. React Flow's own texts for
   moving nodes are left empty: nothing on this canvas moves.
+- A chip that Tab reaches scrolls fully into view.
 - Movement follows `prefers-reduced-motion`.
 
 What React Flow decides:

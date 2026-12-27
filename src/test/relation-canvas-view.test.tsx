@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { getViewportForBounds } from "@xyflow/react";
@@ -19,6 +20,7 @@ import {
 import {
   mockReactFlow,
   setCanvasSize,
+  setChipsHeight,
   setPanelHeight,
 } from "./helpers/react-flow";
 
@@ -34,6 +36,7 @@ beforeAll(() => {
 beforeEach(() => {
   setCanvasSize(1200, 800);
   setPanelHeight(1);
+  setChipsHeight(40);
 });
 
 /** A root with one frame of 3 by 3 cards to its right: 1450 by 268 px. */
@@ -594,5 +597,120 @@ describe("RelationCanvas after the person has moved the view", () => {
     narrow.unmount();
     const wide = await open(data, { width: 640, height: 600 });
     expect(wide.container.firstChild).not.toHaveAttribute("data-narrow");
+  });
+});
+
+describe("RelationCanvas and its rows of chips", () => {
+  // Taller than the canvas is wide, so the height decides the zoom.
+  const tall = board([frame("f", cards(8))]);
+  /** Where rows of chips 400 px high leave the drawing: 16 px below them. */
+  const BELOW = 420;
+  const top = (container: HTMLElement, id: string) =>
+    middle(container, tall, id).y - 32 * viewport(container).zoom;
+  const drawingTop = (container: HTMLElement) => {
+    const layout = layoutGraph(tall, new Set());
+    const { y, zoom } = viewport(container);
+    return (
+      y + Math.min(layout.root!.y, ...layout.frames.map((f) => f.y)) * zoom
+    );
+  };
+  const view = (selected: string | null) => ({
+    selected,
+    attention: false,
+    hiddenGroups: [],
+  });
+  const chips = () => screen.getByRole("group", { name: "Groups" });
+
+  it("keeps 60 px for one row", async () => {
+    const { container } = await open(tall, { width: 1000, height: 300 });
+    expect(drawingTop(container)).toBeCloseTo(60, 0);
+  });
+
+  it("fits everything below the rows of a wide canvas", async () => {
+    setChipsHeight(400);
+    const user = userEvent.setup();
+    const { container } = await open(tall, { width: 1000, height: 640 });
+    await press(user, fitButton());
+    await settle();
+    expect(drawingTop(container)).toBeGreaterThanOrEqual(BELOW - 1);
+  });
+
+  it("brings a chosen card below the rows and beside the panel", async () => {
+    // One row as it opens; the panel then takes width and the chips wrap.
+    const { container, rerender } = await open(
+      tall,
+      { width: 1000, height: 640 },
+      { view: view(null) },
+    );
+    setChipsHeight(400);
+    rerender(<RelationCanvas graph={tall} view={view("c0")} />);
+    await settle();
+    expect(top(container, "c0")).toBeGreaterThanOrEqual(BELOW - 1);
+    expect(middle(container, tall, "c0").x).toBeLessThan(1000 - 376);
+  });
+
+  it("shows a frame from the panel below the rows", async () => {
+    setChipsHeight(400);
+    const user = userEvent.setup();
+    const { container } = await open(
+      tall,
+      { width: 1000, height: 640 },
+      { view: view("root") },
+    );
+    const panel = container.querySelector<HTMLElement>(
+      '[data-slot="relation-canvas-panel"]',
+    )!;
+    await press(user, within(panel).getByRole("button", { name: /^f/ }));
+    await settle();
+    const { y, zoom } = viewport(container);
+    const box = boxOf(layoutGraph(tall, new Set()), "frame:f")!;
+    expect(y + box.y * zoom).toBeGreaterThanOrEqual(BELOW - 1);
+  });
+
+  it("brings a card between the chips and a bottom panel", async () => {
+    setPanelHeight(300);
+    const { container, rerender } = await open(tall, undefined, {
+      view: view(null),
+    });
+    rerender(<RelationCanvas graph={tall} view={view("c7")} />);
+    await settle();
+    expect(top(container, "c7")).toBeGreaterThanOrEqual(59);
+    expect(middle(container, tall, "c7").y + HALF.height).toBeLessThanOrEqual(
+      600 - 324,
+    );
+  });
+
+  it("scrolls one row on a narrow canvas and wraps on a wide one", async () => {
+    await open(tall);
+    expect(chips().className).toContain("overflow-x-auto");
+    expect(chips().className).not.toContain("flex-wrap");
+    await resize(1200, 800);
+    expect(chips().className).toContain("flex-wrap");
+    expect(chips().className).toContain("max-h-[40%]");
+  });
+
+  it("brings a chip reached by Tab fully into view", async () => {
+    const user = userEvent.setup();
+    const scrolled = jest.fn();
+    HTMLElement.prototype.scrollIntoView = scrolled;
+    await open(tall);
+    const first = screen.getByRole("button", { name: "Group A" });
+    first.focus();
+    await user.tab();
+    expect(scrolled).toHaveBeenCalledWith({
+      block: "nearest",
+      inline: "nearest",
+    });
+    expect(scrolled.mock.contexts).toContain(
+      screen.getByRole("button", { name: "Group B" }),
+    );
+  });
+
+  it("says a chip's whole title on hover", async () => {
+    await open(tall);
+    expect(screen.getByRole("button", { name: "Group A" })).toHaveAttribute(
+      "title",
+      "Group A",
+    );
   });
 });
