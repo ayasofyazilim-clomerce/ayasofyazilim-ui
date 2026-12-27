@@ -230,14 +230,16 @@ PR 1, not each other. One release for all three.
 The fault of the single-date chip is in released versions and needs nothing from `DateRangePicker`, so it goes first and alone.
 
 1. **The `date` chip in the filter bar** (`fix(master-data-grid)`), as built:
-   - The chip's draft is always what closing would apply. An unfinished date puts the draft back to the applied date
-     (`FilterValueEditor`'s new optional `onDateUnfinished`), so no second state can go stale.
-   - Applied on a pick, Enter in the box, the clear button or closing. Escape leaves without applying, also when a validator
-     refuses the date. Emptying the box and closing removes the filter.
+   - The chip's draft is always what closing would apply. An unfinished date drops it (`FilterValueEditor`'s new optional
+     `onDateUnfinished`), so closing applies nothing, also when the filter was changed from outside in the meantime.
+   - What the editor remembers about its box lives in `DateValueEditor`, inside the keyed field, so a reset forgets it.
+   - Applied on a pick, Enter in the box, the clear button or closing. Escape leaves without applying, and so it does for
+     any value that a validator refuses. Emptying the box and closing removes the filter.
    - Decision 1 B for now: an unfinished date closes without a word. The text comes with step 3.
    - A year below 1000 is not reported by `onChange` either, which the side panel gets too, and the panel's box can be emptied.
    - The bar settles the open chip before another one, or the list of filters, opens. The popover's own report can come late or
-     not at all. A chip that its validator refuses stays open; one that closes no longer closes the other.
+     not at all. A chip that its validator refuses stays open; one that closes no longer closes the other, nor takes the
+     focus back from it (that closed the other one too).
 2. `DateRangePicker`: `onEntryChange`, `onClear`, years 0 to 99.
 3. The range chip, the side panel and the texts.
 4. The old table.

@@ -288,8 +288,13 @@ export function ServerFilterBar<TData>({
               align="start"
               className="w-72"
               onEscapeKeyDown={() => {
-                // Escape leaves a date as it was applied.
-                if (filter.type === "date") dropDraft(filter.key);
+                // Escape leaves a date, and any refused value, as it was applied.
+                if (filter.type === "date" || errors[filter.key])
+                  dropDraft(filter.key);
+              }}
+              onCloseAutoFocus={(event) => {
+                // Taking the focus back would close the chip that opened instead.
+                if (openKey && openKey !== filter.key) event.preventDefault();
               }}
             >
               <FilterValueEditor
@@ -300,7 +305,12 @@ export function ServerFilterBar<TData>({
                 commitOnBlur
                 t={t}
                 onChange={(next) => writeDraft(filter.key, next)}
-                onDateUnfinished={() => writeDraft(filter.key, value)}
+                onDateUnfinished={() => {
+                  // Closing now applies nothing. A new chip needs its draft to
+                  // stay in the bar.
+                  if (value === undefined) writeDraft(filter.key, undefined);
+                  else dropDraft(filter.key);
+                }}
                 onCommit={
                   BATCH_ON_CLOSE_TYPES.has(filter.type) &&
                   filter.type !== "date"

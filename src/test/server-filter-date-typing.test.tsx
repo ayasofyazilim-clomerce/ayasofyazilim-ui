@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { z } from "zod";
+import { FilterValueEditor } from "../custom/master-data-grid/components/filters/filter-value-editor";
 import { ServerFilterBar } from "../custom/master-data-grid/components/filters/server-filter-bar";
 import type { ServerFilterConfig } from "../custom/master-data-grid/types";
 
@@ -48,6 +49,14 @@ const status: ServerFilterConfig = {
   placeholder: "Any",
 };
 
+const tags: ServerFilterConfig = {
+  type: "string-array",
+  key: "tags",
+  label: "Tags",
+  placeholder: "Any",
+  validator: z.array(z.string().max(5, "Too long")),
+};
+
 function bar(filter: ServerFilterConfig = due) {
   return (
     <>
@@ -55,7 +64,7 @@ function bar(filter: ServerFilterConfig = due) {
         config={{
           localization: { locale: "en-GB", timeZone: "UTC", lang: "en" },
           schema: { type: "object", properties: { name: { type: "string" } } },
-          serverFilters: [filter, status],
+          serverFilters: [filter, status, tags],
         }}
       />
       <button type="button">Outside</button>
@@ -82,7 +91,13 @@ async function open(
   if (applied) search = new URLSearchParams({ due: applied });
   const isApplied = search.has("due");
   const user = userEvent.setup();
-  render(strict ? <StrictMode>{bar(filter)}</StrictMode> : bar(filter));
+  const { rerender } = render(
+    strict ? <StrictMode>{bar(filter)}</StrictMode> : bar(filter)
+  );
+  navigate = (query) => {
+    search = new URLSearchParams(query);
+    rerender(bar(filter));
+  };
   if (isApplied) {
     await user.click(chip()!);
   } else {
@@ -96,6 +111,16 @@ async function open(
   await user.click(part("day"));
   return user;
 }
+
+/** The address changes from outside: Back, a link. */
+let navigate: (query: Record<string, string>) => void;
+
+const emptyBox = async (user: ReturnType<typeof userEvent.setup>) => {
+  for (const type of ["year", "month", "day"]) {
+    await user.click(part(type));
+    await user.keyboard("{Backspace}{Backspace}{Backspace}{Backspace}");
+  }
+};
 
 const clickOutside = async (user: ReturnType<typeof userEvent.setup>) => {
   // The first press outside a date part only takes the focus out of it.
@@ -197,13 +222,38 @@ describe("typing in a date chip", () => {
 
   it("removes the filter when the box is emptied", async () => {
     const user = await open(DEC_31);
-    for (const type of ["year", "month", "day"]) {
-      await user.click(part(type));
-      await user.keyboard("{Backspace}{Backspace}{Backspace}{Backspace}");
-    }
+    await emptyBox(user);
     expect(push).not.toHaveBeenCalled();
     await clickOutside(user);
     expect(pushed()).toEqual([null]);
+  }, 30000);
+
+  it("removes the filter when the box is emptied again after a digit", async () => {
+    const user = await open(DEC_31);
+    await emptyBox(user);
+    await user.keyboard("3{Backspace}");
+    expect(box()).toBe("dd/mm/yyyy");
+    await user.keyboard("{Enter}");
+    expect(pushed()).toEqual([null]);
+  }, 30000);
+
+  it("closes without a change when the applied day is picked again", async () => {
+    const user = await open(DEC_15);
+    await user.click(screen.getByTestId("due_calendar_icon"));
+    await user.click(
+      await screen.findByRole("button", { name: /15 December 2026/ })
+    );
+    expect(editor()).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  }, 30000);
+
+  it("keeps a date that was applied from outside while the box was half typed", async () => {
+    const user = await open(DEC_15);
+    await user.keyboard("{Backspace}{Backspace}");
+    navigate({ due: DEC_31 });
+    await clickOutside(user);
+    expect(push).not.toHaveBeenCalled();
+    expect(chip()).toHaveTextContent("31/12/2026");
   }, 30000);
 
   it("leaves without applying on Escape", async () => {
@@ -219,8 +269,6 @@ describe("typing in a date chip", () => {
     const user = await open();
     await user.keyboard("3112202");
     await user.click(screen.getByTestId("server-filter-chip-status"));
-    if (editor())
-      await user.click(screen.getByTestId("server-filter-chip-status"));
     expect(push).not.toHaveBeenCalled();
     expect(chip()).toBeNull();
     expect(document.querySelector("input#status")).not.toBeNull();
@@ -238,8 +286,6 @@ describe("typing in a date chip", () => {
     const user = await open();
     await user.keyboard("31122026");
     await user.click(screen.getByTestId("server-filter-chip-status"));
-    if (editor())
-      await user.click(screen.getByTestId("server-filter-chip-status"));
     expect(pushed()).toEqual([DEC_31]);
     expect(document.querySelector("input#status")).not.toBeNull();
   }, 30000);
@@ -276,4 +322,88 @@ describe("typing in a date chip", () => {
       30000
     );
   });
+});
+
+describe("a refused list of tags", () => {
+  it("stays in view when another chip is clicked, and Escape leaves", async () => {
+    search = new URLSearchParams({ tags: "a", status: "open" });
+    const user = userEvent.setup();
+    render(bar());
+    await user.click(screen.getByTestId("server-filter-chip-tags"));
+    await user.type(document.querySelector("input#tags")!, "too long{Enter}");
+    await user.click(screen.getByTestId("server-filter-chip-status"));
+    expect(screen.getByText("Too long")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(document.querySelector("input#tags")).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  }, 30000);
+
+  it("applies the tags and opens the other chip that was clicked", async () => {
+    search = new URLSearchParams({ tags: "a", status: "open" });
+    const user = userEvent.setup();
+    render(bar());
+    await user.click(screen.getByTestId("server-filter-chip-tags"));
+    await user.type(document.querySelector("input#tags")!, "b{Enter}");
+    await user.click(screen.getByTestId("server-filter-chip-status"));
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(String(push.mock.calls[0][0])).toContain("tags=a&tags=b");
+    expect(document.querySelector("input#status")).not.toBeNull();
+  }, 30000);
+});
+
+describe("FilterValueEditor on its own", () => {
+  const calls: unknown[][] = [];
+  const editorOf = (value: string | undefined, resetSignal = 0) => (
+    <FilterValueEditor
+      filter={due}
+      value={value}
+      locale="en-GB"
+      resetSignal={resetSignal}
+      onChange={(next) => calls.push(["change", next])}
+      onCommit={(next) => calls.push(["commit", next])}
+      onDateUnfinished={() => calls.push(["unfinished"])}
+    />
+  );
+  async function mount(value: string | undefined) {
+    calls.length = 0;
+    const user = userEvent.setup();
+    const view = render(editorOf(value));
+    await screen.findByTestId("due_calendar_input_1", {}, { timeout: 10000 });
+    return { user, ...view };
+  }
+
+  it("reports a typed date, but commits it on Enter only", async () => {
+    const { user, rerender } = await mount(DEC_15);
+    await user.click(part("day"));
+    await user.keyboard("31");
+    expect(calls).toEqual([
+      ["change", "2026-12-03T00:00:00.000Z"],
+      ["change", DEC_31],
+    ]);
+    rerender(editorOf(DEC_31));
+    await user.keyboard("{Enter}");
+    expect(calls.at(-1)).toEqual(["commit", DEC_31]);
+  }, 30000);
+
+  it("tells when there is no whole date any more", async () => {
+    const { user } = await mount(DEC_15);
+    await user.click(part("month"));
+    await user.keyboard("{Backspace}{Backspace}");
+    expect(calls.at(-1)).toEqual(["unfinished"]);
+  }, 30000);
+
+  it("forgets its last date when it is reset", async () => {
+    const { user, rerender } = await mount("2026-07-15T00:00:00.000Z");
+    await user.click(part("day"));
+    await user.keyboard("16");
+    await user.click(part("month"));
+    await user.keyboard("{Backspace}");
+    rerender(editorOf("2026-07-20T00:00:00.000Z", 1));
+    calls.length = 0;
+    await user.click(part("month"));
+    await user.keyboard("{Backspace}7");
+    expect(box()).toBe("20/07/2026");
+    expect(calls.at(-1)).toEqual(["change", "2026-07-20T00:00:00.000Z"]);
+    expect(calls).not.toContainEqual(["change", "2026-07-16T00:00:00.000Z"]);
+  }, 30000);
 });
