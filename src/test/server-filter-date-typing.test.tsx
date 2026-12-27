@@ -122,6 +122,15 @@ const emptyBox = async (user: ReturnType<typeof userEvent.setup>) => {
   }
 };
 
+/**
+ * A click that the open editor did not see as one outside of it, as often in a
+ * browser: Radix then gives the focus back to its chip, in a timer.
+ */
+const clickUnseen = async (testId: string) => {
+  fireEvent.click(screen.getByTestId(testId));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+};
+
 const clickOutside = async (user: ReturnType<typeof userEvent.setup>) => {
   // The first press outside a date part only takes the focus out of it.
   await user.click(screen.getByText("Outside", { ignore: "[hidden]" }));
@@ -256,6 +265,39 @@ describe("typing in a date chip", () => {
     expect(chip()).toHaveTextContent("31/12/2026");
   }, 30000);
 
+  it.each(["", "3112"])(
+    "keeps a filter that was applied from outside while a new chip held '%s'",
+    async (keys) => {
+      const user = await open();
+      if (keys) await user.keyboard(keys);
+      navigate({ due: DEC_31 });
+      await clickOutside(user);
+      expect(push).not.toHaveBeenCalled();
+      expect(chip()).toHaveTextContent("31/12/2026");
+    },
+    30000
+  );
+
+  it("does not open by itself when its filter comes back", async () => {
+    const user = await open(DEC_15);
+    navigate({});
+    await clickOutside(user);
+    navigate({ due: DEC_31 });
+    expect(chip()).toHaveTextContent("31/12/2026");
+    expect(editor()).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  }, 30000);
+
+  it("opens another chip from an untouched date, and keeps it open", async () => {
+    search = new URLSearchParams({ due: DEC_15, status: "open" });
+    const user = userEvent.setup();
+    render(bar());
+    await user.click(chip()!);
+    await screen.findByTestId("due_calendar_input_1", {}, { timeout: 10000 });
+    await clickUnseen("server-filter-chip-status");
+    expect(document.querySelector("input#status")).not.toBeNull();
+  }, 30000);
+
   it("leaves without applying on Escape", async () => {
     const user = await open(DEC_15);
     await user.keyboard("31{Escape}");
@@ -344,10 +386,21 @@ describe("a refused list of tags", () => {
     render(bar());
     await user.click(screen.getByTestId("server-filter-chip-tags"));
     await user.type(document.querySelector("input#tags")!, "b{Enter}");
-    await user.click(screen.getByTestId("server-filter-chip-status"));
+    await clickUnseen("server-filter-chip-status");
     expect(push).toHaveBeenCalledTimes(1);
     expect(String(push.mock.calls[0][0])).toContain("tags=a&tags=b");
     expect(document.querySelector("input#status")).not.toBeNull();
+  }, 30000);
+
+  it("applies the tags and opens the list of filters", async () => {
+    search = new URLSearchParams({ tags: "a" });
+    const user = userEvent.setup();
+    render(bar());
+    await user.click(screen.getByTestId("server-filter-chip-tags"));
+    await user.type(document.querySelector("input#tags")!, "b{Enter}");
+    await clickUnseen("server-filter-add");
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("server-filter-option-due")).toBeInTheDocument();
   }, 30000);
 });
 
@@ -398,8 +451,9 @@ describe("FilterValueEditor on its own", () => {
     await user.keyboard("16");
     await user.click(part("month"));
     await user.keyboard("{Backspace}");
-    rerender(editorOf("2026-07-20T00:00:00.000Z", 1));
     calls.length = 0;
+    rerender(editorOf("2026-07-20T00:00:00.000Z", 1));
+    expect(calls).toEqual([]);
     await user.click(part("month"));
     await user.keyboard("{Backspace}7");
     expect(box()).toBe("20/07/2026");

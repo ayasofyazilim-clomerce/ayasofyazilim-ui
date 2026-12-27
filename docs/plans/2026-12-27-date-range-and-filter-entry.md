@@ -232,6 +232,8 @@ The fault of the single-date chip is in released versions and needs nothing from
 1. **The `date` chip in the filter bar** (`fix(master-data-grid)`), as built:
    - The chip's draft is always what closing would apply. An unfinished date drops it (`FilterValueEditor`'s new optional
      `onDateUnfinished`), so closing applies nothing, also when the filter was changed from outside in the meantime.
+   - A new chip stays in the bar while its editor is open, without a draft, so closing it never removes a filter that was applied
+     from outside.
    - What the editor remembers about its box lives in `DateValueEditor`, inside the keyed field, so a reset forgets it.
    - Applied on a pick, Enter in the box, the clear button or closing. Escape leaves without applying, and so it does for
      any value that a validator refuses. Emptying the box and closing removes the filter.

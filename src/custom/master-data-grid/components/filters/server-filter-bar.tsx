@@ -141,9 +141,13 @@ export function ServerFilterBar<TData>({
           value: readFilterValue(filter, params, prefix),
         }))
         .filter(
-          (entry) => entry.value !== undefined || entry.filter.key in drafts
+          ({ filter, value }) =>
+            value !== undefined ||
+            filter.key in drafts ||
+            // Just added: it has no value yet.
+            filter.key === openKey
         ),
-    [filters, params, drafts, prefix]
+    [filters, params, drafts, openKey, prefix]
   );
 
   // skipCount (this grid's own) is excluded because applyFilterToParams always
@@ -293,8 +297,9 @@ export function ServerFilterBar<TData>({
                   dropDraft(filter.key);
               }}
               onCloseAutoFocus={(event) => {
-                // Taking the focus back would close the chip that opened instead.
-                if (openKey && openKey !== filter.key) event.preventDefault();
+                // Taking the focus back would close what opened instead.
+                if (paletteOpen || (openKey && openKey !== filter.key))
+                  event.preventDefault();
               }}
             >
               <FilterValueEditor
@@ -305,12 +310,8 @@ export function ServerFilterBar<TData>({
                 commitOnBlur
                 t={t}
                 onChange={(next) => writeDraft(filter.key, next)}
-                onDateUnfinished={() => {
-                  // Closing now applies nothing. A new chip needs its draft to
-                  // stay in the bar.
-                  if (value === undefined) writeDraft(filter.key, undefined);
-                  else dropDraft(filter.key);
-                }}
+                // Closing now applies nothing.
+                onDateUnfinished={() => dropDraft(filter.key)}
                 onCommit={
                   BATCH_ON_CLOSE_TYPES.has(filter.type) &&
                   filter.type !== "date"
@@ -361,7 +362,6 @@ export function ServerFilterBar<TData>({
                   data-testid={`server-filter-option-${filter.key}`}
                   onSelect={() => {
                     setPaletteOpen(false);
-                    writeDraft(filter.key, undefined);
                     setOpenKey(filter.key);
                   }}
                 >

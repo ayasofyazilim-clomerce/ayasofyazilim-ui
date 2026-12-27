@@ -56,7 +56,6 @@ function DateValueEditor({
   id,
   locale,
   value,
-  hasInteracted,
   onChange,
   onCommit,
   onUnfinished,
@@ -64,7 +63,6 @@ function DateValueEditor({
   id: string;
   locale?: string;
   value: string | undefined;
-  hasInteracted: () => boolean;
   onChange: FilterValueEditorProps["onChange"];
   onCommit: FilterValueEditorProps["onCommit"];
   onUnfinished: (() => void) | undefined;
@@ -105,7 +103,6 @@ function DateValueEditor({
           day ? new Date(day.year, day.month - 1, day.day) : undefined
         }
         onChange={(date) => {
-          if (!hasInteracted()) return;
           // The year 2 on the way to 2026.
           if (isUnfinished(entry.current)) return;
           const next = date.toISOString();
@@ -118,6 +115,7 @@ function DateValueEditor({
           if (!isCorrected && !isDatePart(document.activeElement))
             onCommit?.(next);
         }}
+        emitOnMount={false}
         onEntryChange={readEntry}
         // Lets the box be emptied; `readEntry` reports it, also the second time.
         onClear={() => {}}
@@ -155,16 +153,11 @@ export function FilterValueEditor({
         className="gap-1"
       >
         {label}
-        <div
-          className="relative"
-          onPointerDownCapture={armInteraction}
-          onKeyDownCapture={armInteraction}
-        >
+        <div className="relative">
           <DateValueEditor
             id={filter.key}
             locale={locale}
             value={current}
-            hasInteracted={() => userInteracted.current}
             onChange={onChange}
             onCommit={onCommit}
             onUnfinished={onDateUnfinished}
