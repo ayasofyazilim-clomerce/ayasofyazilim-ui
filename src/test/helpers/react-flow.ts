@@ -14,6 +14,13 @@ export function setPanelHeight(height: number) {
   panelHeight = height;
 }
 
+let chipsHeight = 40;
+
+/** The measured height of the group chips; 40 is one row. */
+export function setChipsHeight(height: number) {
+  chipsHeight = height;
+}
+
 const isCanvas = (element: HTMLElement) =>
   element.classList.contains("react-flow__renderer");
 
@@ -59,6 +66,7 @@ export function mockReactFlow() {
       configurable: true,
       get(this: HTMLElement) {
         if (this.dataset.slot === "relation-canvas-panel") return panelHeight;
+        if (this.dataset.slot === "relation-canvas-groups") return chipsHeight;
         return isCanvas(this)
           ? canvas.height
           : parseFloat(this.style.height) || 1;
