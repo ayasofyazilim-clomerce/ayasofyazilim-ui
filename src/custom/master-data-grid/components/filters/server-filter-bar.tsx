@@ -48,6 +48,7 @@ export interface ServerFilterBarProps<TData> {
 const BATCH_ON_CLOSE_TYPES = new Set<ServerFilterConfig["type"]>([
   "array",
   "string-array",
+  "date",
   "date-range",
 ]);
 
@@ -140,9 +141,13 @@ export function ServerFilterBar<TData>({
           value: readFilterValue(filter, params, prefix),
         }))
         .filter(
-          (entry) => entry.value !== undefined || entry.filter.key in drafts
+          ({ filter, value }) =>
+            value !== undefined ||
+            filter.key in drafts ||
+            // Just added: it has no value yet.
+            filter.key === openKey
         ),
-    [filters, params, drafts, prefix]
+    [filters, params, drafts, openKey, prefix]
   );
 
   // skipCount (this grid's own) is excluded because applyFilterToParams always
@@ -160,6 +165,12 @@ export function ServerFilterBar<TData>({
     [params, pushParams, skipKey]
   );
 
+  /** Not another chip's: a click on that one opens it before this one closes. */
+  const closeEditor = useCallback((key: string) => {
+    setOpenKey((prev) => (prev === key ? null : prev));
+  }, []);
+
+  /** False when the filter's validator refuses the value: the editor stays open and says why. */
   const commit = useCallback(
     (filter: ServerFilterConfig, value: ServerFilterValue | undefined) => {
       if (filter.validator && value !== undefined && value !== "") {
@@ -169,15 +180,16 @@ export function ServerFilterBar<TData>({
             ...prev,
             [filter.key]: result.error.issues[0]?.message ?? "",
           }));
-          return;
+          return false;
         }
       }
       setErrors((prev) => ({ ...prev, [filter.key]: "" }));
       dropDraft(filter.key);
-      setOpenKey(null);
+      closeEditor(filter.key);
       pushIfChanged(applyFilterToParams(params, filter, value, prefix));
+      return true;
     },
-    [dropDraft, params, pushIfChanged, prefix]
+    [closeEditor, dropDraft, params, pushIfChanged, prefix]
   );
 
   const remove = useCallback(
@@ -193,6 +205,30 @@ export function ServerFilterBar<TData>({
   );
 
   if (!filters.length) return null;
+
+  /** False when the editor has to stay open. */
+  const leaveEditor = (filter: ServerFilterConfig) => {
+    const current = draftsRef.current;
+    if (BATCH_ON_CLOSE_TYPES.has(filter.type) && filter.key in current) {
+      return commit(filter, current[filter.key]);
+    }
+    // Every other type commits as it is edited, so any draft still
+    // standing here was abandoned. Leaving it would keep the chip in
+    // the bar showing nothing but its placeholder.
+    closeEditor(filter.key);
+    dropDraft(filter.key);
+    setErrors((prev) => ({ ...prev, [filter.key]: "" }));
+    return true;
+  };
+
+  /**
+   * Before another chip or the list of filters opens: the popover of the open
+   * one may not report that it closes, or only later.
+   */
+  const leaveOpenEditor = () => {
+    const open = filters.find((filter) => filter.key === openKey);
+    return !open || leaveEditor(open);
+  };
 
   const unset = filters.filter(
     (filter) =>
@@ -216,21 +252,8 @@ export function ServerFilterBar<TData>({
             key={filter.key}
             open={openKey === filter.key}
             onOpenChange={(open) => {
-              if (open) {
-                setOpenKey(filter.key);
-                return;
-              }
-              const current = draftsRef.current;
-              if (BATCH_ON_CLOSE_TYPES.has(filter.type) && filter.key in current) {
-                commit(filter, current[filter.key]);
-                return;
-              }
-              // Every other type commits as it is edited, so any draft still
-              // standing here was abandoned. Leaving it would keep the chip in
-              // the bar showing nothing but its placeholder.
-              setOpenKey(null);
-              dropDraft(filter.key);
-              setErrors((prev) => ({ ...prev, [filter.key]: "" }));
+              if (!open) leaveEditor(filter);
+              else if (leaveOpenEditor()) setOpenKey(filter.key);
             }}
           >
             <div className="inline-flex h-7 items-stretch overflow-hidden rounded-full border bg-secondary text-xs">
@@ -265,7 +288,20 @@ export function ServerFilterBar<TData>({
                 <X className="size-3" />
               </button>
             </div>
-            <PopoverContent align="start" className="w-72">
+            <PopoverContent
+              align="start"
+              className="w-72"
+              onEscapeKeyDown={() => {
+                // Escape leaves a date, and any refused value, as it was applied.
+                if (filter.type === "date" || errors[filter.key])
+                  dropDraft(filter.key);
+              }}
+              onCloseAutoFocus={(event) => {
+                // Taking the focus back would close what opened instead.
+                if (paletteOpen || (openKey && openKey !== filter.key))
+                  event.preventDefault();
+              }}
+            >
               <FilterValueEditor
                 filter={filter}
                 value={draft}
@@ -274,8 +310,11 @@ export function ServerFilterBar<TData>({
                 commitOnBlur
                 t={t}
                 onChange={(next) => writeDraft(filter.key, next)}
+                // Closing now applies nothing.
+                onDateUnfinished={() => dropDraft(filter.key)}
                 onCommit={
-                  BATCH_ON_CLOSE_TYPES.has(filter.type)
+                  BATCH_ON_CLOSE_TYPES.has(filter.type) &&
+                  filter.type !== "date"
                     ? undefined
                     : (next) => commit(filter, next)
                 }
@@ -285,7 +324,12 @@ export function ServerFilterBar<TData>({
         );
       })}
 
-      <Popover open={paletteOpen} onOpenChange={setPaletteOpen}>
+      <Popover
+        open={paletteOpen}
+        onOpenChange={(open) => {
+          if (!open || leaveOpenEditor()) setPaletteOpen(open);
+        }}
+      >
         <PopoverTrigger asChild>
           <Button
             type="button"
@@ -318,7 +362,6 @@ export function ServerFilterBar<TData>({
                   data-testid={`server-filter-option-${filter.key}`}
                   onSelect={() => {
                     setPaletteOpen(false);
-                    writeDraft(filter.key, undefined);
                     setOpenKey(filter.key);
                   }}
                 >

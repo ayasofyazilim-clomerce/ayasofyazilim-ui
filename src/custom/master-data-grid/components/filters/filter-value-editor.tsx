@@ -13,6 +13,7 @@ import {
   LazyDatePicker as DatePicker,
   LazyDateRangePicker as DateRangePicker,
 } from "../../../date-picker/lazy";
+import type { DateEntry } from "../../../date-picker/entry.internal";
 import { Selectable } from "../../../selectable";
 import { X, XCircle } from "lucide-react";
 import type { MasterDataGridResources, ServerFilterConfig } from "../../types";
@@ -31,8 +32,96 @@ export interface FilterValueEditorProps {
   commitOnBlur?: boolean;
   /** The grid's resources: the clear and remove buttons read their names here. */
   t?: MasterDataGridResources;
+  /** A date is reported while it is typed too, but not while it is unfinished. */
   onChange: (value: ServerFilterValue | undefined) => void;
+  /**
+   * The user is done with the value. For a `date`: a day picked in the
+   * calendar, Enter in the box, or the clear button; not each date the box
+   * passes through while the user types.
+   */
   onCommit?: (value: ServerFilterValue | undefined) => void;
+  /** The box of a `date` holds no whole date (any more), so its last one no longer counts. */
+  onDateUnfinished?: () => void;
+}
+
+const isUnfinished = (entry: DateEntry | undefined) =>
+  entry?.status === "incomplete" || entry?.status === "impossible";
+
+/** Whether an element is a part of a date box: the day, the month or the year. */
+const isDatePart = (element: Element | null) =>
+  !!element?.closest("[data-type]");
+
+/** The picker of a `date`. What it remembers is about one box, so it goes when that one is mounted anew. */
+function DateValueEditor({
+  id,
+  locale,
+  value,
+  onChange,
+  onCommit,
+  onUnfinished,
+}: {
+  id: string;
+  locale?: string;
+  value: string | undefined;
+  onChange: FilterValueEditorProps["onChange"];
+  onCommit: FilterValueEditorProps["onCommit"];
+  onUnfinished: (() => void) | undefined;
+}) {
+  const entry = useRef<DateEntry | undefined>(undefined);
+  const lastDate = useRef(value);
+  // The picker writes midnight in its own zone but reads `defaultValue` in
+  // the browser's, so it gets the stored day as the browser's midnight.
+  const day = value ? dateFilterDay(value) : undefined;
+
+  const readEntry = (next: DateEntry) => {
+    const wasUnfinished = isUnfinished(entry.current);
+    entry.current = next;
+    if (isUnfinished(next)) {
+      onUnfinished?.();
+    } else if (next.status === "empty") {
+      lastDate.current = undefined;
+      onChange(undefined);
+    } else if (wasUnfinished && lastDate.current) {
+      // The same date typed again is no change to the picker, so it may not
+      // report it; a new one follows through its `onChange`.
+      onChange(lastDate.current);
+    }
+  };
+
+  return (
+    <div
+      onKeyDownCapture={(event) => {
+        if (event.key !== "Enter" || !isDatePart(event.target as Element))
+          return;
+        if (!isUnfinished(entry.current)) onCommit?.(value);
+      }}
+    >
+      <DatePicker
+        id={id}
+        locale={locale}
+        defaultValue={
+          day ? new Date(day.year, day.month - 1, day.day) : undefined
+        }
+        onChange={(date) => {
+          // The year 2 on the way to 2026.
+          if (isUnfinished(entry.current)) return;
+          const next = date.toISOString();
+          lastDate.current = next;
+          onChange(next);
+          // While the user types, the focus is on a part of the date. A day the
+          // picker corrected was not picked either. No entry: the box shows
+          // what it did, so the day it was mounted with was picked.
+          const isCorrected = entry.current?.status === "adjusted";
+          if (!isCorrected && !isDatePart(document.activeElement))
+            onCommit?.(next);
+        }}
+        emitOnMount={false}
+        onEntryChange={readEntry}
+        // Lets the box be emptied; `readEntry` reports it, also the second time.
+        onClear={() => {}}
+      />
+    </div>
+  );
 }
 
 export function FilterValueEditor({
@@ -45,6 +134,7 @@ export function FilterValueEditor({
   t,
   onChange,
   onCommit,
+  onDateUnfinished,
 }: FilterValueEditorProps) {
   const [clearCount, setClearCount] = useState(0);
   const userInteracted = useRef(false);
@@ -57,32 +147,20 @@ export function FilterValueEditor({
 
   if (filter.type === "date") {
     const current = value as string | undefined;
-    // The picker writes midnight in its own zone but reads `defaultValue` in
-    // the browser's, so it gets the stored day as the browser's midnight.
-    const day = current ? dateFilterDay(current) : undefined;
     return (
       <Field
         key={`${filter.key}-${resetSignal}-${clearCount}`}
         className="gap-1"
       >
         {label}
-        <div
-          className="relative"
-          onPointerDownCapture={armInteraction}
-          onKeyDownCapture={armInteraction}
-        >
-          <DatePicker
+        <div className="relative">
+          <DateValueEditor
             id={filter.key}
             locale={locale}
-            defaultValue={
-              day ? new Date(day.year, day.month - 1, day.day) : undefined
-            }
-            onChange={(date) => {
-              if (!userInteracted.current) return;
-              const next = date ? date.toISOString() : undefined;
-              onChange(next);
-              onCommit?.(next);
-            }}
+            value={current}
+            onChange={onChange}
+            onCommit={onCommit}
+            onUnfinished={onDateUnfinished}
           />
           {current && (
             <button
