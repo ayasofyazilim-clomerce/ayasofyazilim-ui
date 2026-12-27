@@ -1,6 +1,7 @@
 # Plan: unfinished dates in the range picker, the filters and the old table
 
-Status: draft, waits for a review. Step 3 of `2026-12-26-date-picker-entry-state.md` ("Order of work"). Base: 0.24.0.
+Status: reviewed, passed with conditions; "Order after the review" replaces "Split". Only its step 1 may be coded: the rest is
+reworked and reviewed again first. Step 3 of `2026-12-26-date-picker-entry-state.md` ("Order of work"). Base: 0.24.0.
 
 ## Goal
 
@@ -223,3 +224,24 @@ PR 1, not each other. One release for all three.
 - The old table's date-time cell drops the time on a change, and its picker does not show one.
 - The client filter's "between" on a date column compares only the leading number, the year (`filter-fns.ts:135-146`).
 - A URL with only one end shows in the chip but not in the reopened box. The library's typed value needs both ends.
+
+## Order after the review
+
+The fault of the single-date chip is in released versions and needs nothing from `DateRangePicker`, so it goes first and alone.
+
+1. **The `date` chip in the filter bar** (`fix(master-data-grid)`), as built:
+   - The chip's draft is always what closing would apply. An unfinished date puts the draft back to the applied date
+     (`FilterValueEditor`'s new optional `onDateUnfinished`), so no second state can go stale.
+   - Applied on a pick, Enter in the box, the clear button or closing. Escape leaves without applying, also when a validator
+     refuses the date. Emptying the box and closing removes the filter.
+   - Decision 1 B for now: an unfinished date closes without a word. The text comes with step 3.
+   - A year below 1000 is not reported by `onChange` either, which the side panel gets too, and the panel's box can be emptied.
+   - The bar settles the open chip before another one, or the list of filters, opens. The popover's own report can come late or
+     not at all. A chip that its validator refuses stays open; one that closes no longer closes the other.
+2. `DateRangePicker`: `onEntryChange`, `onClear`, years 0 to 99.
+3. The range chip, the side panel and the texts.
+4. The old table.
+
+To work in before step 2: the review's findings on typing 31/02/2026 into a range's start (the year becomes 202), what an old
+cell does with an unfinished or emptied date (a third decision), the panel's text next to a validator's, and the corrected
+closing order: a primary click outside corrects first and closes once; only a right click reports twice; Tab stays inside.

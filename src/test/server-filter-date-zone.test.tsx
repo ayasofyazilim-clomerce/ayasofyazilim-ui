@@ -158,7 +158,7 @@ describe("date filter in a browser behind the picker's zone", () => {
       '[data-testid="day_calendar_input_1"] [role="spinbutton"][data-type="day"]'
     )!;
     await user.click(daySegment);
-    await user.keyboard("{ArrowUp}");
+    await user.keyboard("{ArrowUp}{Enter}");
     expect(lastPushedParams().get("day")).toBe("2027-01-02T00:00:00.000Z");
   }, 30000);
 });

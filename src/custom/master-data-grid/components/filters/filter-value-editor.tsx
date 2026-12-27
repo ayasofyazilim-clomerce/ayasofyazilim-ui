@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { type KeyboardEvent, useRef, useState } from "react";
 import { Badge } from "../../../../components/badge";
 import { Field, FieldError, FieldLabel } from "../../../../components/field";
 import {
@@ -13,6 +13,7 @@ import {
   LazyDatePicker as DatePicker,
   LazyDateRangePicker as DateRangePicker,
 } from "../../../date-picker/lazy";
+import type { DateEntry } from "../../../date-picker/entry.internal";
 import { Selectable } from "../../../selectable";
 import { X, XCircle } from "lucide-react";
 import type { MasterDataGridResources, ServerFilterConfig } from "../../types";
@@ -31,9 +32,24 @@ export interface FilterValueEditorProps {
   commitOnBlur?: boolean;
   /** The grid's resources: the clear and remove buttons read their names here. */
   t?: MasterDataGridResources;
+  /** A date is reported while it is typed too, but not while it is unfinished. */
   onChange: (value: ServerFilterValue | undefined) => void;
+  /**
+   * The user is done with the value. For a `date`: a day picked in the
+   * calendar, Enter in the box, or the clear button; not each date the box
+   * passes through while the user types.
+   */
   onCommit?: (value: ServerFilterValue | undefined) => void;
+  /** The box of a `date` holds no whole date (any more), so its last one no longer counts. */
+  onDateUnfinished?: () => void;
 }
+
+const isUnfinished = (entry: DateEntry | undefined) =>
+  entry?.status === "incomplete" || entry?.status === "impossible";
+
+/** Whether an element is a part of a date box: the day, the month or the year. */
+const isDatePart = (element: Element | null) =>
+  !!element?.closest("[data-type]");
 
 export function FilterValueEditor({
   filter,
@@ -45,12 +61,15 @@ export function FilterValueEditor({
   t,
   onChange,
   onCommit,
+  onDateUnfinished,
 }: FilterValueEditorProps) {
   const [clearCount, setClearCount] = useState(0);
   const userInteracted = useRef(false);
   const armInteraction = () => {
     userInteracted.current = true;
   };
+  const dateEntry = useRef<DateEntry | undefined>(undefined);
+  const lastDate = useRef<string | undefined>(undefined);
   const label = <FieldLabel htmlFor={filter.key}>{filter.label}</FieldLabel>;
   const err = error ? <FieldError>{error}</FieldError> : null;
   const clearLabel = getTranslations("filter.clearFilter", t);
@@ -60,6 +79,21 @@ export function FilterValueEditor({
     // The picker writes midnight in its own zone but reads `defaultValue` in
     // the browser's, so it gets the stored day as the browser's midnight.
     const day = current ? dateFilterDay(current) : undefined;
+    const readDateEntry = (entry: DateEntry) => {
+      const wasUnfinished = isUnfinished(dateEntry.current);
+      dateEntry.current = entry;
+      if (isUnfinished(entry)) {
+        onDateUnfinished?.();
+      } else if (wasUnfinished && entry.status !== "empty" && lastDate.current) {
+        // The same date typed again is no change to the picker, so it may not
+        // report it; a new one follows through its `onChange`.
+        onChange(lastDate.current);
+      }
+    };
+    const commitOnEnter = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || !isDatePart(event.target as Element)) return;
+      if (!isUnfinished(dateEntry.current)) onCommit?.(current);
+    };
     return (
       <Field
         key={`${filter.key}-${resetSignal}-${clearCount}`}
@@ -69,7 +103,10 @@ export function FilterValueEditor({
         <div
           className="relative"
           onPointerDownCapture={armInteraction}
-          onKeyDownCapture={armInteraction}
+          onKeyDownCapture={(event) => {
+            armInteraction();
+            commitOnEnter(event);
+          }}
         >
           <DatePicker
             id={filter.key}
@@ -79,9 +116,22 @@ export function FilterValueEditor({
             }
             onChange={(date) => {
               if (!userInteracted.current) return;
-              const next = date ? date.toISOString() : undefined;
+              // The year 2 on the way to 2026.
+              if (isUnfinished(dateEntry.current)) return;
+              const next = date.toISOString();
+              lastDate.current = next;
               onChange(next);
-              onCommit?.(next);
+              // While the user types, the focus is on a part of the date. A day
+              // the picker corrected was not picked either.
+              const isPicked =
+                dateEntry.current?.status === "complete" &&
+                !isDatePart(document.activeElement);
+              if (isPicked) onCommit?.(next);
+            }}
+            onEntryChange={readDateEntry}
+            onClear={() => {
+              lastDate.current = undefined;
+              onChange(undefined);
             }}
           />
           {current && (
@@ -90,6 +140,8 @@ export function FilterValueEditor({
               aria-label={clearLabel}
               className="absolute right-9 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               onClick={() => {
+                dateEntry.current = undefined;
+                lastDate.current = undefined;
                 setClearCount((prev) => prev + 1);
                 onChange(undefined);
                 onCommit?.(undefined);
