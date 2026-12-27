@@ -649,6 +649,33 @@ describe("RelationCanvas and its rows of chips", () => {
     expect(middle(container, tall, "c0").x).toBeLessThan(1000 - 376);
   });
 
+  it("centres a card in the width the panel leaves", async () => {
+    const { container, rerender } = await open(
+      tall,
+      { width: 1000, height: 640 },
+      { view: view(null) },
+    );
+    setChipsHeight(400);
+    rerender(<RelationCanvas graph={tall} view={view("c0")} />);
+    await settle();
+    expect(middle(container, tall, "c0").x).toBeCloseTo((1000 - 376) / 2, 0);
+  });
+
+  it("moves a card that only the rows cover", async () => {
+    const { container, rerender } = await open(
+      tall,
+      { width: 1000, height: 640 },
+      { view: view(null) },
+    );
+    // Lower than one row reaches, higher than the rows that then come.
+    const before = top(container, "root");
+    expect(before).toBeGreaterThan(64);
+    setChipsHeight(Math.round(before));
+    rerender(<RelationCanvas graph={tall} view={view("root")} />);
+    await settle();
+    expect(top(container, "root")).toBeGreaterThanOrEqual(before + 19);
+  });
+
   it("shows a frame from the panel below the rows", async () => {
     setChipsHeight(400);
     const user = userEvent.setup();

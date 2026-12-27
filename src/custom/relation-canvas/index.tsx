@@ -307,8 +307,12 @@ function Canvas({
       top + box.height * zoom <= height - under;
     if (visible) return;
     moved.current = true;
-    // In the middle of the free room: below the chips, clear of the panel.
-    move(getViewportForBounds(box, width, height, zoom, zoom, padding));
+    // Below the chips, clear of the panel. React Flow centres in the whole
+    // canvas and only then shifts off a padded side: a wide canvas centres the
+    // card in the width the panel leaves.
+    const to = getViewportForBounds(box, width, height, zoom, zoom, padding);
+    if (!narrow) to.x = free / 2 - (box.x + box.width / 2) * zoom;
+    move(to);
   }
 
   function select(id: string) {
