@@ -65,7 +65,8 @@ pnpm add -D tailwindcss @tailwindcss/postcss
 | `zod` | `^4.1.13` | Shared with the app, so a `z.ZodType` you pass (grid cell validators) and the library's `@ayasofyazilim-clomerce/ui/lib/zod` are the same zod. |
 | `tailwindcss`, `@tailwindcss/postcss` | `^4.1.11` | The app compiles the library's stylesheet. |
 | `@types/react`, `@types/react-dom` | `^19.1.0` | Optional; TypeScript apps have them already. |
-| `canvas`, `jsdom` | | Optional; only for server-side or test environments that need them. |
+| `canvas` | `^3.1.2` | Optional; only for server-side or test environments that need it. |
+| `jsdom` | `^26.1.0 \|\| ^27.4.0 \|\| ^28.0.0 \|\| ^29.0.0` | Optional, as `canvas`. Not 30 (it needs `canvas` 3.2.3) or 31 (it draws with `@napi-rs/canvas`). |
 
 ## Set up the app
 
