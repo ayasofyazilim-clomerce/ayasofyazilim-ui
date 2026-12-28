@@ -191,6 +191,10 @@ const isUnfinished = entry?.status === "incomplete" || entry?.status === "imposs
 with `adjusted`, the same with the day the user typed. It stays `adjusted` until the user changes the date. It is not called on mount. A change may call it before or after `onChange`, so
 read both when you save. A picker without `onClear` cannot be emptied: its last date comes back.
 
+**`DateRangePicker`** has the same `onEntryChange`, `onClear` and `emitOnMount`. Its entry holds one per box,
+`{ start, end }`, and its `onClear` fires when one end is emptied; the other end keeps its date. After a pick in the
+calendar the boxes report one after the other, so go by the last call.
+
 ## Server errors
 
 Pass what the backend rejected as `serverErrors`, and each message shows under its field:

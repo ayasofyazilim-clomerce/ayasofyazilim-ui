@@ -1,11 +1,13 @@
 "use client";
 
 import { CalendarIcon, InfoIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type FocusEvent, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   Button,
   DatePicker as DefaultDatePicker,
   DateRangePicker as DefaultDateRangePicker,
+  type DateValue,
   // Dialog,
   Group,
   I18nProvider,
@@ -26,6 +28,7 @@ import { Calendar, RangeCalendar } from "./calendar-rac";
 import { DateInput, TimeField } from "./datefield-rac";
 import {
   type DateEntry,
+  type DateRangeEntry,
   ReadInputContext,
   useDateEntryTracker,
 } from "./entry.internal";
@@ -37,7 +40,11 @@ import {
   PopoverTrigger,
 } from "@ayasofyazilim-clomerce/ui/components/popover";
 
-export type { DateEntry, DateEntryStatus } from "./entry.internal";
+export type {
+  DateEntry,
+  DateEntryStatus,
+  DateRangeEntry,
+} from "./entry.internal";
 
 // const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; DO NOT DELETE
 /**
@@ -63,6 +70,24 @@ function toLocalDate(
   date.setFullYear(day.year, day.month - 1, day.day);
   date.setHours(time.hour, time.minute, time.second, 0);
   return date;
+}
+const MIDNIGHT = { hour: 0, minute: 0, second: 0 };
+/**
+ * The focus leaves one of the two boxes of a range. Call it on the way down:
+ * React Aria corrects an impossible day on the way up.
+ *
+ * The last digit of the start's year moves the focus to the end before React
+ * has drawn that digit, and React Aria would then correct the date without it:
+ * 29/02/2024 became 28/02/202.
+ */
+function leaveBox(
+  { currentTarget, target, relatedTarget }: FocusEvent<HTMLElement>,
+  box: HTMLElement | null,
+  tracker: ReturnType<typeof useDateEntryTracker>
+) {
+  if (!box?.contains(target) || box.contains(relatedTarget)) return;
+  if (currentTarget.contains(relatedTarget)) flushSync(() => {});
+  tracker.leaveDate();
 }
 const defaultTranslations = {
   "DatePicker.from": "From",
@@ -339,6 +364,9 @@ export function DateRangePicker({
   showIcon = true,
   locale,
   translations,
+  onClear,
+  emitOnMount = true,
+  onEntryChange,
 }: {
   id: string;
   label?: string;
@@ -356,16 +384,42 @@ export function DateRangePicker({
    * visible `label` names it, or "Date range" without one).
    */
   translations?: Pick<DatePickerTranslations, "DatePicker.label">;
+  /**
+   * Called when the user empties one end, so that there is no range any more;
+   * the other end keeps its date. Without it, clearing is ignored.
+   */
+  onClear?: () => void;
+  /**
+   * Report the initial `defaultValues` through `onChange` when the picker
+   * mounts (the long-standing behaviour). Pass `false` to report only the
+   * user's changes.
+   */
+  emitOnMount?: boolean;
+  /**
+   * Called when what one of the two boxes shows changes, also when that is no
+   * date: `onChange` stays silent then. See `DatePicker`'s `onEntryChange` for
+   * the statuses. Not called on mount.
+   *
+   * After a pick in the calendar the boxes report one after the other, so the
+   * first call can still hold the other end's old date.
+   */
+  onEntryChange?: (entry: DateRangeEntry) => void;
 }) {
+  const { "aria-describedby": describedBy } = useFieldAria();
   const inheritedLocale = useLocale().locale;
   const effectiveLocale = locale ?? inheritedLocale;
-  const [dateValue, setDateValue] = useState({
+  const [dateValue, setDateValue] = useState<
+    { start?: DateValue; end?: DateValue } | undefined
+  >({
     start: createDate({ date: defaultValues?.start, offset: offsetAt(defaultValues?.start) }),
     end: createDate({ date: defaultValues?.end, offset: offsetAt(defaultValues?.end) }),
   });
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  // See `DatePicker`.
+  const mountedWithRef = useRef(dateValue);
   useEffect(() => {
+    if (!emitOnMount && dateValue === mountedWithRef.current) return;
     if (!dateValue) return;
     if (onChangeRef.current) {
       const { start } = dateValue;
@@ -376,21 +430,34 @@ export function DateRangePicker({
             start.year &&
             start.month &&
             start.day &&
-            new Date(start.year, start.month - 1, start.day)) ||
+            toLocalDate(start, MIDNIGHT)) ||
           undefined,
         end:
           (end &&
             end.year &&
             end.month &&
             end.day &&
-            new Date(end.year, end.month - 1, end.day)) ||
+            toLocalDate(end, MIDNIGHT)) ||
           undefined,
       });
     }
-  }, [dateValue]);
+  }, [dateValue, emitOnMount]);
+
+  const reportEntry =
+    onEntryChange &&
+    (() =>
+      onEntryChange({
+        start: startTracker.getEntry(),
+        end: endTracker.getEntry(),
+      }));
+  const startTracker = useDateEntryTracker(reportEntry);
+  const endTracker = useDateEntryTracker(reportEntry);
+  const startInputRef = useRef<HTMLDivElement>(null);
+  const endInputRef = useRef<HTMLDivElement>(null);
   return (
     <I18nProvider locale={effectiveLocale}>
       <DefaultDateRangePicker
+        aria-describedby={describedBy}
         aria-label={
           translations?.["DatePicker.label"] ??
           (label ? undefined : defaultRangeLabel)
@@ -401,15 +468,17 @@ export function DateRangePicker({
         shouldForceLeadingZeros
         isDisabled={disabled}
         value={
-          dateValue.start &&
-          dateValue.end && {
-            start: dateValue.start,
-            end: dateValue.end,
-          }
+          // Not undefined: React Aria would then keep a range of its own.
+          dateValue?.start && dateValue.end
+            ? { start: dateValue.start, end: dateValue.end }
+            : null
         }
         onChange={(date) => {
           if (date) {
             setDateValue(date);
+          } else if (onClear) {
+            setDateValue(undefined);
+            onClear();
           }
         }}
       >
@@ -423,20 +492,34 @@ export function DateRangePicker({
               showIcon ? "pr-9" : "pr-3",
               classNames?.dateInput
             )}
+            onBlurCapture={(event) => {
+              leaveBox(event, startInputRef.current, startTracker);
+              leaveBox(event, endInputRef.current, endTracker);
+            }}
           >
-            <DateInput
-              unstyled
-              className="peer-focus:ring text-sm"
-              slot="start"
-              data-testid={`${id}_calendar_input_2`}
-            />
+            <ReadInputContext
+              value={onEntryChange ? startTracker.readInput : null}
+            >
+              <DateInput
+                ref={startInputRef}
+                unstyled
+                className="peer-focus:ring text-sm"
+                slot="start"
+                data-testid={`${id}_calendar_input_2`}
+              />
+            </ReadInputContext>
             <Separator orientation="vertical" />
-            <DateInput
-              unstyled
-              className="peer-focus:ring text-sm"
-              slot="end"
-              data-testid={`${id}_calendar_input_2`}
-            />
+            <ReadInputContext
+              value={onEntryChange ? endTracker.readInput : null}
+            >
+              <DateInput
+                ref={endInputRef}
+                unstyled
+                className="peer-focus:ring text-sm"
+                slot="end"
+                data-testid={`${id}_calendar_input_2`}
+              />
+            </ReadInputContext>
           </Group>
           <Popover>
             <PopoverTrigger asChild>
@@ -454,7 +537,12 @@ export function DateRangePicker({
               className="z-50 rounded-lg border border-border bg-background text-popover-foreground shadow-lg shadow-black/5 outline-none data-entering:animate-in data-exiting:animate-out data-entering:fade-in-0 data-exiting:fade-out-0 data-entering:zoom-in-95 data-exiting:zoom-out-95 data-[placement=bottom]:slide-in-from-top-2 data-[placement=left]:slide-in-from-right-2 data-[placement=right]:slide-in-from-left-2 data-[placement=top]:slide-in-from-bottom-2"
             >
               {/* <Dialog className="max-h-[inherit] overflow-auto p-2"> */}
-              <RangeCalendar />
+              <RangeCalendar
+                onChange={() => {
+                  startTracker.pickDay();
+                  endTracker.pickDay();
+                }}
+              />
               {/* </Dialog> */}
             </PopoverContent>
           </Popover>
