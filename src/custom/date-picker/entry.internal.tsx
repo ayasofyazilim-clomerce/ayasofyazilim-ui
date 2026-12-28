@@ -28,6 +28,9 @@ export type DateEntry = {
   typedText?: string;
 };
 
+/** What the two boxes of a `DateRangePicker` hold. */
+export type DateRangeEntry = { start: DateEntry; end: DateEntry };
+
 /** The date and the time of a picker are two inputs. */
 type InputName = "date" | "time";
 type InputEntry = {
@@ -113,7 +116,7 @@ class DateEntryTracker {
     this.report();
   }
 
-  private toEntry(): DateEntry {
+  getEntry(): DateEntry {
     const { date, time } = this.inputs;
     const withTime = (dateText: string | undefined) =>
       [dateText, time?.text].filter(Boolean).join(" ");
@@ -127,7 +130,7 @@ class DateEntryTracker {
   }
 
   private report() {
-    this.onEntryChange?.(this.toEntry());
+    this.onEntryChange?.(this.getEntry());
   }
 }
 
