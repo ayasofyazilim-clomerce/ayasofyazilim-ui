@@ -1,6 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { Badge } from "../../../../components/badge";
 import { Field, FieldError, FieldLabel } from "../../../../components/field";
 import {
@@ -13,15 +21,37 @@ import {
   LazyDatePicker as DatePicker,
   LazyDateRangePicker as DateRangePicker,
 } from "../../../date-picker/lazy";
-import type { DateEntry } from "../../../date-picker/entry.internal";
+import type {
+  DateEntry,
+  DateRangeEntry,
+} from "../../../date-picker/entry.internal";
+import {
+  datePartToFocus,
+  fillDateText,
+  isDatePart,
+  isDateUnfinished,
+} from "../../../date-picker/entry-check.internal";
+import {
+  FieldAriaContext,
+  NO_FIELD_ARIA,
+  type FieldAria,
+} from "../../../../lib/field-aria.internal";
 import { Selectable } from "../../../selectable";
 import { X, XCircle } from "lucide-react";
+import { DEFAULT_MASTER_DATA_GRID_RESOURCES } from "../../default-resources";
 import type { MasterDataGridResources, ServerFilterConfig } from "../../types";
 import {
   dateFilterDay,
   type ServerFilterValue,
 } from "../../utils/server-filter-utils";
 import { getTranslations } from "../../utils/translation-utils";
+
+/** Why a date can't be applied, and how to take the user there. */
+export interface FilterDateProblem {
+  message: string;
+  /** Puts the focus on the part to go on with. */
+  focus: () => void;
+}
 
 export interface FilterValueEditorProps {
   filter: ServerFilterConfig;
@@ -32,41 +62,113 @@ export interface FilterValueEditorProps {
   commitOnBlur?: boolean;
   /** The grid's resources: the clear and remove buttons read their names here. */
   t?: MasterDataGridResources;
-  /** A date is reported while it is typed too, but not while it is unfinished. */
+  /**
+   * A date or a range is reported while it is typed too, but only when it can
+   * be applied (see `onDateProblem`).
+   */
   onChange: (value: ServerFilterValue | undefined) => void;
   /**
-   * The user is done with the value. For a `date`: a day picked in the
-   * calendar, Enter in the box, or the clear button; not each date the box
+   * The user is done with the value. For a `date` or a `date-range`: a pick in
+   * the calendar, Enter in the box, or the clear button; not each date the box
    * passes through while the user types.
    */
   onCommit?: (value: ServerFilterValue | undefined) => void;
-  /** The box of a `date` holds no whole date (any more), so its last one no longer counts. */
-  onDateUnfinished?: () => void;
+  /**
+   * Whether the box of a `date` or a `date-range` holds something that can't be
+   * applied: a date that is unfinished or does not exist, one end only, or an
+   * end before the start. Then the value from before no longer counts, and
+   * `onChange` is not called: drop the value here, or the box and the value
+   * disagree. Called with undefined when there is no problem (any more), also
+   * for an empty box.
+   *
+   * With `isCorrection` the picker solved it by changing a day that does not
+   * exist, as the user left the box: keep a message that is shown for now, so
+   * that nothing moves under a press that is just being made.
+   */
+  onDateProblem?: (
+    problem: FilterDateProblem | undefined,
+    isCorrection: boolean
+  ) => void;
 }
 
-const isUnfinished = (entry: DateEntry | undefined) =>
-  entry?.status === "incomplete" || entry?.status === "impossible";
+/** Why a date can't be applied, before it is put into words. */
+type DateFault = {
+  key:
+    | "validation.dateIncomplete"
+    | "validation.dateImpossible"
+    | "filter.dateRangeIncomplete"
+    | "filter.dateRangeReversed";
+  entry?: DateEntry;
+  /** The box of a range to go on with. */
+  end?: "start" | "end";
+};
 
-/** Whether an element is a part of a date box: the day, the month or the year. */
-const isDatePart = (element: Element | null) =>
-  !!element?.closest("[data-type]");
+const faultOf = (entry: DateEntry, end?: DateFault["end"]): DateFault => ({
+  key:
+    entry.status === "impossible"
+      ? "validation.dateImpossible"
+      : "validation.dateIncomplete",
+  entry,
+  end,
+});
+
+/** Tells `onDateProblem`; an editor that goes away takes its problem with it. */
+function useDateProblem(
+  onDateProblem: FilterValueEditorProps["onDateProblem"],
+  t: MasterDataGridResources | undefined
+) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const hasProblem = useRef(false);
+  const latest = useRef(onDateProblem);
+  useLayoutEffect(() => {
+    latest.current = onDateProblem;
+  });
+  useEffect(() => () => latest.current?.(undefined, false), []);
+
+  const tell = (fault: DateFault | undefined, isCorrection = false) => {
+    hasProblem.current = !!fault;
+    if (!fault) {
+      latest.current?.(undefined, isCorrection);
+      return;
+    }
+    const { key, entry, end } = fault;
+    // A blank text would refuse the date without a word.
+    const own = t?.[key];
+    const text = own?.trim()
+      ? own
+      : (DEFAULT_MASTER_DATA_GRID_RESOURCES[key] ?? key);
+    latest.current?.(
+      {
+        message: entry ? fillDateText(text, entry) : text,
+        focus: () => {
+          const box = boxRef.current;
+          datePartToFocus(
+            end ? box?.querySelector(`[slot="${end}"]`) : box
+          )?.focus();
+        },
+      },
+      false
+    );
+  };
+  return { boxRef, hasProblem, tell };
+}
+
+type DateEditorProps<TValue> = Pick<
+  FilterValueEditorProps,
+  "filter" | "locale" | "t" | "onChange" | "onCommit" | "onDateProblem"
+> & { value: TValue | undefined };
 
 /** The picker of a `date`. What it remembers is about one box, so it goes when that one is mounted anew. */
 function DateValueEditor({
-  id,
+  filter,
   locale,
+  t,
   value,
   onChange,
   onCommit,
-  onUnfinished,
-}: {
-  id: string;
-  locale?: string;
-  value: string | undefined;
-  onChange: FilterValueEditorProps["onChange"];
-  onCommit: FilterValueEditorProps["onCommit"];
-  onUnfinished: (() => void) | undefined;
-}) {
+  onDateProblem,
+}: DateEditorProps<string>) {
+  const { boxRef, hasProblem, tell } = useDateProblem(onDateProblem, t);
   const entry = useRef<DateEntry | undefined>(undefined);
   const lastDate = useRef(value);
   // The picker writes midnight in its own zone but reads `defaultValue` in
@@ -74,11 +176,14 @@ function DateValueEditor({
   const day = value ? dateFilterDay(value) : undefined;
 
   const readEntry = (next: DateEntry) => {
-    const wasUnfinished = isUnfinished(entry.current);
+    const wasUnfinished = isDateUnfinished(entry.current);
     entry.current = next;
-    if (isUnfinished(next)) {
-      onUnfinished?.();
-    } else if (next.status === "empty") {
+    if (isDateUnfinished(next)) {
+      tell(faultOf(next));
+      return;
+    }
+    tell(undefined, next.status === "adjusted");
+    if (next.status === "empty") {
       lastDate.current = undefined;
       onChange(undefined);
     } else if (wasUnfinished && lastDate.current) {
@@ -90,21 +195,22 @@ function DateValueEditor({
 
   return (
     <div
+      ref={boxRef}
       onKeyDownCapture={(event) => {
-        if (event.key !== "Enter" || !isDatePart(event.target as Element))
-          return;
-        if (!isUnfinished(entry.current)) onCommit?.(value);
+        if (event.key !== "Enter" || !isDatePart(event.target)) return;
+        if (!hasProblem.current) onCommit?.(value);
       }}
     >
       <DatePicker
-        id={id}
+        id={filter.key}
         locale={locale}
+        translations={{ "DatePicker.label": filter.label }}
         defaultValue={
           day ? new Date(day.year, day.month - 1, day.day) : undefined
         }
         onChange={(date) => {
           // The year 2 on the way to 2026.
-          if (isUnfinished(entry.current)) return;
+          if (isDateUnfinished(entry.current)) return;
           const next = date.toISOString();
           lastDate.current = next;
           onChange(next);
@@ -124,6 +230,124 @@ function DateValueEditor({
   );
 }
 
+type RangeValue = { from?: string; to?: string };
+
+/** The picker of a `date-range`; see `DateValueEditor`. */
+function RangeValueEditor({
+  filter,
+  locale,
+  t,
+  value,
+  onChange,
+  onCommit,
+  onDateProblem,
+}: DateEditorProps<RangeValue>) {
+  const { boxRef, hasProblem, tell } = useDateProblem(onDateProblem, t);
+  const entry = useRef<DateRangeEntry | undefined>(undefined);
+  /** What the picker reported last, also while the other end is unfinished. */
+  const lastRange = useRef(value);
+  // The focus is on nothing while it goes from one box to the other, so it
+  // can't be asked when the picker reports.
+  const isTyping = useRef(false);
+  /** The picker reported a range since the last look: a pick does. */
+  const hasNewRange = useRef(false);
+  /** What the last look saw, and whether the picker had just corrected it. */
+  const seen = useRef<{ entry?: DateRangeEntry; isCorrection: boolean }>({
+    isCorrection: false,
+  });
+
+  const judge = () => {
+    const { start, end } = entry.current ?? {};
+    const isRangeNew = hasNewRange.current;
+    hasNewRange.current = false;
+    // A day corrected earlier stays `adjusted` while the user changes the other
+    // end. The range alone can come after its entries: still that correction.
+    if (seen.current.entry !== entry.current) {
+      const before = seen.current.entry;
+      const isJustCorrected = (box: "start" | "end") =>
+        entry.current?.[box].status === "adjusted" &&
+        before?.[box].status !== "adjusted";
+      seen.current = {
+        entry: entry.current,
+        isCorrection: isJustCorrected("start") || isJustCorrected("end"),
+      };
+    }
+    if (isDateUnfinished(start)) return tell(faultOf(start!, "start"));
+    if (isDateUnfinished(end)) return tell(faultOf(end!, "end"));
+    if (start?.status === "empty" && end?.status === "empty") {
+      lastRange.current = undefined;
+      tell(undefined);
+      onChange(undefined);
+      return;
+    }
+    if (start?.status === "empty" || end?.status === "empty") {
+      return tell({
+        key: "filter.dateRangeIncomplete",
+        end: start?.status === "empty" ? "start" : "end",
+      });
+    }
+    const range = lastRange.current;
+    if (!range?.from || !range.to) return;
+    if (range.from > range.to)
+      return tell({ key: "filter.dateRangeReversed", end: "end" });
+    const { isCorrection } = seen.current;
+    tell(undefined, isCorrection);
+    onChange(range);
+    // Without a new range the calendar has only confirmed a corrected day, and
+    // the picked range is still to come.
+    if (isRangeNew && !isCorrection && !isTyping.current) onCommit?.(range);
+  };
+
+  // One change can come as an entry per box and a range, and the entries come
+  // first. React runs the effect that brings the range before it renders for
+  // the entries, so this sees them all.
+  const [changes, judgeSoon] = useReducer((count: number) => count + 1, 0);
+  const judged = useRef(0);
+  useLayoutEffect(() => {
+    if (judged.current === changes) return;
+    judged.current = changes;
+    judge();
+  });
+
+  return (
+    <div
+      ref={boxRef}
+      onFocusCapture={(event) => {
+        isTyping.current = isDatePart(event.target);
+      }}
+      onKeyDownCapture={(event) => {
+        if (event.key !== "Enter" || !isDatePart(event.target)) return;
+        if (!hasProblem.current) onCommit?.(value);
+      }}
+    >
+      <DateRangePicker
+        id={filter.key}
+        locale={locale}
+        translations={{ "DatePicker.label": filter.label }}
+        defaultValues={{
+          start: value?.from ? new Date(value.from) : undefined,
+          end: value?.to ? new Date(value.to) : undefined,
+        }}
+        onChange={({ start, end }) => {
+          lastRange.current = {
+            from: start?.toISOString(),
+            to: end?.toISOString(),
+          };
+          hasNewRange.current = true;
+          judgeSoon();
+        }}
+        emitOnMount={false}
+        onEntryChange={(next) => {
+          entry.current = next;
+          judgeSoon();
+        }}
+        // Lets an end be emptied; its entry says so.
+        onClear={() => {}}
+      />
+    </div>
+  );
+}
+
 export function FilterValueEditor({
   filter,
   value,
@@ -134,99 +358,62 @@ export function FilterValueEditor({
   t,
   onChange,
   onCommit,
-  onDateUnfinished,
+  onDateProblem,
 }: FilterValueEditorProps) {
   const [clearCount, setClearCount] = useState(0);
-  const userInteracted = useRef(false);
-  const armInteraction = () => {
-    userInteracted.current = true;
-  };
+  const errorId = useId();
+  const errorAria = useMemo<FieldAria>(
+    () => ({ "aria-invalid": true, "aria-describedby": errorId }),
+    [errorId]
+  );
   const label = <FieldLabel htmlFor={filter.key}>{filter.label}</FieldLabel>;
-  const err = error ? <FieldError>{error}</FieldError> : null;
+  const err = error ? <FieldError id={errorId}>{error}</FieldError> : null;
   const clearLabel = getTranslations("filter.clearFilter", t);
 
-  if (filter.type === "date") {
-    const current = value as string | undefined;
+  if (filter.type === "date" || filter.type === "date-range") {
+    const range = value as RangeValue | undefined;
+    const hasValue =
+      filter.type === "date" ? !!value : !!(range?.from || range?.to);
+    const editorProps = {
+      filter,
+      locale,
+      t,
+      onChange,
+      onCommit,
+      onDateProblem,
+    };
     return (
       <Field
         key={`${filter.key}-${resetSignal}-${clearCount}`}
         className="gap-1"
       >
         {label}
-        <div className="relative">
-          <DateValueEditor
-            id={filter.key}
-            locale={locale}
-            value={current}
-            onChange={onChange}
-            onCommit={onCommit}
-            onUnfinished={onDateUnfinished}
-          />
-          {current && (
-            <button
-              type="button"
-              aria-label={clearLabel}
-              className="absolute right-9 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              onClick={() => {
-                setClearCount((prev) => prev + 1);
-                onChange(undefined);
-                onCommit?.(undefined);
-              }}
-            >
-              <XCircle className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-        {err}
-      </Field>
-    );
-  }
-
-  if (filter.type === "date-range") {
-    const range = (value as { from?: string; to?: string } | undefined) ?? {};
-    return (
-      <Field
-        key={`${filter.key}-${resetSignal}-${clearCount}`}
-        className="gap-1"
-      >
-        {label}
-        <div
-          className="relative"
-          onPointerDownCapture={armInteraction}
-          onKeyDownCapture={armInteraction}
-        >
-          <DateRangePicker
-            id={filter.key}
-            locale={locale}
-            defaultValues={{
-              start: range.from ? new Date(range.from) : undefined,
-              end: range.to ? new Date(range.to) : undefined,
-            }}
-            onChange={(next) => {
-              if (!userInteracted.current) return;
-              const nextRange = {
-                from: next.start?.toISOString(),
-                to: next.end?.toISOString(),
-              };
-              onChange(nextRange);
-              onCommit?.(nextRange);
-            }}
-          />
-          {(range.from || range.to) && (
-            <button
-              type="button"
-              aria-label={clearLabel}
-              className="absolute right-9 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              onClick={() => {
-                setClearCount((prev) => prev + 1);
-                onChange(undefined);
-                onCommit?.(undefined);
-              }}
-            >
-              <XCircle className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        <FieldAriaContext value={error ? errorAria : NO_FIELD_ARIA}>
+          <div className="relative">
+            {filter.type === "date" ? (
+              <DateValueEditor
+                {...editorProps}
+                value={value as string | undefined}
+              />
+            ) : (
+              <RangeValueEditor {...editorProps} value={range} />
+            )}
+            {hasValue && (
+              <button
+                type="button"
+                aria-label={clearLabel}
+                className="absolute right-9 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  setClearCount((prev) => prev + 1);
+                  onChange(undefined);
+                  onCommit?.(undefined);
+                }}
+              >
+                <XCircle className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </FieldAriaContext>
         {err}
       </Field>
     );

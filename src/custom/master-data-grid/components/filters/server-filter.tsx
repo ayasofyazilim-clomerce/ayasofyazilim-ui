@@ -31,7 +31,7 @@ import {
   urlPrefixOf,
 } from "../../utils/url-scope";
 import { BaseMultiFilterDialogProps } from "./multi-filter-dialog";
-import { FilterValueEditor } from "./filter-value-editor";
+import { type FilterDateProblem, FilterValueEditor } from "./filter-value-editor";
 import {
   ScrollArea,
   ScrollBar,
@@ -120,6 +120,11 @@ export function ServerFilterContent<TData>({
   );
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  /** Why a date in the panel can't be applied, by filter, and what Apply showed of it. */
+  const dateProblems = useRef<Record<string, FilterDateProblem | undefined>>(
+    {}
+  );
+  const [dateErrors, setDateErrors] = useState<Record<string, string>>({});
 
   // Prefix and "none" mode show what their source holds now: when this grid's
   // filters change there (Back, a link, another instance of this panel such as
@@ -137,6 +142,7 @@ export function ServerFilterContent<TData>({
       seedValues(serverFilters, new URLSearchParams(sourceQuery), prefix)
     );
     setErrors({});
+    setDateErrors({});
     setResetCount((prev) => prev + 1);
   }, [snapshot, serverFilters, sourceQuery, prefix]);
 
@@ -175,6 +181,13 @@ export function ServerFilterContent<TData>({
   const handleApply = () => {
     const params = new URLSearchParams(getQuery());
     let hasValidationError = false;
+    const problems = serverFilters.flatMap(({ key }) => {
+      const problem = dateProblems.current[key];
+      return problem ? [{ ...problem, key }] : [];
+    });
+    setDateErrors(
+      Object.fromEntries(problems.map(({ key, message }) => [key, message]))
+    );
 
     serverFilters.forEach((filter) => {
       const val = localValues[filter.key];
@@ -220,7 +233,8 @@ export function ServerFilterContent<TData>({
         setErrors((prev) => ({ ...prev, [filter.key]: "" }));
       }
     });
-    if (hasValidationError) return;
+    problems[0]?.focus();
+    if (hasValidationError || problems.length) return;
     params.delete(scopedKey("skipCount", prefix));
     push(params, { navigate });
   };
@@ -238,6 +252,7 @@ export function ServerFilterContent<TData>({
     });
     setLocalValues(initial);
     setErrors({});
+    setDateErrors({});
     setResetCount((prev) => prev + 1);
     notifyReset();
     if (isLocal || isPrefixUrlState(urlState)) {
@@ -279,10 +294,19 @@ export function ServerFilterContent<TData>({
                 filter={filter}
                 value={localValues[filter.key] as ServerFilterValue | undefined}
                 locale={locale}
-                error={errors[filter.key]}
+                error={dateErrors[filter.key] || errors[filter.key]}
                 resetSignal={resetCount}
                 t={config.t}
                 onChange={(next) => onValueChange(filter, next as FilterValue)}
+                onDateProblem={(problem, isCorrection) => {
+                  dateProblems.current[filter.key] = problem;
+                  // The press on Apply is what corrects the day: without its
+                  // text the button would move away from under it.
+                  if (!problem && !isCorrection)
+                    setDateErrors((prev) =>
+                      prev[filter.key] ? { ...prev, [filter.key]: "" } : prev
+                    );
+                }}
                 onCommit={
                   filter.type === "string" || filter.type === "number"
                     ? handleApply

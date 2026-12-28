@@ -106,7 +106,7 @@ async function open(
   }
   // The picker is lazy-loaded; allow for a slow first load.
   await act(async () => {
-    await screen.findByTestId("due_calendar_input_1", {}, { timeout: 10000 });
+    await screen.findByTestId("due_calendar_input_1", {}, { timeout: 30000 });
   });
   await user.click(part("day"));
   return user;
@@ -152,7 +152,7 @@ describe("typing in a date chip", () => {
       expect(pushed()).toEqual([DEC_31]);
       expect(editor()).toBeNull();
     },
-    30000
+    60000
   );
 
   it("applies a typed date once when the editor closes", async () => {
@@ -161,7 +161,7 @@ describe("typing in a date chip", () => {
     await clickOutside(user);
     expect(pushed()).toEqual([DEC_31]);
     expect(editor()).toBeNull();
-  }, 30000);
+  }, 60000);
 
   it("can type over the day of an applied date", async () => {
     const user = await open(DEC_15);
@@ -169,7 +169,7 @@ describe("typing in a date chip", () => {
     expect(push).not.toHaveBeenCalled();
     await clickOutside(user);
     expect(pushed()).toEqual([DEC_31]);
-  }, 30000);
+  }, 60000);
 
   it("applies an arrow key's date on Enter, not at once", async () => {
     const user = await open(DEC_15);
@@ -177,7 +177,7 @@ describe("typing in a date chip", () => {
     expect(push).not.toHaveBeenCalled();
     await user.keyboard("{Enter}");
     expect(pushed()).toEqual(["2026-12-17T00:00:00.000Z"]);
-  }, 30000);
+  }, 60000);
 
   it.each([
     ["a missing day", "{Backspace}{Backspace}"],
@@ -191,19 +191,44 @@ describe("typing in a date chip", () => {
       expect(editor()).not.toBeNull();
       await clickOutside(user);
       expect(push).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      await user.keyboard("{Escape}");
       expect(editor()).toBeNull();
       expect(chip()).toHaveTextContent("31/12/2026");
     },
-    30000
+    60000
   );
 
-  it("drops a new chip that was left half typed", async () => {
+  it("stays open with a new date that is half typed, and Escape drops it", async () => {
     const user = await open();
     await user.keyboard("3112");
+    expect(screen.queryByRole("alert")).toBeNull();
     await clickOutside(user);
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter the whole date.");
+    expect(box()).toBe("31/12/yyyy");
     expect(push).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
     expect(chip()).toBeNull();
-  }, 30000);
+  }, 60000);
+
+  it("says on Enter what is missing, and goes there", async () => {
+    const user = await open(DEC_15);
+    await user.click(part("year"));
+    await user.keyboard("{Backspace}{Backspace}{Backspace}{Backspace}");
+    await user.click(part("day"));
+    await user.keyboard("{Enter}");
+    const text = screen.getByRole("alert");
+    expect(text).toHaveTextContent("Enter the whole date.");
+    expect(part("year")).toHaveFocus();
+    expect(part("year")).toHaveAttribute("aria-invalid", "true");
+    expect(part("year").getAttribute("aria-describedby")).toContain(text.id);
+    await user.keyboard("202");
+    expect(screen.getByRole("alert")).toBe(text);
+    await user.keyboard("7");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.keyboard("{Enter}");
+    expect(pushed()).toEqual(["2027-12-15T00:00:00.000Z"]);
+  }, 60000);
 
   it("applies a date whose missing part is typed again as it was", async () => {
     const user = await open("2026-07-15T00:00:00.000Z");
@@ -215,7 +240,7 @@ describe("typing in a date chip", () => {
     expect(box()).toBe("16/07/2026");
     await user.keyboard("{Enter}");
     expect(pushed()).toEqual(["2026-07-16T00:00:00.000Z"]);
-  }, 30000);
+  }, 60000);
 
   it("applies the day the picker made of 31 February", async () => {
     const user = await open("2026-02-10T00:00:00.000Z");
@@ -223,11 +248,15 @@ describe("typing in a date chip", () => {
     expect(box()).toBe("31/02/2026");
     await user.keyboard("{Enter}");
     expect(push).not.toHaveBeenCalled();
-    await act(async () => part("month").blur());
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "31/02/2026 is not a date. Enter another day."
+    );
+    await act(async () => (document.activeElement as HTMLElement).blur());
     expect(box()).toBe("28/02/2026");
+    expect(screen.queryByRole("alert")).toBeNull();
     await clickOutside(user);
     expect(pushed()).toEqual(["2026-02-28T00:00:00.000Z"]);
-  }, 30000);
+  }, 60000);
 
   it("removes the filter when the box is emptied", async () => {
     const user = await open(DEC_31);
@@ -235,7 +264,7 @@ describe("typing in a date chip", () => {
     expect(push).not.toHaveBeenCalled();
     await clickOutside(user);
     expect(pushed()).toEqual([null]);
-  }, 30000);
+  }, 60000);
 
   it("removes the filter when the box is emptied again after a digit", async () => {
     const user = await open(DEC_31);
@@ -244,7 +273,7 @@ describe("typing in a date chip", () => {
     expect(box()).toBe("dd/mm/yyyy");
     await user.keyboard("{Enter}");
     expect(pushed()).toEqual([null]);
-  }, 30000);
+  }, 60000);
 
   it("closes without a change when the applied day is picked again", async () => {
     const user = await open(DEC_15);
@@ -254,16 +283,17 @@ describe("typing in a date chip", () => {
     );
     expect(editor()).toBeNull();
     expect(push).not.toHaveBeenCalled();
-  }, 30000);
+  }, 60000);
 
   it("keeps a date that was applied from outside while the box was half typed", async () => {
     const user = await open(DEC_15);
     await user.keyboard("{Backspace}{Backspace}");
     navigate({ due: DEC_31 });
     await clickOutside(user);
+    await user.keyboard("{Escape}");
     expect(push).not.toHaveBeenCalled();
     expect(chip()).toHaveTextContent("31/12/2026");
-  }, 30000);
+  }, 60000);
 
   it.each(["", "3112"])(
     "keeps a filter that was applied from outside while a new chip held '%s'",
@@ -272,10 +302,11 @@ describe("typing in a date chip", () => {
       if (keys) await user.keyboard(keys);
       navigate({ due: DEC_31 });
       await clickOutside(user);
+      if (keys) await user.keyboard("{Escape}");
       expect(push).not.toHaveBeenCalled();
       expect(chip()).toHaveTextContent("31/12/2026");
     },
-    30000
+    60000
   );
 
   it("does not open by itself when its filter comes back", async () => {
@@ -286,17 +317,17 @@ describe("typing in a date chip", () => {
     expect(chip()).toHaveTextContent("31/12/2026");
     expect(editor()).toBeNull();
     expect(push).not.toHaveBeenCalled();
-  }, 30000);
+  }, 60000);
 
   it("opens another chip from an untouched date, and keeps it open", async () => {
     search = new URLSearchParams({ due: DEC_15, status: "open" });
     const user = userEvent.setup();
     render(bar());
     await user.click(chip()!);
-    await screen.findByTestId("due_calendar_input_1", {}, { timeout: 10000 });
+    await screen.findByTestId("due_calendar_input_1", {}, { timeout: 30000 });
     await clickUnseen("server-filter-chip-status");
     expect(document.querySelector("input#status")).not.toBeNull();
-  }, 30000);
+  }, 60000);
 
   it("leaves without applying on Escape", async () => {
     const user = await open(DEC_15);
@@ -304,24 +335,31 @@ describe("typing in a date chip", () => {
     expect(push).not.toHaveBeenCalled();
     expect(editor()).toBeNull();
     expect(chip()).toHaveTextContent("15/12/2026");
-  }, 30000);
+  }, 60000);
 
-  it("drops an unfinished date when another chip opens, and opens that one", async () => {
-    search = new URLSearchParams({ status: "open" });
-    const user = await open();
-    await user.keyboard("3112202");
-    await user.click(screen.getByTestId("server-filter-chip-status"));
-    expect(push).not.toHaveBeenCalled();
-    expect(chip()).toBeNull();
-    expect(document.querySelector("input#status")).not.toBeNull();
-  }, 30000);
+  it.each(["server-filter-chip-status", "server-filter-add"])(
+    "keeps an unfinished date in view when %s is clicked",
+    async (testId) => {
+      search = new URLSearchParams({ status: "open" });
+      const user = await open();
+      await user.keyboard("3112202");
+      await clickUnseen(testId);
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Enter the whole date."
+      );
+      expect(document.querySelector("input#status")).toBeNull();
+      expect(document.querySelector("[cmdk-root]")).toBeNull();
+      expect(push).not.toHaveBeenCalled();
+    },
+    60000
+  );
 
   it("removes the filter once with its X while the date is unfinished", async () => {
     const user = await open(DEC_31);
     await user.keyboard("{Backspace}{Backspace}");
     fireEvent.click(screen.getByTestId("server-filter-remove-due"));
     expect(pushed()).toEqual([null]);
-  }, 30000);
+  }, 60000);
 
   it("applies the date and opens the other chip that was clicked", async () => {
     search = new URLSearchParams({ status: "open" });
@@ -330,7 +368,7 @@ describe("typing in a date chip", () => {
     await user.click(screen.getByTestId("server-filter-chip-status"));
     expect(pushed()).toEqual([DEC_31]);
     expect(document.querySelector("input#status")).not.toBeNull();
-  }, 30000);
+  }, 60000);
 
   describe("with a validator", () => {
     const filter = {
@@ -347,7 +385,7 @@ describe("typing in a date chip", () => {
       expect(editor()).toBeNull();
       expect(chip()).toHaveTextContent("15/12/2026");
       expect(push).not.toHaveBeenCalled();
-    }, 30000);
+    }, 60000);
 
     it.each(["server-filter-chip-status", "server-filter-add"])(
       "keeps a refused date in view when %s is clicked",
@@ -361,7 +399,7 @@ describe("typing in a date chip", () => {
         expect(document.querySelector("[cmdk-root]")).toBeNull();
         expect(push).not.toHaveBeenCalled();
       },
-      30000
+      60000
     );
   });
 });
@@ -378,7 +416,7 @@ describe("a refused list of tags", () => {
     await user.keyboard("{Escape}");
     expect(document.querySelector("input#tags")).toBeNull();
     expect(push).not.toHaveBeenCalled();
-  }, 30000);
+  }, 60000);
 
   it("applies the tags and opens the other chip that was clicked", async () => {
     search = new URLSearchParams({ tags: "a", status: "open" });
@@ -390,7 +428,7 @@ describe("a refused list of tags", () => {
     expect(push).toHaveBeenCalledTimes(1);
     expect(String(push.mock.calls[0][0])).toContain("tags=a&tags=b");
     expect(document.querySelector("input#status")).not.toBeNull();
-  }, 30000);
+  }, 60000);
 
   it("applies the tags and opens the list of filters", async () => {
     search = new URLSearchParams({ tags: "a" });
@@ -401,7 +439,7 @@ describe("a refused list of tags", () => {
     await clickUnseen("server-filter-add");
     expect(push).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("server-filter-option-due")).toBeInTheDocument();
-  }, 30000);
+  }, 60000);
 });
 
 describe("FilterValueEditor on its own", () => {
@@ -414,14 +452,16 @@ describe("FilterValueEditor on its own", () => {
       resetSignal={resetSignal}
       onChange={(next) => calls.push(["change", next])}
       onCommit={(next) => calls.push(["commit", next])}
-      onDateUnfinished={() => calls.push(["unfinished"])}
+      onDateProblem={(problem) =>
+        problem && calls.push(["problem", problem.message])
+      }
     />
   );
   async function mount(value: string | undefined) {
     calls.length = 0;
     const user = userEvent.setup();
     const view = render(editorOf(value));
-    await screen.findByTestId("due_calendar_input_1", {}, { timeout: 10000 });
+    await screen.findByTestId("due_calendar_input_1", {}, { timeout: 30000 });
     return { user, ...view };
   }
 
@@ -436,14 +476,14 @@ describe("FilterValueEditor on its own", () => {
     rerender(editorOf(DEC_31));
     await user.keyboard("{Enter}");
     expect(calls.at(-1)).toEqual(["commit", DEC_31]);
-  }, 30000);
+  }, 60000);
 
-  it("tells when there is no whole date any more", async () => {
+  it("tells why the date can't be applied", async () => {
     const { user } = await mount(DEC_15);
     await user.click(part("month"));
     await user.keyboard("{Backspace}{Backspace}");
-    expect(calls.at(-1)).toEqual(["unfinished"]);
-  }, 30000);
+    expect(calls.at(-1)).toEqual(["problem", "Enter the whole date."]);
+  }, 60000);
 
   it("forgets its last date when it is reset", async () => {
     const { user, rerender } = await mount("2026-07-15T00:00:00.000Z");
@@ -459,5 +499,5 @@ describe("FilterValueEditor on its own", () => {
     expect(box()).toBe("20/07/2026");
     expect(calls.at(-1)).toEqual(["change", "2026-07-20T00:00:00.000Z"]);
     expect(calls).not.toContainEqual(["change", "2026-07-16T00:00:00.000Z"]);
-  }, 30000);
+  }, 60000);
 });

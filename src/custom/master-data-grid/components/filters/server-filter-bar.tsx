@@ -22,6 +22,7 @@ import {
   PopoverTrigger,
 } from "../../../../components/popover";
 import { cn } from "../../../../lib/utils";
+import { isDatePart } from "../../../date-picker/entry-check.internal";
 import type { MasterDataGridConfig, ServerFilterConfig } from "../../types";
 import {
   applyFilterToParams,
@@ -38,7 +39,7 @@ import {
 import { getTranslations } from "../../utils/translation-utils";
 import { scopedKey, urlPrefixOf } from "../../utils/url-scope";
 import { useServerFilterQuery } from "../../hooks/use-server-filter-query";
-import { FilterValueEditor } from "./filter-value-editor";
+import { type FilterDateProblem, FilterValueEditor } from "./filter-value-editor";
 
 export interface ServerFilterBarProps<TData> {
   config: MasterDataGridConfig<TData>;
@@ -103,6 +104,9 @@ export function ServerFilterBar<TData>({
   // close event carries no value, so its handler has to read the drafts that
   // exist now rather than the ones its render closed over.
   const draftsRef = useRef(drafts);
+
+  /** Why the date in an open editor can't be applied, by filter. */
+  const problemsRef = useRef<Record<string, FilterDateProblem | undefined>>({});
 
   const writeDraft = useCallback(
     (key: string, value: ServerFilterValue | undefined) => {
@@ -194,6 +198,7 @@ export function ServerFilterBar<TData>({
 
   const remove = useCallback(
     (filter: ServerFilterConfig) => {
+      problemsRef.current[filter.key] = undefined;
       dropDraft(filter.key);
       setErrors((prev) => ({ ...prev, [filter.key]: "" }));
       setOpenKey(null);
@@ -208,6 +213,11 @@ export function ServerFilterBar<TData>({
 
   /** False when the editor has to stay open. */
   const leaveEditor = (filter: ServerFilterConfig) => {
+    const problem = problemsRef.current[filter.key];
+    if (problem) {
+      setErrors((prev) => ({ ...prev, [filter.key]: problem.message }));
+      return false;
+    }
     const current = draftsRef.current;
     if (BATCH_ON_CLOSE_TYPES.has(filter.type) && filter.key in current) {
       return commit(filter, current[filter.key]);
@@ -293,8 +303,22 @@ export function ServerFilterBar<TData>({
               className="w-72"
               onEscapeKeyDown={() => {
                 // Escape leaves a date, and any refused value, as it was applied.
-                if (filter.type === "date" || errors[filter.key])
+                problemsRef.current[filter.key] = undefined;
+                if (
+                  filter.type === "date" ||
+                  filter.type === "date-range" ||
+                  errors[filter.key]
+                )
                   dropDraft(filter.key);
+              }}
+              onKeyDownCapture={(event) => {
+                if (event.key !== "Enter" || !isDatePart(event.target)) return;
+                const problem = problemsRef.current[filter.key];
+                // A whole `date` is applied by the editor's `onCommit`.
+                if (problem || filter.type === "date-range") leaveEditor(filter);
+                // Only here: taken on every try to leave, the focus would be
+                // taken from the field or the dialog the user goes to.
+                problem?.focus();
               }}
               onCloseAutoFocus={(event) => {
                 // Taking the focus back would close what opened instead.
@@ -310,8 +334,15 @@ export function ServerFilterBar<TData>({
                 commitOnBlur
                 t={t}
                 onChange={(next) => writeDraft(filter.key, next)}
-                // Closing now applies nothing.
-                onDateUnfinished={() => dropDraft(filter.key)}
+                onDateProblem={(problem) => {
+                  const hadProblem = !!problemsRef.current[filter.key];
+                  problemsRef.current[filter.key] = problem;
+                  if (problem) {
+                    dropDraft(filter.key);
+                  } else if (hadProblem) {
+                    setErrors((prev) => ({ ...prev, [filter.key]: "" }));
+                  }
+                }}
                 onCommit={
                   BATCH_ON_CLOSE_TYPES.has(filter.type) &&
                   filter.type !== "date"
@@ -381,6 +412,7 @@ export function ServerFilterBar<TData>({
           data-testid="server-filter-reset"
           className="ml-auto h-7 text-xs text-muted-foreground"
           onClick={() => {
+            problemsRef.current = {};
             dropAllDrafts();
             setErrors({});
             setOpenKey(null);

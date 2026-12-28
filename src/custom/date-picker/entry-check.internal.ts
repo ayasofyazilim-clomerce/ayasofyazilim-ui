@@ -51,6 +51,16 @@ export function fillDateText(text: string, entry: DateEntry) {
     .replaceAll("{date}", () => entry.text);
 }
 
+/** Whether the box holds something that is no whole date. */
+export function isDateUnfinished(entry: DateEntry | undefined) {
+  return entry?.status === "incomplete" || entry?.status === "impossible";
+}
+
+/** Whether an element is a part of a date box: the day, the month or the year. */
+export function isDatePart(element: EventTarget | null) {
+  return element instanceof Element && !!element.closest("[data-type]");
+}
+
 /** The part of a date to go on with: the first that is missing, else the first. */
 export function datePartToFocus(box: Element | null | undefined) {
   return (
