@@ -262,12 +262,36 @@ describe("typing in a date-range chip", () => {
     expect(pushed()).toEqual([[may(12), may(15)]]);
   }, 60000);
 
-  it("forgets the problem with its X and with Reset", async () => {
-    const user = await open(MAY);
-    await user.keyboard("{Backspace}");
-    fireEvent.click(screen.getByTestId("server-filter-reset"));
-    expect(pushed()).toEqual([[null, null]]);
-    expect(input("start")).toBeUndefined();
+  it.each(["server-filter-remove-span", "server-filter-reset"])(
+    "forgets the problem with %s",
+    async (button) => {
+      const user = await open(MAY);
+      await user.keyboard("{Backspace}{Enter}");
+      expect(message()).toBe(WHOLE);
+      fireEvent.click(screen.getByTestId(button));
+      expect(pushed()).toEqual([[null, null]]);
+      expect(input("start")).toBeUndefined();
+    },
+    60000
+  );
+
+  it("ties the text to every date part, and lets go of it", async () => {
+    const user = await open();
+    await user.keyboard("01052026{Enter}");
+    const parts = (["start", "end"] as const).flatMap((end) =>
+      ["day", "month", "year"].map((type) => part(end, type))
+    );
+    const { id } = screen.getByRole("alert");
+    for (const datePart of parts) {
+      expect(datePart).toHaveAttribute("aria-invalid", "true");
+      expect(datePart.getAttribute("aria-describedby")).toContain(id);
+    }
+    await user.keyboard("10052026");
+    expect(message()).toBeNull();
+    for (const datePart of parts) {
+      expect(datePart).not.toHaveAttribute("aria-invalid");
+      expect(datePart.getAttribute("aria-describedby") ?? "").not.toContain(id);
+    }
   }, 60000);
 
   it("leaves the typing in another field of the page alone", async () => {
@@ -340,6 +364,34 @@ describe("FilterValueEditor of a range on its own", () => {
         }))[0]!
       );
     expect(onCommit.mock.calls).toEqual([[{ from: may(12), to: may(15) }]]);
+  }, 60000);
+
+  it("commits only the picked range after a corrected day", async () => {
+    const feb = (day: number) => new Date(2026, 1, day).toISOString();
+    const onCommit = jest.fn();
+    const user = userEvent.setup();
+    render(
+      <FilterValueEditor
+        filter={span}
+        value={{ from: feb(10), to: may(10) }}
+        locale="en-GB"
+        onChange={() => {}}
+        onCommit={onCommit}
+      />
+    );
+    await waitForPicker();
+    await user.click(part("start", "day"));
+    await user.keyboard("31");
+    await user.click(screen.getByTestId("span_calendar_icon"));
+    expect(shown("start")).toBe("28/02/2026");
+    expect(onCommit).not.toHaveBeenCalled();
+    for (const day of [12, 15])
+      await user.click(
+        (await screen.findAllByRole("button", {
+          name: new RegExp(`${day} February 2026`),
+        }))[0]!
+      );
+    expect(onCommit.mock.calls).toEqual([[{ from: feb(12), to: feb(15) }]]);
   }, 60000);
 });
 
@@ -416,6 +468,39 @@ describe("dates in the filter panel", () => {
     await user.click(apply());
     expect(message()).toBeNull();
     expect(String(push.mock.calls[0][0])).toContain("due=2026-02-28");
+  }, 60000);
+
+  it("drops the text once a range with a corrected start is whole", async () => {
+    const { user } = await openPanel({});
+    await user.click(part("start", "day"));
+    await user.keyboard("31022026100520");
+    expect(shown("start")).toBe("28/02/2026");
+    await user.click(apply());
+    expect(message()).toBe(WHOLE);
+    await user.click(part("end", "year"));
+    await user.keyboard("2026");
+    expect(message()).toBeNull();
+    // React Aria's own check of the order (the year 20) lasts until the user
+    // leaves the box.
+    await user.tab();
+    expect(part("end", "year")).not.toHaveAttribute("aria-invalid");
+  }, 60000);
+
+  it("keeps the text while the press on Apply corrects the start", async () => {
+    const { user } = await openPanel({});
+    await user.click(part("start", "day"));
+    await user.keyboard("0105202628022026");
+    await user.click(apply());
+    const text = "The end date is before the start date.";
+    expect(message()).toBe(text);
+    await user.click(part("start", "day"));
+    await user.keyboard("3102");
+    await act(async () => (document.activeElement as HTMLElement).blur());
+    expect(shown("start")).toBe("28/02/2026");
+    expect(message()).toBe(text);
+    await user.click(apply());
+    expect(message()).toBeNull();
+    expect(push).toHaveBeenCalledTimes(1);
   }, 60000);
 
   it("forgets the problem with Clear", async () => {

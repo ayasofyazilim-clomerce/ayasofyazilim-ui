@@ -76,8 +76,10 @@ export interface FilterValueEditorProps {
   /**
    * Whether the box of a `date` or a `date-range` holds something that can't be
    * applied: a date that is unfinished or does not exist, one end only, or an
-   * end before the start. Then the value from before no longer counts. Called
-   * with undefined when there is no problem (any more), also for an empty box.
+   * end before the start. Then the value from before no longer counts, and
+   * `onChange` is not called: drop the value here, or the box and the value
+   * disagree. Called with undefined when there is no problem (any more), also
+   * for an empty box.
    *
    * With `isCorrection` the picker solved it by changing a day that does not
    * exist, as the user left the box: keep a message that is shown for now, so
@@ -247,9 +249,29 @@ function RangeValueEditor({
   // The focus is on nothing while it goes from one box to the other, so it
   // can't be asked when the picker reports.
   const isTyping = useRef(false);
+  /** The picker reported a range since the last look: a pick does. */
+  const hasNewRange = useRef(false);
+  /** What the last look saw, and whether the picker had just corrected it. */
+  const seen = useRef<{ entry?: DateRangeEntry; isCorrection: boolean }>({
+    isCorrection: false,
+  });
 
   const judge = () => {
     const { start, end } = entry.current ?? {};
+    const isRangeNew = hasNewRange.current;
+    hasNewRange.current = false;
+    // A day corrected earlier stays `adjusted` while the user changes the other
+    // end. The range alone can come after its entries: still that correction.
+    if (seen.current.entry !== entry.current) {
+      const before = seen.current.entry;
+      const isJustCorrected = (box: "start" | "end") =>
+        entry.current?.[box].status === "adjusted" &&
+        before?.[box].status !== "adjusted";
+      seen.current = {
+        entry: entry.current,
+        isCorrection: isJustCorrected("start") || isJustCorrected("end"),
+      };
+    }
     if (isDateUnfinished(start)) return tell(faultOf(start!, "start"));
     if (isDateUnfinished(end)) return tell(faultOf(end!, "end"));
     if (start?.status === "empty" && end?.status === "empty") {
@@ -268,11 +290,12 @@ function RangeValueEditor({
     if (!range?.from || !range.to) return;
     if (range.from > range.to)
       return tell({ key: "filter.dateRangeReversed", end: "end" });
-    const isCorrection =
-      start?.status === "adjusted" || end?.status === "adjusted";
+    const { isCorrection } = seen.current;
     tell(undefined, isCorrection);
     onChange(range);
-    if (!isCorrection && !isTyping.current) onCommit?.(range);
+    // Without a new range the calendar has only confirmed a corrected day, and
+    // the picked range is still to come.
+    if (isRangeNew && !isCorrection && !isTyping.current) onCommit?.(range);
   };
 
   // One change can come as an entry per box and a range, and the entries come
@@ -310,6 +333,7 @@ function RangeValueEditor({
             from: start?.toISOString(),
             to: end?.toISOString(),
           };
+          hasNewRange.current = true;
           judgeSoon();
         }}
         emitOnMount={false}
