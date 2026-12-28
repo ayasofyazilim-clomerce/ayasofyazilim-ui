@@ -10,7 +10,8 @@ import type { MasterDataGridResources } from "./types";
  *
  * Besides the keys MasterDataGridResources requires, it holds the dynamic keys
  * the grid builds at run time (`filter.operator.<op>`, `toolbar.export.<format>`)
- * and optional keys (`filter.invalidValue`, the accessible names
+ * and optional keys (`filter.invalidValue`, `filter.dateRangeIncomplete`,
+ * `filter.dateRangeReversed`, the accessible names
  * `column.selectGroup`, `filter.removeAppliedFilter`, `filter.removeFilter`, `filter.removeValue`,
  * `table.noGroupValue` and `toolbar.searchLabel`), which apps may define in their resources too.
  *
@@ -45,6 +46,8 @@ export const DEFAULT_MASTER_DATA_GRID_RESOURCES: Readonly<MasterDataGridResource
     "filter.apply": "Apply",
     "filter.clear": "Clear",
     "filter.clearFilter": "Clear filter",
+    "filter.dateRangeIncomplete": "Enter both dates.",
+    "filter.dateRangeReversed": "The end date is before the start date.",
     "filter.false": "No",
     "filter.invalidValue": "Invalid value",
     "filter.max": "Max",

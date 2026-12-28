@@ -116,7 +116,8 @@ Export headers: Excel and JSON use the `column.<id>` resource, else a string `he
 - `filters` holds the parsed values, keyed by each filter's `key`: a date range as `{ from, to }` (under `key`, not `keyFrom` / `keyTo`), an array as `string[]`, a `number` filter as a number, a `boolean` filter as a boolean, anything else as a string. Use it to read or show values; spreading it into an API call sends the date range as one object.
 - A `date-range` filter's `keyFrom` / `keyTo` values are ISO moments: the start of each picked day in the user's browser zone, so 1 Jan picked on UTC+3 is `2026-12-31T21:00:00.000Z`. The filter chip shows them in the browser's zone too, whatever `localization.timeZone` is, so it shows the days that were picked.
 - A `date` filter's value is an ISO moment too: midnight of the picked day in `localStorage.tenantTimeZone`, or in UTC when that is unset, as `DatePicker` writes it, so 15 Sep with no tenant zone is `2026-09-15T00:00:00.000Z`. The chip and the reopened picker read the day back in that zone, whatever the browser's zone and `localization.timeZone` are. A `yyyy-MM-dd` value in the URL is taken as that day.
-- In the filter bar, a `date` filter is applied when the user picks a day, presses Enter in the box or closes the editor, not while they type or press an arrow key. An unfinished date is not applied, without a message: the filter stays as it was. Escape leaves without applying, and emptying the box and closing the editor removes the filter.
+- In the filter bar, a `date` filter is applied when the user picks a day, presses Enter in the box or closes the editor, a `date-range` filter on Enter or on closing; neither while they type or press an arrow key. Escape leaves without applying, and emptying the box and closing the editor removes the filter.
+- A date that is unfinished or does not exist, a range with one end only and a range that ends before it starts are not applied. The chip's editor then stays open and says why, and so does the filter panel's Apply. The texts are `validation.dateIncomplete`, `validation.dateImpossible`, `filter.dateRangeIncomplete` ("Enter both dates.") and `filter.dateRangeReversed` ("The end date is before the start date."). An address with one end only stays as it is until the user edits the filter.
 
 Inline editing of a `format: "date"` cell saves the picked day as `yyyy-MM-dd`, and a stored `yyyy-MM-dd` value opens on that day, whatever the browser's zone and `localStorage.tenantTimeZone` are. A `format: "date-time"` cell saves an ISO moment.
 
@@ -189,7 +190,8 @@ const t: MasterDataGridResources = {
 ```
 
 Besides the `MasterDataGridResources` keys, the table holds keys the grid builds at run time: `filter.operator.<operator>`,
-`toolbar.export.<csv|excel|json>` and `filter.invalidValue` (a server filter's validator error with no message). It also
+`toolbar.export.<csv|excel|json>`, `filter.invalidValue` (a server filter's validator error with no message),
+`filter.dateRangeIncomplete` and `filter.dateRangeReversed` (a range that can't be applied). It also
 holds optional accessible names: `filter.removeFilter` (each client filter row's remove button, "Remove filter"),
 `filter.removeAppliedFilter` (a server filter chip's remove button, "Remove filter: {filter}"), `filter.removeValue` (a
 tag's remove button, "Remove {value}"), `column.selectGroup` (a group's checkbox, "Select group {group}"),
