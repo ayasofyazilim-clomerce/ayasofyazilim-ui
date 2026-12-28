@@ -35,11 +35,11 @@ describe("MasterDataGrid paging URL today (characterization)", () => {
     expect(navigateMock).toHaveBeenCalledTimes(1);
   });
 
-  it("removes a deep-linked skipCount on mount (today's behaviour)", () => {
+  it("opens on a deep-linked skipCount without navigating", () => {
     setSearchParams("skipCount=20");
     renderGrid(rows(10), { rowCount: 50, pageSize: 10 });
-    expect(navigateMock).toHaveBeenCalledWith(`${PATH}?`, { replace: true });
-    expect(navigateMock).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).toMatch(/pagination\.page\s*3\s/);
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 });
 

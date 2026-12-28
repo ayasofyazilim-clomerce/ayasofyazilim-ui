@@ -49,20 +49,15 @@ afterEach(() => warn.mockRestore());
 describe.each(blankPrefixes)(
   "urlState with %s is default mode",
   (_, urlState) => {
-    it("removes a deep-linked skipCount on mount and pages with un-prefixed keys", async () => {
+    it("opens on a deep-linked skipCount and pages with un-prefixed keys", async () => {
       const user = userEvent.setup();
       setSearchParams("skipCount=20");
       renderGrid(rows(10), { rowCount: 50, pageSize: 10, urlState });
-      expect(navigateMock).toHaveBeenNthCalledWith(1, `${PATH}?`, {
-        replace: true,
-      });
-      expect(navigateMock).toHaveBeenCalledTimes(1);
-      expect(pageText()).toBe("pagination.page 1 pagination.of 5");
+      expect(navigateMock).not.toHaveBeenCalled();
+      expect(pageText()).toBe("pagination.page 3 pagination.of 5");
 
-      setSearchParams("");
-      navigateMock.mockClear();
       await user.click(screen.getByTitle("pagination.nextPage"));
-      expect(navigateMock).toHaveBeenNthCalledWith(1, `${PATH}?skipCount=10`, {
+      expect(navigateMock).toHaveBeenNthCalledWith(1, `${PATH}?skipCount=30`, {
         replace: true,
       });
       expect(navigateMock).toHaveBeenCalledTimes(1);

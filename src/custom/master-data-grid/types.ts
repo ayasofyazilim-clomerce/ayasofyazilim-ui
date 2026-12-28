@@ -474,8 +474,13 @@ export type ServerFilterValue =
 
 /**
  * Where a grid keeps its page and its server filters.
- * - absent: today's un-prefixed URL keys (`skipCount`, `maxResultCount`, each
- *   filter's key). A deep-linked `skipCount` is reset to page one on mount.
+ * - absent: un-prefixed URL keys (`skipCount`, `maxResultCount`, each filter's
+ *   key). The grid opens on the page and page size the URL names. A page size
+ *   other than 10 is always written to the URL.
+ * - `{ omitPageSize: true }`: as absent, but the URL leaves `maxResultCount`
+ *   out while it equals the grid's `pageSize`, so the first load writes
+ *   nothing. The server page must know that size: pass the same `pageSize` to
+ *   `getGridUrlParams`.
  * - `{ prefix }`: every key becomes `<prefix>.<key>`, so several grids can
  *   share one URL, and the grid starts on the page the URL names. A missing
  *   `<prefix>.maxResultCount` means the grid's `pageSize`. An empty or
@@ -483,7 +488,10 @@ export type ServerFilterValue =
  * - `"none"`: component state only; the grid never navigates. Read changes
  *   from `onPaginationChange` and `onServerFiltersChange`.
  */
-export type GridUrlState = { prefix: string } | "none";
+export type GridUrlState =
+  | { prefix: string }
+  | { omitPageSize: boolean; prefix?: undefined }
+  | "none";
 
 export type ServerFilterConfig =
   | StringServerFilterConfig

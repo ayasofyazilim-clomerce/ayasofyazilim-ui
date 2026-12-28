@@ -81,7 +81,7 @@ New:
 
 | Option | Purpose |
 | --- | --- |
-| `urlState?: { prefix: string } \| "none"` | Where paging and server filters live. Absent: un-prefixed URL keys (today's behaviour). `{ prefix }`: keys become `<prefix>.<key>`; an empty or whitespace prefix counts as absent (default mode, with a development warning). `"none"`: component state only, the grid never navigates. |
+| `urlState?: { prefix: string } \| { omitPageSize: boolean } \| "none"` | Where paging and server filters live. Absent: un-prefixed URL keys. `{ omitPageSize: true }`: un-prefixed keys too, but the URL leaves the grid's own `pageSize` out (see "Default mode" below). `{ prefix }`: keys become `<prefix>.<key>`; an empty or whitespace prefix counts as absent (default mode, with a development warning). `"none"`: component state only, the grid never navigates. |
 | `onServerFiltersChange(values)` | With `"none"`: called with every applied server filter, keyed by `key`. |
 | `serverFilters[].searchBox` | Opt-in, on one `string` filter: the Search box sets this server filter, so it searches every page and not only the loaded rows. See "Search on the server (`searchBox`)" below. |
 | `serverSorting` | Opt-in, `true` or `{ defaultSort }`: a sort picked in a column's menu goes to the server through the URL, so it sorts every page and not only the loaded rows. See "Sort on the server (`serverSorting`)" below. |
@@ -319,11 +319,12 @@ Two default changes apply to every grid, with or without the new options:
 
 Default mode (no `urlState`) differs from prefix mode in three known ways:
 
-- A deep-linked `skipCount` is removed on mount, so the grid starts on page 1. From then on the page follows the URL too:
-  Back, Forward and links move the grid to the page they name, or to page 1 when they name none, and call
-  `onPaginationChange`. A page past the last one is kept, as in prefix mode.
-- The page size does not follow the URL. The grid keeps its own and writes it back over a link's `maxResultCount`, and
-  reads the link's `skipCount` in its own page size.
+- The grid opens on the page and page size the URL names, and calls `onPaginationChange` once for them (not when that is
+  page 1 in its own size). From then on the page follows the URL too: Back, Forward and links move the grid to the page
+  they name, or to page 1 when they name none, and call `onPaginationChange`. A page past the last one is kept, as in
+  prefix mode, except on opening a grid that pages its rows itself: that one shows its last page.
+- After opening, the page size does not follow the URL. The grid keeps its own and writes it back over a link's
+  `maxResultCount`, and reads the link's `skipCount` in its own page size.
 - The side panel (`serverFilterLocation` other than `"toolbar"`) keeps the values in its fields after Back, Forward and
   links. The rows, the chips and the Search box do follow.
 
@@ -331,6 +332,19 @@ A server filter change (a chip, removing one, Reset filters, the side panel, the
 with one navigation, and calls `onPaginationChange` when that moves the page. Up to 0.12 it kept the current page.
 
 For default grids, call `getGridUrlParams` without `pageSize`: they leave `maxResultCount` out of the URL only when it is 10. New screens should prefer `urlState: { prefix }`.
+
+So a default grid with another `pageSize` writes it to the URL right after the first load, and the server page loads
+twice. To avoid that without a prefix, set both halves:
+
+```tsx
+urlState: { omitPageSize: true }, pageSize: 25            // the grid's config
+getGridUrlParams(searchParams, { filters, pageSize: 25 }) // the server page
+```
+
+The URL then leaves `maxResultCount` out while it is 25, and names any other size, 10 included. An old link without
+`maxResultCount` now means 25 rows. With only one half set, the grid and the server page disagree about the page.
+
+Anyone can type a URL: the server page must put its own upper limit on `maxResultCount`.
 
 ## `emptyComponent` hides the filters
 

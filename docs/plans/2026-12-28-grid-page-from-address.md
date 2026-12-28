@@ -1,6 +1,6 @@
 # Plan: a default grid opens on the page its address names
 
-2026-12-28. Status: for review. Component: `MasterDataGrid` in default mode (no `urlState`).
+2026-12-28. Status: reviewed (pass with conditions, worked in below). Component: `MasterDataGrid` in default mode (no `urlState`).
 
 ## What is wrong
 
@@ -93,3 +93,19 @@ Two un-prefixed grids on one page share the keys already (documented as unsuppor
 2. Whether the size from the address should be capped or limited to `pageSizeOptions`. Proposed: no, as in prefix mode; the server page has to guard
    itself in any case.
 3. The name and place of the opt-in.
+
+## After the review
+
+An independent review built both alternatives and passed the plan with conditions. A stays. What changed:
+
+1. **StrictMode.** Its second effect run still sees the old table page and wrote it over the address. The pager remembers the page it left and waits
+   until the table has moved.
+2. **Rows that come later.** TanStack takes the first rows as a change and goes to page 1, in prefix mode too. The grid turns that reset off until it
+   has had rows once, and a moment longer, because grouped rows queue a second reset. Fixes prefix grids as well (Fixed).
+3. `{ omitPageSize }` must not trigger the warning for an empty prefix; `{ prefix: "" }` still does.
+4. Four existing tests pinned the fault and change with it: characterization-url, empty-prefix, search-box, url-scope.
+5. Rows the grid pages itself, with an address past the end: the last page on opening, not an empty table. A server's page is kept. This also covers
+   tabs and `key` changes, where another default grid takes over the address.
+6. Address and table are compared as `getGridUrlParams` reads them, so `skipCount=15` or `-5` causes no navigation.
+7. One value, the size the address leaves out, is used by the pager, Reset and the sort.
+8. Not done: a layout effect against the moment client rows show page 1. No cap on the size: the docs tell the server page to set one.
