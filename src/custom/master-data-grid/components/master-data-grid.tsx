@@ -718,7 +718,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     // Later, as TanStack queues the reset that the first rows ask for.
     const timer = setTimeout(() => {
       rowsSeen.current = true;
-      if (!isDefaultUrl || manualPagination) return;
+      if (manualPagination) return;
       // The address may name a page that these rows don't reach.
       const lastPage = Math.max(0, table.getPageCount() - 1);
       if (table.getState().pagination.pageIndex > lastPage) {
@@ -726,7 +726,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, [hasRows, isDefaultUrl, manualPagination, table]);
+  }, [hasRows, manualPagination, table]);
 
   // While a search has text, the groups it leaves are open (see
   // expandedForSearch). What the person folds meanwhile lasts until the text, or

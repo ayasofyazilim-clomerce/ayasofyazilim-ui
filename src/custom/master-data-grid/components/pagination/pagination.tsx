@@ -104,7 +104,11 @@ export function Pagination<TData>({
     adoptedFrom.current = null;
 
     if (syncedPage.current === null) {
-      const pageSize = named.maxResultCount ?? pagination.pageSize;
+      // The grid writes no size next to a `skipCount` only when it is the one
+      // left out. An address without either says nothing about the size.
+      const pageSize =
+        named.maxResultCount ??
+        (named.skipCount > 0 ? sizeLeftOut : pagination.pageSize);
       const namedPage = Math.floor(named.skipCount / pageSize);
       // Rows paged here have an end the grid knows; a server's page stays.
       const rowCount = table.options.manualPagination ? 0 : table.getRowCount();
@@ -115,7 +119,8 @@ export function Pagination<TData>({
         pageIndex !== pagination.pageIndex ||
         pageSize !== pagination.pageSize
       ) {
-        syncedPage.current = tablePage;
+        // syncedPage stays empty until the table has moved: a pager that an
+        // app's loading state replaces meanwhile reads the address again.
         adoptedFrom.current = tablePage;
         table.setPagination({ pageIndex, pageSize });
         return;

@@ -319,10 +319,13 @@ Two default changes apply to every grid, with or without the new options:
 
 Default mode (no `urlState`) differs from prefix mode in three known ways:
 
-- The grid opens on the page and page size the URL names, and calls `onPaginationChange` once for them (not when that is
-  page 1 in its own size). From then on the page follows the URL too: Back, Forward and links move the grid to the page
+- The grid opens on the page and page size the URL names, and calls `onPaginationChange` for them (not when that is
+  page 1 in its own size). A `skipCount` without a `maxResultCount` is read in pages of 10, the size the URL leaves out.
+  A URL without either opens page 1 in the grid's own size, so a grid with another `pageSize` loses a chosen 10 when it
+  is on page 1; `omitPageSize` below keeps it. From then on the page follows the URL too: Back, Forward and links move the grid to the page
   they name, or to page 1 when they name none, and call `onPaginationChange`. A page past the last one is kept, as in
-  prefix mode, except on opening a grid that pages its rows itself: that one shows its last page.
+  prefix mode. Only when a grid that pages its rows itself gets its first rows does it go to its last page instead, in
+  prefix mode too, and call `onPaginationChange` with it.
 - After opening, the page size does not follow the URL. The grid keeps its own and writes it back over a link's
   `maxResultCount`, and reads the link's `skipCount` in its own page size.
 - The side panel (`serverFilterLocation` other than `"toolbar"`) keeps the values in its fields after Back, Forward and

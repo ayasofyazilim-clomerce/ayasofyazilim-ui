@@ -109,3 +109,10 @@ An independent review built both alternatives and passed the plan with condition
 6. Address and table are compared as `getGridUrlParams` reads them, so `skipCount=15` or `-5` causes no navigation.
 7. One value, the size the address leaves out, is used by the pager, Reset and the sort.
 8. Not done: a layout effect against the moment client rows show page 1. No cap on the size: the docs tell the server page to set one.
+
+After the review of the code:
+
+9. The pager keeps no record of the page it left, so Back during an app's first refetch (with the pager gone) is not undone.
+10. A `skipCount` without a size is read in the size the address leaves out, which is what the grid meant when it wrote it. Before, a grid of 25 with 10
+    rows chosen came back on another page.
+11. The last page for a client grid whose first rows don't reach the address's page holds in prefix mode too, so no such grid opens empty.

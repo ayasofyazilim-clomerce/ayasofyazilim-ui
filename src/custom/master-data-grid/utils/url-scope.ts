@@ -42,7 +42,7 @@ export function isBlankPrefixUrlState(
     typeof urlState === "object" &&
     urlState !== null &&
     !isUsablePrefix(urlState.prefix) &&
-    ("prefix" in urlState || !("omitPageSize" in urlState))
+    (urlState.prefix !== undefined || !("omitPageSize" in urlState))
   );
 }
 

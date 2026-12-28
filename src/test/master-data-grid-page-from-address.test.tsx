@@ -7,7 +7,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { StrictMode, type ReactElement } from "react";
+import { StrictMode, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { MasterDataGrid } from "../custom/master-data-grid";
 import type {
@@ -152,9 +152,32 @@ describe("client rows", () => {
     await open("skipCount=500&other=keep", grid(rows(25)));
     expect(page()).toBe("3/3");
     expect(firstRow()).toBe("Row 20");
+    expect(onPaginationChange.mock.calls).toEqual([
+      [{ pageIndex: 2, pageSize: 10 }],
+    ]);
     expect(navigateMock.mock.calls).toEqual([
       [`${PATH}?skipCount=20&other=keep`, REPLACE],
     ]);
+  });
+
+  it.each([
+    ["at once", false],
+    ["later", true],
+  ])("does the same with a prefix, rows %s", async (_, late) => {
+    const urlState = { prefix: "a" };
+    const data = rows(12);
+    const view = await open(
+      "a.skipCount=50",
+      grid(late ? [] : data, { urlState })
+    );
+    view.rerender(grid(data, { urlState }));
+    await settle();
+    view.rerender(grid(data, { urlState }));
+    expect(navigateMock.mock.calls).toEqual([
+      [`${PATH}?a.skipCount=10`, REPLACE],
+    ]);
+    expect(page()).toBe("2/2");
+    expect(firstRow()).toBe("Row 10");
   });
 
   it.each([
@@ -246,6 +269,44 @@ describe("after it opened", () => {
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
+  it.each([false, true])(
+    "follows Back while the app's first refetch hides the pager (StrictMode: %s)",
+    async (strict) => {
+      // The callback itself hides the pager, before the table's move shows.
+      let load: (loading: boolean) => void = () => undefined;
+      const App = () => {
+        const [loading, setLoading] = useState(false);
+        load = setLoading;
+        return grid(loading ? [] : rows(10), {
+          ...server,
+          loading,
+          onPaginationChange: () => setLoading(true),
+        });
+      };
+      await open("skipCount=20", <App />, strict);
+      expect(page()).toBeUndefined();
+      setSearchParams("");
+      act(() => load(false));
+      await settle();
+      act(() => load(false));
+      await settle();
+      expect(page()).toBe("1/10");
+      expect(navigateMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it("comes back to 10 chosen rows, which the address leaves out", async () => {
+    await open(
+      "skipCount=20",
+      grid(rows(10, 20), { ...server, pageSize: 25 })
+    );
+    expect(page()).toBe("3/10");
+    expect(navigateMock).not.toHaveBeenCalled();
+    expect(onPaginationChange.mock.calls).toEqual([
+      [{ pageIndex: 2, pageSize: 10 }],
+    ]);
+  });
+
   it("goes back to the grid's own page size on Reset", async () => {
     await open(
       "maxResultCount=20&skipCount=20",
@@ -280,16 +341,22 @@ describe("urlState { omitPageSize }", () => {
   const own = { ...server, pageSize: 25, pageSizeOptions: [10, 25] };
   const omit = { ...own, urlState: { omitPageSize: true } };
 
-  it("writes the page size on the first load without it", async () => {
-    await open("", grid(rows(25), own));
+  it.each([
+    ["without it", own],
+    ["with false", { ...own, urlState: { omitPageSize: false } }],
+  ])("writes the page size on the first load %s", async (_, config) => {
+    await open("", grid(rows(25), config));
     expect(navigateMock.mock.calls).toEqual([
       [`${PATH}?maxResultCount=25`, REPLACE],
     ]);
   });
 
-  it("writes nothing on the first load with it, and does not warn", async () => {
+  it.each([
+    [{ omitPageSize: true }],
+    [{ omitPageSize: true, prefix: undefined }],
+  ])("writes nothing on the first load with %j, and does not warn", async (urlState) => {
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
-    await open("", grid(rows(25), omit), true);
+    await open("", grid(rows(25), { ...own, urlState }), true);
     expect(page()).toBe("1/4");
     expect(navigateMock).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
