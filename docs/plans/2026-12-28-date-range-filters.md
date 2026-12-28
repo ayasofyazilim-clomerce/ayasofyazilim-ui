@@ -1,6 +1,6 @@
 # Plan: date ranges, the filter bar and the side panel say when a date is unfinished
 
-Status: draft, waiting for an independent review. Replaces steps 2 and 3 of "Order after the review" in
+Status: reviewed, passed with conditions; "After the review" below has them and wins over the text above it. Replaces steps 2 and 3 of "Order after the review" in
 `2026-12-27-date-range-and-filter-entry.md`; its step 1 is merged (#1380), its step 4 (the old table) gets its own plan.
 Base: `ddedf22c`, 0.24.0 plus #1380 to #1382.
 
@@ -149,3 +149,32 @@ edge of Apply after 31/02 does not move. Not planned: a screen reader, a real ph
 - Medium: an editor that stays open must always be possible to leave: Escape, X, Reset, emptying the box. Each has a test.
 - React Aria's partial range is internal; the tests pin what is used.
 - An app's test that types half a range and expects the editor to close has to press Escape.
+
+## After the review
+
+Measured by the reviewer with a prototype in Chromium. These replace what the sections above say.
+
+1. **Focus.** Pulling the focus back on every refusal takes the typing from other fields of the page, and against a modal dialog's own focus
+   trap it ends in "Maximum call stack size exceeded". So the focus moves only on the user's own Enter in the box (bar) and press on
+   Apply (panel). Otherwise the text alone says it (`role="alert"`).
+2. **29/02/2024 could not be typed into a start either** (28/02/202). Decision 3 is withdrawn: when the focus moves from one box to the next
+   inside the picker, `flushSync` lets React Aria see the last digit before it corrects. Then 31/02/2026 is `adjusted` too. The same for the
+   date and the time of a `DatePicker` with `useTime`, if a test shows the fault there.
+3. **A range is judged once per change**, after the entry and the picker's `onChange` have both arrived, and every range the picker reports is
+   stored, also while the other end is unfinished. Else an end changed meanwhile is lost (01/05 to 10/05: start's day deleted, end's day
+   made 20, start's day typed again).
+4. **A date editor that goes away reports "no problem"**, so a filter hidden and shown again never stops anything.
+5. **The callback carries its focus target:** `onDateProblem?: (problem: { message: string; focus: () => void } | undefined, isCorrection: boolean)`.
+   The target is the box at fault: the first unfinished one, else the empty one, else the end.
+6. **Enter in the bar** is read on the popover's content, for date parts only: with a problem it shows the text and calls `focus`; for a range
+   without one it closes the editor, which applies. A pick leaves a range's editor open, as now.
+7. `onEntryChange`: after a pick the two boxes report one after the other, so the first report can hold the other end's old date. Documented.
+8. A text that is shown stays as it is until the problem is gone or the user tries again, so that it is not read out on each key.
+9. An emptied end calls `onClear` only, not `onChange`, as in `DatePicker`. The report on mount stays.
+10. The editor names a date picker after its filter instead of "Date" and "Date range".
+11. Changelog, also: `FilterValueEditor.onDateProblem`; its `onChange` gives `undefined` for an emptied range; the accessible names.
+12. Known, not changed: the first press outside after a click on a date part does nothing (React Aria keeps it from Radix); the panel's Apply does
+    not run a `date-range` filter's validator.
+
+More tests: a page input clicked and typed into, and a `Dialog` opened, over an unfinished chip; 29/02/2024 in a start; the sequence in 3; hide, show,
+then Apply or close. X, Reset, "retyped as it was" and "applied from outside" may already pass on the base: they stay as guards.
