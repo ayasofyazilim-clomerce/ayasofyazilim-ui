@@ -115,4 +115,5 @@ After the review of the code:
 9. The pager keeps no record of the page it left, so Back during an app's first refetch (with the pager gone) is not undone.
 10. A `skipCount` without a size is read in the size the address leaves out, which is what the grid meant when it wrote it. Before, a grid of 25 with 10
     rows chosen came back on another page.
-11. The last page for a client grid whose first rows don't reach the address's page holds in prefix mode too, so no such grid opens empty.
+11. The last page for a client grid whose first rows don't reach the address's page holds in prefix mode too. Two prefix grids that are both past
+    the end can still overtake each other's correction; one of them then opens empty, as both did before.

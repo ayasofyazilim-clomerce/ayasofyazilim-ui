@@ -330,6 +330,12 @@ describe("after it opened", () => {
     );
     expect(firstRow()).toBe("Row 0");
     plain.unmount();
+    const prefixed = await open(
+      "a.skipCount=50",
+      grid(rows(12), { enablePagination: false, urlState: { prefix: "a" } })
+    );
+    expect(firstRow()).toBe("Row 0");
+    prefixed.unmount();
     await open("skipCount=10", grid(rows(30), { urlState: "none" }));
     expect(page()).toBe("1/3");
     expect(navigateMock).not.toHaveBeenCalled();
