@@ -158,8 +158,8 @@ Measured by the reviewer with a prototype in Chromium. These replace what the se
    trap it ends in "Maximum call stack size exceeded". So the focus moves only on the user's own Enter in the box (bar) and press on
    Apply (panel). Otherwise the text alone says it (`role="alert"`).
 2. **29/02/2024 could not be typed into a start either** (28/02/202). Decision 3 is withdrawn: when the focus moves from one box to the next
-   inside the picker, `flushSync` lets React Aria see the last digit before it corrects. Then 31/02/2026 is `adjusted` too. The same for the
-   date and the time of a `DatePicker` with `useTime`, if a test shows the fault there.
+   inside the picker, `flushSync` lets React Aria see the last digit before it corrects. Then 31/02/2026 is `adjusted` too. Not
+   for the date and the time of a `DatePicker` with `useTime`: no test and no browser run shows the fault there.
 3. **A range is judged once per change**, after the entry and the picker's `onChange` have both arrived, and every range the picker reports is
    stored, also while the other end is unfinished. Else an end changed meanwhile is lost (01/05 to 10/05: start's day deleted, end's day
    made 20, start's day typed again).

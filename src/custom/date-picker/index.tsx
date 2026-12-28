@@ -73,11 +73,11 @@ function toLocalDate(
 }
 const MIDNIGHT = { hour: 0, minute: 0, second: 0 };
 /**
- * The focus leaves one of the boxes of a picker. Call it on the way down: React
- * Aria corrects an impossible day on the way up.
+ * The focus leaves one of the two boxes of a range. Call it on the way down:
+ * React Aria corrects an impossible day on the way up.
  *
- * The last digit of a year moves the focus to the next box before React has
- * drawn that digit, and React Aria would then correct the date without it:
+ * The last digit of the start's year moves the focus to the end before React
+ * has drawn that digit, and React Aria would then correct the date without it:
  * 29/02/2024 became 28/02/202.
  */
 function leaveBox(
@@ -264,9 +264,15 @@ export function DatePicker({
               showIcon ? "pr-9" : "pr-3",
               classNames?.dateInput
             )}
-            onBlurCapture={(event) =>
-              leaveBox(event, dateInputRef.current, tracker)
-            }
+            // On the way down: React Aria corrects the day on the way up.
+            onBlurCapture={({ target, relatedTarget }) => {
+              const dateInput = dateInputRef.current;
+              if (
+                dateInput?.contains(target) &&
+                !dateInput.contains(relatedTarget)
+              )
+                tracker.leaveDate();
+            }}
           >
             {rangeHint && (
               <Tooltip>

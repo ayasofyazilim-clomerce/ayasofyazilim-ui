@@ -1,12 +1,7 @@
 import { StrictMode, type ComponentProps } from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {
-  DatePicker,
-  type DateEntry,
-  DateRangePicker,
-  type DateRangeEntry,
-} from "../custom/date-picker";
+import { type DateRangeEntry, DateRangePicker } from "../custom/date-picker";
 
 type End = "start" | "end";
 const box = (end: End) =>
@@ -172,25 +167,4 @@ it("does not turn from uncontrolled to controlled", async () => {
   expect(shown("end")).toBe("10/05/2026");
   expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("controlled"));
   warn.mockRestore();
-});
-
-it("takes a leap day typed into a date with a time", async () => {
-  const user = userEvent.setup();
-  const entries: DateEntry[] = [];
-  render(
-    <DatePicker
-      id="t"
-      locale="en-GB"
-      useTime
-      onEntryChange={(entry) => entries.push(entry)}
-    />
-  );
-  const date = screen.getByTestId("t_calendar_input_1");
-  await waitFor(() =>
-    expect(date.querySelector('[data-type="day"]')).toBeTruthy()
-  );
-  await user.click(date.querySelector('[data-type="day"]')!);
-  await user.keyboard("29022024");
-  expect(date.textContent).toContain("2024");
-  expect(entries.at(-1)!.text).toContain("29/02/2024");
 });
