@@ -184,3 +184,85 @@ describe.each(modes.filter(([, mode]) => mode.key))(
     });
   }
 );
+
+const row = (i: number): Row => ({ id: String(i), name: `Row ${i}.` });
+const serverGrid = (data: Row[], config: object = {}) => (
+  <MasterDataGrid
+    data={data}
+    config={
+      {
+        localization: { locale: "en-US", timeZone: "UTC", lang: "en" },
+        schema: { type: "object", properties: { name: { type: "string" } } },
+        t: testResources,
+        onPaginationChange,
+        manualPagination: true,
+        ...config,
+      } as unknown as MasterDataGridConfig<Row>
+    }
+  />
+);
+
+describe.each([false, true])("moving off an empty page, StrictMode: %s", (strict) => {
+  const options = strict ? { wrapper: StrictMode } : undefined;
+  const reported = () =>
+    onPaginationChange.mock.calls.map(([p]) => p.pageIndex);
+
+  it.each(modes.filter(([, mode]) => mode.key))(
+    "%s: reports the move once, and moves again the next time",
+    async (_, mode) => {
+      let total = mode.size + 1;
+      go(`${mode.key}=${mode.size}`);
+      const element = () => served(mode, total);
+      const view = render(element(), options);
+      await answer(view, element);
+      for (let round = 0; round < 2; round++) {
+        onPaginationChange.mockClear();
+        navigateMock.mockClear();
+        total = mode.size;
+        view.rerender(element());
+        await answer(view, element);
+        expect(reported()).toEqual([0]);
+        expect(navigateMock).toHaveBeenCalledTimes(1);
+
+        total = mode.size + 1;
+        go(`${mode.key}=${mode.size}`);
+        view.rerender(element());
+        await answer(view, element);
+        expect(firstRow()).toBe(`Row ${mode.size}`);
+      }
+    }
+  );
+
+  it("keeps a page that has rows, though rowCount says it is past the end", async () => {
+    go("skipCount=50");
+    render(serverGrid([row(50)], { rowCount: 3 }), options);
+    await settle();
+    expect(page()).toBe("6/1");
+    expect(firstRow()).toBe("Row 50");
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it("leaves the pages of two prefix grids that are both past the end", async () => {
+    go("a.skipCount=50&b.skipCount=70");
+    const data = (prefix: string) => {
+      const skip = Number(new URLSearchParams(address).get(`${prefix}.skipCount`)) || 0;
+      return Array.from({ length: Math.max(0, Math.min(10, 12 - skip)) }, (_, i) =>
+        row(skip + i)
+      );
+    };
+    const element = () => (
+      <>
+        {["a", "b"].map((prefix) => (
+          <div key={prefix}>
+            {serverGrid(data(prefix), { rowCount: 12, urlState: { prefix } })}
+          </div>
+        ))}
+      </>
+    );
+    const view = render(element(), options);
+    await answer(view, element);
+    await answer(view, element);
+    expect(new URLSearchParams(address).get("a.skipCount")).toBe("10");
+    expect(new URLSearchParams(address).get("b.skipCount")).toBe("10");
+  });
+});

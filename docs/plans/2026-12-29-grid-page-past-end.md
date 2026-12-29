@@ -1,6 +1,6 @@
 # Plan: a server-paged grid does not stay on an empty page past the end
 
-2026-12-29. Status: waiting for review. Component: `MasterDataGrid`. No fix is written yet.
+2026-12-29. Status: option A approved and built. Component: `MasterDataGrid`.
 
 ## What is wrong
 
@@ -51,7 +51,8 @@ of these hold: the server pages; `enablePagination`; not `loading`; `data` is em
   filter to page 6 of a wide one, while the old `rowCount` is still passed.
 - No loop: the page only ever goes down. A server whose `rowCount` counts rows it doesn't send gets one move to
   the last page, which stays empty.
-- StrictMode: remember the move already made (address, page, `rowCount`), so it is reported once.
+- StrictMode: remember the move already made (address, page, `rowCount`), so it is reported once. The grid keeps
+  that memory until rows show, so the part that moves can't repeat a move by coming back.
 
 **B. Move whenever the page is past the end, rows or not.** Simpler, but a stale `rowCount` moves the user to a
 wrong page, and a page that the server does fill is lost. Changes the existing "51/10" test.
@@ -74,15 +75,14 @@ client rows do on opening.
 | Default grid opening past the end | `onPaginationChange` is called with the address's page, then with the last page |
 | No `rowCount` | unchanged (0/0): the grid can't know the last page |
 
-Not prototyped, so the StrictMode, two-grid and ordering points are to be shown by tests with the fix.
-
 ## Files
 
-- `components/master-data-grid.tsx`: the effect.
+- `components/master-data-grid.tsx` and `components/leave-empty-page.internal.tsx`: the effect. A default grid reads the page
+  from the address there, as with `emptyComponent` no pager has given it to the table.
 - `docs/components/master-data-grid.md`, "Default mode": "A page past the last one is kept" becomes "kept while it
   has rows, or `rowCount` is unknown or 0". Prefix mode says the same.
-- `src/test/master-data-grid-page-past-end.test.tsx`: added here; 28 fail on `main`, 9 guards pass.
-- To add with the fix: server fills a past-end page (kept), two prefix grids, a stale `rowCount` with rows.
+- `src/test/master-data-grid-page-past-end.test.tsx`: the reproduction, and the same page emptied twice, two prefix
+  grids, and a stale `rowCount` with rows.
 
 No new dependency, export, prop, text or style.
 
