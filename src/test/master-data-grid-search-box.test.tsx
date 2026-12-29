@@ -394,7 +394,7 @@ describe("a change undone before it lands", () => {
 describe("the page and the address", () => {
   const page = () => screen.getByText(/pagination\.page/).textContent;
 
-  it("removes a deep-linked skipCount on mount, also in StrictMode", () => {
+  it("opens on a deep-linked skipCount, also in StrictMode", () => {
     setSearchParams("skipCount=20");
     render(
       <StrictMode>
@@ -414,8 +414,8 @@ describe("the page and the address", () => {
         />
       </StrictMode>,
     );
-    expect(page()).toMatch(/page\s*1\s/);
-    expect(navigateMock.mock.calls).toEqual([[`${PATH}?`, REPLACE]]);
+    expect(page()).toMatch(/page\s*3\s/);
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it("a prefix grid shows page one before its filter change lands", () => {

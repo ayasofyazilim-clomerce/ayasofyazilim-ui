@@ -2,10 +2,7 @@ import type { ColumnSort } from "@tanstack/react-table";
 import type { ServerFilterConfig, ServerFilterValue } from "../types";
 import { readFilterValues, urlKeysOf } from "./server-filter-utils";
 import { readSort } from "./server-sorting";
-import { scopedKey } from "./url-scope";
-
-/** The page size a grid assumes when the URL names none and no pageSize is given. */
-const DEFAULT_PAGE_SIZE = 10;
+import { DEFAULT_PAGE_SIZE, scopedKey } from "./url-scope";
 
 export interface GridUrlParams {
   skipCount: number;
@@ -76,6 +73,17 @@ function count(raw: string | null, minimum: number): number | undefined {
   return Number.isFinite(value) && value >= minimum ? value : undefined;
 }
 
+/** The first row and page size a URL names; no size when it names none. */
+export function readUrlPage(
+  params: URLSearchParams,
+  prefix?: string
+): { skipCount: number; maxResultCount: number | undefined } {
+  return {
+    skipCount: count(params.get(scopedKey("skipCount", prefix)), 0) ?? 0,
+    maxResultCount: count(params.get(scopedKey("maxResultCount", prefix)), 1),
+  };
+}
+
 /**
  * Reads one grid's page and server filters from a URL, for the server page that
  * fetches its rows. Pass the grid's `urlState` prefix (none for a default grid)
@@ -84,13 +92,15 @@ function count(raw: string | null, minimum: number): number | undefined {
  *   `<prefix>.maxResultCount` out of the URL while it equals that pageSize.
  * - Default grids: omit `pageSize`. They leave `maxResultCount` out of the URL
  *   only when it is 10, which is the fallback used here.
+ * - Default grids with `urlState: { omitPageSize: true }`: pass the grid's
+ *   `pageSize`, as for a prefix grid.
  * Spread `query` (not `filters`) into the API call: it holds the filters'
  * URL params as the API takes them, e.g. a date range's `keyFrom` / `keyTo`.
  * A grid with `serverSorting.defaultSort` also needs it passed as
  * `defaultSort`, since the URL leaves it out.
  * Keys belonging to other grids, or to no grid, are ignored. A `skipCount`
  * that falls inside a page is rounded down to that page's first row, which is
- * the page a prefix-mode grid shows for it.
+ * the page the grid shows for it.
  *
  * `searchParams` may be a `URLSearchParams` or a Next.js page's
  * `searchParams` record.
@@ -111,9 +121,7 @@ export function getGridUrlParams(
     defaultSort,
   } = options;
   const params = toSearchParams(searchParams);
-  const maxResultCount =
-    count(params.get(scopedKey("maxResultCount", prefix)), 1) ?? pageSize;
-  const skipCount = count(params.get(scopedKey("skipCount", prefix)), 0) ?? 0;
+  const { skipCount, maxResultCount = pageSize } = readUrlPage(params, prefix);
   return {
     skipCount: Math.floor(skipCount / maxResultCount) * maxResultCount,
     maxResultCount,

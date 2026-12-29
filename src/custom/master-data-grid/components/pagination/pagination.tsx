@@ -9,7 +9,7 @@ import {
   ChevronsRightIcon,
 } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Button } from "../../../../components/button";
 import {
   Select,
@@ -22,8 +22,10 @@ import { Localization, MasterDataGridResources } from "../../types";
 import { useGridNavigation } from "../../hooks/use-grid-navigation";
 import { useGridAddressWrites } from "../../context/address-writes";
 import { useAddressWrites } from "../../hooks/use-address-writes";
+import { readUrlPage } from "../../utils/grid-url-params";
 import { effectiveQuery } from "../../utils/pending-writes";
 import { getTranslations } from "../../utils/translation-utils";
+import { DEFAULT_PAGE_SIZE } from "../../utils/url-scope";
 import { RowCountSummary } from "../row-count-summary";
 
 interface PaginationProps<TData> {
@@ -39,6 +41,8 @@ interface PaginationProps<TData> {
   /** Write the page to the un-prefixed URL keys (a default-mode grid). A grid
    *  with `urlState` keeps its page itself, so this effect stays out. */
   syncsUrl?: boolean;
+  /** The page size the URL leaves out (see pageSizeLeftOut). */
+  sizeLeftOut?: number;
 }
 
 export function Pagination<TData>({
@@ -51,6 +55,7 @@ export function Pagination<TData>({
   navigate: navigateProp,
   pending,
   syncsUrl = true,
+  sizeLeftOut = DEFAULT_PAGE_SIZE,
 }: PaginationProps<TData>) {
   const { navigate: ownNavigate } = useGridNavigation();
   const navigate = navigateProp ?? ownNavigate;
@@ -71,20 +76,57 @@ export function Pagination<TData>({
     ? pageSizeOptions
     : [...pageSizeOptions, pagination.pageSize].sort((a, b) => a - b);
 
-  // The table owns the page: it is written to the address on mount and whenever
-  // it moves. When only the address moved (Back, Forward, a link), the table
-  // follows it instead. Both compare with the writes in flight, so a filter
-  // change that has just left a page does not get it back.
+  // The table page a first run left for the address's. Until the table has
+  // moved, StrictMode's second run must not write the old page over it.
+  const adoptedFrom = useRef<string | null>(null);
+
+  // The grid opens on the page and page size its address names. From then on
+  // the table owns the page: it is written to the address whenever it moves.
+  // When only the address moved (Back, Forward, a link), the table follows its
+  // page instead. All compare with the writes in flight, so a filter change
+  // that has just left a page does not get it back.
   useEffect(() => {
     if (!syncsUrl) return;
     const params = new URLSearchParams(effectiveQuery(getPending(), urlQuery));
     const skipCount = pagination.pageIndex * pagination.pageSize;
     const maxResultCount = pagination.pageSize;
 
-    const currentSkipCount = Number(params.get("skipCount")) || 0;
-    const currentMaxResultCount = Number(params.get("maxResultCount")) || 10;
+    // Read as getGridUrlParams does, so the grid and the server page agree on
+    // odd values, and a `skipCount` inside a page counts as that page.
+    const named = readUrlPage(params);
+    const currentMaxResultCount = named.maxResultCount ?? sizeLeftOut;
+    const currentSkipCount =
+      Math.floor(named.skipCount / currentMaxResultCount) *
+      currentMaxResultCount;
 
     const tablePage = `${pagination.pageIndex}/${pagination.pageSize}`;
+    if (adoptedFrom.current === tablePage) return;
+    adoptedFrom.current = null;
+
+    if (syncedPage.current === null) {
+      // The grid writes no size next to a `skipCount` only when it is the one
+      // left out. An address without either says nothing about the size.
+      const pageSize =
+        named.maxResultCount ??
+        (named.skipCount > 0 ? sizeLeftOut : pagination.pageSize);
+      const namedPage = Math.floor(named.skipCount / pageSize);
+      // Rows paged here have an end the grid knows; a server's page stays.
+      const rowCount = table.options.manualPagination ? 0 : table.getRowCount();
+      const pageIndex = rowCount
+        ? Math.min(namedPage, Math.ceil(rowCount / pageSize) - 1)
+        : namedPage;
+      if (
+        pageIndex !== pagination.pageIndex ||
+        pageSize !== pagination.pageSize
+      ) {
+        // syncedPage stays empty until the table has moved: a pager that an
+        // app's loading state replaces meanwhile reads the address again.
+        adoptedFrom.current = tablePage;
+        table.setPagination({ pageIndex, pageSize });
+        return;
+      }
+    }
+
     const tableMoved = syncedPage.current !== tablePage;
     syncedPage.current = tablePage;
 
@@ -97,7 +139,7 @@ export function Pagination<TData>({
     if (!tableMoved) {
       const pageIndex = Math.max(
         0,
-        Math.floor(currentSkipCount / pagination.pageSize)
+        Math.floor(named.skipCount / pagination.pageSize)
       );
       if (pageIndex !== pagination.pageIndex) {
         table.setPageIndex(pageIndex);
@@ -112,7 +154,7 @@ export function Pagination<TData>({
       params.set("skipCount", skipCount.toString());
     }
 
-    if (maxResultCount === 10) {
+    if (maxResultCount === sizeLeftOut) {
       params.delete("maxResultCount");
     }
     if (skipCount === 0) {
@@ -133,6 +175,7 @@ export function Pagination<TData>({
     syncedPage,
     navigate,
     syncsUrl,
+    sizeLeftOut,
   ]);
 
   return (

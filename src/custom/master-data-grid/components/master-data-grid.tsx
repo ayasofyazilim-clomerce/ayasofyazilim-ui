@@ -66,6 +66,7 @@ import {
 } from "../utils/tree-rows";
 import {
   isBlankPrefixUrlState,
+  pageSizeLeftOut,
   isPrefixUrlState,
   scopedKey,
 } from "../utils/url-scope";
@@ -272,7 +273,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
 
   // Who owns the page:
   // - default: table state, mirrored to `skipCount` by Pagination, which also
-  //   follows the URL when Back or a link moves it.
+  //   follows the URL at first and when Back or a link moves it.
   // - prefix: the URL. Paging writes the URL, and the page is read back from
   //   it on every render, so Back/Forward and links move the grid, and a filter
   //   push that drops `<prefix>.skipCount` lands on page one with nothing to
@@ -282,6 +283,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   const isLocal = configWithDefaults.urlState === "none";
   const urlScope = address && prefix ? { ...address, prefix } : undefined;
   const isDefaultUrl = !urlScope && !isLocal;
+  const sizeLeftOut = pageSizeLeftOut(configWithDefaults.urlState, pageSize);
   const urlQuery = address ? address.searchParams.toString() : "";
   const currentPagination: GridPagination = urlScope
     ? paginationFromUrl(
@@ -299,9 +301,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     const skipKey = scopedKey("skipCount", prefix);
     const maxKey = scopedKey("maxResultCount", prefix);
     const skipCount = next.pageIndex * next.pageSize;
-    // A prefix grid's own pageSize stays out of the URL, as getGridUrlParams
-    // expects; a default grid leaves out 10 (see Pagination).
-    if (next.pageSize === (prefix ? pageSize : 10)) params.delete(maxKey);
+    if (next.pageSize === sizeLeftOut) params.delete(maxKey);
     else params.set(maxKey, next.pageSize.toString());
     if (skipCount === 0) params.delete(skipKey);
     else params.set(skipKey, skipCount.toString());
@@ -545,6 +545,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
   const manualPagination =
     configWithDefaults.manualPagination ?? configWithDefaults.rowCount != null;
 
+  const rowsSeen = useRef(false);
   const table = useReactTable({
     data,
     columns,
@@ -706,7 +707,26 @@ function MasterDataGridView<TData = Record<string, unknown>>({
         ? () => true
         : undefined,
     autoResetExpanded: false,
+    // TanStack goes to page one when the rows change. The first rows are no
+    // change: they may come after the page was read from the address.
+    autoResetPageIndex: rowsSeen.current ? undefined : false,
   });
+
+  const hasRows = data.length > 0;
+  useEffect(() => {
+    if (!hasRows || rowsSeen.current) return;
+    // Later, as TanStack queues the reset that the first rows ask for.
+    const timer = setTimeout(() => {
+      rowsSeen.current = true;
+      if (manualPagination || !enablePagination) return;
+      // The address may name a page that these rows don't reach.
+      const lastPage = Math.max(0, table.getPageCount() - 1);
+      if (table.getState().pagination.pageIndex > lastPage) {
+        table.setPageIndex(lastPage);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [hasRows, manualPagination, enablePagination, table]);
 
   // While a search has text, the groups it leaves are open (see
   // expandedForSearch). What the person folds meanwhile lasts until the text, or
@@ -1106,6 +1126,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
               unfilteredRowCount={configWithDefaults.unfilteredRowCount}
               showRowCount={configWithDefaults.enableRowCount !== false}
               syncsUrl={isDefaultUrl}
+              sizeLeftOut={sizeLeftOut}
             />
           )}
         </div>
