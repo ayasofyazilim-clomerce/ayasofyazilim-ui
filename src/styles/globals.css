@@ -93,6 +93,8 @@
   --warning-solid-text: oklch(0.145 0 0);
   --success-solid-text: oklch(0.145 0 0);
   --info-solid-text: oklch(0.145 0 0);
+  /* How much of the status colour a soft badge's text keeps; the rest is the surface's --foreground. */
+  --badge-text-share: 55%;
 }
 
 .dark {
@@ -142,6 +144,7 @@
   --chrome-canvas: oklch(0.145 0 0);
   /* Dark mode's destructive is lighter, so its text is dark; the other three keep theirs. */
   --destructive-solid-text: oklch(0.145 0 0);
+  --badge-text-share: 75%;
 }
 
 @theme inline {
@@ -198,29 +201,30 @@
   --color-field: var(--field);
   /* The line under a filled header: its own token when set, else the highlight. */
   --color-chrome-line: var(--chrome-line, var(--chrome-highlight));
-  /* Badge's status variants: a tint of the status colour under text in that colour, stronger in dark mode. Where a
+  /* Badge's status variants: a tint of the status colour, stronger in dark mode, under text of that colour mixed with
+     `--foreground` so it reads. The mix stays here, inline: in `:root` it would keep the page's `--foreground`. Where a
      surface sets `--badge-<status>` (the filled sidebar), the fill, the border and a linked badge's hover are that
      colour instead, and the text is `--badge-<status>-text`. */
   --color-badge-destructive: var(--badge-destructive, color-mix(in oklab, var(--destructive) 10%, transparent));
   --color-badge-destructive-strong: var(--badge-destructive, color-mix(in oklab, var(--destructive) 20%, transparent));
   --color-badge-destructive-line: var(--badge-destructive, color-mix(in oklab, var(--destructive) 30%, transparent));
   --color-badge-destructive-line-strong: var(--badge-destructive, color-mix(in oklab, var(--destructive) 40%, transparent));
-  --color-badge-destructive-text: var(--badge-destructive-text, var(--destructive));
+  --color-badge-destructive-text: var(--badge-destructive-text, color-mix(in oklab, var(--destructive) var(--badge-text-share), var(--foreground)));
   --color-badge-warning: var(--badge-warning, color-mix(in oklab, var(--warning) 10%, transparent));
   --color-badge-warning-strong: var(--badge-warning, color-mix(in oklab, var(--warning) 20%, transparent));
   --color-badge-warning-line: var(--badge-warning, color-mix(in oklab, var(--warning) 30%, transparent));
   --color-badge-warning-line-strong: var(--badge-warning, color-mix(in oklab, var(--warning) 40%, transparent));
-  --color-badge-warning-text: var(--badge-warning-text, var(--warning));
+  --color-badge-warning-text: var(--badge-warning-text, color-mix(in oklab, var(--warning) var(--badge-text-share), var(--foreground)));
   --color-badge-success: var(--badge-success, color-mix(in oklab, var(--success) 10%, transparent));
   --color-badge-success-strong: var(--badge-success, color-mix(in oklab, var(--success) 20%, transparent));
   --color-badge-success-line: var(--badge-success, color-mix(in oklab, var(--success) 30%, transparent));
   --color-badge-success-line-strong: var(--badge-success, color-mix(in oklab, var(--success) 40%, transparent));
-  --color-badge-success-text: var(--badge-success-text, var(--success));
+  --color-badge-success-text: var(--badge-success-text, color-mix(in oklab, var(--success) var(--badge-text-share), var(--foreground)));
   --color-badge-info: var(--badge-info, color-mix(in oklab, var(--info) 10%, transparent));
   --color-badge-info-strong: var(--badge-info, color-mix(in oklab, var(--info) 20%, transparent));
   --color-badge-info-line: var(--badge-info, color-mix(in oklab, var(--info) 30%, transparent));
   --color-badge-info-line-strong: var(--badge-info, color-mix(in oklab, var(--info) 40%, transparent));
-  --color-badge-info-text: var(--badge-info-text, var(--info));
+  --color-badge-info-text: var(--badge-info-text, color-mix(in oklab, var(--info) var(--badge-text-share), var(--foreground)));
 }
 
 /*
