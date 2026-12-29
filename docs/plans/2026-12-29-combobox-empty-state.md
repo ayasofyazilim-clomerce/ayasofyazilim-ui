@@ -48,7 +48,7 @@ live region; on a narrow screen the focus stays on the trigger after opening.
   default would also stop the link.
 - The slot, the status element and the wiring, about 25 lines. With MultiSelect and the widget about 60 lines.
 
-Shared parts checked: this changes existing components; there is no second implementation.
+Shared parts checked: none affected.
 
 ## Files
 
