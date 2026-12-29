@@ -328,7 +328,7 @@ function ReportShell({
             </div>
             {hasNote ? (
               <div
-                className="text-muted-foreground max-w-64 text-xs break-words md:text-right"
+                className="text-muted-foreground max-w-64 text-xs break-words md:text-end"
                 data-slot="report-shell-note"
                 id={noteId}
               >

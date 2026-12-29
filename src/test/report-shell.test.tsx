@@ -400,6 +400,11 @@ describe("downloads note", () => {
     expect(button("CSV")).toHaveAccessibleDescription(note);
   });
 
+  it("shows 0 as a note", () => {
+    render(<Shell downloadsNote={0} />);
+    expect(button("Excel")).toHaveAccessibleDescription("0");
+  });
+
   it.each([
     ["without a note", {}],
     ["with an empty note", { downloadsNote: "" }],
