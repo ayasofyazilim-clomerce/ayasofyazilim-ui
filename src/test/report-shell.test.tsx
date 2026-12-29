@@ -3,7 +3,14 @@ import { setupGridMocks, testResources } from "./helpers/grid-test-setup";
 import * as React from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MasterDataGrid } from "../custom/master-data-grid";
 import type { MasterDataGridConfig } from "../custom/master-data-grid/types";
@@ -320,6 +327,42 @@ describe("downloads", () => {
     expect(button("CSV")).not.toHaveAttribute("aria-busy");
   });
 
+  it("leaves the status line out of what the open menu hides", async () => {
+    window.innerWidth = PHONE;
+    const user = userEvent.setup();
+    render(<Shell />);
+    const status = screen.getByRole("status");
+    await user.click(button("Download"));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(status.closest("[aria-hidden]")).toBeNull();
+  });
+
+  it("closes the menu when the phone is turned, and focuses the title", async () => {
+    window.innerWidth = PHONE;
+    const user = userEvent.setup();
+    render(<Shell />);
+    await user.click(button("Download"));
+    setWidth(WIDE);
+    expect(screen.queryByRole("menu")).toBeNull();
+    const title = screen.getByRole("heading", { name: "Finished work" });
+    await waitFor(() => expect(title).toHaveFocus());
+    setWidth(PHONE);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("takes the old error away while the next download is pending", async () => {
+    const user = userEvent.setup();
+    const onDownload = jest
+      .fn()
+      .mockRejectedValueOnce(new Error("no"))
+      .mockReturnValueOnce(new Promise(() => undefined));
+    render(<Shell onDownload={onDownload} />);
+    await user.click(button("Excel"));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    await user.click(button("CSV"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("shows one entry as a plain button, and none without entries", () => {
     const { rerender } = render(<Shell downloads={downloads.slice(0, 1)} />);
     expect(screen.getAllByRole("button")).toEqual([button("Excel")]);
@@ -424,6 +467,68 @@ describe("parts", () => {
     rerender(part());
     expect(document.body).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("leaves the focus on the body after the user left the part", () => {
+    const part = (error?: string) => (
+      <ReportPart error={error} title="By month">
+        <button type="button">Next page</button>
+      </ReportPart>
+    );
+    const { rerender } = render(part());
+    act(() => button("Next page").focus());
+    act(() => button("Next page").blur());
+    rerender(part("Could not load"));
+    expect(document.body).toHaveFocus();
+  });
+
+  it("takes the focus itself when it has only an aria-label", () => {
+    const part = (error?: string) => (
+      <ReportPart aria-label="Chart" error={error}>
+        <button type="button">Next page</button>
+      </ReportPart>
+    );
+    const { rerender } = render(part());
+    act(() => button("Next page").focus());
+    rerender(part("Could not load"));
+    expect(screen.getByRole("region", { name: "Chart" })).toHaveFocus();
+  });
+
+  it("takes the focus when Retry goes while the error stays", () => {
+    const part = (onRetry?: () => void) => (
+      <ReportPart error="Could not load" onRetry={onRetry} title="By month">
+        x
+      </ReportPart>
+    );
+    const { rerender } = render(part(() => undefined));
+    act(() => button("Try again").focus());
+    rerender(part());
+    expect(heading()).toHaveFocus();
+  });
+
+  it("counts 0 as a title and as an error, but not false or an empty text", () => {
+    const { rerender } = render(
+      <ReportPart error={0} title={0}>
+        content
+      </ReportPart>,
+    );
+    expect(screen.getByRole("heading", { name: "0" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("0");
+    rerender(
+      <ReportPart aria-label="Chart" error={false} title="">
+        content
+      </ReportPart>,
+    );
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("region", { name: "Chart" })).toHaveTextContent(
+      "content",
+    );
+  });
+
+  it("takes a block as the subtitle", () => {
+    render(<Shell subtitle={<div>Site 4</div>} />);
+    expect(screen.getByText("Site 4").closest("p")).toBeNull();
   });
 
   it("is named by aria-label without a title, and keeps the rest of the page", () => {

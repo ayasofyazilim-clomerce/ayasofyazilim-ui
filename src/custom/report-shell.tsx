@@ -98,6 +98,10 @@ const ReportShellContext = React.createContext<{
 const HEADING_CLASS =
   "text-foreground focus-visible:ring-ring m-0 rounded-sm font-semibold outline-none focus-visible:ring-2";
 
+/** Whether a node is something to show: `0` is, an empty text or a boolean is not. */
+const isShown = (node: React.ReactNode) =>
+  node != null && node !== "" && typeof node !== "boolean";
+
 /** One download at a time, its state kept here so that it survives a change of layout. */
 function useDownloads(onDownload: ReportShellProps["onDownload"]) {
   const [running, setRunning] = React.useState<string | null>(null);
@@ -142,13 +146,20 @@ function Downloads({
   running,
   start,
   menuLabel,
+  focusTitle,
 }: {
   downloads: ReportDownload[];
   running: string | null;
   start: (key: string) => void;
   menuLabel: string;
+  focusTitle: () => void;
 }) {
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const isMobile = useIsMobile();
+  // Turned wide while open: the trigger is hidden, so the menu goes too.
+  React.useEffect(() => {
+    if (!isMobile) setMenuOpen(false);
+  }, [isMobile]);
   const single = downloads.length === 1;
   const idle = running === null;
   const icon = (busy: boolean) =>
@@ -190,7 +201,14 @@ function Downloads({
               {menuLabel}
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => {
+              if (isMobile) return;
+              event.preventDefault();
+              focusTitle();
+            }}
+          >
             {downloads.map(({ key, label }) => (
               <DropdownMenuItem key={key} onSelect={() => start(key)}>
                 {label}
@@ -249,8 +267,8 @@ function ReportShell({
             >
               {title}
             </Title>
-            {subtitle ? (
-              <p className="text-muted-foreground m-0 text-sm">{subtitle}</p>
+            {isShown(subtitle) ? (
+              <div className="text-muted-foreground text-sm">{subtitle}</div>
             ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -286,6 +304,7 @@ function ReportShell({
             {downloads.length > 0 ? (
               <Downloads
                 downloads={downloads}
+                focusTitle={() => titleRef.current?.focus()}
                 menuLabel={labels.download}
                 running={running}
                 start={start}
@@ -293,7 +312,8 @@ function ReportShell({
             ) : null}
           </div>
         </div>
-        <p className="sr-only" role="status">
+        {/* `aria-live` keeps an open menu from hiding the line from screen readers. */}
+        <p aria-live="polite" className="sr-only" role="status">
           {runningLabel ? fillTemplate(labels.downloading, runningLabel) : null}
         </p>
         {failure ? (
@@ -321,7 +341,8 @@ function ReportShell({
         ) : null}
         {hasFilters ? (
           // CSS hides this on a phone, so the server's HTML is right there too.
-          // The controls are never drawn here and in the sheet at once.
+          // Not drawn here while the sheet is open. A sheet that closes after a
+          // turn still holds them until it has slid away.
           <div
             className="flex flex-wrap items-end gap-2 max-md:hidden"
             data-slot="report-shell-filters"
@@ -372,11 +393,12 @@ function ReportPart({
   const sectionRef = React.useRef<HTMLElement>(null);
   const titleRef = React.useRef<HTMLHeadingElement>(null);
   const focused = React.useRef<Element | null>(null);
-  const hasTitle = Boolean(title);
-  const hasError = Boolean(error);
+  const hasTitle = isShown(title);
+  const hasError = isShown(error);
+  const hasRetry = Boolean(onRetry);
 
-  // The error takes the content's place, or gives it back. When that removes
-  // the focused element, the heading takes the focus.
+  // The error takes the content's place or gives it back, or Retry goes. When
+  // that removes the focused element, the heading takes the focus.
   React.useLayoutEffect(() => {
     const element = focused.current;
     if (!element || element.isConnected) return;
@@ -385,7 +407,7 @@ function ReportPart({
       return;
     }
     (titleRef.current ?? sectionRef.current)?.focus();
-  }, [hasError]);
+  }, [hasError, hasRetry]);
 
   const badge =
     count === undefined ? null : (

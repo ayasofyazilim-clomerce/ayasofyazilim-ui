@@ -21,6 +21,14 @@ import {
   ReportShell,
 } from "@ayasofyazilim-clomerce/ui/custom/report-shell";
 import { MasterDataGrid } from "@ayasofyazilim-clomerce/ui/custom/master-data-grid";
+import type { MasterDataGridConfig } from "@ayasofyazilim-clomerce/ui/custom/master-data-grid/types";
+
+// The page's own, not part of the library: `baseConfig` is what all its grids
+// share (`localization`, `schema`, texts), `startDownload` calls its server.
+declare const baseConfig: MasterDataGridConfig<Row>;
+declare function startDownload(key: string): Promise<void>;
+
+type Row = { name: string; amount: number };
 
 // No search, filters, column menu or export of the grid's own: the frame has them.
 const plain = {
@@ -33,7 +41,19 @@ const plain = {
   urlState: "none",
 } as const;
 
-export function Summary({ overdue, months, total, filters, filterCount }) {
+export function Summary({
+  overdue,
+  months,
+  total,
+  filters,
+  filterCount,
+}: {
+  overdue: Row[];
+  months: Row[];
+  total: number;
+  filters: React.ReactNode;
+  filterCount: number;
+}) {
   return (
     <ReportShell
       title="Finished work"
@@ -99,12 +119,12 @@ One table, paged and sorted by the server, with the report's filters outside the
 ```
 
 - **Drop `skipCount` when a filter changes.** The filters are outside the grid, so the grid can't go back to page 1 by itself.
-- For a page size other than 10, give `urlState: { omitPageSize: true }` and `pageSize`.
+- For a page size other than 10, give `urlState: { omitPageSize: true }` and `pageSize`. The server page passes the same `pageSize` to `getGridUrlParams`, and with `serverSorting` the same `defaultSort` too.
 - `enableSorting: false` on the columns the server can't sort.
 
 ## Several tables
 
-- One grid in the URL at most: give `urlState: "none"` to all the others, or they fight over the page.
+- One grid without a prefix at most: give the others `urlState: "none"` or their own `{ prefix }`, or they fight over the page.
 - Leave `rowCount` out for a table that is paged in the browser.
 - Keep each table's array stable (`useMemo`, or the state it came in). A replaced array takes a table that is paged in the browser back to page 1.
 - `t` replaces all of a grid's texts, so spread `useMasterDataGridResources()` first to change `"table.noResults"` to "Nothing in this period".
@@ -115,7 +135,7 @@ One table, paged and sorted by the server, with the report's filters outside the
 Pass your own controls, keep their values, and give the number that are set as `filterCount`.
 
 - 768 px and wider: the controls are in one wrapping row, lined up at the bottom. A control that is full width by itself, such as `MultiSelect` or `Combobox`, takes a row of its own: wrap it, for example in `<div className="w-full md:w-56">`, which keeps it full width in the sheet.
-- Narrower: a "Filters (2)" button opens the same controls in a sheet from the bottom. They are never drawn in both places at once.
+- Narrower: a "Filters (2)" button opens the same controls in a sheet from the bottom. While the sheet is open, the row does not draw them. When the sheet closes after a phone was turned, both hold them for about 300 ms, until the sheet has slid away.
 - CSS decides what is visible, so the server's HTML is right on a phone too. The wide copy leaves the page only after mount: **on a phone the controls mount once before that**, and a control that fetches on mount does so then.
 - When a wide window becomes narrow, an open editor in the row closes. Its value is safe, because the page owns it; a half-typed value is lost.
 - An open sheet stays a sheet when a phone is turned.
@@ -123,7 +143,7 @@ Pass your own controls, keep their values, and give the number that are set as `
 ## Downloads
 
 - 768 px and wider: one button for each entry. Narrower: one "Download" menu, or a plain button when there is one entry.
-- One download runs at a time. Return a promise from `onDownload` to keep the button busy until it settles; return nothing when it is done at once.
+- One download runs at a time. Return a promise from `onDownload` to keep the button busy until it settles; return nothing when it is done at once. "Downloading {0}" is read out only for a download that returns a promise.
 - A thrown error or a rejected promise shows a text under the title. The raw error goes only to `downloadErrorText`.
 - An app adds PDF as one more `downloads` entry.
 
