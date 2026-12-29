@@ -37,6 +37,7 @@ function CommandDialog({
   showCloseButton = true,
   closeLabel = "Close",
   inputLabel,
+  shouldFilter,
   ...props
 }: React.ComponentProps<typeof Dialog> & {
   title?: string;
@@ -46,6 +47,8 @@ function CommandDialog({
   closeLabel?: string;
   /** Accessible name of the search input; defaults to `title`. */
   inputLabel?: string;
+  /** `false` shows every item given: the caller does the filtering. */
+  shouldFilter?: boolean;
 }) {
   return (
     <Dialog {...props}>
@@ -63,6 +66,7 @@ function CommandDialog({
             over an aria-label on CommandInput. */}
         <Command
           label={inputLabel ?? title}
+          shouldFilter={shouldFilter}
           className="**:[[cmdk-group-heading]]:text-muted-foreground **:data-[slot=command-input-wrapper]:h-12 **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 **:[[cmdk-input]]:h-12 **:[[cmdk-item]]:px-2 **:[[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5">
           {children}
         </Command>
