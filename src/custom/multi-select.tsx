@@ -22,13 +22,16 @@ import {
 } from "@ayasofyazilim-clomerce/ui/components/popover";
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
   CommandSeparator,
 } from "@ayasofyazilim-clomerce/ui/components/command";
+import {
+  CommandEmptyStatus,
+  keepEnterFromCommand,
+} from "../lib/command-empty.internal";
 
 /**
  * The check box in an option. On the highlighted row it takes the row's colours, as a menu's check icon does: with the
@@ -156,6 +159,13 @@ export interface MultiSelectProps
   /** Text shown when no option matches the search. Defaults to "No results found.". */
   emptyText?: string;
 
+  /**
+   * Shown instead of `emptyText` when there is no option, or none matches the
+   * search: a text, a link such as "Manage list", or a function of the trimmed
+   * search text.
+   */
+  emptyContent?: React.ReactNode | ((search: string) => React.ReactNode);
+
   /** Text of the clear item in the list. Defaults to "Clear". */
   clearText?: string;
 
@@ -202,6 +212,7 @@ export const MultiSelect = React.forwardRef<
       disabled,
       searchPlaceholder = "Search...",
       emptyText = "No results found.",
+      emptyContent,
       clearText = "Clear",
       closeText = "Close",
       moreText = defaultMoreText,
@@ -214,6 +225,7 @@ export const MultiSelect = React.forwardRef<
     ref
   ) => {
     const baseId = React.useId();
+    const emptyId = `${baseId}-empty`;
     const triggerId = props.id ?? `${baseId}-trigger`;
     const triggerRef = React.useRef<HTMLButtonElement | null>(null);
     const setTriggerRef = React.useCallback(
@@ -460,9 +472,9 @@ export const MultiSelect = React.forwardRef<
               data-testid={`${props.id}_search`}
               placeholder={searchPlaceholder}
               onKeyDown={handleInputKeyDown}
+              aria-describedby={options.length ? undefined : emptyId}
             />
-            <CommandList>
-              <CommandEmpty>{emptyText}</CommandEmpty>
+            <CommandList onKeyDown={keepEnterFromCommand}>
               <CommandGroup>
                 <CommandItem
                   data-testid={`${props.id}_select_all`}
@@ -546,6 +558,16 @@ export const MultiSelect = React.forwardRef<
                 </div>
               </CommandGroup>
             </CommandList>
+            <CommandEmptyStatus
+              id={emptyId}
+              noItems={options.length === 0}
+              otherItems={[
+                `(${selectAllLabel})`,
+                ...(selectedValues.length > 0 ? [clearText] : []),
+                closeText,
+              ]}
+              content={emptyContent ?? emptyText}
+            />
           </Command>
         </PopoverContent>
         {animation > 0 && selectedValues.length > 0 && (
