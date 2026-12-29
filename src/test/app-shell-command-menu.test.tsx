@@ -70,6 +70,15 @@ function nav(count: number): AppShellNavGroup[] {
   return [{ id: "sales", label: "Sales", items: orders(count) }];
 }
 
+/** A group with one link, named and addressed by `label`. */
+function single(id: string, label: string): AppShellNavGroup {
+  return {
+    id,
+    label: `Group ${id}`,
+    items: [{ id: label, href: `/${label}`, label }],
+  };
+}
+
 function shell(props: Partial<AppShellProps> & Pick<AppShellProps, "nav">) {
   return (
     <AppShell brand="Acme" userMenu="Me" {...props}>
@@ -322,6 +331,73 @@ describe("the ⌘K menu with a large nav", () => {
     rerender(shell({ nav: nav(120) }));
 
     expect(selected()).toEqual([rows()[2]]);
+  });
+
+  it("shows and opens the matches when two groups share an id", () => {
+    render(
+      shell({
+        nav: [single("a", "Alpha"), single("b", "Bravo"), single("a", "Charlie")],
+      })
+    );
+    openMenu();
+    search("charlie");
+    expect(names()).toEqual(["Charlie"]);
+
+    search("");
+    expect(names()).toEqual(["Alpha", "Bravo", "Charlie"]);
+
+    search("charlie");
+    press("Enter");
+    expect(mockNavigate).toHaveBeenCalledWith("/Charlie");
+  });
+
+  it("keeps the highlight when the app puts a group in front", () => {
+    const groups = [single("a", "Alpha"), single("b", "Bravo")];
+    const { rerender } = render(shell({ nav: groups }));
+    openMenu();
+    press("ArrowDown");
+    expect(selected()).toEqual([rows()[1]]);
+
+    rerender(shell({ nav: [single("c", "Charlie"), ...groups] }));
+
+    expect(selected().map((row) => row.textContent)).toEqual(["Bravo"]);
+  });
+
+  // cmdk trims a row's value and keywords before it scores them, but not the
+  // typed text, so "totals " asks for something after the word.
+  it("matches a value without the space at its end", () => {
+    render(shell({ nav: [single("a", "Totals ")] }));
+    openMenu();
+    search("totals ");
+
+    expect(rows()).toHaveLength(0);
+  });
+
+  it("matches a keyword without the space at its end", () => {
+    const groups: AppShellNavGroup[] = [
+      {
+        id: "a",
+        label: "Alpha",
+        items: [
+          { id: "old", href: "/old", label: "Old", keywords: ["totals "] },
+        ],
+      },
+    ];
+    render(shell({ nav: groups }));
+    openMenu();
+    search("totals ");
+
+    expect(rows()).toHaveLength(0);
+  });
+
+  it("keeps a space at the end of the search", () => {
+    render(
+      shell({ nav: [single("a", "Totals"), single("b", "Totals report")] })
+    );
+    openMenu();
+    search("totals ");
+
+    expect(names()).toEqual(["Totals report"]);
   });
 
   it("starts empty when it is opened again", async () => {

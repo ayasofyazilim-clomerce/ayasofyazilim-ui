@@ -254,6 +254,19 @@ function ShortcutBar({
 const NAV_LIMIT = 50;
 
 /**
+ * A React key for each group: unique when two groups share an id, and the same
+ * when a group with another id is put in front.
+ */
+function groupKeys(groups: readonly NavCommandGroup[]): string[] {
+  const seen = new Map<string, number>();
+  return groups.map(({ group }) => {
+    const earlier = seen.get(group.id) ?? 0;
+    seen.set(group.id, earlier + 1);
+    return `nav-${earlier}-${group.id}`;
+  });
+}
+
+/**
  * The rows that match, best first, ties in their given order; before typing,
  * all of them. Scored as cmdk would score them, which it only does for rows
  * that are mounted.
@@ -332,6 +345,8 @@ function CommandResults({
   );
   // The best ones by score, then drawn group by group in the nav's order.
   const drawn = matches.slice(0, NAV_LIMIT);
+  // Counted over the whole nav, so a search leaves every group's key alone.
+  const keys = groupKeys(navGroups);
 
   return (
     <>
@@ -341,11 +356,11 @@ function CommandResults({
       />
       <CommandList label={labels.commandTitle}>
         <CommandEmpty>{labels.commandEmpty}</CommandEmpty>
-        {navGroups.map(({ group }) => {
+        {navGroups.map(({ group }, index) => {
           const rows = drawn.filter((row) => row.group === group);
           if (rows.length === 0) return null;
           return (
-            <CommandGroup key={`nav-${group.id}`} heading={group.label}>
+            <CommandGroup key={keys[index]} heading={group.label}>
               {rows.map(({ entry, value }) => {
                 const shortcut = shortcuts?.value[entryShortcutKey(entry)];
                 return (
