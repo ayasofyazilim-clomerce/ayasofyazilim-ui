@@ -187,6 +187,7 @@ The stylesheet adds three keys to Tailwind's spacing scale, so every spacing and
 - [ResponsiveSheet](docs/components/responsive-sheet.md)
 - [DayStrip](docs/components/day-strip.md)
 - [MonthCalendar](docs/components/month-calendar.md)
+- [ReportShell](docs/components/report-shell.md) (the frame of a report page: filters, tables, downloads and error states)
 - [RiskMatrix](docs/components/risk-matrix.md) (items on a grid of two scales, such as severity by likelihood)
 - [Timeline](docs/components/timeline.md)
 - [ChangeList](docs/components/change-list.md)

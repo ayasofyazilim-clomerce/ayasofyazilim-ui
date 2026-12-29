@@ -75,10 +75,10 @@ interface ReportShellProps {
 
 interface ReportShellLabels {
   filters?: string; // "Filters"
-  filtersWithCount?: string; // "Filters ({count})", through fillTemplate
+  filtersWithCount?: string; // "Filters ({0})", through fillTemplate: {0} is filterCount
   closeFilters?: string; // "Close"
   download?: string; // "Download"
-  downloading?: string; // "Downloading {label}"
+  downloading?: string; // "Downloading {0}": {0} is the download's label
   downloadFailed?: string; // "The download failed. Try again."
   dismissError?: string; // "Dismiss"
   retry?: string; // "Try again", for the parts
