@@ -306,6 +306,18 @@ another grid's is still loading replaces that one.
 - Prefix mode starts on, and follows, the URL's page, including Back and Forward.
 - A filter change returns that grid to page 1.
 
+## A page past the end
+
+In every `urlState` mode, a server-paged grid that has a pager and gets no rows for a page past the last one goes to the
+last page: after the last row of the last page is deleted, or when an old link names a page that is gone. It replaces
+the URL (no history entry) and calls `onPaginationChange` with that page, so there is one more load.
+
+- It needs a `rowCount` above 0. Without one, or with 0, the grid can't know the last page and stays.
+- A page with rows is never moved, whatever `rowCount` says.
+- Set `loading` while you fetch: `data={[]}` next to a `rowCount` from before counts as an empty page. If that count is
+  lower than the new result will be, the user is moved to the wrong page. So if you clear the rows, pass `loading` or
+  clear `rowCount` with them.
+
 ## Changed defaults
 
 Two default changes apply to every grid, with or without the new options:
@@ -324,7 +336,8 @@ Default mode (no `urlState`) differs from prefix mode in three known ways:
   A URL without either opens page 1 in the grid's own size, so a grid with another `pageSize` loses a chosen 10 when it
   is on page 1; `omitPageSize` below keeps it. From then on the page follows the URL too: Back, Forward and links move the grid to the page
   they name, or to page 1 when they name none, and call `onPaginationChange`. A page past the last one is kept, as in
-  prefix mode. Only when a grid that pages its rows itself gets its first rows does it go to its last page instead, in
+  prefix mode, while it has rows, while the grid is `loading`, or while `rowCount` is unknown or 0 (see "A page past the
+  end" above). Only when a grid that pages its rows itself gets its first rows does it go to its last page instead, in
   prefix mode too, and call `onPaginationChange` with it. That corrects the URL; if a server page then sends all rows
   again, the grid goes to page 1, as it does for any new array of rows it pages itself.
 - After opening, the page size does not follow the URL. The grid keeps its own and writes it back over a link's
