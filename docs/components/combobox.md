@@ -60,7 +60,9 @@ It takes a node, or a function of the trimmed search text: `emptyContent={(searc
 
 - The content sits below the list in a `role="status"` element, so a screen reader speaks it when a search finds nothing. When the list is empty on opening, the search box is described by it instead.
 - Prefer a fixed, short text. Text that repeats the search is spoken again on every key.
-- With `freeText` the content practically never shows, as the typed text is itself an option.
+- With `freeText` the content shows until something is typed (an empty list, or only spaces), as the typed text is itself an option.
+- The content does not scroll, so keep it short.
+- `null` falls back to the text. `false`, `""` or a function that returns `null` leaves an empty box.
 - `Enter` on a link or button in the popup works as usual and picks nothing. Give a `<button>` `type="button"`, else it submits the form around the combobox.
 - A link or button inside `customItemRenderer` must also stop its own click (`event.stopPropagation()`), else the item is picked too.
 

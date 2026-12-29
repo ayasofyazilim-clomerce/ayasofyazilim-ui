@@ -22,9 +22,31 @@ const models: Model[] = [
   { id: "2", name: "Beta" },
 ];
 
+// The stubs below are undone after the file: CSSStyleDeclaration.prototype is
+// shared by every test file that runs in the same worker.
+const stubbed = (
+  [
+    [window, "matchMedia"],
+    [CSSStyleDeclaration.prototype, "transform"],
+    [Element.prototype, "setPointerCapture"],
+  ] as const
+).map(([target, key]) => ({
+  target,
+  key,
+  original: Object.getOwnPropertyDescriptor(target, key),
+}));
+
+afterAll(() => {
+  for (const { target, key, original } of stubbed) {
+    if (original) Object.defineProperty(target, key, original);
+    else delete (target as unknown as Record<string, unknown>)[key];
+  }
+});
+
 beforeAll(() => {
   // vaul reads window.matchMedia, which jsdom does not implement.
   Object.defineProperty(window, "matchMedia", {
+    configurable: true,
     writable: true,
     value: (query: string) => ({
       matches: coarse && query === "(pointer: coarse)",

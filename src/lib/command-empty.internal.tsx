@@ -36,7 +36,9 @@ export function CommandEmptyStatus({
   // Without a search, cmdk's count is still 0 on the first render.
   const empty = search
     ? count ===
-      otherItems.filter((item) => defaultFilter!(item, search) > 0).length
+      // cmdk trims an item's value before it filters.
+      otherItems.filter((item) => defaultFilter!(item.trim(), search) > 0)
+        .length
     : noItems;
 
   return (

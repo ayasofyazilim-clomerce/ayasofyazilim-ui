@@ -44,6 +44,40 @@ describe("MultiSelect empty state", () => {
     },
   );
 
+  // "t " matches "(Select all)"; cmdk trims "Shut " and so drops it.
+  it("matches the list's own items by their trimmed text", async () => {
+    const { user } = await open({ closeText: "Shut " });
+    await user.type(search(), "t ");
+
+    expect(status()).toHaveTextContent("No results found.");
+  });
+
+  it('shows when only "Clear" matches the search', async () => {
+    const { user } = await open({ defaultValue: ["1"] });
+    await user.type(search(), "clear");
+
+    expect(screen.getByRole("option", { name: "Clear" })).toBeInTheDocument();
+    expect(status()).toHaveTextContent("No results found.");
+  });
+
+  it.each([
+    ["link", <a href="#details">Details</a>],
+    ["button", <button type="button">Details</button>],
+  ] as const)(
+    "leaves Enter to a %s in an option and picks nothing",
+    async (role, children) => {
+      const { onValueChange } = await open({
+        options: [{ ...cities[0]!, children }],
+      });
+      const control = screen.getByRole(role, { name: "Details" });
+      const enter = createEvent.keyDown(control, { key: "Enter" });
+      fireEvent(control, enter);
+
+      expect(enter.defaultPrevented).toBe(false);
+      expect(onValueChange).not.toHaveBeenCalled();
+    },
+  );
+
   it("counts an option matched by the text of its children", async () => {
     const { user } = await open({
       options: [{ ...cities[0]!, children: <span>Marmara</span> }],
