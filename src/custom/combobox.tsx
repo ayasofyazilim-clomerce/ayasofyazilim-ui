@@ -10,7 +10,6 @@ import React, { Dispatch, SetStateAction, useId, useState } from "react";
 import { Button } from "@ayasofyazilim-clomerce/ui/components/button";
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -33,6 +32,10 @@ import {
   NO_FIELD_ARIA,
   useFieldAria,
 } from "../lib/field-aria.internal";
+import {
+  CommandEmptyStatus,
+  keepEnterFromCommand,
+} from "../lib/command-empty.internal";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Label } from "@ayasofyazilim-clomerce/ui/components/label";
 import { Badge } from "@ayasofyazilim-clomerce/ui/components/badge";
@@ -113,6 +116,11 @@ export type ComboboxProps<T> = {
   required?: boolean;
   searchPlaceholder?: string;
   searchResultLabel?: string;
+  /**
+   * Shown instead of `searchResultLabel` when there is nothing to list: a text,
+   * a link such as "Manage list", or a function of the trimmed search text.
+   */
+  emptyContent?: React.ReactNode | ((search: string) => React.ReactNode);
   selectIdentifier: keyof T;
   selectLabel: keyof T;
   value?: T | null | undefined;
@@ -304,7 +312,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
   );
 
   const MobileContent = (
-    <Drawer open={open} onOpenChange={setOpen}>
+    <Drawer open={open} onOpenChange={setOpen} autoFocus>
       <div className="flex w-full items-center gap-1">
         <DrawerTrigger asChild className="min-w-0 flex-1">
           <Button
@@ -337,7 +345,16 @@ export function Combobox<T>(props: ComboboxProps<T>) {
         </DrawerTrigger>
         {triggerLink}
       </div>
-      <DrawerContent aria-describedby={undefined}>
+      <DrawerContent
+        aria-describedby={undefined}
+        // Focus on the search box opens a phone's keyboard over the list, so on
+        // a touch screen the panel takes it.
+        onOpenAutoFocus={(event) => {
+          if (!window.matchMedia?.("(pointer: coarse)").matches) return;
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
+      >
         <DrawerTitle className="sr-only">
           {label || props.searchPlaceholder || "Search..."}
         </DrawerTitle>
@@ -403,6 +420,7 @@ function List<T>({
     selectLabel,
     searchPlaceholder,
     searchResultLabel,
+    emptyContent,
     id,
     classNames,
     badges,
@@ -412,6 +430,7 @@ function List<T>({
     freeText,
   } = props;
   const [search, setSearch] = useState("");
+  const emptyId = useId();
   const freeTextValue = search.trim();
   const showFreeText =
     !!freeText &&
@@ -450,9 +469,12 @@ function List<T>({
         className="h-9"
         value={freeText ? search : undefined}
         onValueChange={freeText ? setSearch : undefined}
+        aria-describedby={list?.length ? undefined : emptyId}
       />
-      <CommandList className="w-full min-w-full max-w-full">
-        <CommandEmpty>{searchResultLabel || "0 search result."}</CommandEmpty>
+      <CommandList
+        className="w-full min-w-full max-w-full"
+        onKeyDown={keepEnterFromCommand}
+      >
         <CommandGroup>
           {list?.map((item: T, index) => (
             <CommandItem
@@ -523,6 +545,11 @@ function List<T>({
           )}
         </CommandGroup>
       </CommandList>
+      <CommandEmptyStatus
+        id={emptyId}
+        noItems={!list?.length}
+        content={emptyContent ?? (searchResultLabel || "0 search result.")}
+      />
     </Command>
   );
 }
