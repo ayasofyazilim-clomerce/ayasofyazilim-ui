@@ -73,6 +73,10 @@ import {
 import { ServerFilterBar } from "./filters/server-filter-bar";
 import { ServerFilterContent } from "./filters/server-filter";
 import { Pagination } from "./pagination";
+import {
+  LeaveEmptyAddressPage,
+  LeaveEmptyPage,
+} from "./leave-empty-page.internal";
 import { ReadAddressSearch } from "./read-address-search";
 import { SettleAddressWrites } from "./settle-address-writes";
 import {
@@ -433,6 +437,42 @@ function MasterDataGridView<TData = Record<string, unknown>>({
           ) ?? ""
         )
       : "";
+  const manualPagination =
+    configWithDefaults.manualPagination ?? configWithDefaults.rowCount != null;
+  // A server's page without rows, while the server says there are rows: when it
+  // is past the last page (its last row was deleted, or an old link names it),
+  // the grid goes to the last one. A page with rows is never moved, as
+  // `rowCount` may still be the one from before.
+  const { rowCount = 0 } = configWithDefaults;
+  const mayLeavePage =
+    manualPagination &&
+    enablePagination &&
+    !configWithDefaults.loading &&
+    data.length === 0 &&
+    rowCount > 0;
+  const lastPageIndex = Math.ceil(rowCount / currentPagination.pageSize) - 1;
+  const movedFrom = useRef<string>(undefined);
+  useEffect(() => {
+    if (data.length > 0) movedFrom.current = undefined;
+  }, [data.length]);
+  const leaveDefaultPage = (
+    lastPage: GridPagination,
+    pathname: string,
+    query: string
+  ) => {
+    setPagination(lastPage);
+    const params = new URLSearchParams(
+      effectiveQuery(addressWrites.getPending(), query)
+    );
+    setPageParams(params, lastPage);
+    const next = params.toString();
+    navigate(
+      `${pathname}?${next}`,
+      addressWrites.record(query, next, { replace: true })
+    );
+    configWithDefaults.onPaginationChange?.(lastPage);
+  };
+
   // Drawn in every state of the grid, since the URL also changes while the
   // skeleton or emptyComponent hides the rows.
   const addressReaders = (
@@ -446,6 +486,30 @@ function MasterDataGridView<TData = Record<string, unknown>>({
           onChange={setAddressSearch}
         />
       )}
+      {mayLeavePage && isDefaultUrl && (
+        <LeaveEmptyAddressPage
+          moved={movedFrom}
+          rowCount={rowCount}
+          sizeLeftOut={sizeLeftOut}
+          tablePageSize={currentPagination.pageSize}
+          pending={addressWrites.pending}
+          move={leaveDefaultPage}
+        />
+      )}
+      {mayLeavePage &&
+        !isDefaultUrl &&
+        currentPagination.pageIndex > lastPageIndex && (
+          <LeaveEmptyPage
+            moved={movedFrom}
+            moveKey={`${urlQuery}|${currentPagination.pageIndex}|${rowCount}`}
+            move={() =>
+              goToPage({
+                pageIndex: lastPageIndex,
+                pageSize: currentPagination.pageSize,
+              })
+            }
+          />
+        )}
     </>
   );
   const [loadedSearch, setLoadedSearch] = useState("");
@@ -542,9 +606,6 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     ? Object.fromEntries(config.selection.selectedIds.map((id) => [id, true]))
     : undefined;
   const rowSelectionState = controlledRowSelection ?? tableState.rowSelection;
-  const manualPagination =
-    configWithDefaults.manualPagination ?? configWithDefaults.rowCount != null;
-
   const rowsSeen = useRef(false);
   const table = useReactTable({
     data,
