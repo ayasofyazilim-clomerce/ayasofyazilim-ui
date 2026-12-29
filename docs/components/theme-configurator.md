@@ -251,15 +251,17 @@ against the page but look like the text around them: `#14213d` is far above 4.5:
 A good target is 3:1 between the link colour and `--foreground`, next to the 4.5:1 against the background. The library
 does not fall back to blue on its own, since an app may want its links in the brand colour.
 
-- In light mode it is darkened until it reaches 4.5:1 against the page, and in dark mode lightened until it reaches
-  4.5:1 against the lighter of the dark page and the dark card, as a custom colour is. `exactColor` is about the primary
-  and does not switch this off.
+- In light mode it is darkened until it reaches 4.5:1 against the page. In dark mode it is lightened until it reaches
+  4.5:1 against the lightest of the dark page, the dark card and the dark `muted`, so it also reads on hovered, selected
+  and muted rows. `exactColor` is about the primary and does not switch this off.
+- A `customColor`'s own link is measured in dark mode against the page and the card only, so it can fall to about 3.8:1
+  on `muted`. Set `linkColor` (to the same colour, if you like) to avoid that.
 - An inverted menu takes the other mode's link colour, so it reads on the menu's surface. Setting `linkColor` fixes the
   inverted menu for a Neutral or named theme, which without it keeps the page's link colour there (about 3.4:1 in light
   mode and 3.2:1 in dark mode with the stylesheet's own). A custom theme already brings the other mode's.
-- The 4.5:1 is measured on the page and the card. A `linkColor` can fall below it on muted and selected rows (4.00:1 in
-  light mode and 3.74:1 in dark mode at worst, the latter with a custom base colour) and on the sidebar (4.29:1 in light
-  mode and 4.40:1 in dark mode at worst).
+- Limits of the 4.5:1. In light mode it is measured on the page only, so a `linkColor` can fall below it on hovered,
+  selected and muted rows (4.00:1 at worst), on an edited grid row (4.16:1) and on the sidebar (4.29:1). In dark mode an
+  edited grid row (`bg-warning/10`) on a card can be lighter than `muted` (4.35:1 at worst).
 - The filled header and rail have no link colour of their own: a `text-link` element placed there takes the page's.
 
 The saved shape: `linkColor` exists only as a valid hex (`#rgb` is widened, upper case lowered); `parseThemeConfig`

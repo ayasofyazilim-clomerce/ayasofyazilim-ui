@@ -65,8 +65,9 @@ const NEAR_WHITE = "#fafafa";
 const NEAR_BLACK = "#0a0a0a";
 
 /**
- * The surface each mode's primary and link are measured against: the one they read worst on. `themeConfigToCss` passes
- * the base colour's light `--background` and the lighter of its dark `--background` and `--card`.
+ * The surface each mode's primary and link are measured against. `themeConfigToCss` passes the base colour's light
+ * `--background` and the lighter of its dark `--background` and `--card`; for `linkColor`, the dark one is the lightest
+ * of those and `--muted`.
  */
 export interface CustomColorBackgrounds {
   light: string;

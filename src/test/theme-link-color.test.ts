@@ -1,5 +1,7 @@
 import {
   contrastRatio,
+  cssColorToHex,
+  customBaseVars,
   customColorVars,
 } from "../lib/theme-custom-color";
 import {
@@ -35,8 +37,8 @@ function link(css: string, selector: string): string | undefined {
 const expected = (base: string, colour: string) => {
   const vars = customColorVars(colour, {
     light: palette(base).light.background!,
-    // The card: the lighter dark surface in every base colour.
-    dark: palette(base).dark.card!,
+    // `muted`: lighter than the dark page and card in every base colour.
+    dark: palette(base).dark.muted!,
   });
   return { light: vars.light.link!, dark: vars.dark.link! };
 };
@@ -110,7 +112,7 @@ describe("themeConfigToCss: linkColor", () => {
       contrastRatio(link(css, LIGHT)!, neutral.light.background!),
     ).toBeGreaterThanOrEqual(4.5);
     expect(
-      contrastRatio(link(css, DARK)!, neutral.dark.card!),
+      contrastRatio(link(css, DARK)!, neutral.dark.muted!),
     ).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -123,9 +125,91 @@ describe("themeConfigToCss: linkColor", () => {
       const menu = '[data-slot="dropdown-menu-content"]';
       expect(link(css, `${LIGHT} ${menu}`)).toBe(want.dark);
       expect(link(css, `${DARK} ${menu}`)).toBe(want.light);
-      expect(
-        contrastRatio(want.dark, palette("neutral").dark.popover!),
-      ).toBeGreaterThanOrEqual(4.5);
+      for (const surface of ["popover", "muted"] as const) {
+        expect(
+          contrastRatio(want.dark, palette("neutral").dark[surface]!),
+        ).toBeGreaterThanOrEqual(4.5);
+      }
     }
+  });
+});
+
+/** `top` at `alpha` over `bottom`, mixed in sRGB as the browser composites it. */
+function over(top: string, bottom: string, alpha: number): string {
+  const channels = (colour: string) => {
+    const hex = cssColorToHex(colour)!;
+    return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  };
+  const under = channels(bottom);
+  return `#${channels(top)
+    .map((value, i) =>
+      Math.round(value * alpha + under[i]! * (1 - alpha))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+describe("themeConfigToCss: a dark linkColor on table rows and other surfaces", () => {
+  const CUSTOM_BASE = "#172554";
+  const bases: [string, Partial<ThemeConfig>, Record<string, string>][] = [
+    ...THEME_PALETTES.filter((candidate) => candidate.dark.background).map(
+      ({ name, dark }): [string, Partial<ThemeConfig>, Record<string, string>] => [
+        name,
+        {
+          baseColor: name as ThemeConfig["baseColor"],
+          theme: name as ThemeConfig["theme"],
+        },
+        dark as Record<string, string>,
+      ],
+    ),
+    [
+      "custom",
+      { baseColor: "custom", customBaseColor: CUSTOM_BASE },
+      customBaseVars(CUSTOM_BASE).dark as Record<string, string>,
+    ],
+  ];
+
+  it("covers the seven named bases and a custom one", () => {
+    expect(bases).toHaveLength(8);
+  });
+
+  it.each(bases)("reaches 4.5:1 with the %s base", (_name, config, dark) => {
+    const surfaces = {
+      background: dark.background!,
+      card: dark.card!,
+      popover: dark.popover!,
+      muted: dark.muted!,
+      accent: dark.accent!,
+      sidebar: dark.sidebar!,
+      "sidebar-accent": dark["sidebar-accent"]!,
+      // A table row's `hover:bg-muted/50`; a selected one is `muted` itself.
+      "hovered row on the page": over(dark.muted!, dark.background!, 0.5),
+      "hovered row on a card": over(dark.muted!, dark.card!, 0.5),
+    };
+    for (const linkColor of [BRAND, "#155dfc", "#eab308", "#14213d"]) {
+      const css = themeConfigToCss(withConfig({ ...config, linkColor }));
+      const value = link(css, DARK)!;
+      for (const [surface, colour] of Object.entries(surfaces)) {
+        expect([linkColor, surface, contrastRatio(value, colour) >= 4.5]).toEqual(
+          [linkColor, surface, true],
+        );
+      }
+    }
+  });
+
+  it("leaves a custom theme's own dark link on the page and the card", () => {
+    const { background, card } = palette("neutral").dark;
+    const css = themeConfigToCss(
+      withConfig({ theme: "custom", customColor: "#155dfc" }),
+    );
+    const want = customColorVars("#155dfc", {
+      light: palette("neutral").light.background!,
+      dark: card!,
+    });
+    expect(contrastRatio(card!, "#000000")).toBeGreaterThan(
+      contrastRatio(background!, "#000000"),
+    );
+    expect(link(css, DARK)).toBe(want.dark.link);
   });
 });
