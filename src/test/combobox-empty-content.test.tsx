@@ -102,12 +102,12 @@ describe("Combobox emptyContent", () => {
   });
 
   it("has an empty status element while items are listed", async () => {
-    const render = jest.fn(() => "Nothing");
-    renderCombobox({ emptyContent: render });
+    const content = jest.fn(() => "Nothing");
+    renderCombobox({ emptyContent: content });
     await open();
 
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
-    expect(render).not.toHaveBeenCalled();
+    expect(content).not.toHaveBeenCalled();
   });
 
   it("gives the function the trimmed text", async () => {

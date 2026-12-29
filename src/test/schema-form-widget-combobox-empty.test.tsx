@@ -23,7 +23,8 @@ it("CustomComboboxWidget passes emptyContent to the combobox", async () => {
   });
   const onChange = jest.fn();
   const user = userEvent.setup();
-  render(<Widget {...({ id: "m", options: {}, onChange } as any as WidgetProps)} />);
+  const props = { id: "m", options: {}, onChange } as unknown as WidgetProps;
+  render(<Widget {...props} />);
   await user.click(screen.getByRole("combobox"));
   await user.type(screen.getByPlaceholderText("Search..."), "zzz");
 
