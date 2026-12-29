@@ -124,6 +124,7 @@ const TURKISH: Required<AppShellLabels> = {
   commandTitle: "Komut menüsü",
   commandPlaceholder: "Sayfa ve komut ara…",
   commandEmpty: "Eşleşme yok.",
+  commandMore: (shown, total) => `${total} sonuçtan ${shown} tanesi.`,
   breadcrumb: "Konum",
   navigation: "Ana gezinme",
   close: "Kapat",
@@ -620,6 +621,8 @@ describe("AppShell: labels", () => {
       commandTitle: "Command menu",
       commandPlaceholder: "Search pages and commands…",
       commandEmpty: "No results.",
+      commandMore: (shown, total) =>
+        `Showing ${shown} of ${total}. Type to narrow the list.`,
       breadcrumb: "Breadcrumb",
       navigation: "Main navigation",
       close: "Close",

@@ -116,7 +116,6 @@ import {
 import {
   actionShortcutKey,
   ariaKeyShortcut,
-  formatShortcut,
   isReservedShortcut,
   itemShortcutKey,
   normalizeShortcut,
@@ -148,6 +147,10 @@ function resolveLabels(
     commandPlaceholder:
       labels?.commandPlaceholder ?? "Search pages and commands…",
     commandEmpty: labels?.commandEmpty ?? "No results.",
+    commandMore:
+      labels?.commandMore ??
+      ((shown, total) =>
+        `Showing ${shown} of ${total.toLocaleString("en-US")}. Type to narrow the list.`),
     breadcrumb: labels?.breadcrumb ?? "Breadcrumb",
     navigation: labels?.navigation ?? "Main navigation",
     close: labels?.close ?? "Close",

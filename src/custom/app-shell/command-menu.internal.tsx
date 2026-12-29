@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useCommandState } from "cmdk";
+import { defaultFilter, useCommandState } from "cmdk";
 import { KeyboardIcon, XIcon } from "lucide-react";
 import { cn } from "@ayasofyazilim-clomerce/ui/lib/utils";
 import { Button } from "@ayasofyazilim-clomerce/ui/components/button";
@@ -177,7 +177,7 @@ function ShortcutBar({
     const map = new Map<string, Recording>();
     for (const { group, entries } of navGroups) {
       for (const entry of entries) {
-        map.set(entryValue(group, entry), {
+        map.set(entryValue(group, entry).trim(), {
           key: entryShortcutKey(entry),
           path: entry.path,
           label: entry.label,
@@ -250,6 +250,171 @@ function ShortcutBar({
   );
 }
 
+/** The most links and actions of the nav the menu draws at once. */
+const NAV_LIMIT = 50;
+
+/**
+ * The rows that match, best first, ties in their given order; before typing,
+ * all of them. Scored as cmdk would score them, which it only does for rows
+ * that are mounted.
+ */
+function ranked<Row extends { value: string; keywords?: string[] }>(
+  rows: readonly Row[],
+  search: string
+): readonly Row[] {
+  if (search === "") return rows;
+  return rows
+    .map((row) => ({
+      row,
+      score: defaultFilter(
+        row.value.trim(),
+        search,
+        row.keywords?.map((keyword) => keyword.trim())
+      ),
+    }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map(({ row }) => row);
+}
+
+/**
+ * The search box and the list. The dialog mounts it only while open, so
+ * nothing is built while closed and a reopened menu starts empty. The rows
+ * follow the typed text in the same render, as cmdk picks the first row right
+ * after a change.
+ */
+function CommandResults({
+  navGroups,
+  commands,
+  labels,
+  shortcuts,
+  run,
+  choose,
+}: {
+  navGroups: NavCommandGroup[];
+  commands: readonly AppShellCommand[];
+  labels: Required<AppShellLabels>;
+  shortcuts?: AppShellShortcuts;
+  run: (entry: NavCommandEntry) => void;
+  choose: (action: () => void) => void;
+}) {
+  const [search, setSearch] = React.useState("");
+  // cmdk selects by `value`, so each one carries its group label, its folders
+  // and its sections: searching one of those names lists its entries, and an
+  // item label that repeats in two places stays two distinct entries.
+  const navRows = React.useMemo(
+    () =>
+      navGroups.flatMap(({ group, entries }) =>
+        entries.map((entry) => ({
+          group,
+          entry,
+          value: entryValue(group, entry),
+          keywords: entry.keywords,
+        }))
+      ),
+    [navGroups]
+  );
+  const commandGroups = React.useMemo(
+    () =>
+      groupCommands(commands).map(({ heading, items }) => ({
+        heading,
+        rows: items.map((command) => ({
+          command,
+          value: `${command.group} ${command.label}`,
+          keywords: command.keywords,
+        })),
+      })),
+    [commands]
+  );
+  const matches = React.useMemo(
+    () => ranked(navRows, search),
+    [navRows, search]
+  );
+  // The best ones by score, then drawn group by group in the nav's order.
+  const drawn = matches.slice(0, NAV_LIMIT);
+
+  return (
+    <>
+      <CommandInput
+        placeholder={labels.commandPlaceholder}
+        onValueChange={setSearch}
+      />
+      <CommandList label={labels.commandTitle}>
+        <CommandEmpty>{labels.commandEmpty}</CommandEmpty>
+        {navGroups.map(({ group }) => {
+          const rows = drawn.filter((row) => row.group === group);
+          if (rows.length === 0) return null;
+          return (
+            <CommandGroup key={`nav-${group.id}`} heading={group.label}>
+              {rows.map(({ entry, value }) => {
+                const shortcut = shortcuts?.value[entryShortcutKey(entry)];
+                return (
+                  <CommandItem
+                    key={entry.key}
+                    value={value}
+                    aria-keyshortcuts={
+                      shortcut ? ariaKeyShortcut(shortcut) : undefined
+                    }
+                    onSelect={() => choose(() => run(entry))}
+                  >
+                    <ItemIcon icon={entry.icon} />
+                    <EntryName
+                      path={entry.path}
+                      label={entry.label}
+                      pathClassName="text-muted-foreground"
+                    />
+                    {hasContent(entry.badge) ? (
+                      <span className="ml-auto">{entry.badge}</span>
+                    ) : null}
+                    {shortcut ? (
+                      <ShortcutKeys
+                        shortcut={shortcut}
+                        className={
+                          hasContent(entry.badge) ? "ml-2" : "ml-auto"
+                        }
+                      />
+                    ) : null}
+                  </CommandItem>
+                );
+              })}
+            </CommandGroup>
+          );
+        })}
+        {commandGroups.map(({ heading, rows: all }) => {
+          const rows = ranked(all, search);
+          if (rows.length === 0) return null;
+          return (
+            <CommandGroup key={`command-${heading}`} heading={heading}>
+              {rows.map(({ command, value }) => (
+                <CommandItem
+                  key={command.id}
+                  value={value}
+                  onSelect={() => choose(command.onSelect)}
+                >
+                  <ItemIcon icon={command.icon} />
+                  <span className="truncate">{command.label}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          );
+        })}
+      </CommandList>
+      {navRows.length > NAV_LIMIT ? (
+        // Kept while empty, so that screen readers hear it change.
+        <p
+          role="status"
+          data-slot="app-shell-command-more"
+          className="text-muted-foreground border-t px-3 py-2 text-xs empty:sr-only"
+        >
+          {matches.length > drawn.length
+            ? labels.commandMore(drawn.length, matches.length)
+            : null}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export function AppShellCommandMenu({
   open,
   onOpenChange,
@@ -273,19 +438,11 @@ export function AppShellCommandMenu({
   rejected: string | null;
   onRecordingChange: (recording: Recording | null) => void;
 }) {
-  const commandGroups = React.useMemo(
-    () => groupCommands(commands),
-    [commands]
-  );
   const choose = (action: () => void) => {
     onOpenChange(false);
     action();
   };
 
-  // cmdk filters on `value` and selects by it, so each value carries its group
-  // label, its folders and its sections: searching one of those names lists
-  // its entries, and an item label that repeats in two places stays two distinct
-  // entries.
   return (
     <CommandDialog
       open={open}
@@ -294,63 +451,16 @@ export function AppShellCommandMenu({
       description={labels.commandPlaceholder}
       inputLabel={labels.commandPlaceholder}
       closeLabel={labels.close}
+      shouldFilter={false}
     >
-      <CommandInput placeholder={labels.commandPlaceholder} />
-      <CommandList label={labels.commandTitle}>
-        <CommandEmpty>{labels.commandEmpty}</CommandEmpty>
-        {navGroups.map(({ group, entries }) => (
-          <CommandGroup key={`nav-${group.id}`} heading={group.label}>
-            {entries.map((entry) => {
-              const shortcut = shortcuts?.value[entryShortcutKey(entry)];
-              return (
-                <CommandItem
-                  key={entry.key}
-                  value={entryValue(group, entry)}
-                  keywords={entry.keywords}
-                  aria-keyshortcuts={
-                    shortcut ? ariaKeyShortcut(shortcut) : undefined
-                  }
-                  onSelect={() => choose(() => run(entry))}
-                >
-                  <ItemIcon icon={entry.icon} />
-                  <EntryName
-                    path={entry.path}
-                    label={entry.label}
-                    pathClassName="text-muted-foreground"
-                  />
-                  {hasContent(entry.badge) ? (
-                    <span className="ml-auto">{entry.badge}</span>
-                  ) : null}
-                  {shortcut ? (
-                    <ShortcutKeys
-                      shortcut={shortcut}
-                      className={hasContent(entry.badge) ? "ml-2" : "ml-auto"}
-                    />
-                  ) : null}
-                </CommandItem>
-              );
-            })}
-          </CommandGroup>
-        ))}
-        {commandGroups.map((group) => (
-          <CommandGroup
-            key={`command-${group.heading}`}
-            heading={group.heading}
-          >
-            {group.items.map((command) => (
-              <CommandItem
-                key={command.id}
-                value={`${command.group} ${command.label}`}
-                keywords={command.keywords}
-                onSelect={() => choose(command.onSelect)}
-              >
-                <ItemIcon icon={command.icon} />
-                <span className="truncate">{command.label}</span>
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        ))}
-      </CommandList>
+      <CommandResults
+        navGroups={navGroups}
+        commands={commands}
+        labels={labels}
+        shortcuts={shortcuts}
+        run={run}
+        choose={choose}
+      />
       {shortcuts ? (
         <ShortcutBar
           navGroups={navGroups}

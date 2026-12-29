@@ -112,6 +112,11 @@ export type AppShellLabels = {
   commandTitle?: string;
   commandPlaceholder?: string;
   commandEmpty?: string;
+  /**
+   * The line under the ⌘K list when not every matching link and action is
+   * drawn. Default "Showing 50 of 1,569. Type to narrow the list."
+   */
+  commandMore?: (shown: number, total: number) => string;
   breadcrumb?: string;
   navigation?: string;
   close?: string;
