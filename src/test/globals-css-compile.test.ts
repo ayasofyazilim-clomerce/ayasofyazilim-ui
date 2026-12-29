@@ -201,7 +201,7 @@ describe("globals.css filled chrome", () => {
         );
       });
       expect(source).toContain(
-        `--color-badge-${status}-text: var(--badge-${status}-text, var(--${status}));`,
+        `--color-badge-${status}-text: var(--badge-${status}-text, color-mix(in oklab, var(--${status}) var(--badge-text-share), var(--foreground)));`,
       );
       const css = await build(APP, [
         `bg-badge-${status}`,
@@ -212,7 +212,7 @@ describe("globals.css filled chrome", () => {
       expect(css).toMatch(
         new RegExp(`\\.bg-badge-${status} \\{\\s*background-color: var\\(--badge-${status}, `),
       );
-      expect(css).toContain(`color: var(--badge-${status}-text, var(--${status}));`);
+      expect(css).toContain(`color: var(--badge-${status}-text, `);
       expect(css).toContain(`border-color: var(--badge-${status}, `);
     }
   });
