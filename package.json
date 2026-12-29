@@ -1281,6 +1281,10 @@
         "types": "./dist/custom/relation-canvas/parts.d.ts",
         "default": "./dist/custom/relation-canvas/parts.js"
       },
+      "./custom/report-shell": {
+        "types": "./dist/custom/report-shell.d.ts",
+        "default": "./dist/custom/report-shell.js"
+      },
       "./custom/responsive-sheet": {
         "types": "./dist/custom/responsive-sheet.d.ts",
         "default": "./dist/custom/responsive-sheet.js"
@@ -2079,6 +2083,7 @@
     "./custom/relation-canvas/nodes": "./src/custom/relation-canvas/nodes.tsx",
     "./custom/relation-canvas/panel": "./src/custom/relation-canvas/panel.tsx",
     "./custom/relation-canvas/parts": "./src/custom/relation-canvas/parts.tsx",
+    "./custom/report-shell": "./src/custom/report-shell.tsx",
     "./custom/responsive-sheet": "./src/custom/responsive-sheet.tsx",
     "./custom/rich-text-editor": "./src/custom/rich-text-editor.tsx",
     "./custom/risk-matrix": "./src/custom/risk-matrix.tsx",
