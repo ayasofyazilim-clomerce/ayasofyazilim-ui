@@ -71,6 +71,8 @@ client rows do on opening.
 | `rowCount` 0 or undefined, or `loading` | nothing moves; so deleting every row on page 2 leaves "Page 2 of 0" |
 | `data` `[]` with an old, smaller `rowCount` and no `loading` | could move too early; `loading` is the guard |
 | Back | replace, so the empty entry is rewritten, not added again |
+| A server that always answers with no rows, with a `rowCount` above 0 | left once, for the last page; no loop |
+| An app's server page that clamps a page past the end itself | it sends rows, so the grid stays; the URL and pager keep the asked page |
 | Two prefix grids, both past the end | one replace can overtake the other; the effect has to run again when the address changes |
 | Default grid opening past the end | `onPaginationChange` is called with the address's page, then with the last page |
 | No `rowCount` | unchanged (0/0): the grid can't know the last page |

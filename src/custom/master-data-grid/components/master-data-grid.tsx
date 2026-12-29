@@ -461,6 +461,9 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     query: string
   ) => {
     setPagination(lastPage);
+    // The pager may have just taken the address's page (see `adoptedFrom`): this
+    // move replaces it, so the table and the address count as matched.
+    addressWrites.syncedPage.current = `${lastPage.pageIndex}/${lastPage.pageSize}`;
     const params = new URLSearchParams(
       effectiveQuery(addressWrites.getPending(), query)
     );

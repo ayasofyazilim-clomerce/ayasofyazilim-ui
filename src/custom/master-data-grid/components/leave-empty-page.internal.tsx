@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { readUrlPage } from "../utils/grid-url-params";
 import { effectiveQuery, type PendingWrites } from "../utils/pending-writes";
 
@@ -27,11 +27,20 @@ export function LeaveEmptyPage({
   return null;
 }
 
+type AddressPageProps = Parameters<typeof ReadEmptyAddressPage>[0];
+
 /**
  * LeaveEmptyPage for a default grid, which reads the page from the URL itself:
- * with `emptyComponent` no pager has given the table that page.
+ * with `emptyComponent` no pager has given the table that page. It reads only
+ * after mount, so that prerendering an empty grid needs no Suspense boundary.
  */
-export function LeaveEmptyAddressPage({
+export function LeaveEmptyAddressPage(props: AddressPageProps) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted ? <ReadEmptyAddressPage {...props} /> : null;
+}
+
+function ReadEmptyAddressPage({
   moved,
   rowCount,
   sizeLeftOut,
@@ -47,18 +56,17 @@ export function LeaveEmptyAddressPage({
   move: (
     lastPage: { pageIndex: number; pageSize: number },
     pathname: string,
-    urlQuery: string
+    urlQuery: string,
   ) => void;
 }) {
   const pathname = usePathname();
   const urlQuery = useSearchParams()?.toString() ?? "";
   const named = readUrlPage(
-    new URLSearchParams(effectiveQuery(pending, urlQuery))
+    new URLSearchParams(effectiveQuery(pending, urlQuery)),
   );
   // As Pagination reads it.
   const pageSize =
-    named.maxResultCount ??
-    (named.skipCount > 0 ? sizeLeftOut : tablePageSize);
+    named.maxResultCount ?? (named.skipCount > 0 ? sizeLeftOut : tablePageSize);
   const pageIndex = Math.floor(named.skipCount / pageSize);
   const lastPage = Math.ceil(rowCount / pageSize) - 1;
   if (pageIndex <= lastPage) return null;
