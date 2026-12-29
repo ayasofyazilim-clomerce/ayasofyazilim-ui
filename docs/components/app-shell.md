@@ -146,6 +146,7 @@ An item with neither `href` nor `items`, a folder whose items are all left out a
 | `commandTitle`       | `"Command menu"`                                              | ⌘K dialog title (its accessible name) and its result list's label.      |
 | `commandPlaceholder` | `"Search pages and commands…"`                                | ⌘K input placeholder and accessible name, and the dialog's description. |
 | `commandEmpty`       | `"No results."`                                               | ⌘K empty state.                                                         |
+| `commandMore`        | `"Showing 50 of 1,569. Type to narrow the list."`              | `(shown, total) => string`: the line under the ⌘K list when not every match is drawn. |
 | `breadcrumb`         | `"Breadcrumb"`                                                | Breadcrumb `<nav>` `aria-label`.                                        |
 | `navigation`         | `"Main navigation"`                                           | Sidebar `<nav>` `aria-label` and the mobile sheet description.          |
 | `close`              | `"Close"`                                                     | ⌘K close button, and the rail layout's page-list sheet's close button.  |
@@ -169,6 +170,8 @@ The primitives' own English defaults never reach the page: the ⌘K dialog's des
 The sidebar filter reuses `commandEmpty` when nothing matches.
 
 Keyboard: ⌘K and Ctrl+K open the menu from anywhere, text fields included; the search button does too. ⌘B / Ctrl+B toggles the sidebar, except while typing in a text field or with `sidebarCollapse="none"` (a sidebar with `collapsible="none"` never toggles). A folder toggle is a button: Enter or Space opens and closes it, and Tab moves into its items. In the filter box, Escape clears the filter.
+
+**⌘K with a large nav.** The menu draws at most 50 of the nav's links and actions: the first 50 before typing, and during a search the 50 best matches, under their groups in the nav's order and best first inside each group. Every entry is searched, so any of them can be found by typing, but the whole nav cannot be scrolled in the menu, and End goes to the last drawn row. While not every match is drawn, a line under the list says so (`commandMore`, a status region). `commands` do not count: all of them are listed before typing, and all that match during a search, after the nav.
 
 ## Folders
 
@@ -205,7 +208,7 @@ const nav: AppShellNavGroup[] = [
 - **Open folders, controlled.** Pass `openFolders` and update it from `onOpenFoldersChange`. `foldersAbove(nav, pathname, isActive?)` gives the folders above a page, to seed the state or to open them on navigation.
 - **Icon rail.** A folder's items have no room in the rail, so choosing a folder there expands the sidebar with the folder open. A folder with an `href` shows its link in the rail; its toggle is hidden there. On a narrow screen (`railBelow`), choosing a link then collapses the sidebar back to the rail.
 - **Mobile sheet.** Folders work the same in the sheet and keep their state after it closes. Choosing a link closes the sheet; opening a folder does not.
-- **⌘K.** Every link is listed under its group with the folders above it (`Operations / Refunds / Open`), folders with an `href` included. An entry is one line: without room its path is cut first, and its name only when it doesn't fit by itself. The labels follow the page's direction, as in the breadcrumb: on a right-to-left page they run from the right, module first, whatever script they are in. Searching a folder's name finds its links, and `keywords` are matched too.
+- **⌘K.** Every link is in the menu under its group with the folders above it (`Operations / Refunds / Open`), folders with an `href` included. An entry is one line: without room its path is cut first, and its name only when it doesn't fit by itself. The labels follow the page's direction, as in the breadcrumb: on a right-to-left page they run from the right, module first, whatever script they are in. Searching a folder's name finds its links, and `keywords` are matched too.
 
 ## Sections
 
