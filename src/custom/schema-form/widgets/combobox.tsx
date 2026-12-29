@@ -25,6 +25,7 @@ export function CustomComboboxWidget<T>({
   badges,
   link,
   customItemRenderer,
+  emptyContent,
 }: {
   languageData: {
     "Select.Placeholder": string;
@@ -39,6 +40,7 @@ export function CustomComboboxWidget<T>({
   badges?: ComboboxProps<T>["badges"];
   link?: ComboboxProps<T>["link"];
   customItemRenderer?: ComboboxProps<T>["customItemRenderer"];
+  emptyContent?: ComboboxProps<T>["emptyContent"];
 }) {
   function Widget(props: WidgetProps) {
     const { uiSchema } = props;
@@ -75,6 +77,7 @@ export function CustomComboboxWidget<T>({
           badges={badges}
           link={link}
           customItemRenderer={customItemRenderer}
+          emptyContent={emptyContent}
           onValueChange={(item) => {
             const clickedId = item?.[selectIdentifier];
             const newValue =
