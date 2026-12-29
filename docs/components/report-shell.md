@@ -114,7 +114,7 @@ One table, paged and sorted by the server, with the report's filters outside the
 
 Pass your own controls, keep their values, and give the number that are set as `filterCount`.
 
-- 768 px and wider: the controls are in one wrapping row.
+- 768 px and wider: the controls are in one wrapping row, lined up at the bottom. A control that is full width by itself, such as `MultiSelect` or `Combobox`, takes a row of its own: wrap it, for example in `<div className="w-full md:w-56">`, which keeps it full width in the sheet.
 - Narrower: a "Filters (2)" button opens the same controls in a sheet from the bottom. They are never drawn in both places at once.
 - CSS decides what is visible, so the server's HTML is right on a phone too. The wide copy leaves the page only after mount: **on a phone the controls mount once before that**, and a control that fetches on mount does so then.
 - When a wide window becomes narrow, an open editor in the row closes. Its value is safe, because the page owns it; a half-typed value is lost.

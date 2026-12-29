@@ -321,7 +321,7 @@ describe("downloads", () => {
   });
 
   it("shows one entry as a plain button, and none without entries", () => {
-    const { rerender } = render(<Shell downloads={[downloads[0]]} />);
+    const { rerender } = render(<Shell downloads={downloads.slice(0, 1)} />);
     expect(screen.getAllByRole("button")).toEqual([button("Excel")]);
     expect(button("Excel").parentElement).not.toHaveClass("max-md:hidden");
     rerender(<Shell downloads={[]} />);

@@ -323,7 +323,7 @@ function ReportShell({
           // CSS hides this on a phone, so the server's HTML is right there too.
           // The controls are never drawn here and in the sheet at once.
           <div
-            className="flex flex-wrap gap-2 max-md:hidden"
+            className="flex flex-wrap items-end gap-2 max-md:hidden"
             data-slot="report-shell-filters"
           >
             {isMobile || sheetOpen ? null : filters}
