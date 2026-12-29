@@ -100,13 +100,7 @@ export function Pagination<TData>({
       currentMaxResultCount;
 
     const tablePage = `${pagination.pageIndex}/${pagination.pageSize}`;
-    // The grid may move on from the page just taken (it was past the end), and
-    // the table then never leaves this one; `syncedPage` says so.
-    if (
-      adoptedFrom.current === tablePage &&
-      syncedPage.current !== tablePage
-    )
-      return;
+    if (adoptedFrom.current === tablePage) return;
     adoptedFrom.current = null;
 
     if (syncedPage.current === null) {

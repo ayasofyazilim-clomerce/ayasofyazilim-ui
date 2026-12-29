@@ -31,8 +31,10 @@ type AddressPageProps = Parameters<typeof ReadEmptyAddressPage>[0];
 
 /**
  * LeaveEmptyPage for a default grid, which reads the page from the URL itself:
- * with `emptyComponent` no pager has given the table that page. It reads only
- * after mount, so that prerendering an empty grid needs no Suspense boundary.
+ * with `emptyComponent` no pager has given the table that page. It waits for
+ * mount for two reasons: prerendering an empty grid then needs no Suspense
+ * boundary, and the pager has by then let go of the address's page, so the
+ * first Next and later links still work after the move.
  */
 export function LeaveEmptyAddressPage(props: AddressPageProps) {
   const [mounted, setMounted] = useState(false);
