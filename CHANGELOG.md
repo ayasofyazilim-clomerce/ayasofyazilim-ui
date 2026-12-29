@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.25.0 (2026-12-29)
+
+A minor release. **If you use `MasterDataGrid`, read Changed before you update: a grid without `urlState` now opens on the page its address names and calls `onPaginationChange` with it, and its date filters apply only a whole date or range and have new accessible names, which can break tests.** New: `DateRangePicker` tells what its boxes hold and lets an end be emptied, and `urlState: { omitPageSize: true }` saves a second load of a server page. `RelationCanvas` keeps its group chips off the drawing. No import path, required prop, dependency or required peer range is removed or changed; the range of the optional peer `jsdom` is wider.
+
+### Added
+
+- `DateRangePicker`: `onEntryChange` tells what its two boxes hold, `onClear` lets an end be emptied, and `emitOnMount={false}` keeps it silent on mount. New type `DateRangeEntry`. (#1383)
+- `MasterDataGrid`: `urlState: { omitPageSize: true }` leaves the grid's own `pageSize` out of the address, so a server page with another size than 10 is not loaded twice. Pass the same `pageSize` to `getGridUrlParams`. (#1386)
+- `MasterDataGrid`: optional texts `filter.dateRangeIncomplete` ("Enter both dates.") and `filter.dateRangeReversed` ("The end date is before the start date."). Apps with their own translations should add them. (#1384)
+- `FilterValueEditor`: `onDateProblem` tells why a date or range can't be applied. If you use the editor on its own, pass it and drop your value on a problem: `onChange` is not called for an unfinished or reversed date or range, so the value from before would stay. New type `FilterDateProblem`. (#1384)
+
+### Changed
+
+- `MasterDataGrid`: a grid without `urlState` opens on the page and page size its address names, so a refresh, a shared link and Back keep the page. It calls `onPaginationChange` with them on opening, except for page 1 in its own size; before, it went to page 1 and dropped `skipCount`. Another such grid that takes over the same address (tabs, a new `key`) opens on that page too. (#1386)
+- `MasterDataGrid` without `urlState`: a `skipCount` without a `maxResultCount` opens in pages of 10. An address with neither opens page 1 in the grid's own size, so a grid with another `pageSize` does not keep a chosen 10 on page 1. With `omitPageSize`, a missing `maxResultCount` always means the grid's own `pageSize`, also in old links, and a chosen 10 is kept. (#1386)
+- `MasterDataGrid`: when the first rows of a grid that pages its own rows don't reach the address's page, it goes to its last page, corrects the address and calls `onPaginationChange` with that page (for a grid without `urlState` whose rows came later, that is a second call). This holds for `urlState: { prefix }` too. (#1386)
+- `GridUrlState` has a new member, `{ omitPageSize: boolean }`: code that reads `urlState.prefix` from that type can now get `undefined`. (#1386)
+- `MasterDataGrid`: date filters are named after the filter instead of "Date" and "Date range", for example "day, End Date, Span" and "Calendar Span". **Tests that look for the old names need the new ones.** (#1384)
+- `MasterDataGrid`: in the filter bar, a typed date or range is applied on Enter or when its editor closes, and Escape leaves without applying. An unfinished date or range, a range with one end, or an end before the start is not applied: the editor stays open and says why. In the filter panel, Apply stops at such a field and says why. A test that types a date in the bar and expects the filter at once has to press Enter or close the editor. (#1380, #1384)
+- `FilterValueEditor`: `onCommit` of a date or range runs on a calendar pick, Enter and clear only. A range is reported only when it is whole, and as `undefined` when it is emptied. Resetting a date to another value no longer calls `onChange` or `onCommit`. (#1380, #1384)
+- `RelationCanvas`: a narrow canvas shows the group chips in one row that scrolls sideways. On a wide one the rows take at most 40 % of the height and scroll, and Fit, the opening view, a move to a card and "show frame" leave room for them, so Fit can pick a smaller zoom. A chip's `title` holds its whole name, before the text about what needs attention. (#1381)
+- The optional peer `jsdom` is `^26.1.0 || ^27.4.0 || ^28.0.0 || ^29.0.0` (was `^26.1.0`). 27.4 and later need Node 20.19+, 22.12+ (29: 22.13+) or 24+; on an older Node 20 stay on 26. (#1385)
+
+### Fixed
+
+- `MasterDataGrid`: a date could not be typed into a filter of the filter bar: the first digit of the year applied the year 2 and closed the editor, and typing over the day applied another day. A range filter applied dates the typing only passed through. (#1380, #1384)
+- `MasterDataGrid`: a date or range filter can be emptied with the keyboard, which removes the filter. (#1380, #1384)
+- `MasterDataGrid`: a tag or a choice added in a list filter was lost when the user clicked another filter, and the clicked filter often did not open. If a validator refuses the value, its editor stays open with the message, and Escape leaves it. (#1380)
+- `MasterDataGrid`: the text about a filter's date is tied to the date's parts for a screen reader. (#1384)
+- `MasterDataGrid`: a grid that pages its own rows, with `urlState: { prefix }` too, keeps the page from the address when its rows arrive after the first render. (#1386)
+- `MasterDataGrid` with `urlState: { prefix }`: a grid that pages its own rows no longer shows an empty table when the address names a page past the last one. (#1386)
+- `DateRangePicker`: 29 February of a leap year can be typed into the start. The years 0 to 99 are reported as they are (20 was 1920). (#1383)
+- `RelationCanvas`: the group chips no longer cover the drawing. (#1381)
+- `RelationCanvas`: the details panel no longer keeps rows of the previous card when a card has two facts with one label. (#1382)
+
+### Known limits
+
+- `MasterDataGrid`: a grid that pages its own rows still goes to page 1 when it gets a new array of rows. A server page that reads the address and sends all rows again on each page change can't be paged past page 1. (#1386)
+- `MasterDataGrid`: after a range filter with its end before its start is corrected, the text goes at once but the parts stay marked until the user leaves the box. The X of a new chip that is not applied yet can apply its whole date instead of removing it. After a click on a date part, the first press outside can be missed. The filter panel's Apply does not run a `date-range` filter's own validator. (#1384)
+- `TanstackTable`: the date range filter writes a year below 100 to the address as it is, and reads it back as 19xx. (#1383)
+
 ## 0.24.0 (2026-12-27)
 
 A minor release. **If you use `MasterDataGrid` with editable cells, update: a number cell could save another number than the user typed (`1.05` as 15), and clearing a day or a number could save a value the cell did not show.** A form or a grid row with a half-typed date, or with a day that does not exist, is no longer saved without a word: Save now stops and says what is wrong, so read Changed before you update. New: `ChangeList` entries can carry a badge, buttons and their earlier text, and `chrome="filled"` fills the tree layout of `AppShell` too. No import path, required prop, dependency or peer range is removed or changed, but two types of texts have new required keys.
