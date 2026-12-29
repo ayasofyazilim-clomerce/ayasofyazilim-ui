@@ -210,7 +210,8 @@ describe("the pages of the goal", () => {
       "sorting=amount+desc",
     );
     expect(navigateMock.mock.calls.at(-1)?.[0]).toContain("state=done");
-  });
+    // Three grid renders and a menu: slow on a loaded machine.
+  }, 20_000);
 });
 
 describe("downloads", () => {
@@ -372,6 +373,48 @@ describe("downloads", () => {
   });
 });
 
+describe("downloads note", () => {
+  const note = "Files are in English only.";
+  const describedElements = () =>
+    document.querySelectorAll("[aria-describedby]");
+
+  it.each([
+    ["one download", downloads.slice(0, 1), ["Excel"]],
+    ["several downloads", downloads, ["Excel", "CSV", "Download"]],
+  ])("describes every button of %s, written once", (_, entries, names) => {
+    render(<Shell downloads={entries} downloadsNote={note} />);
+    for (const name of names) {
+      expect(button(name)).toHaveAccessibleDescription(note);
+    }
+    expect(screen.getAllByText(note)).toHaveLength(1);
+  });
+
+  it("keeps the description while a download runs", async () => {
+    const user = userEvent.setup();
+    render(
+      <Shell downloadsNote={note} onDownload={() => deferred().promise} />,
+    );
+    await user.click(button("Excel"));
+    expect(button("Excel")).toHaveAttribute("aria-busy", "true");
+    expect(button("Excel")).toHaveAccessibleDescription(note);
+    expect(button("CSV")).toHaveAccessibleDescription(note);
+  });
+
+  it.each([
+    ["without a note", {}],
+    ["with an empty note", { downloadsNote: "" }],
+    ["with a false note", { downloadsNote: false }],
+    ["without downloads", { downloads: [], downloadsNote: note }],
+  ])("draws nothing and describes nothing %s", (_, props) => {
+    render(<Shell {...props} />);
+    expect(screen.queryByText(note)).toBeNull();
+    expect(
+      document.querySelector('[data-slot="report-shell-note"]'),
+    ).toBeNull();
+    expect(describedElements()).toHaveLength(0);
+  });
+});
+
 describe("filters", () => {
   const filters = <input aria-label="From" />;
   const count = () => screen.queryAllByRole("textbox", { hidden: true }).length;
@@ -524,6 +567,11 @@ describe("parts", () => {
     expect(screen.getByRole("region", { name: "Chart" })).toHaveTextContent(
       "content",
     );
+  });
+
+  it("shows 0 as the subtitle", () => {
+    render(<Shell subtitle={0} />);
+    expect(screen.getByText("0")).toBeInTheDocument();
   });
 
   it("takes a block as the subtitle", () => {

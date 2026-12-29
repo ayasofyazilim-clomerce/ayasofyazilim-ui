@@ -80,6 +80,8 @@ export interface ReportShellProps {
   /** How many filters are set, shown on the phone's button. Default `0`. */
   filterCount?: number;
   downloads?: ReportDownload[];
+  /** A short text under the downloads, which also describes their buttons. */
+  downloadsNote?: React.ReactNode;
   /** Starts a download. A returned promise keeps the button busy until it settles. */
   onDownload?: (key: string) => void | Promise<unknown>;
   /** The text of a failed download. The raw error goes nowhere else. */
@@ -147,12 +149,14 @@ function Downloads({
   start,
   menuLabel,
   focusTitle,
+  describedBy,
 }: {
   downloads: ReportDownload[];
   running: string | null;
   start: (key: string) => void;
   menuLabel: string;
   focusTitle: () => void;
+  describedBy?: string;
 }) {
   const [menuOpen, setMenuOpen] = React.useState(false);
   const isMobile = useIsMobile();
@@ -171,6 +175,7 @@ function Downloads({
         {downloads.map(({ key, label }) => (
           <Button
             aria-busy={running === key || undefined}
+            aria-describedby={describedBy}
             // Not `disabled`: the pressed button keeps the keyboard's focus.
             aria-disabled={!idle || undefined}
             className={cn(!idle && running !== key && "opacity-50")}
@@ -192,6 +197,7 @@ function Downloads({
           <DropdownMenuTrigger asChild>
             <Button
               aria-busy={!idle || undefined}
+              aria-describedby={describedBy}
               aria-disabled={!idle || undefined}
               className="md:hidden"
               type="button"
@@ -233,6 +239,7 @@ function ReportShell({
   filters,
   filterCount = 0,
   downloads = [],
+  downloadsNote,
   onDownload,
   downloadErrorText,
   labels: labelsInput,
@@ -246,6 +253,8 @@ function ReportShell({
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const { running, failure, start, dismiss } = useDownloads(onDownload);
   const hasFilters = Boolean(filters);
+  const noteId = React.useId();
+  const hasNote = isShown(downloadsNote) && downloads.length > 0;
   const runningLabel = downloads.find(({ key }) => key === running)?.label;
   const context = React.useMemo(
     () => ({ headingLevel, retryLabel: labels.retry }),
@@ -271,44 +280,60 @@ function ReportShell({
               <div className="text-muted-foreground text-sm">{subtitle}</div>
             ) : null}
           </div>
-          <div className="flex flex-wrap gap-2">
-            {hasFilters ? (
-              <Sheet onOpenChange={setSheetOpen} open={sheetOpen}>
-                <SheetTrigger asChild>
-                  <Button className="md:hidden" type="button" variant="outline">
-                    <ListFilterIcon aria-hidden="true" />
-                    {filterCount > 0
-                      ? fillTemplate(labels.filtersWithCount, filterCount)
-                      : labels.filters}
-                  </Button>
-                </SheetTrigger>
-                <ResponsiveSheetContent
-                  aria-describedby={undefined}
-                  closeLabel={labels.closeFilters}
-                  onCloseAutoFocus={(event) => {
-                    // Turned wide while open: the button is hidden now.
-                    if (isMobile) return;
-                    event.preventDefault();
-                    titleRef.current?.focus();
-                  }}
-                >
-                  <SheetHeader>
-                    <SheetTitle>{labels.filters}</SheetTitle>
-                  </SheetHeader>
-                  <div className="flex flex-wrap gap-2 px-4 pb-4">
-                    {filters}
-                  </div>
-                </ResponsiveSheetContent>
-              </Sheet>
-            ) : null}
-            {downloads.length > 0 ? (
-              <Downloads
-                downloads={downloads}
-                focusTitle={() => titleRef.current?.focus()}
-                menuLabel={labels.download}
-                running={running}
-                start={start}
-              />
+          <div className="flex min-w-0 flex-col gap-1 md:items-end">
+            <div className="flex flex-wrap gap-2">
+              {hasFilters ? (
+                <Sheet onOpenChange={setSheetOpen} open={sheetOpen}>
+                  <SheetTrigger asChild>
+                    <Button
+                      className="md:hidden"
+                      type="button"
+                      variant="outline"
+                    >
+                      <ListFilterIcon aria-hidden="true" />
+                      {filterCount > 0
+                        ? fillTemplate(labels.filtersWithCount, filterCount)
+                        : labels.filters}
+                    </Button>
+                  </SheetTrigger>
+                  <ResponsiveSheetContent
+                    aria-describedby={undefined}
+                    closeLabel={labels.closeFilters}
+                    onCloseAutoFocus={(event) => {
+                      // Turned wide while open: the button is hidden now.
+                      if (isMobile) return;
+                      event.preventDefault();
+                      titleRef.current?.focus();
+                    }}
+                  >
+                    <SheetHeader>
+                      <SheetTitle>{labels.filters}</SheetTitle>
+                    </SheetHeader>
+                    <div className="flex flex-wrap gap-2 px-4 pb-4">
+                      {filters}
+                    </div>
+                  </ResponsiveSheetContent>
+                </Sheet>
+              ) : null}
+              {downloads.length > 0 ? (
+                <Downloads
+                  downloads={downloads}
+                  focusTitle={() => titleRef.current?.focus()}
+                  describedBy={hasNote ? noteId : undefined}
+                  menuLabel={labels.download}
+                  running={running}
+                  start={start}
+                />
+              ) : null}
+            </div>
+            {hasNote ? (
+              <div
+                className="text-muted-foreground max-w-64 text-xs break-words md:text-right"
+                data-slot="report-shell-note"
+                id={noteId}
+              >
+                {downloadsNote}
+              </div>
             ) : null}
           </div>
         </div>
