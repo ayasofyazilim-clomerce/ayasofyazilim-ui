@@ -1,6 +1,6 @@
 # Plan: a frame for report pages
 
-2026-12-29. Status: the owner chose option A (Decisions); an independent review passed it with conditions, worked in below. The new size estimate waits for the owner. No code yet.
+2026-12-29. Status: the owner chose option A (Decisions); an independent review passed it with conditions, worked in below. The owner approved the new size. Approved to build.
 
 ## Goal
 
@@ -137,7 +137,7 @@ new dependency. `ErrorComponent` is a whole page with home and sign-out links, a
 ## Custom code
 
 350 to 450 lines after the review (first estimate: about 300; similar modules here have 376 to 403). The two components, their typed texts, focus handling, the download states and the switch to the phone layout. It is layout for our own parts; no installed
-library offers it. The owner approved option A at about 300 lines on 2026-12-29; **the new figure waits for their yes.**
+library offers it. **Approved by the owner on 2026-12-29**, option A at 350 to 450 lines.
 
 Shared parts checked: none needed; the frame only calls the app's `onDownload`.
 
