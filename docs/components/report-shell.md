@@ -146,6 +146,7 @@ Pass your own controls, keep their values, and give the number that are set as `
 - One download runs at a time. Return a promise from `onDownload` to keep the button busy until it settles; return nothing when it is done at once. "Downloading {0}" is read out only for a download that returns a promise.
 - A thrown error or a rejected promise shows a text under the title. The raw error goes only to `downloadErrorText`.
 - An app adds PDF as one more `downloads` entry.
+- Use `downloadsNote` for what a person should know before downloading, such as "Files are in English only."
 
 ## Props
 
@@ -159,6 +160,7 @@ Pass your own controls, keep their values, and give the number that are set as `
 | `filters` | `ReactNode` | | Without it there is no button and no row. |
 | `filterCount` | `number` | `0` | `0` shows "Filters" without a number. |
 | `downloads` | `{ key, label }[]` | `[]` | |
+| `downloadsNote` | `ReactNode` | | A short text under the downloads, which also describes their buttons. Without downloads it is not shown. |
 | `onDownload` | `(key) => void \| Promise` | | |
 | `downloadErrorText` | `(error, key) => string` | `labels.downloadFailed` | |
 | `labels` | `ReportShellLabels` | English | See below. |
