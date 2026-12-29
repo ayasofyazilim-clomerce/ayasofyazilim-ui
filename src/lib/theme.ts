@@ -117,7 +117,8 @@ export interface ThemeConfig {
   chromeHighlight?: string;
   /**
    * "#rrggbb": the colour of links (`--link`) in both modes, whatever `theme` is, shaded to 4.5:1 on the page (light)
-   * and on the lighter of the page and the card (dark). Without it the link follows the theme.
+   * and on the lightest of the page, the card and `muted` (dark), so it also reads on hovered, selected and muted
+   * rows. Without it the link follows the theme.
    */
   linkColor?: string;
   /** The `Card` shadow; present only when it is not "small", the stylesheet's own. */
@@ -698,6 +699,7 @@ export function themeConfigToCss(config: ThemeConfig): string {
   const base = baseVars(parsed);
   // One shade search per call, not one per mode. Light mode measures against the page; dark mode against the lighter
   // of the page and the card (popovers and the sidebar share the card's colour), where the colours read worst.
+  // `linkColor` alone also measures dark against `muted`: hovered, selected and muted rows.
   const backgrounds = () => ({
     light: base.light.background!,
     dark: lighterColour(base.dark.background!, base.dark.card!),
@@ -712,9 +714,13 @@ export function themeConfigToCss(config: ThemeConfig): string {
     light: effectiveVars(parsed, "light", base, custom),
     dark: effectiveVars(parsed, "dark", base, custom),
   };
-  // The link colour of its own, shaded as a custom colour's link is; `exactColor` is about the primary, so not passed.
+  // The link colour of its own, shaded as a custom colour's link is (on more surfaces in dark); `exactColor` is about
+  // the primary, so not passed.
   const links = parsed.linkColor
-    ? customColorVars(parsed.linkColor, backgrounds())
+    ? customColorVars(parsed.linkColor, {
+        light: backgrounds().light,
+        dark: lighterColour(backgrounds().dark, base.dark.muted!),
+      })
     : null;
   if (links) {
     // In `colours` too, so an inverted menu takes the other mode's link with the rest of its palette.
