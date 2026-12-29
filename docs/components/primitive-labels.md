@@ -60,6 +60,8 @@ import {
 | `CarouselItem` | `roleDescription` | `"slide"` | `aria-roledescription` |
 | `TourProvider` | `closeLabel` | `"Close"` | `aria-label` of the close button (it had none before) |
 
+`CommandDialog` also takes `shouldFilter`, passed to cmdk's `Command`: with `false` it shows every item it is given, and the caller does the filtering.
+
 `CommandDialog`'s `title` and `description` (defaults `"Command Palette"`, `"Search for a command to run..."`) are rendered sr-only inside the dialog: they name and describe it, and nothing of them is in the page while it is closed. Its search input is named by `inputLabel`, because cmdk labels the input itself and that label wins over an `aria-label` passed to `CommandInput`.
 
 `PaginationPrevious` and `PaginationNext` name the link with their `label` when one is passed, so `label={t("Previous")}` translates both what is shown and what is announced. Without `label` they keep "Previous" / "Next" shown and "Go to previous page" / "Go to next page" announced.
