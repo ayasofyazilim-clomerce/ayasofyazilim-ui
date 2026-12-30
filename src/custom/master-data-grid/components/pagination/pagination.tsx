@@ -137,11 +137,14 @@ export function Pagination<TData>({
     if (!needsUpdate) return;
 
     if (!tableMoved) {
-      const pageIndex = Math.max(
-        0,
-        Math.floor(named.skipCount / pagination.pageSize)
-      );
+      // Rows paged here have an end the grid knows; a server's page stays.
+      const rowCount = table.options.manualPagination ? 0 : table.getRowCount();
+      const namedPage = Math.floor(named.skipCount / pagination.pageSize);
+      const pageIndex = rowCount
+        ? Math.min(namedPage, Math.ceil(rowCount / pagination.pageSize) - 1)
+        : namedPage;
       if (pageIndex !== pagination.pageIndex) {
+        adoptedFrom.current = tablePage;
         table.setPageIndex(pageIndex);
         return;
       }
