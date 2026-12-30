@@ -316,7 +316,8 @@ the URL (no history entry) and calls `onPaginationChange` with that page, so the
 - A page with rows is never moved, whatever `rowCount` says.
 - Set `loading` while you fetch: `data={[]}` next to a `rowCount` from before counts as an empty page. If that count is
   lower than the new result will be, the user is moved to the wrong page. So if you clear the rows, pass `loading` or
-  clear `rowCount` with them.
+  set `rowCount` to 0 with them. Don't make it `undefined`: without `manualPagination` the grid then pages its own rows
+  and goes to page 1.
 
 ## Changed defaults
 
