@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.26.0 (2026-12-30)
+
+A minor release. **Read Changed before you update: coloured badges look different in every app, and a `MasterDataGrid` that clears its rows while it fetches a page must pass `loading`, or set `rowCount` to 0 with them.** New: `ReportShell`, a frame for report pages, and your own content in a `Combobox` or `MultiSelect` that finds nothing. The command menu of `AppShell` stays quick with thousands of entries. No import path, required prop, dependency or peer range is removed or changed.
+
+### Added
+
+- `custom/report-shell`: `ReportShell` and `ReportPart`, a frame for report pages: title, filters, downloads with busy and error states, parts with their own error and Retry. On a phone the filters open in a sheet and the downloads in one menu. (#1388)
+- `ReportShell`: `downloadsNote`, a short text at the downloads. (#1390)
+- `Combobox`, `MultiSelect` and `CustomComboboxWidget`: `emptyContent`, your own content when nothing is found. (#1391)
+- `AppShellLabels.commandMore?: (shown, total) => string`, the line under the command menu's list. Apps that translate the labels should pass it; code that builds a `Required<AppShellLabels>` must add it. (#1392)
+- `CommandDialog`: `shouldFilter`. (#1392)
+
+### Changed
+
+- `Badge`: the text of the coloured variants (`destructive`, `warning`, `success`, `info`, `purple`, `emerald`, `cyan`, `orange`, `lime`, `teal`, `blue`, `indigo`, `pink`, `rose`; not `gray`) is darker in light mode and lighter in dark mode so that it can be read, and a linked palette badge hovers to a light fill in light mode. **Visible in every app; picture tests may need new pictures.** A palette badge with its own text class now also needs a `dark:text-…` class, and a linked one the hover classes too (`[a&]:hover:text-…`, `dark:[a&]:hover:text-…`). (#1393)
+- `AppShell`: the command menu draws at most 50 of the nav's links and actions, so it stays quick with thousands. Every entry is still found by typing. The whole nav can no longer be scrolled there, End goes to the last drawn row, a test that expects every entry fails above 50, and the first highlighted row can differ. (#1392)
+- `Combobox`, `MultiSelect`: the "nothing found" state sits below the list in a `role="status"` element and is announced. A selector on `[cmdk-empty]`, or a test that looks inside the listbox, no longer finds it; `data-slot="command-empty"` stays. (#1391)
+- `MultiSelect`: `emptyText` also shows without options, and when a search matches only "Select all", "Clear" or "Close". (#1391)
+- `Combobox`: on a narrow screen, opening moves the focus into the drawer: to the search box, or on a touch screen to the panel, so that the keyboard does not cover the list. (#1391)
+- `MasterDataGrid`: a server-paged grid on an empty page past the end goes to the last page: it replaces the address (if the grid uses it) and calls `onPaginationChange`, so there is one more load. **A grid that clears its rows while it fetches must pass `loading`, or set `rowCount` to 0 with them** (without `manualPagination`, an `undefined` `rowCount` makes the grid page its own rows and go to page 1): `data={[]}` next to an earlier `rowCount` counts as an empty page and can move the user. (#1389)
+- Theme `linkColor`: in dark mode, a link colour below 4.5:1 on the dark `muted` is now lighter, so it reads on hovered, selected and muted rows (neutral base, `#155dfc`: `#3478ff` becomes `#4a88ff`). An inverted menu in light mode takes the same link. No key and no other colour changes. (#1394)
+
+### Fixed
+
+- `Combobox`, `MultiSelect`: Enter on a link or button in the popup works as usual instead of picking the item. (#1391)
+- `AppShell`: the shortcut bar shows for an entry whose label ends with a space. (#1392)
+
+### Known limits
+
+- `Badge`: the `gray` variant is still a little below 4.5:1 in light mode (4.34), and a coloured badge on a filled header can be too. (#1393)
+- `AppShell`: two entries of the command menu with the same value share a highlight. (#1392)
+
 ## 0.25.0 (2026-12-29)
 
 A minor release. **If you use `MasterDataGrid`, read Changed before you update: a grid without `urlState` now opens on the page its address names and calls `onPaginationChange` with it, and its date filters apply only a whole date or range and have new accessible names, which can break tests.** New: `DateRangePicker` tells what its boxes hold and lets an end be emptied, and `urlState: { omitPageSize: true }` saves a second load of a server page. `RelationCanvas` keeps its group chips off the drawing. No import path, required prop, dependency or required peer range is removed or changed; the range of the optional peer `jsdom` is wider.
