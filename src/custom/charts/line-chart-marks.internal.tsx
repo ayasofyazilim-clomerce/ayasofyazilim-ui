@@ -211,23 +211,46 @@ function EndLabels({
   });
 }
 
+/**
+ * The width of a tick's text on one line. Recharts breaks a text that is too long into a line per word, and the spaces
+ * between are then not measured. Where nothing can be measured, 7 px a character.
+ */
+function textWidth(text: SVGTextElement): number {
+  const spaces = Math.max(0, text.children.length - 1);
+  return (
+    (text.getComputedTextLength?.() ?? text.textContent!.length * 7) +
+    spaces * 4
+  );
+}
+
 /** The band, the lines with their dots and the names at the ends, each drawn from its own points. */
 export function Marks({
   lines,
   band,
   connectGaps,
   lineLabels,
+  onTickWidth,
   ...plot
 }: PlotProps & {
   lines: MarkLine[];
   band: BandReading[] | null;
   connectGaps: boolean;
   lineLabels: boolean;
+  /** Told the width of the widest text beside the y axis. */
+  onTickWidth: (width: number) => void;
 }) {
+  const group = React.useRef<SVGGElement>(null);
+  React.useLayoutEffect(() => {
+    const texts =
+      group.current?.ownerSVGElement?.querySelectorAll<SVGTextElement>(
+        ".recharts-yAxis .recharts-cartesian-axis-tick-value",
+      );
+    if (texts?.length) onTickWidth(Math.max(...[...texts].map(textWidth)));
+  });
   const frame = frameOf(plot);
   if (!frame) return null;
   return (
-    <g>
+    <g ref={group}>
       {band && (
         <BandPath {...frame} readings={band} connectGaps={connectGaps} />
       )}

@@ -95,6 +95,8 @@ export type LineChartProps<P extends LineChartPoint = LineChartPoint> = {
   connectGaps?: boolean;
   /** The y axis. By default it covers the values, not from 0. */
   yDomain?: YAxisProps["domain"];
+  /** The text of a number beside the y axis. */
+  yAxisTickFormatter?: YAxisProps["tickFormatter"];
   yLabel?: string;
   valuePrefix?: string;
   valueSuffix?: string;
@@ -229,6 +231,7 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
   "aria-label": ariaLabel,
   connectGaps = true,
   yDomain = ["auto", "auto"],
+  yAxisTickFormatter,
   yLabel,
   valuePrefix = "",
   valueSuffix = "",
@@ -268,6 +271,17 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
   const [closed, setClosed] = React.useState(false);
   const open = () => setClosed(false);
   const [boxRef, size] = useSize();
+  // Recharts takes the y axis' width as a number, so `Marks` reports how wide the widest tick text is.
+  const [tickWidth, setTickWidth] = React.useState(0);
+  // Recharts selects its own date, at first the first one, when the chart takes the focus: not for a pointer, which
+  // has already chosen a date. The arrow keys then go on from the date on screen.
+  const pointer = React.useRef(false);
+  const chartRef = React.useRef<React.ComponentRef<typeof ComposedChart>>(null);
+  const followPointer = () => {
+    const chart = chartRef.current;
+    if (chart?.state.isTooltipActive)
+      chart.accessibilityManager.setIndex(chart.state.activeTooltipIndex!);
+  };
 
   const marks: MarkLine[] = lines.map((line, i) => ({
     id: `l${i}`,
@@ -278,8 +292,20 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
     readings: data.series[i]!,
   }));
 
+  // Three decimals, and more where the values are so small or close that they would read alike.
+  const number = (value: number) => {
+    const size = Math.abs(value);
+    const digits = Math.max(
+      3,
+      Math.ceil(-Math.log10(data.span)) + 3,
+      size > 0 && size < 1 ? Math.ceil(-Math.log10(size)) + 2 : 0,
+    );
+    return value.toLocaleString(locale, {
+      maximumFractionDigits: Math.min(digits, 20),
+    });
+  };
   const text = (value: number) =>
-    `${valuePrefix}${formatValue ? formatValue(value) : value.toLocaleString(locale)}${valueSuffix}`;
+    `${valuePrefix}${formatValue ? formatValue(value) : number(value)}${valueSuffix}`;
   const dateFormat = React.useMemo(
     () =>
       new Intl.DateTimeFormat(locale, {
@@ -295,12 +321,9 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
   const narrow = size.width < NARROW;
   const endLabels = lineLabels && !narrow;
   const longest = Math.max(0, ...lines.map((line) => line.label.length));
-  const margin = {
-    top: 8,
-    bottom: 0,
-    left: 0,
-    right: endLabels ? Math.min(size.width * 0.3, longest * 7 + 20) : 12,
-  };
+  const nameRoom = endLabels
+    ? Math.min(size.width * 0.3, longest * 7 + 20)
+    : 12;
   // What the x axis and the margins leave of the box.
   const plotHeight = size.height - 38;
   const legend =
@@ -308,12 +331,16 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
     !!defaultHiddenKeys?.length ||
     (lineLabels && (narrow || lines.length * LABEL_HEIGHT > plotHeight));
 
-  const yWidth = yLabel ? 72 : 52;
+  const labelRoom = yLabel ? 20 : 0;
+  const yWidth = Math.max(
+    52 + labelRoom,
+    Math.min(Math.ceil(tickWidth) + 14 + labelRoom, size.width / 2),
+  );
   const first = data.rows[0]?.x;
   const last = data.rows.at(-1)?.x;
   const tickCount = Math.max(
     2,
-    Math.floor((size.width - yWidth - margin.right) / 72),
+    Math.floor((size.width - yWidth - nameRoom) / 72),
   );
   const { ticks, unit } = React.useMemo(
     () =>
@@ -323,6 +350,21 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
     [first, last, tickCount, timeZone],
   );
   const axisFormat = tickFormat(unit, ticks, data.withTime, locale, timeZone);
+  const xText = (t: number, i: number) =>
+    xAxisTickFormatter
+      ? xAxisTickFormatter(new Date(t), i)
+      : axisFormat.format(t);
+  // Half of the last date's text may stand right of the plot: about 3.5 px a character.
+  const lastText = ticks.length ? xText(ticks.at(-1)!, ticks.length - 1) : "";
+  const margin = {
+    top: 8,
+    bottom: 0,
+    left: 0,
+    right: Math.max(
+      nameRoom,
+      Math.min(Math.ceil(lastText.length * 3.5) + 4, size.width / 4),
+    ),
+  };
 
   const named = title
     ? { "aria-labelledby": titleId }
@@ -383,10 +425,25 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
           <>
             <div
               ref={boxRef}
-              onFocus={open}
+              onFocusCapture={(event) => {
+                open();
+                // Keeps recharts' own focus handler from running.
+                if (pointer.current) event.stopPropagation();
+                pointer.current = false;
+              }}
               onPointerMove={open}
-              onPointerDown={open}
-              onBlur={() => setClosed(true)}
+              onPointerDown={() => {
+                open();
+                pointer.current = true;
+              }}
+              // A tap takes the focus only after the pointer is up, so the click ends it, not the release.
+              onClick={() => (pointer.current = false)}
+              onPointerCancel={() => (pointer.current = false)}
+              onKeyDownCapture={followPointer}
+              onBlur={() => {
+                setClosed(true);
+                pointer.current = false;
+              }}
             >
               <ChartContainer
                 config={{}}
@@ -397,6 +454,7 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
                 )}
               >
                 <ComposedChart
+                  ref={chartRef}
                   accessibilityLayer
                   data={data.rows}
                   margin={margin}
@@ -412,17 +470,13 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
                     ticks={ticks}
                     interval={0}
                     tickMargin={4}
-                    tickFormatter={(t: number, i) =>
-                      xAxisTickFormatter
-                        ? xAxisTickFormatter(new Date(t), i)
-                        : axisFormat.format(t)
-                    }
+                    tickFormatter={xText}
                   />
                   <YAxis
                     domain={yDomain}
                     includeHidden
                     width={yWidth}
-                    tickFormatter={(v: number) => v.toLocaleString(locale)}
+                    tickFormatter={yAxisTickFormatter ?? number}
                     label={
                       yLabel
                         ? {
@@ -482,6 +536,7 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
                         band={band && !bandHidden ? data.band : null}
                         connectGaps={connectGaps}
                         lineLabels={endLabels}
+                        onTickWidth={setTickWidth}
                       />
                     }
                   />

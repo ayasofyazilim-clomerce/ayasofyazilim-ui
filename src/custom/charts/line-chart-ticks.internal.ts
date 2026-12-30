@@ -3,6 +3,15 @@
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+// Further out, the neighbouring days that the calculations look at are no dates any more.
+const LIMIT = 8.64e15 - 2 * DAY;
+
+/** `Date.UTC`, which reads the years 0 to 99 as 1900 to 1999. */
+function utc(year: number, month = 0, day = 1, h = 0, min = 0, s = 0): number {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month, day);
+  return date.setUTCHours(h, min, s, 0);
+}
 
 const clocks = new Map<string, Intl.DateTimeFormat>();
 
@@ -13,6 +22,7 @@ function wallTime(t: number, timeZone: string | undefined): number {
     clock = new Intl.DateTimeFormat("en-US", {
       timeZone,
       hourCycle: "h23",
+      era: "short",
       year: "numeric",
       month: "numeric",
       day: "numeric",
@@ -23,9 +33,12 @@ function wallTime(t: number, timeZone: string | undefined): number {
     clocks.set(timeZone ?? "", clock);
   }
   const part: Record<string, number> = {};
-  for (const { type, value } of clock.formatToParts(t)) part[type] = +value;
-  const seconds = Date.UTC(
-    part.year!,
+  let before = false;
+  for (const { type, value } of clock.formatToParts(t))
+    if (type === "era") before = value.startsWith("B");
+    else part[type] = +value;
+  const seconds = utc(
+    before ? 1 - part.year! : part.year!,
     part.month! - 1,
     part.day,
     part.hour,
@@ -36,16 +49,10 @@ function wallTime(t: number, timeZone: string | undefined): number {
 }
 
 /**
- * The first moment of a calendar day in `timeZone`. Month and day may run over, as in `Date.UTC`. Where the clock skips
- * midnight it is the first moment after the jump; where midnight comes twice it is the first one.
+ * The moment at which the clock of `timeZone` shows `wall` (a time written as if it were UTC). A time the clock skips
+ * gives the moment after the jump; a time that comes twice gives the first one.
  */
-export function startOfDay(
-  year: number,
-  month: number,
-  day: number,
-  timeZone: string | undefined,
-): number {
-  const wall = Date.UTC(year, month, day);
+function fromWall(wall: number, timeZone: string | undefined): number {
   const offset = (t: number) => wallTime(t, timeZone) - t;
   const before = wall - offset(wall - DAY);
   const after = wall - offset(wall + DAY);
@@ -53,24 +60,42 @@ export function startOfDay(
   return exact.length ? Math.min(...exact) : Math.max(before, after);
 }
 
-/** A point's `x` as milliseconds, or null when it is no date. A date without a time is the start of that day. */
+/** The first moment of a calendar day in `timeZone`. Month and day may run over, as in `Date.UTC`. */
+export function startOfDay(
+  year: number,
+  month: number,
+  day: number,
+  timeZone: string | undefined,
+): number {
+  return fromWall(utc(year, month, day), timeZone);
+}
+
+/**
+ * A point's `x` as milliseconds, or null when it is no date. A date without a time is the start of that day, and a
+ * time without an offset is read on the clock of `timeZone`.
+ */
 export function toMoment(
   x: string | number | Date,
   timeZone: string | undefined,
 ): number | null {
-  if (typeof x === "string") {
-    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(x);
-    if (dateOnly) {
-      const [year, month, day] = [+dateOnly[1]!, +dateOnly[2]!, +dateOnly[3]!];
-      const check = new Date(Date.UTC(year, month - 1, day));
-      if (check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day)
-        return null;
-      return startOfDay(year, month - 1, day, timeZone);
+  if (typeof x !== "string") return inRange(new Date(x).getTime());
+  const date = /^(\d{4})-(\d{2})-(\d{2})/.exec(x);
+  if (date) {
+    const [year, month, day] = [+date[1]!, +date[2]! - 1, +date[3]!];
+    // `Date` would take 30 February as 2 March.
+    const check = new Date(utc(year, month, day));
+    if (check.getUTCMonth() !== month || check.getUTCDate() !== day)
+      return null;
+    if (x.length === 10) return startOfDay(year, month, day, timeZone);
+    if (/^.{10}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/i.test(x)) {
+      const wall = inRange(Date.parse(`${x.replace(" ", "T")}Z`));
+      return wall === null ? null : fromWall(wall, timeZone);
     }
   }
-  const t = new Date(x).getTime();
-  return Number.isNaN(t) ? null : t;
+  return inRange(new Date(x).getTime());
 }
+
+const inRange = (t: number): number | null => (Math.abs(t) <= LIMIT ? t : null);
 
 export function isStartOfDay(t: number, timeZone: string | undefined): boolean {
   const date = new Date(wallTime(t, timeZone));
@@ -88,7 +113,7 @@ export type TickUnit = "time" | "day" | "month" | "year";
 
 // Smallest first: [unit, size of the step in that unit, rough length in days]. A step of 7 or 14 days is a week.
 // Past these come steps of as many years as fit.
-const STEPS: [Exclude<TickUnit, "time">, number, number][] = [
+const STEPS: ["day" | "month", number, number][] = [
   ["day", 1, 1],
   ["day", 2, 2],
   ["day", 7, 7],
@@ -98,11 +123,11 @@ const STEPS: [Exclude<TickUnit, "time">, number, number][] = [
   ["month", 6, 182],
 ];
 
-/** The calendar starts of one step that lie within the range. */
+/** The day or month starts of one step that lie within the range. */
 function stepTicks(
   min: number,
   max: number,
-  unit: Exclude<TickUnit, "time">,
+  unit: "day" | "month",
   size: number,
   timeZone: string | undefined,
 ): number[] {
@@ -111,27 +136,46 @@ function stepTicks(
   const month = first.getUTCMonth();
   const ticks: number[] = [];
   for (let i = 0; ; i++) {
-    let date: Date;
-    if (unit === "day")
-      date = new Date(Date.UTC(year, month, first.getUTCDate() + i));
-    else if (unit === "month") date = new Date(Date.UTC(year, month + i, 1));
-    else date = new Date(Date.UTC(year + i, 0, 1));
+    const date = new Date(
+      unit === "day"
+        ? utc(year, month, first.getUTCDate() + i)
+        : utc(year, month + i),
+    );
     const y = date.getUTCFullYear();
     const m = date.getUTCMonth();
     const d = date.getUTCDate();
     // Counted from a fixed point, so the ticks stay put when the data moves. Day 4 of 1970 was a Monday.
     const count =
-      unit === "day"
-        ? date.getTime() / DAY - (size >= 7 ? 4 : 0)
-        : unit === "month"
-          ? m
-          : y;
+      unit === "day" ? date.getTime() / DAY - (size >= 7 ? 4 : 0) : m;
     const wanted = count % size === 0;
     if (!wanted && date.getTime() <= max + 2 * DAY) continue;
     const t = startOfDay(y, m, d, timeZone);
     if (t > max) return ticks;
     if (wanted && t >= min) ticks.push(t);
   }
+}
+
+/** The starts of years within the range, every so many years that at most `count` remain. */
+function yearTicks(
+  min: number,
+  max: number,
+  count: number,
+  timeZone: string | undefined,
+): number[] {
+  const yearOf = (t: number) =>
+    new Date(wallTime(t, timeZone)).getUTCFullYear();
+  const from = yearOf(min);
+  const first = startOfDay(from, 0, 1, timeZone) < min ? from + 1 : from;
+  const last = yearOf(max);
+  // Counted, not listed: a date far from the others makes for a great many years.
+  const fits = (size: number) =>
+    Math.floor(last / size) - Math.ceil(first / size) + 1 <= count;
+  let size = Math.max(1, Math.floor((last - first) / count));
+  while (!fits(size)) size++;
+  const ticks: number[] = [];
+  for (let y = Math.ceil(first / size) * size; y <= last; y += size)
+    ticks.push(startOfDay(y, 0, 1, timeZone));
+  return ticks;
 }
 
 /** At most `count` (at least 2) axis ticks between `min` and `max`, on calendar steps in `timeZone`. */
@@ -150,11 +194,7 @@ export function timeTicks(
     found = { unit, ticks };
     break;
   }
-  const years = Math.max(1, Math.floor(days / 365 / (count + 1)));
-  for (let size = years; !found; size++) {
-    const ticks = stepTicks(min, max, "year", size, timeZone);
-    if (ticks.length <= count) found = { unit: "year", ticks };
-  }
+  found ??= { unit: "year", ticks: yearTicks(min, max, count, timeZone) };
   // No calendar start in the range, or a single one in less than two days: the two ends say more.
   if (found.ticks.length > (days < 2 ? 1 : 0)) return found;
   return { unit: "time", ticks: min === max ? [min] : [min, max] };

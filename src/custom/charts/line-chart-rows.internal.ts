@@ -29,7 +29,8 @@ function byMoment<P extends { x: X }>(
 export function buildChartData<P extends { x: X; y: number | null }>(
   lines: { points: P[] }[],
   band:
-    { points: { x: X; min: number | null; max: number | null }[] } | undefined,
+    | { points: { x: X; min: number | null; max: number | null }[] }
+    | undefined,
   timeZone: string | undefined,
 ) {
   const rows = new Map<number, Row>();
@@ -38,13 +39,18 @@ export function buildChartData<P extends { x: X; y: number | null }>(
     if (!found) rows.set(x, (found = { x }));
     return found;
   };
-  let empty = true;
+  let low = Infinity;
+  let high = -Infinity;
+  const see = (...values: number[]) => {
+    low = Math.min(low, ...values);
+    high = Math.max(high, ...values);
+  };
 
   const series = lines.map((line, i) =>
     byMoment(line.points, timeZone).map(([t, point]): Reading<P> => {
       const v = finite(point.y);
       row(t)[`l${i}`] = v;
-      if (v !== null) empty = false;
+      if (v !== null) see(v);
       return { t, v, point };
     }),
   );
@@ -55,7 +61,7 @@ export function buildChartData<P extends { x: X; y: number | null }>(
       const found = row(t);
       if (min === null || max === null) return { t, min: null, max: null };
       found.band = [min, max];
-      empty = false;
+      see(min, max);
       return { t, min, max };
     },
   );
@@ -65,7 +71,9 @@ export function buildChartData<P extends { x: X; y: number | null }>(
     rows: sorted,
     series,
     band: ranges,
-    empty,
+    empty: low > high,
+    /** How far the values spread, or their size when they are all alike. */
+    span: high - low || Math.abs(high) || 1,
     /** True when some date has a time of day, so the default texts show it. */
     withTime: sorted.some((r) => !isStartOfDay(r.x, timeZone)),
   };
