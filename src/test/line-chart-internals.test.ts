@@ -81,13 +81,7 @@ describe("timeTicks", () => {
   it("steps in days, weeks, months and years as the range grows", () => {
     expect(range("2026-07-01", "2026-07-05", 8)).toEqual([
       "day",
-      [
-        "2026-07-01",
-        "2026-07-02",
-        "2026-07-03",
-        "2026-07-04",
-        "2026-07-05",
-      ],
+      ["2026-07-01", "2026-07-02", "2026-07-03", "2026-07-04", "2026-07-05"],
     ]);
     // Weeks start on Monday.
     expect(range("2026-07-01", "2026-07-31", 6)).toEqual([
@@ -96,13 +90,7 @@ describe("timeTicks", () => {
     ]);
     expect(range("2026-02-15", "2026-07-15", 6)).toEqual([
       "month",
-      [
-        "2026-03-01",
-        "2026-04-01",
-        "2026-05-01",
-        "2026-06-01",
-        "2026-07-01",
-      ],
+      ["2026-03-01", "2026-04-01", "2026-05-01", "2026-06-01", "2026-07-01"],
     ]);
     expect(range("2025-11-15", "2026-12-15", 6)).toEqual([
       "month",
@@ -154,8 +142,7 @@ describe("timeTicks", () => {
       "Europe/London",
     );
     expect(ticks).toHaveLength(7);
-    for (const t of ticks)
-      expect(day(t, "Europe/London")).toMatch(/00:00$/);
+    for (const t of ticks) expect(day(t, "Europe/London")).toMatch(/00:00$/);
   });
 });
 
@@ -190,7 +177,14 @@ describe("buildChartData", () => {
 
   it("puts every date of lines and band in one sorted list of rows", () => {
     const data = buildChartData(lines, band, "UTC");
-    expect(data.rows.map((row) => [day(row.x, "UTC").slice(0, 10), row.l0, row.l1, row.band])).toEqual([
+    expect(
+      data.rows.map((row) => [
+        day(row.x, "UTC").slice(0, 10),
+        row.l0,
+        row.l1,
+        row.band,
+      ]),
+    ).toEqual([
       ["2026-07-01", 10, undefined, undefined],
       ["2026-07-03", undefined, 0, [1, 4]],
       ["2026-07-05", 12, null, undefined],
@@ -218,7 +212,7 @@ describe("buildChartData", () => {
     });
     expect(
       buildChartData(
-        [{ key: "a", label: "A", points: [{ x: "2026-07-01", y: null }] }],
+        [{ points: [{ x: "2026-07-01", y: null }] }],
         undefined,
         "UTC",
       ).empty,
@@ -227,8 +221,6 @@ describe("buildChartData", () => {
       buildChartData(
         [
           {
-            key: "a",
-            label: "A",
             points: [{ x: "2026-07-01T09:00:00Z", y: 1 }],
           },
         ],
@@ -241,7 +233,10 @@ describe("buildChartData", () => {
 
 describe("placeLabels", () => {
   const gap = (ys: number[]) =>
-    [...ys].sort((a, b) => a - b).slice(1).map((y, i, rest) => y - ([...ys].sort((a, b) => a - b)[i] as number));
+    [...ys]
+      .sort((a, b) => a - b)
+      .slice(1)
+      .map((y, i, rest) => y - ([...ys].sort((a, b) => a - b)[i] as number));
 
   it("leaves labels that do not touch where they are", () => {
     expect(placeLabels([20, 80, 50], 0, 100, 16)).toEqual([20, 80, 50]);

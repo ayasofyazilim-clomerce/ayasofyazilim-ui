@@ -164,7 +164,7 @@ function EndLabels({
   const x = right + 12;
   const ends = lines
     .flatMap((line) => {
-      const last = line.readings.findLast((r) => r.v !== null);
+      const last = line.readings.filter((r) => r.v !== null).at(-1);
       return line.hidden || !last
         ? []
         : [{ line, x: px(frame, last.t), y: py(frame, last.v!) }];

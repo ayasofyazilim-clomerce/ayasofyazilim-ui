@@ -95,9 +95,11 @@ const STEPS: [Exclude<TickUnit, "time">, number, number][] = [
   ["month", 1, 30],
   ["month", 3, 91],
   ["month", 6, 182],
-  ...[1, 2, 5, 10, 20, 50, 100].map(
-    (size): ["year", number, number] => ["year", size, size * 365],
-  ),
+  ...[1, 2, 5, 10, 20, 50, 100].map((size): ["year", number, number] => [
+    "year",
+    size,
+    size * 365,
+  ]),
 ];
 
 /** The calendar starts of one step that lie within the range. */

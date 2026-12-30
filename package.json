@@ -553,6 +553,10 @@
         "types": "./dist/custom/charts/chart-card.d.ts",
         "default": "./dist/custom/charts/chart-card.js"
       },
+      "./custom/charts/line-chart": {
+        "types": "./dist/custom/charts/line-chart.d.ts",
+        "default": "./dist/custom/charts/line-chart.js"
+      },
       "./custom/charts/pie-chart": {
         "types": "./dist/custom/charts/pie-chart.d.ts",
         "default": "./dist/custom/charts/pie-chart.js"
@@ -1901,6 +1905,7 @@
     "./custom/charts/area-chart": "./src/custom/charts/area-chart.tsx",
     "./custom/charts/bar-chart": "./src/custom/charts/bar-chart.tsx",
     "./custom/charts/chart-card": "./src/custom/charts/chart-card.tsx",
+    "./custom/charts/line-chart": "./src/custom/charts/line-chart.tsx",
     "./custom/charts/pie-chart": "./src/custom/charts/pie-chart.tsx",
     "./custom/charts/radar-chart": "./src/custom/charts/radar-chart.tsx",
     "./custom/charts/table-chart": "./src/custom/charts/table-chart.tsx",
