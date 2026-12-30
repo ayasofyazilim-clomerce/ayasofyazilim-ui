@@ -33,7 +33,10 @@ type GetRowId<TData> = (row: TData, index: number) => string;
 export const returnsIndex = <TData,>(
   getRowId: GetRowId<TData>,
   rows: TData[],
-) => rows.every((row) => getRowId(row, 0) === "0" && getRowId(row, 1) === "1");
+) =>
+  // Below two rows, index 1 may not exist in a list the app looks the id up in.
+  rows.length > 1 &&
+  rows.every((row) => getRowId(row, 0) === "0" && getRowId(row, 1) === "1");
 
 /** True when `long`, without one row from `j` on, is `short` from `i` on. */
 function fitsButOne<T>(
@@ -82,14 +85,10 @@ function nearlySameRows<TData>(
   before: TData[],
   now: TData[],
   getRowId?: GetRowId<TData>,
-  beforeRowId = getRowId,
+  beforeRowId?: GetRowId<TData>,
 ) {
-  if (getRowId && !returnsIndex(getRowId, now)) {
-    return sameButOne(
-      before.map(beforeRowId ?? getRowId),
-      now.map(getRowId),
-      Object.is,
-    );
+  if (getRowId && beforeRowId && !returnsIndex(getRowId, now)) {
+    return sameButOne(before.map(beforeRowId), now.map(getRowId), Object.is);
   }
   return sameButOne<unknown>(before, now, equalRows);
 }

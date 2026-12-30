@@ -270,6 +270,26 @@ describe.each(modes)("%s", (_, { config, key }) => {
     },
   );
 
+  it("compares by value when the old rows came without a getRowId", async () => {
+    const data = rows(25, 100);
+    const { show } = await open(data, config);
+    await next();
+    await show();
+    const fewer = again(data).slice(1);
+    await show(fewer, idsOf(fewer));
+    expect(page()).toBe("2/3");
+  });
+
+  it('takes an index lookup getRowId with the one row "0" left', async () => {
+    const data = rows(12);
+    const { show } = await open(data, { ...config, ...idsOf(data) });
+    await next();
+    await show();
+    const one = again(data).slice(0, 1);
+    await show(one, idsOf(one));
+    expect(page()).toBe("1/1");
+  });
+
   it("counts several edited rows as the same rows only by id", async () => {
     const data = rows(25);
     const { show } = await open(data, { ...config, ...byId });
