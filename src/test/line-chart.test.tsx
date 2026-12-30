@@ -1,0 +1,490 @@
+import * as React from "react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
+import { LineChart, type LineChartProps } from "../custom/charts/line-chart";
+
+// ResponsiveContainer measures its parent, which is 0x0 in jsdom, so the chart gets a fixed size instead.
+jest.mock("recharts", () => {
+  const actual = jest.requireActual("recharts");
+  const { cloneElement } = jest.requireActual("react");
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children }: { children: React.ReactElement }) =>
+      cloneElement(children, { width: 640, height: 360 }),
+  };
+});
+
+const emptyState = { icon: null, title: "No readings", description: "" };
+const lines = [
+  {
+    key: "north",
+    label: "North",
+    points: [
+      { x: "2026-07-01", y: 10, note: "first" },
+      { x: "2026-07-05", y: 0, note: "zero" },
+      { x: "2026-07-20", y: 12, note: "last" },
+    ],
+  },
+  {
+    key: "south",
+    label: "South",
+    points: [
+      { x: "2026-07-03", y: 20, note: "a" },
+      { x: "2026-07-05", y: null, note: "b" },
+      { x: "2026-07-10", y: 21, note: "c" },
+    ],
+  },
+];
+const band = {
+  label: "Expected",
+  points: [
+    { x: "2026-07-01", min: 5, max: 40 },
+    { x: "2026-07-05", min: 6, max: 41 },
+    { x: "2026-07-10", min: null, max: null },
+    { x: "2026-07-20", min: 7, max: 42 },
+  ],
+};
+
+function chart(
+  props: Partial<LineChartProps<(typeof lines)[0]["points"][0]>> = {},
+) {
+  return (
+    <LineChart
+      title="Readings"
+      lines={lines}
+      emptyState={emptyState}
+      locale="en-US"
+      timeZone="UTC"
+      {...props}
+    />
+  );
+}
+
+const all = (root: ParentNode, what: string) => [
+  ...root.querySelectorAll<SVGElement>(`[data-line-chart="${what}"]`),
+];
+const moves = (path: Element) => path.getAttribute("d")!.split("M").length - 1;
+const arcs = (path: Element) => path.getAttribute("d")!.split("a").length - 1;
+const svgOf = (root: ParentNode) =>
+  root.querySelector<SVGSVGElement>("svg.recharts-surface")!;
+const tooltip = (root: ParentNode) =>
+  root.querySelector(".recharts-tooltip-wrapper")!;
+
+async function press(root: ParentNode, key: string) {
+  await act(async () => {
+    fireEvent.keyDown(svgOf(root), { key });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+}
+async function focus(root: ParentNode) {
+  await act(async () => {
+    svgOf(root).focus();
+    fireEvent.focus(svgOf(root));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+}
+
+async function openTable() {
+  await userEvent.click(screen.getByRole("button", { name: "Show as table" }));
+  return screen.getByRole("table");
+}
+const cells = (table: HTMLElement) =>
+  within(table)
+    .getAllByRole("row")
+    .map((row) => [...row.children].map((cell) => cell.textContent));
+
+describe("LineChart drawing", () => {
+  it("draws each line from its own points, with a dot for every reading", () => {
+    const { container } = render(chart({ band }));
+    const [north, south] = all(container, "line");
+    expect(moves(north!)).toBe(1);
+    expect(moves(south!)).toBe(1);
+    expect(all(container, "dots").map(arcs)).toEqual([6, 4]);
+  });
+
+  it("breaks a line at a null only when connectGaps is false", () => {
+    const { container } = render(chart({ band, connectGaps: false }));
+    const [north, south] = all(container, "line");
+    // South has no reading on the 5th; North's dates never break it.
+    expect(moves(north!)).toBe(1);
+    expect(moves(south!)).toBe(2);
+  });
+
+  it("applies connectGaps to the band", () => {
+    const joined = render(chart({ band }));
+    expect(moves(all(joined.container, "band")[0]!)).toBe(1);
+    const broken = render(chart({ band, connectGaps: false }));
+    expect(moves(all(broken.container, "band")[0]!)).toBe(2);
+  });
+
+  it("draws a band without any line", () => {
+    const { container } = render(chart({ lines: [], band }));
+    expect(all(container, "band")).toHaveLength(1);
+    expect(all(container, "line")).toHaveLength(0);
+  });
+
+  it("shows a single reading, without a dot of recharts", () => {
+    const { container } = render(
+      chart({
+        lines: [
+          {
+            key: "a",
+            label: "A",
+            points: [{ x: "2026-07-01", y: 5, note: "" }],
+          },
+        ],
+        band: {
+          label: "Range",
+          points: [{ x: "2026-07-01", min: 1, max: 9 }],
+        },
+      }),
+    );
+    expect(all(container, "dots").map(arcs)).toEqual([2]);
+    // Recharts keeps its circles for a single date; they paint nothing.
+    for (const circle of container.querySelectorAll("circle")) {
+      expect(circle).toHaveAttribute("fill", "none");
+      expect(circle).toHaveAttribute("stroke-opacity", "0");
+    }
+    expect(all(container, "band")[0]!.getAttribute("d")).toMatch(/^M/);
+  });
+
+  it("keeps a line's colour and dash when another is hidden", async () => {
+    const { container } = render(chart());
+    const style = () => {
+      const path = all(container, "line").at(-1)!;
+      return [
+        path.getAttribute("style"),
+        path.getAttribute("stroke-dasharray"),
+      ];
+    };
+    const before = style();
+    await userEvent.click(screen.getByRole("button", { name: "North" }));
+    expect(all(container, "line")).toHaveLength(1);
+    expect(style()).toEqual(before);
+  });
+
+  it("uses a colour of the app as it is", () => {
+    const { container } = render(
+      chart({ lines: [{ ...lines[0]!, color: "rebeccapurple" }] }),
+    );
+    expect(all(container, "line")[0]!.style.stroke).toBe("rebeccapurple");
+  });
+
+  it("shows the empty state and no controls without any value", () => {
+    render(chart({ lines: [{ key: "a", label: "A", points: [] }] }));
+    expect(screen.getByText("No readings")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("puts the ticks in the given time zone", () => {
+    const seen: string[] = [];
+    render(
+      chart({
+        timeZone: "Asia/Kolkata",
+        xAxisTickFormatter: (date) => {
+          seen.push(date.toISOString());
+          return date.toISOString();
+        },
+      }),
+    );
+    expect(seen.length).toBeGreaterThan(0);
+    for (const tick of seen) expect(tick).toMatch(/T18:30:00\.000Z$/);
+  });
+});
+
+describe("LineChart tooltip", () => {
+  it("lists the lines in their order with the date, and shows a real 0", async () => {
+    const { container } = render(chart({ band, valueSuffix: " °C" }));
+    await focus(container);
+    await waitFor(() =>
+      expect(tooltip(container)).toHaveTextContent(
+        "Jul 1, 2026Expected5 °C – 40 °CNorth10 °C",
+      ),
+    );
+    await press(container, "ArrowRight");
+    await press(container, "ArrowRight");
+    expect(tooltip(container)).toHaveTextContent(
+      "Jul 5, 2026Expected6 °C – 41 °CNorth0 °C",
+    );
+    expect(tooltip(container)).not.toHaveTextContent("South");
+  });
+
+  it("leaves no tooltip, cursor or active dot after the focus leaves", async () => {
+    const { container } = render(chart({ band }));
+    await focus(container);
+    await press(container, "ArrowRight");
+    const active = () =>
+      container.querySelectorAll(
+        ".recharts-active-dot, .recharts-tooltip-cursor",
+      ).length;
+    expect(active()).toBeGreaterThan(0);
+    await act(async () => {
+      svgOf(container).blur();
+      fireEvent.blur(svgOf(container));
+    });
+    expect(active()).toBe(0);
+    expect(tooltip(container)).toHaveTextContent("");
+  });
+});
+
+describe("LineChart names and legend", () => {
+  it("names the svg once, by the title, with description and caption", () => {
+    const { container } = render(
+      chart({ description: "Per day", caption: "Made-up numbers" }),
+    );
+    expect(screen.getAllByRole("img", { name: "Readings" })).toHaveLength(1);
+    expect(svgOf(container)).toHaveAccessibleDescription(
+      "Per day Made-up numbers",
+    );
+    expect(svgOf(container)).toHaveAttribute("tabindex", "0");
+    expect(screen.queryByRole("figure")).not.toBeInTheDocument();
+    expect(container.querySelectorAll("[aria-labelledby]")).toHaveLength(1);
+  });
+
+  it("takes aria-label for a chart without a title", () => {
+    render(chart({ title: undefined, "aria-label": "Temperatures" }));
+    expect(
+      screen.getByRole("img", { name: "Temperatures" }),
+    ).toBeInTheDocument();
+  });
+
+  it("switches a line off and on with the keyboard", async () => {
+    const { container } = render(chart());
+    const button = screen.getByRole("button", { name: "North" });
+    act(() => button.focus());
+    await userEvent.keyboard("{Enter}");
+    expect(button).toHaveAttribute("aria-pressed", "false");
+    expect(all(container, "line")).toHaveLength(1);
+    await userEvent.keyboard(" ");
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(all(container, "line")).toHaveLength(2);
+  });
+
+  it("switches the band off", async () => {
+    const { container } = render(chart({ band }));
+    await userEvent.click(screen.getByRole("button", { name: "Expected" }));
+    expect(all(container, "band")).toHaveLength(0);
+  });
+
+  it("can bring a hidden line back when showLegend is false", async () => {
+    const { container } = render(
+      chart({ showLegend: false, defaultHiddenKeys: ["south"] }),
+    );
+    expect(all(container, "line")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "South" }));
+    expect(all(container, "line")).toHaveLength(2);
+  });
+
+  it("has no legend with showLegend false while every line has its name", () => {
+    render(chart({ showLegend: false }));
+    expect(
+      screen.queryByRole("group", { name: "Legend" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the y axis when every line is hidden", async () => {
+    const { container } = render(chart());
+    const ticks = () =>
+      [...container.querySelectorAll(".recharts-yAxis tspan")].map(
+        (tick) => tick.textContent,
+      );
+    const before = ticks();
+    await userEvent.click(screen.getByRole("button", { name: "North" }));
+    await userEvent.click(screen.getByRole("button", { name: "South" }));
+    expect(ticks()).toEqual(before);
+  });
+
+  it("writes the names at the ends, whole in a title", () => {
+    const long = "A very long name of a place that does not fit";
+    const { container } = render(
+      chart({ lines: [{ ...lines[0]!, label: long }] }),
+    );
+    const label = all(container, "label")[0]!;
+    expect(label.querySelector("[title]")).toHaveAttribute("title", long);
+    expect(
+      Number(label.querySelector("foreignObject")!.getAttribute("width")),
+    ).toBeLessThanOrEqual(640 * 0.3);
+  });
+
+  it("draws a leader line to a name whose line ends early", () => {
+    const { container } = render(chart());
+    const [north, south] = all(container, "label");
+    expect(north!.querySelector("path")).toBeNull();
+    expect(south!.querySelector("path")).not.toBeNull();
+  });
+
+  it("shows the legend when not every name fits at the ends", () => {
+    const many = Array.from({ length: 24 }, (_, i) => ({
+      key: `k${i}`,
+      label: `Line ${i}`,
+      points: [{ x: "2026-07-01", y: i, note: "" }],
+    }));
+    const { container } = render(chart({ lines: many, showLegend: false }));
+    expect(all(container, "label").length).toBeLessThan(24);
+    expect(screen.getByRole("group", { name: "Legend" })).toBeInTheDocument();
+  });
+
+  it("shows no names when both are switched off", () => {
+    const { container } = render(
+      chart({ showLegend: false, lineLabels: false }),
+    );
+    expect(all(container, "label")).toHaveLength(0);
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+  });
+});
+
+describe("LineChart below 480 px", () => {
+  const sizes = { offsetWidth: 360, offsetHeight: 260 };
+  beforeAll(() => {
+    for (const [name, value] of Object.entries(sizes))
+      Object.defineProperty(HTMLDivElement.prototype, name, {
+        configurable: true,
+        get: () => value,
+      });
+  });
+  afterAll(() => {
+    for (const name of Object.keys(sizes))
+      delete (HTMLDivElement.prototype as unknown as Record<string, unknown>)[
+        name
+      ];
+  });
+
+  it("names the lines in the legend instead of at their ends", () => {
+    const { container } = render(chart({ showLegend: false }));
+    expect(all(container, "label")).toHaveLength(0);
+    expect(screen.getByRole("group", { name: "Legend" })).toBeInTheDocument();
+  });
+});
+
+describe("LineChart table", () => {
+  it("has one row per date with every line, hidden ones too", async () => {
+    render(chart({ band, defaultHiddenKeys: ["south"] }));
+    expect(cells(await openTable())).toEqual([
+      ["Date", "North", "South", "Expected, lowest", "Expected, highest"],
+      ["Jul 1, 2026", "10", "–", "5", "40"],
+      ["Jul 3, 2026", "–", "20", "–", "–"],
+      ["Jul 5, 2026", "0", "–", "6", "41"],
+      ["Jul 10, 2026", "–", "21", "–", "–"],
+      ["Jul 20, 2026", "12", "–", "7", "42"],
+    ]);
+    expect(screen.getByRole("region", { name: "Readings" })).toHaveAttribute(
+      "tabindex",
+      "0",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Show as chart" }),
+    );
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("takes every text from the props", async () => {
+    render(
+      chart({
+        band,
+        formatValue: (v) => `~${v}`,
+        formatX: (date) => date.toISOString().slice(5, 10),
+        labels: {
+          showTable: "Tablo",
+          showChart: "Grafik",
+          date: "Tarih",
+          lowest: "en az",
+          highest: "en çok",
+          legend: "Açıklama",
+          missing: "yok",
+        },
+      }),
+    );
+    expect(screen.getByRole("group", { name: "Açıklama" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Tablo" }));
+    expect(cells(screen.getByRole("table")).slice(0, 2)).toEqual([
+      ["Tarih", "North", "South", "Expected, en az", "Expected, en çok"],
+      ["07-01", "~10", "yok", "~5", "~40"],
+    ]);
+    expect(screen.getByRole("button", { name: "Grafik" })).toBeInTheDocument();
+  });
+
+  it("opens a reading with a button and gives back the app's own point", async () => {
+    const onPointClick = jest.fn();
+    render(chart({ onPointClick, defaultView: "table" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "North, Jul 5, 2026, 0" }),
+    );
+    expect(onPointClick).toHaveBeenCalledWith({
+      lineKey: "north",
+      point: lines[0]!.points[1],
+    });
+  });
+
+  it("draws the cell with renderTableCell", () => {
+    render(
+      chart({
+        defaultView: "table",
+        renderTableCell: ({ point, text }) => (
+          <a href={`#${point.note}`}>{text}</a>
+        ),
+      }),
+    );
+    expect(screen.getByRole("link", { name: "0" })).toHaveAttribute(
+      "href",
+      "#zero",
+    );
+  });
+
+  it("writes the same dates on the server as in the browser", () => {
+    const element = chart({ defaultView: "table", timeZone: "Asia/Kolkata" });
+    const server = document.createElement("div");
+    server.innerHTML = renderToString(element);
+    const { container } = render(element);
+    const dates = (root: ParentNode) =>
+      [...root.querySelectorAll("tbody th")].map((cell) => cell.textContent);
+    expect(dates(server)).toEqual(dates(container));
+    expect(dates(server)[0]).toBe("Jul 1, 2026");
+  });
+
+  it("can leave out the switch", () => {
+    render(chart({ showViewSwitch: false }));
+    expect(
+      screen.queryByRole("button", { name: "Show as table" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("LineChart click on a point", () => {
+  // jsdom has no layout: the drawing is placed at 0,0 in its own size.
+  function place(svg: SVGSVGElement) {
+    svg.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 640, height: 360 }) as DOMRect;
+  }
+
+  it("opens the reading near the pointer, and nothing elsewhere", () => {
+    const onPointClick = jest.fn();
+    const { container } = render(chart({ onPointClick }));
+    place(svgOf(container));
+    const hit = all(container, "hit")[0]!;
+    // The first arc of a line's dots starts 2.5 px left of its first reading.
+    const [, x, y] = /^M([\d.]+),([\d.]+)/.exec(
+      all(container, "dots")[0]!.getAttribute("d")!,
+    )!;
+    fireEvent.click(hit, { clientX: +x! + 2.5 + 8, clientY: +y! });
+    expect(onPointClick).toHaveBeenLastCalledWith({
+      lineKey: "north",
+      point: lines[0]!.points[0],
+    });
+    onPointClick.mockClear();
+    fireEvent.click(hit, { clientX: +x! + 40, clientY: +y! + 40 });
+    expect(onPointClick).not.toHaveBeenCalled();
+  });
+
+  it("has no click area without the callback", () => {
+    const { container } = render(chart());
+    expect(all(container, "hit")).toHaveLength(0);
+  });
+});

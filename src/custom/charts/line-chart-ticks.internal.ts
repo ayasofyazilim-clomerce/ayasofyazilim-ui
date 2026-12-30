@@ -87,6 +87,7 @@ export function isStartOfDay(t: number, timeZone: string | undefined): boolean {
 export type TickUnit = "time" | "day" | "month" | "year";
 
 // Smallest first: [unit, size of the step in that unit, rough length in days]. A step of 7 or 14 days is a week.
+// Past these come steps of as many years as fit.
 const STEPS: [Exclude<TickUnit, "time">, number, number][] = [
   ["day", 1, 1],
   ["day", 2, 2],
@@ -95,11 +96,6 @@ const STEPS: [Exclude<TickUnit, "time">, number, number][] = [
   ["month", 1, 30],
   ["month", 3, 91],
   ["month", 6, 182],
-  ...[1, 2, 5, 10, 20, 50, 100].map((size): ["year", number, number] => [
-    "year",
-    size,
-    size * 365,
-  ]),
 ];
 
 /** The calendar starts of one step that lie within the range. */
@@ -146,14 +142,20 @@ export function timeTicks(
   timeZone: string | undefined,
 ): { unit: TickUnit; ticks: number[] } {
   const days = (max - min) / DAY;
+  let found: { unit: TickUnit; ticks: number[] } | undefined;
   for (const [unit, size, length] of STEPS) {
     if (days / length > count + 1) continue;
     const ticks = stepTicks(min, max, unit, size, timeZone);
     if (ticks.length > count) continue;
-    // A single calendar tick says less than the two ends of a short range.
-    if (ticks.length < 2 && days < 2) break;
-    if (ticks.length) return { unit, ticks };
+    found = { unit, ticks };
     break;
   }
+  const years = Math.max(1, Math.floor(days / 365 / (count + 1)));
+  for (let size = years; !found; size++) {
+    const ticks = stepTicks(min, max, "year", size, timeZone);
+    if (ticks.length <= count) found = { unit: "year", ticks };
+  }
+  // No calendar start in the range, or a single one in less than two days: the two ends say more.
+  if (found.ticks.length > (days < 2 ? 1 : 0)) return found;
   return { unit: "time", ticks: min === max ? [min] : [min, max] };
 }

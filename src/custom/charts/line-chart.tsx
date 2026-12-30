@@ -352,9 +352,7 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
       classNames={classNames?.card}
       emptyState={data.empty ? emptyState : undefined}
     >
-      <figure
-        {...named}
-        aria-describedby={described}
+      <div
         className="flex min-w-0 flex-col gap-2 pb-4 [--line-chart-share:65%] dark:[--line-chart-share:75%]"
       >
         {showViewSwitch && !data.empty && (
@@ -551,11 +549,11 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
           </>
         )}
         {caption && (
-          <figcaption id={captionId} className="text-muted-foreground text-xs">
+          <p id={captionId} className="text-muted-foreground text-xs">
             {caption}
-          </figcaption>
+          </p>
         )}
-      </figure>
+      </div>
     </ChartCard>
   );
 }
