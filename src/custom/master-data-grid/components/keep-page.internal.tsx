@@ -42,8 +42,14 @@ function fitsButOne<T>(
   same: (a: T, b: T) => boolean,
 ) {
   if (long.length - j !== short.length - i + 1) return false;
-  while (i < short.length && same(short[i]!, long[j]!)) (i++, j++);
-  while (i < short.length && same(short[i]!, long[j + 1]!)) (i++, j++);
+  while (i < short.length && same(short[i]!, long[j]!)) {
+    i++;
+    j++;
+  }
+  while (i < short.length && same(short[i]!, long[j + 1]!)) {
+    i++;
+    j++;
+  }
   return i === short.length;
 }
 
