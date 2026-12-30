@@ -319,6 +319,26 @@ the URL (no history entry) and calls `onPaginationChange` with that page, so the
   set `rowCount` to 0 with them. Don't make it `undefined`: without `manualPagination` the grid then pages its own rows
   and goes to page 1.
 
+## Rows that come again
+
+A grid that pages its own rows (no `rowCount`, no `manualPagination`) keeps its page when those rows arrive as a new
+array, such as when a server page reads the address and sends them all again:
+
+- **The same rows, or all but one**, keep the page: one row edited, added or removed. "All but one" means the two lists
+  are equal, in order, after leaving out at most one row from each. Rows are compared by their `getRowId`, so with it
+  edited values don't count, and without it (or with one that returns the index) by value. React elements inside a row
+  are compared by reference.
+- **Other rows** go to page 1: several added or removed at once, several edited without `getRowId`, or an order that
+  changed outside the grid.
+- **The grid's own** sorting, filters, search and grouping go to page 1. With `serverSorting`, `manualSorting` or
+  `manualFiltering` the rows that come back decide.
+- **A new page in the address together with new rows** (Back, Forward, a link, the server's answer to Next) wins,
+  limited to the last page. A link that changes a filter and also names another page is followed.
+- **A page past the last one** goes to the last page, whether or not the rows changed.
+- Rows cleared while the grid is not `loading` go to page 1 when a new array of rows arrives.
+
+`onPaginationChange` is called when the page moves, except in prefix mode when the grid follows the address.
+
 ## Changed defaults
 
 Two default changes apply to every grid, with or without the new options:
@@ -336,11 +356,10 @@ Default mode (no `urlState`) differs from prefix mode in three known ways:
   page 1 in its own size). A `skipCount` without a `maxResultCount` is read in pages of 10, the size the URL leaves out.
   A URL without either opens page 1 in the grid's own size, so a grid with another `pageSize` loses a chosen 10 when it
   is on page 1; `omitPageSize` below keeps it. From then on the page follows the URL too: Back, Forward and links move the grid to the page
-  they name, or to page 1 when they name none, and call `onPaginationChange`. A page past the last one is kept, as in
-  prefix mode, while it has rows, while the grid is `loading`, or while `rowCount` is unknown or 0 (see "A page past the
-  end" above). Only when a grid that pages its rows itself gets its first rows does it go to its last page instead, in
-  prefix mode too, and call `onPaginationChange` with it. That corrects the URL; if a server page then sends all rows
-  again, the grid goes to page 1, as it does for any new array of rows it pages itself.
+  they name, or to page 1 when they name none, and call `onPaginationChange`. On a server-paged grid a page past the
+  last one is kept, as in prefix mode, while it has rows, while the grid is `loading`, or while `rowCount` is unknown
+  or 0 (see "A page past the end" above). A grid that pages its rows itself goes to its last page instead (see "Rows
+  that come again" below).
 - After opening, the page size does not follow the URL. The grid keeps its own and writes it back over a link's
   `maxResultCount`, and reads the link's `skipCount` in its own page size.
 - The side panel (`serverFilterLocation` other than `"toolbar"`) keeps the values in its fields after Back, Forward and
