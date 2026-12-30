@@ -16,6 +16,8 @@ import { readUrlPage } from "../utils/grid-url-params";
 /** What the grid last saw, kept by the grid while its pager is not drawn. */
 export interface KeptPage {
   rows: unknown[];
+  /** The getRowId those rows came with: it may only know that render's rows. */
+  getRowId?: (row: never, index: number) => string;
   cleared?: boolean;
   /** The grid's own sorting, filters and grouping; null where it has none. */
   own: unknown[];
@@ -80,9 +82,14 @@ function nearlySameRows<TData>(
   before: TData[],
   now: TData[],
   getRowId?: GetRowId<TData>,
+  beforeRowId = getRowId,
 ) {
   if (getRowId && !returnsIndex(getRowId, now)) {
-    return sameButOne(before.map(getRowId), now.map(getRowId), Object.is);
+    return sameButOne(
+      before.map(beforeRowId ?? getRowId),
+      now.map(getRowId),
+      Object.is,
+    );
   }
   return sameButOne<unknown>(before, now, equalRows);
 }
@@ -149,8 +156,11 @@ export function KeepPage<TData>({
     const last = table.getPageCount() - 1;
     let target = last < 0 ? pageIndex : Math.min(pageIndex, last);
     let leftToPager = false;
+    const ownChanged = Boolean(
+      before && own.some((value, i) => !Object.is(value, before.own[i])),
+    );
     if (before) {
-      if (own.some((value, i) => !Object.is(value, before.own[i]))) {
+      if (ownChanged) {
         target = 0;
       } else if (rows !== before.rows) {
         if (address !== before.address) {
@@ -160,7 +170,12 @@ export function KeepPage<TData>({
         } else if (
           pageIndex > 0 &&
           (before.cleared ||
-            !nearlySameRows(before.rows as TData[], rows, getRowId))
+            !nearlySameRows(
+              before.rows as TData[],
+              rows,
+              getRowId,
+              before.getRowId as GetRowId<TData> | undefined,
+            ))
         ) {
           target = 0;
         }
@@ -168,14 +183,17 @@ export function KeepPage<TData>({
     }
     // Once per page, rows and address: not again in StrictMode's second run,
     // nor when an address that did not take the move shows the old page again.
+    // An own change always moves; without an address, another page ends it.
     const page = `${pageIndex}/${pageSize}`;
     let moved = before?.moved?.urlQuery === urlQuery ? before.moved : undefined;
-    const done = moved?.rows === rows && moved.page === page;
+    if (!readsAddress && moved?.page !== page) moved = undefined;
+    const done = !ownChanged && moved?.rows === rows && moved.page === page;
     const move = !done && (leftToPager || target !== pageIndex);
     if (move) moved = { rows, urlQuery, page };
     // Recorded before the move, which renders at once.
     kept.current = {
       rows,
+      getRowId,
       own,
       address: rows.length || !before ? address : before.address,
       moved,

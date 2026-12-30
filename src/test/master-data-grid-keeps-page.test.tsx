@@ -199,6 +199,77 @@ describe.each(modes)("%s", (_, { config, key }) => {
     });
   });
 
+  it.each([
+    ["a search", () => search("Row"), () => search("Row ")],
+    ["a sort", () => click("probe.sort"), () => click("probe.sortBack")],
+    [
+      "a column filter",
+      () => click("probe.filter"),
+      () => click("probe.filterMore"),
+    ],
+    ["grouping", () => click("probe.group"), () => click("probe.group")],
+  ])(
+    "goes to page 1 on %s of its own, twice from the same page",
+    async (_case, first, again_) => {
+      const { show } = await open(rows(45), { ...config, ...probes });
+      for (const change of [first, again_]) {
+        await next();
+        await next();
+        await show();
+        forget();
+        await change();
+        expect(page()).toMatch(/^1\//);
+        expect(reported()).toEqual([pageOf(0)]);
+      }
+    },
+  );
+
+  it("goes to the last page each time the groups fold under it", async () => {
+    const grouping = (expanded: boolean | object) => ({
+      schema: {
+        type: "object",
+        properties: { name: { type: "string" }, group: { type: "string" } },
+      },
+      grouping: {
+        enabled: true,
+        groupBy: ["group"],
+        expanded,
+        onExpandedChange: () => undefined,
+      },
+    });
+    const data = rows(50);
+    const { show } = await open(data, { ...config, ...grouping(true) });
+    for (const _time of [1, 2]) {
+      await show(data, grouping(true));
+      await click("pagination.lastPage");
+      await show();
+      expect(page()).toBe("6/6");
+      await show(data, grouping({}));
+      expect(page()).toBe("1/1");
+    }
+  });
+
+  // Such a getRowId answers for the rows of its own render only.
+  const idsOf = (data: Row[]) => ({
+    getRowId: (_row: Row, i: number) => data[i]!.id,
+  });
+
+  it.each([
+    ["one row removed", (d: Row[]) => again(d).slice(1), "2/3"],
+    ["quite other rows", () => rows(25, 500), "1/3"],
+  ])(
+    "asks an index lookup getRowId about its own rows: %s",
+    async (_case, change, expected) => {
+      const data = rows(25, 100);
+      const { show } = await open(data, { ...config, ...idsOf(data) });
+      await next();
+      await show();
+      const changed = change(data);
+      await show(changed, idsOf(changed));
+      expect(page()).toBe(expected);
+    },
+  );
+
   it("counts several edited rows as the same rows only by id", async () => {
     const data = rows(25);
     const { show } = await open(data, { ...config, ...byId });
@@ -324,13 +395,18 @@ describe.each(modes)("%s", (_, { config, key }) => {
   ])(
     "goes to page 1 on quite other rows of the same count: %s",
     async (_case, extra) => {
-      jest.spyOn(console, "warn").mockImplementation(() => undefined);
-      const { show } = await open(rows(25), { ...config, ...extra });
-      await next();
-      await show();
-      await show(rows(25, 100));
-      expect(page()).toBe("1/3");
-      jest.restoreAllMocks();
+      const warn = jest
+        .spyOn(console, "warn")
+        .mockImplementation(() => undefined);
+      try {
+        const { show } = await open(rows(25), { ...config, ...extra });
+        await next();
+        await show();
+        await show(rows(25, 100));
+        expect(page()).toBe("1/3");
+      } finally {
+        warn.mockRestore();
+      }
     },
   );
 });
@@ -349,7 +425,9 @@ const probes = {
       header: ({ column }: { column: Column<Row> }) => (
         <>
           {probe("probe.sort", () => column.toggleSorting(true))}
+          {probe("probe.sortBack", () => column.toggleSorting(false))}
           {probe("probe.filter", () => column.setFilterValue("Row"))}
+          {probe("probe.filterMore", () => column.setFilterValue("Row "))}
           {probe("probe.group", () => column.toggleGrouping())}
         </>
       ),
@@ -371,6 +449,21 @@ describe.each(addressed)("%s follows the address", (_, { config, key }) => {
     forget();
     return { ...view, data };
   };
+
+  it("goes to page 1 on a second sort while its writes have not landed", async () => {
+    await open(rows(45), { ...config, ...probes });
+    const press = async (title: string) => {
+      fireEvent.click(screen.getByTitle(title));
+      await settle();
+    };
+    for (const sort of ["probe.sort", "probe.sortBack"]) {
+      await press("pagination.nextPage");
+      await press("pagination.nextPage");
+      expect(page()).toBe("3/5");
+      await press(sort);
+      expect(page()).toBe("1/5");
+    }
+  });
 
   it("goes to the last page for a page that is gone", async () => {
     const { show } = await onThird();
