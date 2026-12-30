@@ -161,13 +161,15 @@ function EndLabels({
   width: number;
 }) {
   const right = offset.left + offset.width;
-  const x = right + 12;
   const ends = lines
     .flatMap((line) => {
       const last = line.readings.filter((r) => r.v !== null).at(-1);
-      return line.hidden || !last
-        ? []
-        : [{ line, x: px(frame, last.t), y: py(frame, last.v!) }];
+      if (line.hidden || !last) return [];
+      const x = px(frame, last.t);
+      // A name stands beside its line's own reading at the last date, which is mid-plot when there is only one
+      // date; every other name stands at the right of the plot.
+      const at = last.t === frame.d1 ? x : right;
+      return [{ line, x, at, y: py(frame, last.v!) }];
     })
     .slice(0, Math.floor(offset.height / LABEL_HEIGHT));
   const placed = placeLabels(
@@ -178,12 +180,13 @@ function EndLabels({
   );
   return ends.map((end, i) => {
     const y = placed[i]!;
+    const left = end.at + 12;
     return (
       <g key={end.line.id} data-line-chart="label">
-        {(end.x < right - 1 || Math.abs(y - end.y) > 1) && (
+        {(end.x < end.at - 1 || Math.abs(y - end.y) > 1) && (
           <path
             data-line-chart="leader"
-            d={`M${end.x},${end.y}L${right + 4},${y}H${x - 2}`}
+            d={`M${end.x},${end.y}L${end.at + 4},${y}H${left - 2}`}
             fill="none"
             strokeWidth={1}
             strokeDasharray={end.line.dash || undefined}
@@ -191,9 +194,9 @@ function EndLabels({
           />
         )}
         <foreignObject
-          x={x}
+          x={left}
           y={y - LABEL_HEIGHT / 2}
-          width={Math.max(0, width - x)}
+          width={Math.max(0, width - left)}
           height={LABEL_HEIGHT}
         >
           <div

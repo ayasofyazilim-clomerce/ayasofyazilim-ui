@@ -154,6 +154,15 @@ describe("LineChart drawing", () => {
       expect(circle).toHaveAttribute("stroke-opacity", "0");
     }
     expect(all(container, "band")[0]!.getAttribute("d")).toMatch(/^M/);
+    // The name stands beside the reading, not across the chart at its right.
+    const reading = /^M([\d.]+)/.exec(
+      all(container, "dots")[0]!.getAttribute("d")!,
+    )![1];
+    const label = all(container, "label")[0]!;
+    expect(label.querySelector("path")).toBeNull();
+    expect(
+      Number(label.querySelector("foreignObject")!.getAttribute("x")),
+    ).toBeCloseTo(Number(reading) + 2.5 + 12);
   });
 
   it("keeps a line's colour and dash when another is hidden", async () => {
@@ -217,20 +226,22 @@ describe("LineChart tooltip", () => {
     expect(tooltip(container)).not.toHaveTextContent("South");
   });
 
-  it("leaves no tooltip, cursor or active dot after the focus leaves", async () => {
+  it("marks the date's readings with a dot, and clears all after the focus leaves", async () => {
     const { container } = render(chart({ band }));
     await focus(container);
     await press(container, "ArrowRight");
-    const active = () =>
-      container.querySelectorAll(
-        ".recharts-active-dot, .recharts-tooltip-cursor",
-      ).length;
-    expect(active()).toBeGreaterThan(0);
+    const dots = () =>
+      container.querySelectorAll(".recharts-active-dot").length;
+    const cursor = () =>
+      container.querySelectorAll(".recharts-tooltip-cursor").length;
+    expect(dots()).toBeGreaterThan(0);
+    expect(cursor()).toBe(1);
     await act(async () => {
       svgOf(container).blur();
       fireEvent.blur(svgOf(container));
     });
-    expect(active()).toBe(0);
+    expect(dots()).toBe(0);
+    expect(cursor()).toBe(0);
     expect(tooltip(container)).toHaveTextContent("");
   });
 });

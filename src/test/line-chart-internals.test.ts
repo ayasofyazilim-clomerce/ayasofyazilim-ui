@@ -232,11 +232,10 @@ describe("buildChartData", () => {
 });
 
 describe("placeLabels", () => {
-  const gap = (ys: number[]) =>
-    [...ys]
-      .sort((a, b) => a - b)
-      .slice(1)
-      .map((y, i, rest) => y - ([...ys].sort((a, b) => a - b)[i] as number));
+  const gap = (ys: number[]) => {
+    const sorted = [...ys].sort((a, b) => a - b);
+    return sorted.slice(1).map((y, i) => y - sorted[i]!);
+  };
 
   it("leaves labels that do not touch where they are", () => {
     expect(placeLabels([20, 80, 50], 0, 100, 16)).toEqual([20, 80, 50]);

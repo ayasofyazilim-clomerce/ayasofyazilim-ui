@@ -332,7 +332,8 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
       .filter(Boolean)
       .join(" ") || undefined;
   const table = view === "table" && !data.empty;
-  const activeDot = closed ? false : undefined;
+  // Left out, not `undefined`, while open: recharts reads an explicit `undefined` as "no dot".
+  const activeDot = closed ? { activeDot: false } : {};
 
   const toggle = (key: string) =>
     setHidden((old) => {
@@ -352,9 +353,7 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
       classNames={classNames?.card}
       emptyState={data.empty ? emptyState : undefined}
     >
-      <div
-        className="flex min-w-0 flex-col gap-2 pb-4 [--line-chart-share:65%] dark:[--line-chart-share:75%]"
-      >
+      <div className="flex min-w-0 flex-col gap-2 pb-4 [--line-chart-share:65%] dark:[--line-chart-share:75%]">
         {showViewSwitch && !data.empty && (
           <Button
             type="button"
@@ -471,7 +470,7 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
                       strokeOpacity={0}
                       fill="none"
                       dot={false}
-                      activeDot={activeDot}
+                      {...activeDot}
                       hide={bandHidden}
                       isAnimationActive={false}
                     />
@@ -495,7 +494,7 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
                       strokeOpacity={0}
                       fill="none"
                       dot={false}
-                      activeDot={activeDot}
+                      {...activeDot}
                       hide={mark.hidden}
                       connectNulls
                       isAnimationActive={false}
@@ -650,7 +649,10 @@ function DataTable<P extends LineChartPoint>({
         className,
       )}
     >
-      <Table wrap={false} className="tabular-nums">
+      <Table
+        wrap={false}
+        className="tabular-nums print:text-[10px] print:[&_td]:px-1 print:[&_td]:whitespace-normal print:[&_th]:px-1 print:[&_tbody_th]:whitespace-nowrap print:[&_th]:whitespace-normal"
+      >
         <TableHeader className="[&_th]:bg-card [&_th]:sticky [&_th]:top-0 print:[&_th]:static">
           <TableRow>
             <TableHead scope="col">{labels.date}</TableHead>
