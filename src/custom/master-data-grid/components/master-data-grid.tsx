@@ -73,6 +73,7 @@ import {
 import { ServerFilterBar } from "./filters/server-filter-bar";
 import { ServerFilterContent } from "./filters/server-filter";
 import { Pagination } from "./pagination";
+import { KeepPage, returnsIndex, useKeptPage } from "./keep-page.internal";
 import {
   LeaveEmptyAddressPage,
   LeaveEmptyPage,
@@ -155,9 +156,7 @@ export function MasterDataGrid<TData = Record<string, unknown>>(
     // Below two rows, index 1 may not exist in a list the app looks the id up in.
     if (!getRowId || !data || data.length < 2) return;
     // Asked with two indexes for the same row: a record's own id stays the same.
-    const isIndex = (row: TData) =>
-      getRowId(row, 0) === "0" && getRowId(row, 1) === "1";
-    if (!data.every(isIndex)) return;
+    if (!returnsIndex(getRowId, data)) return;
     warnedIndexId.current = true;
     logWarning(
       "getRowId returns the index, so an open menu, dialog or focused button can act on another record after a refresh. Return the record's own id, or leave getRowId out."
@@ -606,7 +605,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     ? Object.fromEntries(config.selection.selectedIds.map((id) => [id, true]))
     : undefined;
   const rowSelectionState = controlledRowSelection ?? tableState.rowSelection;
-  const rowsSeen = useRef(false);
+  const keptPage = useKeptPage(data, configWithDefaults.loading);
   const table = useReactTable({
     data,
     columns,
@@ -768,26 +767,9 @@ function MasterDataGridView<TData = Record<string, unknown>>({
         ? () => true
         : undefined,
     autoResetExpanded: false,
-    // TanStack goes to page one when the rows change. The first rows are no
-    // change: they may come after the page was read from the address.
-    autoResetPageIndex: rowsSeen.current ? undefined : false,
+    // TanStack goes to page one on any new array of rows: KeepPage decides.
+    autoResetPageIndex: false,
   });
-
-  const hasRows = data.length > 0;
-  useEffect(() => {
-    if (!hasRows || rowsSeen.current) return;
-    // Later, as TanStack queues the reset that the first rows ask for.
-    const timer = setTimeout(() => {
-      rowsSeen.current = true;
-      if (manualPagination || !enablePagination) return;
-      // The address may name a page that these rows don't reach.
-      const lastPage = Math.max(0, table.getPageCount() - 1);
-      if (table.getState().pagination.pageIndex > lastPage) {
-        table.setPageIndex(lastPage);
-      }
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [hasRows, manualPagination, enablePagination, table]);
 
   // While a search has text, the groups it leaves are open (see
   // expandedForSearch). What the person folds meanwhile lasts until the text, or
@@ -801,9 +783,7 @@ function MasterDataGridView<TData = Record<string, unknown>>({
 
   // The groups a search leaves are known only after it filtered the rows, so
   // what is open during one is set on the table before it is read below.
-  // Not while there are no rows: reading an empty model resets the page.
-  const searchedGroups =
-    searchText && data.length > 0 ? table.getGroupedRowModel() : undefined;
+  const searchedGroups = searchText ? table.getGroupedRowModel() : undefined;
   const hideNullGroups = Boolean(grouping?.hideNullGroups);
   const searchExpanded = useMemo(
     () =>
@@ -885,7 +865,17 @@ function MasterDataGridView<TData = Record<string, unknown>>({
     if (resetsSort) {
       configWithDefaults.onSortingChange?.(defaultSort ? [defaultSort] : []);
     }
-    if (isDefaultUrl) return;
+    if (isDefaultUrl) {
+      // Its pager writes the page; only rows paged here are reported.
+      if (
+        enablePagination &&
+        !manualPagination &&
+        !samePage(firstPage, currentPagination)
+      ) {
+        configWithDefaults.onPaginationChange?.(firstPage);
+      }
+      return;
+    }
     if (!sortInUrl) goToPage(firstPage);
     else if (!samePage(firstPage, currentPagination)) {
       configWithDefaults.onPaginationChange?.(firstPage);
@@ -1176,6 +1166,30 @@ function MasterDataGridView<TData = Record<string, unknown>>({
               </div>
             )}
           </div>
+          {enablePagination && !manualPagination && (
+            <KeepPage
+              kept={keptPage}
+              table={table}
+              rows={data}
+              // Only what reorders or drops rows here: a server's sort or
+              // filter comes back as new rows.
+              own={[
+                enableSorting && !serverSorting && !configWithDefaults.manualSorting
+                  ? tableState.sorting
+                  : null,
+                configWithDefaults.manualFiltering
+                  ? null
+                  : tableState.columnFilters,
+                configWithDefaults.manualFiltering ? null : globalFilter,
+                enableGrouping ? tableState.grouping : null,
+              ]}
+              getRowId={getRowId}
+              readsAddress={!isLocal}
+              pagerFollows={isDefaultUrl}
+              prefix={urlScope?.prefix}
+              gridQuery={address && urlQuery}
+            />
+          )}
           {enablePagination && (
             <Pagination
               table={table}
