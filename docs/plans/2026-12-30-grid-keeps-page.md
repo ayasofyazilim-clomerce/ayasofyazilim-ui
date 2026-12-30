@@ -10,8 +10,8 @@ A grid that pages its own rows (no `rowCount`):
 - One row edited, added or removed keeps the page too, or goes to the last page when there are fewer.
 - Another filter, search, sort or grouping goes to page 1, as before.
 
-No change for grids paged by a server (`manualPagination` or `rowCount`), for the first rows, or for the empty page past
-the end.
+No change for grids paged by a server (`manualPagination`, or a `rowCount` that stays set), for the first rows, or for
+the empty page past the end.
 
 ## Cause
 

@@ -317,7 +317,7 @@ the URL (no history entry) and calls `onPaginationChange` with that page, so the
 - Set `loading` while you fetch: `data={[]}` next to a `rowCount` from before counts as an empty page. If that count is
   lower than the new result will be, the user is moved to the wrong page. So if you clear the rows, pass `loading` or
   set `rowCount` to 0 with them. Don't make it `undefined`: without `manualPagination` the grid then pages its own rows
-  and goes to page 1.
+  and can lose its page.
 
 ## Rows that come again
 
@@ -359,7 +359,7 @@ Default mode (no `urlState`) differs from prefix mode in three known ways:
   they name, or to page 1 when they name none, and call `onPaginationChange`. On a server-paged grid a page past the
   last one is kept, as in prefix mode, while it has rows, while the grid is `loading`, or while `rowCount` is unknown
   or 0 (see "A page past the end" above). A grid that pages its rows itself goes to its last page instead (see "Rows
-  that come again" below).
+  that come again" above).
 - After opening, the page size does not follow the URL. The grid keeps its own and writes it back over a link's
   `maxResultCount`, and reads the link's `skipCount` in its own page size.
 - The side panel (`serverFilterLocation` other than `"toolbar"`) keeps the values in its fields after Back, Forward and
