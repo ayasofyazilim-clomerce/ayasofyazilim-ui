@@ -1,6 +1,7 @@
 import * as React from "react";
 import {
   act,
+  createEvent,
   fireEvent,
   render,
   screen,
@@ -494,8 +495,181 @@ describe("LineChart click on a point", () => {
     expect(onPointClick).not.toHaveBeenCalled();
   });
 
+  const dotsAt = (root: ParentNode, line: number) =>
+    [
+      .../M([\d.]+),([\d.]+)/g[Symbol.matchAll](
+        all(root, "dots")[line]!.getAttribute("d")!,
+      ),
+    ].map((m) => ({ clientX: +m[1]! + 2.5, clientY: +m[2]! }));
+
+  it("tells the second line's reading by its own key, and skips a hidden line", async () => {
+    const onPointClick = jest.fn();
+    const { container } = render(chart({ onPointClick }));
+    place(svgOf(container));
+    const [first] = dotsAt(container, 1);
+    fireEvent.click(all(container, "hit")[0]!, first!);
+    expect(onPointClick).toHaveBeenLastCalledWith({
+      lineKey: "south",
+      point: lines[1]!.points[0],
+    });
+    onPointClick.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "South" }));
+    place(svgOf(container));
+    fireEvent.click(all(container, "hit")[0]!, first!);
+    expect(onPointClick).not.toHaveBeenCalled();
+  });
+
   it("has no click area without the callback", () => {
     const { container } = render(chart());
     expect(all(container, "hit")).toHaveLength(0);
+  });
+});
+
+// jsdom puts the chart at 0,0, and gives a mouse event no page position.
+async function hover(root: ParentNode, x: number) {
+  const target = root.querySelector(".recharts-wrapper")!;
+  const move = createEvent.mouseMove(target);
+  Object.defineProperties(move, {
+    pageX: { value: x },
+    pageY: { value: 100 },
+  });
+  await act(async () => {
+    fireEvent(target, move);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+}
+/** What a mouse press does: the pointer goes down, then the chart takes the focus. */
+/** One focus event, as a browser gives; `focus` above fires a second one. */
+async function focusOnce(root: ParentNode) {
+  await act(async () => {
+    svgOf(root).focus();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+}
+async function pointerFocus(root: ParentNode) {
+  fireEvent.pointerDown(svgOf(root));
+  await focusOnce(root);
+}
+async function blur(root: ParentNode) {
+  await act(async () => {
+    svgOf(root).blur();
+    fireEvent.blur(svgOf(root));
+  });
+}
+
+describe("LineChart focus", () => {
+  it("keeps the date under the pointer when a press focuses the chart", async () => {
+    const { container } = render(chart());
+    await hover(container, 570);
+    expect(tooltip(container)).toHaveTextContent("Jul 20, 2026");
+    await pointerFocus(container);
+    expect(tooltip(container)).toHaveTextContent("Jul 20, 2026");
+  });
+
+  it("moves with the arrows from the date on screen after a click", async () => {
+    const { container } = render(chart());
+    await hover(container, 570);
+    await pointerFocus(container);
+    fireEvent.click(svgOf(container));
+    await press(container, "ArrowLeft");
+    expect(tooltip(container)).toHaveTextContent("Jul 10, 2026");
+    await press(container, "ArrowRight");
+    expect(tooltip(container)).toHaveTextContent("Jul 20, 2026");
+  });
+
+  it("starts at the first date for the keyboard, also after a press without a click", async () => {
+    const { container } = render(chart());
+    fireEvent.pointerDown(svgOf(container));
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    await focusOnce(container);
+    expect(tooltip(container)).toHaveTextContent("Jul 1, 2026");
+  });
+
+  it("opens again for a focus and for a pointer after the focus left", async () => {
+    const { container } = render(chart());
+    await focus(container);
+    await blur(container);
+    expect(tooltip(container)).toHaveTextContent("");
+    await focus(container);
+    expect(tooltip(container)).toHaveTextContent("Jul 1, 2026");
+    await blur(container);
+    fireEvent.pointerMove(svgOf(container));
+    await hover(container, 570);
+    expect(tooltip(container)).toHaveTextContent("Jul 20, 2026");
+  });
+});
+
+describe("LineChart axis texts", () => {
+  const small = (values: number[]) => [
+    {
+      key: "a",
+      label: "A",
+      points: values.map((y, i) => ({
+        x: `2026-07-0${i + 1}`,
+        y,
+        note: "",
+      })),
+    },
+  ];
+  const yTicks = (root: ParentNode) =>
+    [...root.querySelectorAll(".recharts-yAxis text")].map(
+      (tick) => tick.textContent,
+    );
+
+  it.each([
+    [[0.00001, 0.00002, 0.00003]],
+    [[1.00001, 1.00002, 1.00003]],
+    [[0.00001, 100]],
+  ])("never writes two ticks alike, nor a small value as 0: %j", async (v) => {
+    const { container } = render(chart({ lines: small(v) }));
+    const ticks = yTicks(container);
+    expect(ticks.length).toBeGreaterThan(1);
+    expect(new Set(ticks).size).toBe(ticks.length);
+    const table = cells(await openTable());
+    expect(table[1]![1]).toBe(String(v[0]!.toFixed(5)));
+  });
+
+  it("writes the ticks with yAxisTickFormatter", () => {
+    const { container } = render(
+      chart({ yAxisTickFormatter: (v: number) => `${v} m` }),
+    );
+    for (const tick of yTicks(container)) expect(tick).toMatch(/ m$/);
+  });
+
+  describe("width", () => {
+    const measure = SVGElement.prototype as unknown as {
+      getComputedTextLength?: () => number;
+    };
+    beforeAll(() => {
+      measure.getComputedTextLength = () => 90;
+    });
+    afterAll(() => {
+      delete measure.getComputedTextLength;
+    });
+
+    it("widens the y axis to its longest text, and settles", () => {
+      const commits = jest.fn();
+      const format = jest.fn((v: number) => `${v} million`);
+      const { container } = render(
+        <React.Profiler id="chart" onRender={commits}>
+          {chart({ yLabel: "Sum", yAxisTickFormatter: format })}
+        </React.Profiler>,
+      );
+      const axis = container.querySelector(".recharts-yAxis line")!;
+      // 90 px of text, 14 px for the tick and 20 px for the label.
+      expect(Number(axis.getAttribute("x1"))).toBeGreaterThanOrEqual(124);
+      expect(commits.mock.calls.length).toBeLessThanOrEqual(6);
+    });
+  });
+
+  it("leaves room for half of the last date's text when lines have no names", () => {
+    const { container } = render(
+      chart({
+        lineLabels: false,
+        xAxisTickFormatter: () => "a text of 26 characters...",
+      }),
+    );
+    const line = container.querySelector(".recharts-xAxis line")!;
+    expect(Number(line.getAttribute("x2"))).toBeLessThanOrEqual(640 - 91);
   });
 });

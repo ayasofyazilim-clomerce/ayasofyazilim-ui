@@ -53,12 +53,16 @@ import { LineChart } from "@ayasofyazilim-clomerce/ui/custom/charts/line-chart";
 ## Data
 
 - `x` is a `Date`, milliseconds or an ISO string. A string without a time (`2026-07-03`) is that calendar day in
-  `timeZone`. A date that can't be read is left out. Of two points of one line at the same moment the last one wins.
+  `timeZone`, and a time without an offset (`2026-07-03T14:00:00`) is read on the clock of `timeZone`. A string with
+  `Z` or an offset is that moment. A date that can't be read is left out, also an impossible one such as 30 February.
+  Of two points of one line at the same moment the last one wins.
 - `y: null` is a missing reading. It is never drawn as 0. With `connectGaps` (the default) the line joins over it; with
   `connectGaps={false}` it leaves a gap. A date that only another line has never breaks a line. The band follows the
   same rule.
 - A real reading always has a dot, so a single reading is visible.
 - The y axis covers the values and need not start at 0. `yDomain` changes that; recharts widens it to include the data.
+  It grows as wide as its longest text, up to half the chart.
+- Numbers have up to three decimals, and more where values are so small or close that they would read alike.
 - A line's place in `lines` sets its colour and dash, 25 different pairs. Hiding a line changes no other.
 
 ## Props
@@ -72,7 +76,8 @@ import { LineChart } from "@ayasofyazilim-clomerce/ui/custom/charts/line-chart";
 | `aria-label` | | names a chart without a `title` |
 | `connectGaps` | `true` | |
 | `yDomain`, `yLabel` | around the values | |
-| `valuePrefix`, `valueSuffix`, `formatValue` | | `formatValue` replaces the number's text; prefix and suffix go around it |
+| `yAxisTickFormatter` | the number | the text of a number beside the y axis, as on `BarChart`; no prefix or suffix is added |
+| `valuePrefix`, `valueSuffix`, `formatValue` | | for the tooltip and the table; `formatValue` replaces the number's text, prefix and suffix go around it |
 | `locale`, `timeZone` | the browser's | |
 | `formatX`, `xAxisTickFormatter` | `Intl` | get a `Date`; format it in the same `timeZone` |
 | `lineLabels` | `true` | each line's name at its end, from 480 px of width |
@@ -120,10 +125,10 @@ frame:
 
 | Lines x dates | First draw | Hover | Legend click | Opening the table |
 |---|---|---|---|---|
-| 10 x 400 | 0.5 s | under 20 ms | 30 ms | 0.4 s |
-| 20 x 400 | 0.4 s | under 20 ms | 45 ms | 0.7 s |
-| 20 x 1,000 | 0.5 s | under 20 ms | 80 ms | 2 s |
-| 20 x 400, no date in common (8,000 dates) | 1 s | under 20 ms | 320 ms | 10 s |
+| 10 x 400 | 0.3 s | under 25 ms | 30 ms | 0.4 s |
+| 20 x 400 | 0.3 s | under 25 ms | 45 ms | 0.8 s |
+| 20 x 1,000 | 0.6 s | under 25 ms | 80 ms | 2 s |
+| 20 x 400, no date in common (8,000 dates) | 0.9 s | under 25 ms | 320 ms | 10 s |
 
 Hover and legend click stay under 100 ms up to 20 lines of 1,000 shared dates; the table then takes 2 s to open. Lines
 whose dates differ add up to the number of dates: round the dates to a day or an hour before passing them, or show a

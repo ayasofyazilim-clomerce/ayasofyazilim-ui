@@ -29,8 +29,7 @@ function byMoment<P extends { x: X }>(
 export function buildChartData<P extends { x: X; y: number | null }>(
   lines: { points: P[] }[],
   band:
-    | { points: { x: X; min: number | null; max: number | null }[] }
-    | undefined,
+    { points: { x: X; min: number | null; max: number | null }[] } | undefined,
   timeZone: string | undefined,
 ) {
   const rows = new Map<number, Row>();

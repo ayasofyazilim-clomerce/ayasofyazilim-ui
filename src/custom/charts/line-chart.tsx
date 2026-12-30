@@ -278,9 +278,11 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
   const pointer = React.useRef(false);
   const chartRef = React.useRef<React.ComponentRef<typeof ComposedChart>>(null);
   const followPointer = () => {
+    // Inner parts of recharts: should an update drop them, the arrow keys only start from recharts' own date.
     const chart = chartRef.current;
-    if (chart?.state.isTooltipActive)
-      chart.accessibilityManager.setIndex(chart.state.activeTooltipIndex!);
+    const index = chart?.state?.activeTooltipIndex;
+    if (chart?.state?.isTooltipActive && index !== undefined)
+      chart.accessibilityManager?.setIndex?.(index);
   };
 
   const marks: MarkLine[] = lines.map((line, i) => ({
@@ -292,6 +294,8 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
     readings: data.series[i]!,
   }));
 
+  // Kept: the table writes thousands of numbers, and a new formatter for each one doubles its time.
+  const formats = React.useMemo(() => new Map<string, Intl.NumberFormat>(), []);
   // Three decimals, and more where the values are so small or close that they would read alike.
   const number = (value: number) => {
     const size = Math.abs(value);
@@ -300,9 +304,16 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
       Math.ceil(-Math.log10(data.span)) + 3,
       size > 0 && size < 1 ? Math.ceil(-Math.log10(size)) + 2 : 0,
     );
-    return value.toLocaleString(locale, {
-      maximumFractionDigits: Math.min(digits, 20),
-    });
+    const key = `${locale} ${digits}`;
+    let format = formats.get(key);
+    if (!format)
+      formats.set(
+        key,
+        (format = new Intl.NumberFormat(locale, {
+          maximumFractionDigits: Math.min(digits, 20),
+        })),
+      );
+    return format.format(value);
   };
   const text = (value: number) =>
     `${valuePrefix}${formatValue ? formatValue(value) : number(value)}${valueSuffix}`;
@@ -435,6 +446,12 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
               onPointerDown={() => {
                 open();
                 pointer.current = true;
+                // A press that ends in no click leaves the flag set; a key, such as the next Tab, ends it.
+                window.addEventListener(
+                  "keydown",
+                  () => (pointer.current = false),
+                  { capture: true, once: true },
+                );
               }}
               // A tap takes the focus only after the pointer is up, so the click ends it, not the release.
               onClick={() => (pointer.current = false)}

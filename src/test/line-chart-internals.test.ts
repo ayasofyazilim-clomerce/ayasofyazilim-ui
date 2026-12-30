@@ -33,6 +33,35 @@ describe("toMoment", () => {
     expect(toMoment(t, undefined)).toBe(t);
   });
 
+  it("reads a time without an offset on the clock of the zone", () => {
+    for (const x of ["2026-07-05T00:00:00", "2026-07-05 00:00"])
+      expect(toMoment(x, "Asia/Kolkata")).toBe(utc("2026-07-04T18:30:00Z"));
+    expect(toMoment("2026-07-05T12:30:15.5", "UTC")).toBe(
+      utc("2026-07-05T12:30:15.500Z"),
+    );
+    expect(toMoment("2026-07-05T00:00:00+02:00", "Asia/Kolkata")).toBe(
+      utc("2026-07-04T22:00:00Z"),
+    );
+  });
+
+  it("keeps the years 0 to 99", () => {
+    for (const x of ["0099-03-01", "0099-03-01T00:00:00", "0000-03-01"])
+      expect(new Date(toMoment(x, "UTC")!).getUTCFullYear()).toBe(
+        +x.slice(0, 4),
+      );
+  });
+
+  it("leaves out an impossible date and one at the end of time, without throwing", () => {
+    for (const bad of [
+      "2026-02-30T00:00:00Z",
+      "2026-02-30T00:00:00",
+      "2026-07-05T25:00:00",
+      8.64e15,
+      -8.64e15,
+    ])
+      expect(toMoment(bad, "UTC")).toBeNull();
+  });
+
   it("gives null for a date it cannot read", () => {
     for (const bad of ["", "soon", "2026-13-40", NaN, new Date("x")])
       expect(toMoment(bad, "UTC")).toBeNull();
@@ -122,6 +151,18 @@ describe("timeTicks", () => {
           expect(t).toBeLessThanOrEqual(max);
         }
       }
+  });
+
+  it("works out the step of years, however far apart the dates are", () => {
+    const min = utc("2026-01-01T00:00:00Z");
+    const started = performance.now();
+    for (const count of [2, 9]) {
+      const { unit, ticks } = timeTicks(min, 1.78e15, count, "UTC");
+      expect(unit).toBe("year");
+      expect(ticks.length).toBeLessThanOrEqual(count);
+    }
+    // Trying each step on the calendar took 13 s.
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 
   it("shows times when the data lies within one day", () => {
