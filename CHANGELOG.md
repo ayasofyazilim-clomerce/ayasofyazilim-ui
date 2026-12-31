@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.27.0 (2026-12-31)
+
+A minor release. New: `LineChart`, readings over time as lines, with an optional range band and the numbers as a table. A `MasterDataGrid` that pages its own rows now keeps its page when the same rows come again; **read Changed if you pass `onPaginationChange` or `rowCount`, or filter the rows outside the grid.** No import path, required prop, dependency or peer range is removed or changed.
+
+### Added
+
+- `custom/charts/line-chart`: `LineChart` (also from `custom/charts`), readings over time as lines with their own dates, an optional band from a lowest to a highest value, names at the line ends, a legend that switches lines, and the same numbers as a table. Its texts are English by default and can be replaced through props. (#1397)
+
+### Changed
+
+- `MasterDataGrid`: a grid that pages its own rows keeps its page when nearly the same rows come as a new array: equal, in order, after leaving out at most one row from each. Before, every new array went to page 1, so page 2 could not be reached in a server page that reads the address and sends all rows again. Other rows still go to page 1, unless the address names a new page at the same time (Back, Forward, a link): then the grid goes to that page. The grid's own sorting, filters, search and grouping still go to page 1, and so do rows that were cleared without `loading` in between. An outside filter whose result differs by one row or less now keeps the page. (#1396)
+- `MasterDataGrid`: when a grid that pages its own rows is on a page past the last one, it goes to the last page, also without new rows, such as after Back to a page that is gone. (#1396)
+- `MasterDataGrid`: `onPaginationChange` is called when the page moves, no longer for page 1 to page 1. (#1396)
+- `MasterDataGrid`: a `rowCount` that goes missing while the rows stay can now move the grid to page 1. Keep it set. (#1396)
+
+### Known limits
+
+- `MasterDataGrid`: without `getRowId` (or with one that returns the index), rows that hold functions, React elements or some built-in objects such as `URL`, made anew each time, still go to page 1. Pass a `getRowId` that returns the record's own id. (#1396)
+- `LineChart`: a text beside the y axis that is wider than half the chart is cut off on the left, and a printed table with more than about 8 lines does not fit an upright page. (#1397)
+- `LineChart`: a Hebrew or Arabic line name that is too long for the line end loses its beginning there; the legend shows it whole. (#1397)
+
 ## 0.26.0 (2026-12-30)
 
 A minor release. **Read Changed before you update: coloured badges look different in every app, and a `MasterDataGrid` that clears its rows while it fetches a page must pass `loading`, or set `rowCount` to 0 with them.** New: `ReportShell`, a frame for report pages, and your own content in a `Combobox` or `MultiSelect` that finds nothing. The command menu of `AppShell` stays quick with thousands of entries. No import path, required prop, dependency or peer range is removed or changed.
