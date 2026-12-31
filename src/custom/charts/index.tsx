@@ -3,6 +3,7 @@ export * from "./area-chart";
 export * from "./radar-chart";
 export * from "./bar-chart";
 export * from "./table-chart";
+export * from "./line-chart";
 
 export type ChartData = Array<{
   [key: string]: number | string;

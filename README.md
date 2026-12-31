@@ -185,6 +185,7 @@ The stylesheet adds three keys to Tailwind's spacing scale, so every spacing and
 - [InlineColorPicker](docs/components/inline-color-picker.md)
 - [NavigationGuard](docs/components/navigation-guard.md)
 - [ResponsiveSheet](docs/components/responsive-sheet.md)
+- [LineChart](docs/components/line-chart.md) (readings over time as lines, with an optional range band and a table)
 - [DayStrip](docs/components/day-strip.md)
 - [MonthCalendar](docs/components/month-calendar.md)
 - [ReportShell](docs/components/report-shell.md) (the frame of a report page: filters, tables, downloads and error states)
