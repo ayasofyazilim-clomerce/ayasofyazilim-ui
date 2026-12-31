@@ -80,7 +80,7 @@ The background is always white, on purpose: many scanners cannot read a light co
 - It covers a fifth of the width, and the code stays readable through error correction. The share is not a prop.
 - Give a square picture: another shape is stretched. An SVG needs `width`, `height` and `viewBox`.
 - It is decoration; the accessible name stays `label`.
-- Use your app's own address or a data URL. Another host sees a request (never the text), and without CORS headers the logo is missing.
+- Use your app's own address or a data URL. Another host sees a request (never the text), and without CORS headers the logo is missing. A logo that does not load leaves the middle blank (Safari shows a placeholder there); the code still reads.
 - With a Content Security Policy, a data URL needs `img-src data:`.
 
 ### Download
