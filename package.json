@@ -89,6 +89,7 @@
     "prosemirror-schema-list": "^1.6.1",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.44.3",
+    "qrcode.react": "^4.2.0",
     "radix-ui": "^1.6.7",
     "react-aria-components": "^1.22.1",
     "react-day-picker": "^9.11.1",
@@ -1253,6 +1254,10 @@
         "types": "./dist/custom/phone-input.d.ts",
         "default": "./dist/custom/phone-input.js"
       },
+      "./custom/qr-code": {
+        "types": "./dist/custom/qr-code.d.ts",
+        "default": "./dist/custom/qr-code.js"
+      },
       "./custom/relation-canvas": {
         "types": "./dist/custom/relation-canvas/index.d.ts",
         "default": "./dist/custom/relation-canvas/index.js"
@@ -2080,6 +2085,7 @@
     "./custom/page-notes-replay": "./src/custom/page-notes-replay.tsx",
     "./custom/password-input": "./src/custom/password-input.tsx",
     "./custom/phone-input": "./src/custom/phone-input.tsx",
+    "./custom/qr-code": "./src/custom/qr-code.tsx",
     "./custom/relation-canvas": "./src/custom/relation-canvas/index.tsx",
     "./custom/relation-canvas/flow": "./src/custom/relation-canvas/flow.ts",
     "./custom/relation-canvas/graph": "./src/custom/relation-canvas/graph.ts",
