@@ -10,14 +10,14 @@ A minor release. New: `LineChart`, readings over time as lines, with an optional
 
 ### Changed
 
-- `MasterDataGrid`: a grid that pages its own rows keeps its page when nearly the same rows come as a new array: equal, in order, after leaving out at most one row from each. Before, every new array went to page 1, so page 2 could not be reached in a server page that reads the address and sends all rows again. Other rows, and the grid's own sorting, filters, search and grouping, still go to page 1. An outside filter whose result differs by one row or less now keeps the page. (#1396)
+- `MasterDataGrid`: a grid that pages its own rows keeps its page when nearly the same rows come as a new array: equal, in order, after leaving out at most one row from each. Before, every new array went to page 1, so page 2 could not be reached in a server page that reads the address and sends all rows again. Other rows still go to page 1, unless the address names a new page at the same time (Back, Forward, a link): then the grid goes to that page. The grid's own sorting, filters, search and grouping still go to page 1, and so do rows that were cleared without `loading` in between. An outside filter whose result differs by one row or less now keeps the page. (#1396)
 - `MasterDataGrid`: when a grid that pages its own rows is on a page past the last one, it goes to the last page, also without new rows, such as after Back to a page that is gone. (#1396)
 - `MasterDataGrid`: `onPaginationChange` is called when the page moves, no longer for page 1 to page 1. (#1396)
 - `MasterDataGrid`: a `rowCount` that goes missing while the rows stay can now move the grid to page 1. Keep it set. (#1396)
 
 ### Known limits
 
-- `MasterDataGrid`: without `getRowId`, rows that hold functions or class instances made anew each time still go to page 1. (#1396)
+- `MasterDataGrid`: without `getRowId` (or with one that returns the index), rows that hold functions, React elements or some built-in objects such as `URL`, made anew each time, still go to page 1. Pass a `getRowId` that returns the record's own id. (#1396)
 - `LineChart`: a text beside the y axis that is wider than half the chart is cut off on the left, and a printed table with more than about 8 lines does not fit an upright page. (#1397)
 - `LineChart`: a Hebrew or Arabic line name that is too long for the line end loses its beginning there; the legend shows it whole. (#1397)
 
