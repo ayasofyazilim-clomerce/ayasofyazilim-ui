@@ -61,7 +61,8 @@ import { LineChart } from "@ayasofyazilim-clomerce/ui/custom/charts/line-chart";
   same rule.
 - A real reading always has a dot, so a single reading is visible.
 - The y axis covers the values and need not start at 0. `yDomain` changes that; recharts widens it to include the data.
-  It grows as wide as its longest text, up to half the chart.
+  It grows as wide as its longest text, up to half the chart. Each text stays on one line; one that is wider than half
+  the chart is cut off on the left.
 - Numbers have up to three decimals, and more where values are so small or close that they would read alike.
 - A line's place in `lines` sets its colour and dash, 25 different pairs. Hiding a line changes no other.
 

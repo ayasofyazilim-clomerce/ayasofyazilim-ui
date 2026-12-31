@@ -273,9 +273,9 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
   const [boxRef, size] = useSize();
   // Recharts takes the y axis' width as a number, so `Marks` reports how wide the widest tick text is.
   const [tickWidth, setTickWidth] = React.useState(0);
-  // Recharts selects its own date, at first the first one, when the chart takes the focus: not for a pointer, which
-  // has already chosen a date. The arrow keys then go on from the date on screen.
-  const pointer = React.useRef(false);
+  // Recharts selects its own date, at first the first one, when the chart takes the focus. After a press, the date
+  // there is wanted instead, so this keeps where the pointer went down.
+  const pointer = React.useRef<{ clientX: number; clientY: number }>(null);
   const chartRef = React.useRef<React.ComponentRef<typeof ComposedChart>>(null);
   const followPointer = () => {
     // Inner parts of recharts: should an update drop them, the arrow keys only start from recharts' own date.
@@ -284,6 +284,12 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
     if (chart?.state?.isTooltipActive && index !== undefined)
       chart.accessibilityManager?.setIndex?.(index);
   };
+  React.useEffect(() => {
+    // A press that ends in no click leaves its position kept; a key, such as the next Tab, drops it.
+    const end = () => (pointer.current = null);
+    window.addEventListener("keydown", end, true);
+    return () => window.removeEventListener("keydown", end, true);
+  }, []);
 
   const marks: MarkLine[] = lines.map((line, i) => ({
     id: `l${i}`,
@@ -328,6 +334,12 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
   );
   const dateText = (t: number) =>
     formatX ? formatX(new Date(t)) : dateFormat.format(t);
+
+  // Recharts gives each word of a text that is too long its own line, and a tick has room for one.
+  const yText = (value: number, i: number) =>
+    String(
+      yAxisTickFormatter ? yAxisTickFormatter(value, i) : number(value),
+    ).replace(/[ \f\n\r\t\v\u2028\u2029]+/g, "\u00a0");
 
   const narrow = size.width < NARROW;
   const endLabels = lineLabels && !narrow;
@@ -436,30 +448,29 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
           <>
             <div
               ref={boxRef}
-              onFocusCapture={(event) => {
+              onFocus={(event) => {
                 open();
-                // Keeps recharts' own focus handler from running.
-                if (pointer.current) event.stopPropagation();
-                pointer.current = false;
+                // Runs after recharts' own handler. Recharts hears the press again as a move, and takes the date there;
+                // beside the dates it shows none.
+                if (pointer.current)
+                  event.target.dispatchEvent(
+                    new MouseEvent("mousemove", {
+                      ...pointer.current,
+                      bubbles: true,
+                    }),
+                  );
               }}
               onPointerMove={open}
-              onPointerDown={() => {
-                open();
-                pointer.current = true;
-                // A press that ends in no click leaves the flag set; a key, such as the next Tab, ends it.
-                window.addEventListener(
-                  "keydown",
-                  () => (pointer.current = false),
-                  { capture: true, once: true },
-                );
-              }}
+              onPointerDown={({ clientX, clientY }) =>
+                (pointer.current = { clientX, clientY })
+              }
               // A tap takes the focus only after the pointer is up, so the click ends it, not the release.
-              onClick={() => (pointer.current = false)}
-              onPointerCancel={() => (pointer.current = false)}
+              onClick={() => (pointer.current = null)}
+              onPointerCancel={() => (pointer.current = null)}
               onKeyDownCapture={followPointer}
               onBlur={() => {
                 setClosed(true);
-                pointer.current = false;
+                pointer.current = null;
               }}
             >
               <ChartContainer
@@ -493,7 +504,7 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
                     domain={yDomain}
                     includeHidden
                     width={yWidth}
-                    tickFormatter={yAxisTickFormatter ?? number}
+                    tickFormatter={yText}
                     label={
                       yLabel
                         ? {

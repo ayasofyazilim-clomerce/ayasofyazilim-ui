@@ -211,16 +211,9 @@ function EndLabels({
   });
 }
 
-/**
- * The width of a tick's text on one line. Recharts breaks a text that is too long into a line per word, and the spaces
- * between are then not measured. Where nothing can be measured, 7 px a character.
- */
+/** The width of a tick's text. Where nothing can be measured, 7 px a character. */
 function textWidth(text: SVGTextElement): number {
-  const spaces = Math.max(0, text.children.length - 1);
-  return (
-    (text.getComputedTextLength?.() ?? text.textContent!.length * 7) +
-    spaces * 4
-  );
+  return text.getComputedTextLength?.() ?? text.textContent!.length * 7;
 }
 
 /** The band, the lines with their dots and the names at the ends, each drawn from its own points. */

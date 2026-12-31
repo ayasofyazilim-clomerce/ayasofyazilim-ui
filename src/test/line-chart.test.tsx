@@ -538,7 +538,6 @@ async function hover(root: ParentNode, x: number) {
     await new Promise((resolve) => setTimeout(resolve, 30));
   });
 }
-/** What a mouse press does: the pointer goes down, then the chart takes the focus. */
 /** One focus event, as a browser gives; `focus` above fires a second one. */
 async function focusOnce(root: ParentNode) {
   await act(async () => {
@@ -546,8 +545,14 @@ async function focusOnce(root: ParentNode) {
     await new Promise((resolve) => setTimeout(resolve, 30));
   });
 }
-async function pointerFocus(root: ParentNode) {
-  fireEvent.pointerDown(svgOf(root));
+/** A pointer down at `x`. jsdom has no `PointerEvent`, and the one Testing Library makes instead has no position. */
+function pointerDown(root: ParentNode, x = 570) {
+  const event = { bubbles: true, clientX: x, clientY: 100 };
+  fireEvent(svgOf(root), new MouseEvent("pointerdown", event));
+}
+/** What a mouse press does: the pointer goes down, then the chart takes the focus. */
+async function pointerFocus(root: ParentNode, x?: number) {
+  pointerDown(root, x);
   await focusOnce(root);
 }
 async function blur(root: ParentNode) {
@@ -558,6 +563,27 @@ async function blur(root: ParentNode) {
 }
 
 describe("LineChart focus", () => {
+  // jsdom has no `pageX`, which recharts reads.
+  beforeAll(() => {
+    Object.defineProperty(MouseEvent.prototype, "pageX", {
+      configurable: true,
+      get(this: MouseEvent) {
+        return this.clientX;
+      },
+    });
+    Object.defineProperty(MouseEvent.prototype, "pageY", {
+      configurable: true,
+      get(this: MouseEvent) {
+        return this.clientY;
+      },
+    });
+  });
+  afterAll(() => {
+    const event = MouseEvent.prototype as { pageX?: number; pageY?: number };
+    delete event.pageX;
+    delete event.pageY;
+  });
+
   it("keeps the date under the pointer when a press focuses the chart", async () => {
     const { container } = render(chart());
     await hover(container, 570);
@@ -579,10 +605,72 @@ describe("LineChart focus", () => {
 
   it("starts at the first date for the keyboard, also after a press without a click", async () => {
     const { container } = render(chart());
-    fireEvent.pointerDown(svgOf(container));
+    pointerDown(container);
     fireEvent.keyDown(document.body, { key: "Tab" });
     await focusOnce(container);
     expect(tooltip(container)).toHaveTextContent("Jul 1, 2026");
+  });
+
+  it("lets the focus of a press reach the page", async () => {
+    const around = jest.fn();
+    const onPage = jest.fn();
+    document.addEventListener("focusin", onPage);
+    const { container } = render(<div onFocus={around}>{chart()}</div>);
+    await hover(container, 570);
+    await pointerFocus(container);
+    document.removeEventListener("focusin", onPage);
+    expect(around).toHaveBeenCalled();
+    expect(onPage).toHaveBeenCalled();
+    expect(tooltip(container)).toHaveTextContent("Jul 20, 2026");
+  });
+
+  it("shows the date under a press that no move came before, as a first tap", async () => {
+    const { container } = render(chart());
+    await pointerFocus(container);
+    expect(tooltip(container)).toHaveTextContent("Jul 20, 2026");
+  });
+
+  it("shows no date for a press beside them, and the arrows still work", async () => {
+    const { container } = render(chart());
+    await pointerFocus(container, 5);
+    expect(tooltip(container)).toHaveTextContent("");
+    await press(container, "ArrowRight");
+    expect(tooltip(container)).toHaveTextContent("Jul 3, 2026");
+  });
+
+  it.each([
+    ["a click that gave no focus", fireEvent.click],
+    ["a cancelled press", fireEvent.pointerCancel],
+    ["a press and a blur", fireEvent.blur],
+  ])("forgets the pointer after %s", async (_, end) => {
+    const { container } = render(chart());
+    pointerDown(container);
+    // React hears a blur as `focusout`.
+    if (end === fireEvent.blur) fireEvent.focusOut(svgOf(container));
+    else end(svgOf(container));
+    await focusOnce(container);
+    expect(tooltip(container)).toHaveTextContent("Jul 1, 2026");
+  });
+
+  it("keeps one key listener for any number of presses, and none after unmount", () => {
+    const listening = new Set<unknown>();
+    const add = jest
+      .spyOn(window, "addEventListener")
+      .mockImplementation((type, listener) => {
+        if (type === "keydown") listening.add(listener);
+      });
+    const remove = jest
+      .spyOn(window, "removeEventListener")
+      .mockImplementation((type, listener) => {
+        if (type === "keydown") listening.delete(listener);
+      });
+    const { container, unmount } = render(chart());
+    for (let i = 0; i < 50; i++) pointerDown(container);
+    expect(listening.size).toBe(1);
+    unmount();
+    expect(listening.size).toBe(0);
+    add.mockRestore();
+    remove.mockRestore();
   });
 
   it("opens again for a focus and for a pointer after the focus left", async () => {
@@ -633,7 +721,40 @@ describe("LineChart axis texts", () => {
     const { container } = render(
       chart({ yAxisTickFormatter: (v: number) => `${v} m` }),
     );
-    for (const tick of yTicks(container)) expect(tick).toMatch(/ m$/);
+    for (const tick of yTicks(container)) expect(tick).toMatch(/\sm$/);
+  });
+
+  it("writes the numbers in a changed locale", async () => {
+    const values = small([1.5, 2.5]);
+    const { container, rerender } = render(chart({ lines: values }));
+    expect(yTicks(container)).toContain("1.5");
+    rerender(chart({ lines: values, locale: "de-DE" }));
+    expect(yTicks(container)).toContain("1,5");
+  });
+
+  it("keeps a tick's text with spaces on one line", () => {
+    // jsdom measures nothing, so recharts would never break a text: its measuring span gets a width.
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    const measure = jest
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.id === "recharts_measurement_span"
+          ? ({ width: this.textContent!.length * 8, height: 16 } as DOMRect)
+          : rect.call(this);
+      });
+    const { container } = render(
+      chart({
+        lines: small([1200000, 9800000]),
+        yAxisTickFormatter: (v: number) => `${v.toLocaleString("en")} EUR`,
+      }),
+    );
+    measure.mockRestore();
+    const ticks = [...container.querySelectorAll(".recharts-yAxis text")];
+    expect(ticks.length).toBeGreaterThan(1);
+    for (const tick of ticks) {
+      expect(tick.querySelectorAll("tspan")).toHaveLength(1);
+      expect(tick.textContent).toMatch(/\d\u00a0EUR$/);
+    }
   });
 
   describe("width", () => {
