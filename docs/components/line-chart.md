@@ -94,6 +94,9 @@ import { LineChart } from "@ayasofyazilim-clomerce/ui/custom/charts/line-chart";
 
 With `lineLabels={false}` and `showLegend={false}` the chart shows no names; that is your choice.
 
+In a flex row, or a parent that aligns its items to the start, the chart is only as wide as its content: add
+`w-full` with `classNames.card.container`. In a right-to-left page the plot still runs from left to right.
+
 ## Keyboard and screen readers
 
 - The chart is one tab stop. The arrow keys move through the dates and show their values; they are for sighted keyboard

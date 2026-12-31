@@ -424,7 +424,11 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
       }
       period={period}
       footer={footer}
-      classNames={classNames?.card}
+      // Else a grid, flex or dialog parent gives the card its content's width, such as a wide table's.
+      classNames={{
+        ...classNames?.card,
+        container: cn("max-w-full min-w-0", classNames?.card?.container),
+      }}
       emptyState={data.empty ? emptyState : undefined}
     >
       <div className="flex min-w-0 flex-col gap-2 pb-4 [--line-chart-share:65%] dark:[--line-chart-share:75%]">
@@ -480,6 +484,7 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
               onBlur={() => {
                 // Recharts would otherwise give its own date to a window that gets the focus back.
                 followPointer();
+                clearTimeout(closing.current);
                 closing.current = setTimeout(() => setClosed(true));
                 pointer.current = null;
               }}
@@ -489,6 +494,8 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
                 resizeDelay={resizeDelay}
                 className={cn(
                   "min-h-64 w-full [&_.recharts-surface:focus-visible]:outline-2 [&_.recharts-surface:focus-visible]:outline-solid [&_.recharts-surface:focus-visible]:outline-ring",
+                  // In a right-to-left page SVG text anchors flip, and the y axis texts would lie on the plot.
+                  "[&_.recharts-surface]:[direction:ltr]",
                   classNames?.chart?.container,
                 )}
               >

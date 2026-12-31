@@ -259,6 +259,25 @@ describe("LineChart names and legend", () => {
     expect(container.querySelectorAll("[aria-labelledby]")).toHaveLength(1);
   });
 
+  it("keeps the card inside its parent, unless the app's class says otherwise", () => {
+    const card = (root: ParentNode) => root.querySelector('[data-slot="card"]');
+    const { container, rerender } = render(chart());
+    // Without them a grid, flex or dialog parent makes the card as wide as its content.
+    expect(card(container)).toHaveClass("min-w-0", "max-w-full");
+    rerender(chart({ classNames: { card: { container: "shadow-none" } } }));
+    expect(card(container)).toHaveClass("min-w-0", "max-w-full", "shadow-none");
+    rerender(chart({ classNames: { card: { container: "max-w-md" } } }));
+    expect(card(container)).toHaveClass("min-w-0", "max-w-md");
+    expect(card(container)).not.toHaveClass("max-w-full");
+  });
+
+  it("draws the svg left-to-right, also in a right-to-left page", () => {
+    const { container } = render(chart());
+    expect(container.querySelector('[data-slot="chart"]')).toHaveClass(
+      "[&_.recharts-surface]:[direction:ltr]",
+    );
+  });
+
   it("takes aria-label for a chart without a title", () => {
     render(chart({ title: undefined, "aria-label": "Temperatures" }));
     expect(
@@ -680,6 +699,16 @@ describe("LineChart focus", () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it("keeps one closing timer for two blurs", async () => {
+    const { container } = render(chart());
+    await focusOnce(container);
+    jest.useFakeTimers();
+    fireEvent.focusOut(svgOf(container));
+    const timers = jest.getTimerCount();
+    fireEvent.focusOut(svgOf(container));
+    expect(jest.getTimerCount()).toBe(timers);
   });
 
   it("closes nothing after unmount", async () => {
