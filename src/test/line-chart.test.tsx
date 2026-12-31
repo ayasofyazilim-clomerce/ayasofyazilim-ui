@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
+import { Dialog, DialogContent, DialogTitle } from "../components/dialog";
 import { LineChart, type LineChartProps } from "../custom/charts/line-chart";
 
 // ResponsiveContainer measures its parent, which is 0x0 in jsdom, so the chart gets a fixed size instead.
@@ -237,10 +238,7 @@ describe("LineChart tooltip", () => {
       container.querySelectorAll(".recharts-tooltip-cursor").length;
     expect(dots()).toBeGreaterThan(0);
     expect(cursor()).toBe(1);
-    await act(async () => {
-      svgOf(container).blur();
-      fireEvent.blur(svgOf(container));
-    });
+    await blur(container);
     expect(dots()).toBe(0);
     expect(cursor()).toBe(0);
     expect(tooltip(container)).toHaveTextContent("");
@@ -559,6 +557,8 @@ async function blur(root: ParentNode) {
   await act(async () => {
     svgOf(root).blur();
     fireEvent.blur(svgOf(root));
+    // The tooltip closes a moment after the blur.
+    await new Promise((resolve) => setTimeout(resolve, 30));
   });
 }
 
@@ -650,6 +650,48 @@ describe("LineChart focus", () => {
     else end(svgOf(container));
     await focusOnce(container);
     expect(tooltip(container)).toHaveTextContent("Jul 1, 2026");
+  });
+
+  it("keeps the date on screen for a focus that comes back", async () => {
+    const { container } = render(chart());
+    await hover(container, 570);
+    await pointerFocus(container);
+    fireEvent.click(svgOf(container));
+    await blur(container);
+    await focusOnce(container);
+    expect(tooltip(container)).toHaveTextContent("Jul 20, 2026");
+  });
+
+  it("stays open when the focus or the pointer is back before it closes", async () => {
+    const { container } = render(chart());
+    await focusOnce(container);
+    for (const back of [
+      () => fireEvent.focusIn(svgOf(container)),
+      () => fireEvent.pointerMove(svgOf(container)),
+    ]) {
+      await act(async () => {
+        fireEvent.focusOut(svgOf(container));
+        back();
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+      expect(tooltip(container)).toHaveTextContent("Jul 1, 2026");
+    }
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("closes nothing after unmount", async () => {
+    const { container, unmount } = render(chart());
+    await focusOnce(container);
+    jest.useFakeTimers();
+    fireEvent.focusOut(svgOf(container));
+    expect(jest.getTimerCount()).toBeGreaterThan(0);
+    const clear = jest.spyOn(globalThis, "clearTimeout");
+    unmount();
+    expect(clear).toHaveBeenCalled();
+    clear.mockRestore();
   });
 
   it("keeps one key listener for any number of presses, and none after unmount", () => {
@@ -792,5 +834,48 @@ describe("LineChart axis texts", () => {
     );
     const line = container.querySelector(".recharts-xAxis line")!;
     expect(Number(line.getAttribute("x2"))).toBeLessThanOrEqual(640 - 91);
+  });
+});
+
+describe("LineChart in a dialog", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("lets the focus leave the chart for the legend and go back", async () => {
+    render(
+      <Dialog defaultOpen>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>Readings dialog</DialogTitle>
+          {chart()}
+        </DialogContent>
+      </Dialog>,
+    );
+    const dialog = screen.getByRole("dialog");
+    const svg = svgOf(dialog);
+    const before = screen.getByRole("button", { name: "Show as table" });
+    const legend = screen.getByRole("button", { name: "North" });
+    // A browser takes the focus away first: the page's observers run while `body` has it, and the dialog takes it back
+    // if they saw nodes go. jsdom's `focus()` gives them no such moment, so the two steps are taken one by one.
+    const move = async (to: HTMLElement) => {
+      await focusOnce(dialog);
+      expect(dialog.querySelector(".recharts-active-dot")).not.toBeNull();
+      // Held back, so the close can't run before the next element has the focus, as in a browser.
+      jest.useFakeTimers({ doNotFake: ["queueMicrotask"] });
+      await act(async () => {
+        svg.blur();
+        await Promise.resolve();
+      });
+      expect(document.activeElement).toBe(document.body);
+      to.focus();
+      expect(document.activeElement).toBe(to);
+      await act(async () => {
+        jest.advanceTimersByTime(30);
+      });
+      jest.useRealTimers();
+      expect(dialog.querySelector(".recharts-active-dot")).toBeNull();
+    };
+    await move(legend);
+    await move(before);
   });
 });

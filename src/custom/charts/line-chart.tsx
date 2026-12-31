@@ -269,7 +269,13 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
   const [view, setView] = React.useState<LineChartView>(defaultView);
   // After the focus leaves, recharts would keep its tooltip, cursor and active dots.
   const [closed, setClosed] = React.useState(false);
-  const open = () => setClosed(false);
+  // It closes a moment after the blur: removed at once, its nodes go while `body` has the focus, and a dialog takes the
+  // focus back.
+  const closing = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  const open = () => {
+    clearTimeout(closing.current);
+    setClosed(false);
+  };
   const [boxRef, size] = useSize();
   // Recharts takes the y axis' width as a number, so `Marks` reports how wide the widest tick text is.
   const [tickWidth, setTickWidth] = React.useState(0);
@@ -288,7 +294,10 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
     // A press that ends in no click leaves its position kept; a key, such as the next Tab, drops it.
     const end = () => (pointer.current = null);
     window.addEventListener("keydown", end, true);
-    return () => window.removeEventListener("keydown", end, true);
+    return () => {
+      window.removeEventListener("keydown", end, true);
+      clearTimeout(closing.current);
+    };
   }, []);
 
   const marks: MarkLine[] = lines.map((line, i) => ({
@@ -469,7 +478,9 @@ export function LineChart<P extends LineChartPoint = LineChartPoint>({
               onPointerCancel={() => (pointer.current = null)}
               onKeyDownCapture={followPointer}
               onBlur={() => {
-                setClosed(true);
+                // Recharts would otherwise give its own date to a window that gets the focus back.
+                followPointer();
+                closing.current = setTimeout(() => setClosed(true));
                 pointer.current = null;
               }}
             >
