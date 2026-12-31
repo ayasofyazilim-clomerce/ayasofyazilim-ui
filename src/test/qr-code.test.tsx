@@ -157,6 +157,25 @@ describe("QrCode", () => {
       expect(readBack()).toBe(AUTH);
     });
 
+    it("draws no square under it", () => {
+      render(<QrCode value={AUTH} logo={LOGO} />);
+      const image = svgOf().querySelector("image")!;
+      const at = (name: string) => Number(image.getAttribute(name));
+      const [left, top] = [at("x"), at("y")];
+      const [right, bottom] = [left + at("width"), top + at("height")];
+      const runs = Array.from(
+        paths()[1]!
+          .getAttribute("d")!
+          .matchAll(/M(\d+)[ ,](\d+)\s*h(\d+)v1H\d+z/g),
+        (match) => match.slice(1).map(Number) as [number, number, number],
+      );
+      const under = runs.filter(
+        ([x, y, w]) => x < right && x + w > left && y < bottom && y + 1 > top,
+      );
+      expect(runs.length).toBeGreaterThan(0);
+      expect(under).toEqual([]);
+    });
+
     it("uses at least version 2, so a short text reads back", () => {
       render(<QrCode value="abc" logo={LOGO} />);
       expect(modules()).toBe(25 + 8);
@@ -174,12 +193,18 @@ describe("QrCode", () => {
   });
 
   describe("download", () => {
-    type Canvas = { width: number; height: number; ops: unknown[][] };
+    type Canvas = {
+      element: HTMLCanvasElement;
+      width: number;
+      height: number;
+      ops: unknown[][];
+    };
     const canvases: Canvas[] = [];
     const saved: { name: string; href: string }[] = [];
     const revoked: string[] = [];
     let logoLoad: "load" | "error" | "never";
     let failure: "drawImage" | "tainted" | "noBlob" | undefined;
+    const crossOrigins: string[] = [];
     const OriginalImage = window.Image;
     const spies: jest.SpyInstance[] = [];
 
@@ -196,6 +221,7 @@ describe("QrCode", () => {
         onerror: (() => void) | null = null;
         crossOrigin = "";
         set src(_: string) {
+          crossOrigins.push(this.crossOrigin);
           if (logoLoad !== "never")
             queueMicrotask(() =>
               logoLoad === "load" ? this.onload?.() : this.onerror?.(),
@@ -206,13 +232,19 @@ describe("QrCode", () => {
 
     beforeEach(() => {
       canvases.length = saved.length = revoked.length = 0;
+      crossOrigins.length = 0;
       logoLoad = "load";
       failure = undefined;
       spies.push(
         jest
           .spyOn(HTMLCanvasElement.prototype, "getContext")
           .mockImplementation(function (this: HTMLCanvasElement) {
-            const canvas = { width: this.width, height: this.height, ops: [] };
+            const canvas = {
+              element: this,
+              width: this.width,
+              height: this.height,
+              ops: [],
+            };
             const ops: unknown[][] = canvas.ops;
             canvases.push(canvas);
             let fillStyle = "";
@@ -302,6 +334,7 @@ describe("QrCode", () => {
       expect(Number.isInteger(scale)).toBe(true);
       expect(canvases[0]!.width).toBe(n * scale);
       expect(canvases[0]!.width).toBeGreaterThanOrEqual(1024);
+      expect(canvases[0]!.element.width).toBe(0);
       expect(ops("rect")).toEqual([["rect", "#FFFFFF"]]);
       expect(ops("path")).toEqual([["path", "#036", d]]);
       expect(ops("image")).toHaveLength(0);
@@ -317,6 +350,7 @@ describe("QrCode", () => {
         Number(image.getAttribute(name)),
       );
       await click();
+      expect(crossOrigins).toEqual(["anonymous"]);
       expect(ops("image")).toEqual([["image", ...at]]);
       expect(saved).toHaveLength(1);
     });

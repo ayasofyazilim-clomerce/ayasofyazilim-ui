@@ -62,8 +62,8 @@ function readableInk(color: string): string {
   return 1.05 / (luminance + 0.05) >= 4.5 ? color : INK;
 }
 
-/** The loaded picture, or `null` when it fails, takes too long or the download is cancelled. */
-function loadLogo(src: string, signal: AbortSignal) {
+/** The loaded picture, or `null` when it fails or takes too long. */
+function loadLogo(src: string) {
   return new Promise<HTMLImageElement | null>((resolve) => {
     const image = new Image();
     const done = (result: HTMLImageElement | null) => {
@@ -71,7 +71,6 @@ function loadLogo(src: string, signal: AbortSignal) {
       resolve(result);
     };
     const timer = setTimeout(() => done(null), LOGO_TIMEOUT);
-    signal.addEventListener("abort", () => done(null));
     image.crossOrigin = "anonymous";
     image.onload = () => done(image);
     image.onerror = () => done(null);
@@ -146,10 +145,11 @@ export function QrCode({
     const job = new AbortController();
     running.current = job;
     const paint = pngPainter(svg);
-    const picture = logo ? await loadLogo(logo, job.signal) : null;
-    let blob = picture && !job.signal.aborted ? await paint(picture) : null;
+    const picture = logo ? await loadLogo(logo) : null;
     // A logo that is missing or spoils the canvas must not cost the file: the code reads without it.
-    if (!blob && !job.signal.aborted) blob = await paint(null);
+    const blob = job.signal.aborted
+      ? null
+      : ((picture && (await paint(picture))) ?? (await paint(null)));
     running.current = null;
     if (!blob || job.signal.aborted) return;
     const link = document.createElement("a");
